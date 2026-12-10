@@ -8,6 +8,7 @@
 !static/
 !static/**
 !document_routes.py
+!document_versions.py
 !documents.py
 !publishing.py
 !lake_assets.py
