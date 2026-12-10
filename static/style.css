@@ -328,6 +328,7 @@ footer { display: flex; justify-content: space-between; gap: 10px; color: var(--
   background: #fafcfb;
 }
 .document-sidebar .panel-heading h2 { font-size: 15px; }
+.document-sidebar #step-review { margin-top: 0; padding-top: 0; border-top: 0; }
 .document-sidebar .editor-mode-actions:has(button:not([hidden])) { margin-block: 12px; }
 @media (max-width: 780px) {
   .document-layout {
