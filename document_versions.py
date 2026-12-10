@@ -106,6 +106,38 @@ def claim():
             db.execute("DELETE FROM document_versions WHERE id = ?", (doc_id,))
 
 
+def aligned_translation(paragraphs, origin, instruction):
+    pairs = documents.structured(instruction, json.dumps(paragraphs, ensure_ascii=False), "paragraphs")
+    pairs = [pair if isinstance(pair, dict) else {} for pair in pairs]
+    needed = [language for language in ("zh", "en") if origin != language]
+
+    def present(text):
+        return isinstance(text, str) and bool(text.strip())
+
+    if len(pairs) == len(paragraphs) and all(present(pair.get(key)) for pair in pairs for key in needed):
+        for original, pair in zip(paragraphs, pairs):
+            yield tuple((original if origin == key else pair[key]).strip() for key in ("zh", "en"))
+        return
+
+    if len(paragraphs) > 1:
+        # When the model merges or skips entries, retry smaller batches rather than guessing their alignment.
+        middle = len(paragraphs) // 2
+        yield from aligned_translation(paragraphs[:middle], origin, instruction)
+        yield from aligned_translation(paragraphs[middle:], origin, instruction)
+        return
+
+    original = paragraphs[0]
+    translations = {origin: original}
+    for key in needed:
+        chunks = [pair.get(key) for pair in pairs]
+        # Multiple results for one input can only belong to that input.
+        if chunks and all(present(chunk) for chunk in chunks):
+            translations[key] = "\n\n".join(chunk.strip() for chunk in chunks)
+        else:
+            translations[key] = documents.translate(original, documents.LANGUAGES[key])
+    yield translations["zh"], translations["en"]
+
+
 def parallel_text(body, origin):
     english, chinese, bilingual = [], [], []
     instruction = (
@@ -120,21 +152,13 @@ def parallel_text(body, origin):
         instruction += "本稿已有英文原文，en 可省略。"
     for block in documents.blocks(body, limit=2400):
         paragraphs = [part.strip() for part in re.split(r"\n+", block) if part.strip()]
-        if not paragraphs:
-            continue
-        pairs = documents.structured(instruction, json.dumps(paragraphs, ensure_ascii=False), "paragraphs")
-        if len(pairs) != len(paragraphs):
-            raise asr.ServiceError("译文段落数与原稿不一致，请重试。")
-        for original, pair in zip(paragraphs, pairs):
-            pair = pair if isinstance(pair, dict) else {}
-            en = original if origin == "en" else pair.get("en")
-            zh = original if origin == "zh" else pair.get("zh")
-            if not all(isinstance(text, str) and text.strip() for text in (en, zh)):
-                raise asr.ServiceError("模型未返回完整的中英文译文，请重试。")
-            chinese.append(zh.strip())
-            english.append(en.strip())
-            english_quote = "\n".join(f"> {line}" for line in en.strip().splitlines())
-            bilingual.extend((zh.strip(), english_quote))
+        for offset in range(0, len(paragraphs), 8):
+            batch = paragraphs[offset:offset + 8]
+            for zh, en in aligned_translation(batch, origin, instruction):
+                chinese.append(zh)
+                english.append(en)
+                english_quote = "\n".join(f"> {line}" for line in en.splitlines())
+                bilingual.extend((zh, english_quote))
     return {
         "zh": body if origin == "zh" else "\n\n".join(chinese),
         "en": body if origin == "en" else "\n\n".join(english),
