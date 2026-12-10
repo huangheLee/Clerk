@@ -320,8 +320,10 @@ class DocumentWorkflowTest(unittest.TestCase):
             self.assertIn("connect-src 'none'", policy)
             self.assertIn("frame-ancestors 'self'", policy)
             markup = frame.get_data(as_text=True)
-            self.assertIn("/editor/lake-assets/lake.js", markup)
-            self.assertIn("/editor/lake-assets/antd.css?v=2", markup)
+            version = lake_assets.BROWSER_VERSION
+            for name in lake_assets.ASSETS:
+                self.assertIn(f"/editor/lake-assets/{name}?v={version}", markup)
+            self.assertFalse(frame.cache_control.immutable)
             self.assertNotIn("https://unpkg.com", markup)
             directives = dict(directive.strip().split(maxsplit=1) for directive in policy.split(";"))
             self.assertIn("https://gw.alipayobjects.com/os/bmw-prod/", directives["font-src"].split())
@@ -341,6 +343,13 @@ class DocumentWorkflowTest(unittest.TestCase):
                     self.assertIn("javascript", response.mimetype)
                     self.assertEqual(response.get_data(), b"window.Doc = {};")
                     self.assertIn("Accept-Encoding", response.vary)
+                    self.assertEqual(response.cache_control.max_age, 86400)
+                    self.assertFalse(response.cache_control.immutable)
+            for version in (lake_assets.BROWSER_VERSION, "old"):
+                with self.client.get(f"/editor/lake-assets/lake.js?v={version}") as response:
+                    immutable = version == lake_assets.BROWSER_VERSION
+                    self.assertEqual(response.cache_control.immutable, immutable)
+                    self.assertEqual(response.cache_control.max_age, 31536000 if immutable else 86400)
             with self.client.get("/editor/lake-assets/lake.js", headers={"Accept-Encoding": "gzip"}) as response:
                 self.assertEqual(response.headers["Content-Encoding"], "gzip")
                 self.assertIn("Accept-Encoding", response.vary)

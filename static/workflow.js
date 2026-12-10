@@ -159,7 +159,6 @@
     $("document-fields").disabled = disabled;
     $("save-document").textContent = current?.saved ? "更新平台文档" : "保存到平台";
     $("doc-title").disabled = disabled;
-    $("use-markdown").disabled = disabled;
     $("retry-editor").disabled = disabled;
     editor.lock(disabled);
     const reviewDisabled = disabled || !isSource();
@@ -457,6 +456,13 @@
     clearTimeout(versionTimer);
     versionRequest++;
     versionStatus = null;
+    if (!id && (hash === "library" || /^task=[a-f0-9]{32}$/.test(hash))) {
+      const prepare = () => {
+        if (generation === navigation) editor.warm();
+      };
+      if ("requestIdleCallback" in window) window.requestIdleCallback(prepare, { timeout: 1500 });
+      else setTimeout(prepare, 300);
+    }
     if (id !== previous?.id) {
       editor.clear();
       $("document-sidebar").scrollTop = 0;

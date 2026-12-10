@@ -98,7 +98,10 @@ def lake_asset(name):
         app.logger.warning("Lake asset upstream unavailable: %s", name)
         return "暂时无法获取编辑器资源。", 502, {"Cache-Control": "no-store"}
     mimetype = "text/css" if name.endswith(".css") else "application/javascript"
-    response = send_file(path, mimetype=mimetype, download_name=name, max_age=86400)
+    versioned = request.args.get("v") == lake_assets.BROWSER_VERSION
+    response = send_file(path, mimetype=mimetype, download_name=name, max_age=31536000 if versioned else 86400)
+    if versioned:
+        response.cache_control.immutable = True
     response.vary.add("Accept-Encoding")
     if accepts_gzip:
         response.headers["Content-Encoding"] = "gzip"

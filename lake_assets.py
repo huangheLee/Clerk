@@ -20,6 +20,7 @@ LAKE = ALIPAY + "/render/p/yuyan_npm/@alipay_lakex-doc/1.71.0/umd"
 NPM_CDNS = ("https://cdn.jsdelivr.net/npm/", "https://unpkg.com/")
 ALLOWED_HOSTS = {"gw.alipayobjects.com", "mdn.alipayobjects.com", "cdn.jsdelivr.net", "unpkg.com"}
 MAX_BYTES = 32 * 1024 * 1024
+BROWSER_VERSION = "3"  # Bump these URLs in static/lake-frame.html when changing the assets.
 CSS_SOURCE_MAP = re.compile(rb"/\*#[ \t]*sourceMappingURL\s*=\s*[^\s*]+\s*\*/\s*\Z")
 
 

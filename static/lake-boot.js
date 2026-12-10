@@ -2,7 +2,7 @@
 
 (() => {
   const origin = new URL(location.href).origin;
-  window.KITCHEN_URL = "/editor/lake-assets/lake-icons.js";
+  window.KITCHEN_URL = document.currentScript?.dataset.icons;
   const send = (type, details = {}) => {
     window.parent.postMessage({ channel: "zijing-lake", type, ...details }, origin);
   };

@@ -34,11 +34,14 @@ function createLakeEditor() {
 
   function fallback(reason, missing = []) {
     stop();
+    if (!source) {
+      phase = "empty";
+      return;
+    }
     phase = "fallback";
     $("doc-editor").hidden = true;
     $("doc-body").hidden = false;
     $("retry-editor").hidden = false;
-    $("use-markdown").hidden = true;
     const failures = {
       frame: "编辑器页面未启动，请检查反向代理是否阻止嵌入",
       timeout: "等待编辑器资源超时",
@@ -59,11 +62,10 @@ function createLakeEditor() {
     stop();
     phase = "loading";
     booted = false;
-    $("doc-editor").hidden = false;
+    $("doc-editor").hidden = !source;
     $("doc-body").hidden = true;
     $("retry-editor").hidden = true;
-    $("use-markdown").hidden = false;
-    message("editor-status", "正在加载语雀 Lake 编辑器…");
+    if (source) message("editor-status", "正在打开编辑器…");
     iframe = node("iframe", "lake-frame");
     iframe.title = "语雀 Lake 正文编辑器";
     iframe.setAttribute("sandbox", "allow-scripts");
@@ -76,7 +78,6 @@ function createLakeEditor() {
     loaded = false;
     clearTimeout(timeout);
     $("doc-editor").hidden = false;
-    $("use-markdown").hidden = false;
     message("editor-status", "编辑器已启动，正在载入正文…");
     send("load", { revision, html: source.html, lake: source.lake });
     send("lock", { locked: true });
@@ -92,6 +93,10 @@ function createLakeEditor() {
     if (markdown && phase !== "fallback") fallback("manual");
     else if (phase === "ready") loadSource();
     else if (phase === "empty") start();
+    else if (phase === "loading") {
+      $("doc-editor").hidden = false;
+      message("editor-status", "正在打开编辑器…");
+    }
   }
 
   function clear() {
@@ -103,7 +108,7 @@ function createLakeEditor() {
       loaded = false;
       send("lock", { locked: true });
       send("load", { revision, html: "<p></p>" });
-    } else {
+    } else if (phase !== "loading") {
       stop();
       phase = "empty";
       $("doc-editor").replaceChildren();
@@ -112,7 +117,6 @@ function createLakeEditor() {
     $("doc-body").hidden = true;
     $("doc-body").value = "";
     $("retry-editor").hidden = true;
-    $("use-markdown").hidden = true;
     message("editor-status");
   }
 
@@ -144,17 +148,16 @@ function createLakeEditor() {
         data?.channel !== "zijing-lake") return;
     if (data.type === "booting" && phase === "loading") {
       booted = true;
-      message("editor-status", "正在下载和初始化编辑器资源…");
     } else if (data.type === "ready" && phase === "loading") {
       phase = "ready";
-      loadSource();
-    } else if (source && (data.type === "failed" || (data.type === "error" && data.id === undefined && data.revision === revision))) {
+      clearTimeout(timeout);
+      if (source) loadSource();
+    } else if (data.type === "failed" || (source && data.type === "error" && data.id === undefined && data.revision === revision)) {
       fallback(data.reason, data.missing);
     } else if (source && data.type === "loaded" && data.revision === revision) {
       clearTimeout(timeout);
       loaded = true;
       send("lock", { locked });
-      $("use-markdown").hidden = true;
       message("editor-status");
     } else if (data.revision === revision && pending.has(data.id)) {
       const { resolve, reject, timer } = pending.get(data.id);
@@ -169,7 +172,6 @@ function createLakeEditor() {
     }
   });
 
-  $("use-markdown").onclick = () => fallback("manual");
   $("retry-editor").onclick = () => {
     if (source?.html === null || $("doc-body").value !== source?.body) {
       message("editor-status", "请先保存 Markdown 改动，再重新加载编辑器。");
@@ -177,5 +179,10 @@ function createLakeEditor() {
     }
     start();
   };
-  return { set, clear, read, lock, canRead: () => Boolean(source && (phase === "fallback" || loaded)) };
+
+  function warm() {
+    if (phase === "empty") start();
+  }
+
+  return { set, clear, read, lock, warm, canRead: () => Boolean(source && (phase === "fallback" || loaded)) };
 }
