@@ -159,7 +159,6 @@
         </div>
         <nav class="workflow-steps" aria-label="处理步骤">
           <button type="button" data-step="review" aria-controls="step-review">纠错</button>
-          <button type="button" data-step="organize" aria-controls="step-organize">整理</button>
           <button type="button" data-step="export" aria-controls="step-export">导出</button>
         </nav>
 
@@ -174,29 +173,14 @@
           <details id="applied-details" hidden><summary>查看已应用的修正</summary><ul id="applied-entries" class="task-list"></ul></details>
         </div>
 
-        <div id="step-organize" class="workflow-panel" tabindex="-1">
-          <div class="panel-heading"><h2>整理文稿</h2></div>
-          <fieldset id="organize-options">
-            <legend class="sr-only">整理方向</legend>
-            <div class="document-options">
-              <label><input type="checkbox" value="script" name="direction"> 讲稿</label>
-              <label><input type="checkbox" value="notes" name="direction"> 笔记</label>
-              <label><input type="checkbox" value="handout" name="direction"> 讲义</label>
-              <label><input id="split-topics" type="checkbox"> 按讨论话题拆文档</label>
-            </div>
-            <div class="translation-choice">
-              <label for="organize-language">生成译文</label>
-              <select id="organize-language"><option value="">不翻译</option></select>
-            </div>
-            <button id="run-organize" type="button" class="button secondary">开始整理</button>
-          </fieldset>
-          <ul id="organized-docs" class="history-list"></ul>
-        </div>
-
         <div id="step-export" class="workflow-panel" tabindex="-1">
           <div class="panel-heading"><h2>导出当前文档</h2></div>
           <div id="document-exports" class="document-actions"></div>
         </div>
+        <section id="previous-organized" class="workflow-panel" aria-labelledby="previous-organized-title" hidden>
+          <div class="panel-heading"><h2 id="previous-organized-title">已有整理稿</h2></div>
+          <ul id="organized-docs" class="history-list"></ul>
+        </section>
       </aside>
       <div id="version-tabs" class="version-tabs" role="tablist" aria-label="文稿版本">
         <button id="version-zh" role="tab" type="button" data-version="zh" aria-controls="version-panel" aria-selected="true">中文</button>

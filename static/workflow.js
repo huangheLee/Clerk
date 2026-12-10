@@ -129,7 +129,6 @@
     $("use-markdown").disabled = disabled;
     $("retry-editor").disabled = disabled;
     editor.lock(sourceDisabled);
-    $("organize-options").disabled = disabled;
     $("run-review").disabled = disabled;
     $("keep-all").disabled = disabled;
     for (const button of $("review-entries").querySelectorAll("button")) button.disabled = disabled;
@@ -162,6 +161,7 @@
       item.append(node("span", "", `${edit.before} → ${edit.after || "删除"}`), node("span", "meta", edit.reason));
       return item;
     }));
+    $("previous-organized").hidden = !current.children.length;
     $("organized-docs").replaceChildren(...current.children.map(libraryItem));
     $("document-exports").replaceChildren(...Object.entries({ docx: "Word", md: "Markdown", pdf: "PDF", txt: "TXT" })
       .map(([format, label]) => {
@@ -261,23 +261,6 @@
     });
   }
 
-  function processDocument(operation) {
-    action(async (generation) => {
-      await saveChanges(false, generation);
-      const options = { operation, version: current.version };
-      if (operation === "organize") {
-        options.modes = Array.from(document.querySelectorAll('input[name="direction"]:checked'), (input) => input.value);
-        options.topics = $("split-topics").checked;
-        options.language = $("organize-language").value;
-      }
-      const next = await api(`${endpoint()}/process`, json("POST", options));
-      if (generation !== navigation) return;
-      setCurrent(next);
-      message("document-message", operation === "review" ? "纠错已排队。" : "整理已排队。");
-      setTimeout(() => loadDocument(current.id, generation), 1000);
-    });
-  }
-
   async function loadDocument(id, generation) {
     if (generation !== navigation) return;
     try {
@@ -306,8 +289,14 @@
     await saveChanges(true, generation);
     message("document-message", "已保存到文档库。");
   });
-  $("run-review").onclick = () => processDocument("review");
-  $("run-organize").onclick = () => processDocument("organize");
+  $("run-review").onclick = () => action(async (generation) => {
+    await saveChanges(false, generation);
+    const next = await api(`${endpoint()}/process`, json("POST", { operation: "review", version: current.version }));
+    if (generation !== navigation) return;
+    setCurrent(next);
+    message("document-message", "纠错已排队。");
+    setTimeout(() => loadDocument(current.id, generation), 1000);
+  });
   $("keep-all").onclick = () => applyDecision({ decision: "keep_all" });
   document.querySelectorAll("[data-step]").forEach((button) => {
     button.onclick = () => {
@@ -397,6 +386,7 @@
       if (id !== previous?.id) {
         $("doc-title").value = "";
         $("review-entries").replaceChildren();
+        $("previous-organized").hidden = true;
         $("organized-docs").replaceChildren();
         $("document-exports").replaceChildren();
       }

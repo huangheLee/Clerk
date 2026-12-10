@@ -526,9 +526,4 @@ route();
 api("/api/config").then((result) => {
   state.limits = result;
   $("file-limit").textContent = `支持 MP3、WAV、MP4 等 · 单文件 ${displaySize(result.file_limit)}`;
-  $("organize-language").append(...Object.entries(result.languages).map(([code, title]) => {
-    const option = node("option", "", title);
-    option.value = code;
-    return option;
-  }));
 }).catch(() => { /* The initial upload defaults remain available. */ });
