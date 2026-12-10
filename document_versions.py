@@ -9,9 +9,10 @@ from contextlib import closing
 import asr
 import documents
 import jobs
+import publishing
 
 LOGGER = logging.getLogger(__name__)
-LABELS = {"zh": "中文", "en": "英文", "bilingual": "双语对照", "script": "讲稿", "notes": "笔记"}
+LABELS = {"zh": "中文", "en": "英文", "bilingual": "双语", "script": "讲稿", "notes": "笔记"}
 
 
 def fingerprint(body):
@@ -39,7 +40,10 @@ def status(db, doc, view=None):
         "errors": result.get("errors", {}),
     }
     if view in versions:
-        response["body"] = versions[view]
+        body = versions[view]
+        if view in {"en", "bilingual"}:
+            body = publishing.shorten_english(body, bilingual=view == "bilingual")
+        response["body"] = body
     return response
 
 
@@ -88,6 +92,7 @@ def parallel_text(body, native):
         '逐段翻译。返回 JSON {"paragraphs":[{"en":"英文译文","zh":"简体中文译文"}]}。'
         "输入是原文段落组成的 JSON 数组。按原顺序逐一对应，每段返回一个对象，不能合并或遗漏。"
         "保留原文内容、数字、专名和 Markdown 格式。英语原文保留在 en 中。"
+        "en 按句意切成便于阅读的短段，用空行分隔，尽量每段不超过 72 个字符。"
     )
     if native:
         instruction += "本稿已有中文原文，zh 可省略。"

@@ -72,6 +72,32 @@ class DocumentWorkflowTest(unittest.TestCase):
             self.assertEqual(export.get_data(as_text=True), "First paragraph.\n\nSecond paragraph.")
         self.assertEqual(self.client.get(url).json["body"], doc["body"])
 
+    def test_saved_english_and_bilingual_versions_reflow_in_preview_and_export(self):
+        with jobs.transaction() as db:
+            doc = documents.create(db, "会议", "中文原稿。")
+            document_versions.enqueue(db, doc)
+        _, source, _ = document_versions.claim()
+        english = ("The team reviewed the latest draft with the [project group](https://example.com/team). "
+                   "They agreed to verify the remaining details and share their findings before the next meeting. "
+                   "The notes preserve the original wording and all decisions.")
+        original_quote = "这段中文作为原文引用，应当完整保留。"
+        document_versions.save_result(doc["id"], source, {
+            "en": f"# Meeting\n\n{english}\n\n```\nkeep this code block as written\n```",
+            "bilingual": f"> {original_quote}\n\n中文原稿。\n\n> {english}",
+        }, {})
+        url = f"/api/documents/{doc['id']}"
+        preview = self.client.get(f"{url}/versions?view=bilingual").json["html"]
+        self.assertIn(f"<p>{original_quote}</p>", preview)
+        self.assertIn('<a href="https://example.com/team">project group</a>', preview)
+        self.assertGreaterEqual(preview.count("<p>"), 5)
+        self.assertIn("The notes preserve the original", preview)
+        with self.client.get(f"{url}/export/md?view=en") as export:
+            markdown = export.get_data(as_text=True)
+        self.assertIn("# Meeting", markdown)
+        self.assertIn("```\nkeep this code block as written\n```", markdown)
+        self.assertEqual(" ".join(markdown.split("\n\n")[1:-1]), english)
+        self.assertTrue(all(len(paragraph) <= 72 for paragraph in markdown.split("\n\n")[1:-1]))
+
     def test_version_retry_keeps_successes_and_stale_completion_cannot_replace_new_source(self):
         with jobs.transaction() as db:
             doc = documents.create(db, "English source", "The source in English.")

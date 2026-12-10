@@ -111,29 +111,6 @@
     if (showOriginal) $("doc-title").focus();
   };
 
-  function chooseStep(step) {
-    document.querySelectorAll("[data-step]").forEach((button) => {
-      button.setAttribute("aria-pressed", String(button.dataset.step === step));
-      $(`step-${button.dataset.step}`).hidden = button.dataset.step !== step;
-    });
-  }
-
-  const sidebarToggle = $("document-sidebar-toggle");
-
-  function showSidebar(open) {
-    $("document").classList.toggle("sidebar-open", open);
-    sidebarToggle.setAttribute("aria-expanded", String(open));
-    sidebarToggle.textContent = open ? "收起操作" : "文档操作";
-  }
-
-  sidebarToggle.onclick = () => showSidebar(sidebarToggle.getAttribute("aria-expanded") !== "true");
-  window.addEventListener("keydown", (event) => {
-    if (event.key === "Escape" && sidebarToggle.getAttribute("aria-expanded") === "true") {
-      showSidebar(false);
-      if (sidebarToggle.offsetWidth) sidebarToggle.focus();
-    }
-  });
-
   function libraryItem(doc) {
     const item = node("li");
     const link = node("a", "history-row");
@@ -337,7 +314,11 @@
   $("run-organize").onclick = () => processDocument("organize");
   $("keep-all").onclick = () => applyDecision({ decision: "keep_all" });
   document.querySelectorAll("[data-step]").forEach((button) => {
-    button.onclick = () => chooseStep(button.dataset.step);
+    button.onclick = () => {
+      const panel = $(`step-${button.dataset.step}`);
+      panel.focus({ preventScroll: true });
+      panel.scrollIntoView({ block: "start", inline: "nearest" });
+    };
   });
 
   async function loadLibrary(generation) {
@@ -410,7 +391,7 @@
     versionStatus = null;
     if (id !== previous?.id) {
       editor.clear();
-      showSidebar(false);
+      $("document-sidebar").scrollTop = 0;
       selected = "zh";
       showOriginal = false;
       renderVersion();
@@ -418,7 +399,6 @@
     if (id) {
       showControls();
       if (id !== previous?.id) {
-        chooseStep("review");
         $("doc-title").value = "";
         $("review-entries").replaceChildren();
         $("organized-docs").replaceChildren();

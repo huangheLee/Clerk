@@ -203,6 +203,7 @@ footer { display: flex; justify-content: space-between; gap: 10px; color: var(--
 .document-topbar .primary-small:disabled { background: #698b7d; }
 .document-editor {
   --writing-gutter: clamp(20px, 6cqi, 72px);
+  grid-area: 2 / 1;
   container-type: inline-size;
   position: relative;
   padding-bottom: calc(64px + env(safe-area-inset-bottom));
@@ -260,11 +261,10 @@ footer { display: flex; justify-content: space-between; gap: 10px; color: var(--
 #version-body a { color: var(--green-dark); text-decoration: underline; }
 #retry-versions { margin-top: 10px; }
 .version-tabs {
-  position: absolute;
+  grid-area: 2 / 1;
+  place-self: end center;
   z-index: 1;
-  inset-inline-start: 50%;
-  bottom: calc(10px + env(safe-area-inset-bottom));
-  transform: translateX(-50%);
+  margin-bottom: calc(10px + env(safe-area-inset-bottom));
   display: flex;
   max-width: calc(100% - 20px);
   padding: 4px;
@@ -276,7 +276,7 @@ footer { display: flex; justify-content: space-between; gap: 10px; color: var(--
 }
 .version-tabs button {
   min-height: 38px;
-  padding: 5px clamp(8px, 2.4cqi, 18px);
+  padding: 5px clamp(8px, 2.4vw, 18px);
   border: 0;
   border-radius: 9px;
   white-space: nowrap;
@@ -303,7 +303,9 @@ footer { display: flex; justify-content: space-between; gap: 10px; color: var(--
 }
 #doc-body:focus-visible { outline-offset: -2px; outline-width: 2px; }
 .document-sidebar {
+  grid-area: 2 / 2;
   min-width: 0;
+  min-height: 0;
   overflow: auto;
   overscroll-behavior: contain;
   padding: 18px;
@@ -332,33 +334,26 @@ footer { display: flex; justify-content: space-between; gap: 10px; color: var(--
   text-align: start;
 }
 .document-sidebar .workflow-steps > :hover { background: #edf2ef; }
-.document-sidebar .workflow-steps button[aria-pressed="true"] {
-  border-inline-start-color: var(--green);
-  background: var(--pale);
-  color: var(--green-dark);
-  font-weight: 700;
-}
-#document-sidebar-toggle { display: none; }
+.document-sidebar .workflow-panel { scroll-margin-block-start: 12px; }
 @media (max-width: 780px) {
   .document-layout {
     grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr) minmax(0, min(43dvh, 24rem)) auto;
     gap: 0;
     padding: 0;
   }
   .document-topbar { margin-inline: 0; padding-inline: 12px; }
-  .document-editor { border: 0; border-radius: 0; }
+  .document-editor { padding-bottom: 0; border: 0; border-radius: 0; }
   .document-title-row { padding-block: 22px 12px; }
   .doc-editor, .lake-frame { border-radius: 0; }
-  #document-sidebar-toggle { display: inline-flex; }
   .document-sidebar {
-    display: none;
-    z-index: 2;
-    grid-area: 2 / 1;
-    justify-self: end;
-    width: min(100%, 340px);
-    box-shadow: -8px 0 24px #1729221f;
+    grid-area: 3 / 1;
+    padding: 12px 18px;
+    border-width: 1px 0 0;
     border-radius: 0;
   }
-  .document-editor { grid-area: 2 / 1; }
-  .sidebar-open .document-sidebar { display: block; }
+  .version-tabs {
+    grid-area: 4 / 1;
+    margin-top: 6px;
+  }
 }

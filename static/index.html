@@ -124,8 +124,6 @@
           <legend class="sr-only">文档设置</legend>
           <button id="save-document" type="button" class="button primary-small">保存到平台</button>
         </fieldset>
-        <button id="document-sidebar-toggle" class="button secondary" type="button"
-          aria-controls="document-sidebar" aria-expanded="false">文档操作</button>
       </header>
 
       <div class="document-editor">
@@ -151,13 +149,6 @@
           </section>
         </div>
         <button id="edit-source" class="button secondary version-source-button" type="button" hidden>编辑原稿</button>
-        <div id="version-tabs" class="version-tabs" role="tablist" aria-label="文稿版本">
-          <button id="version-zh" role="tab" type="button" data-version="zh" aria-controls="version-panel" aria-selected="true">中文</button>
-          <button id="version-en" role="tab" type="button" data-version="en" aria-controls="version-panel" aria-selected="false" tabindex="-1">英文</button>
-          <button id="version-bilingual" role="tab" type="button" data-version="bilingual" aria-controls="version-panel" aria-selected="false" tabindex="-1">双语对照</button>
-          <button id="version-script" role="tab" type="button" data-version="script" aria-controls="version-panel" aria-selected="false" tabindex="-1">讲稿</button>
-          <button id="version-notes" role="tab" type="button" data-version="notes" aria-controls="version-panel" aria-selected="false" tabindex="-1">笔记</button>
-        </div>
       </div>
 
       <aside id="document-sidebar" class="document-sidebar" aria-label="文档操作">
@@ -168,12 +159,12 @@
         </div>
         <nav class="workflow-steps" aria-label="处理步骤">
           <a href="#workspace" id="back-transcription">转录</a>
-          <button type="button" data-step="review" aria-controls="step-review" aria-pressed="true">纠错</button>
-          <button type="button" data-step="organize" aria-controls="step-organize" aria-pressed="false">整理</button>
-          <button type="button" data-step="export" aria-controls="step-export" aria-pressed="false">导出</button>
+          <button type="button" data-step="review" aria-controls="step-review">纠错</button>
+          <button type="button" data-step="organize" aria-controls="step-organize">整理</button>
+          <button type="button" data-step="export" aria-controls="step-export">导出</button>
         </nav>
 
-        <div id="step-review" class="workflow-panel">
+        <div id="step-review" class="workflow-panel" tabindex="-1">
           <div class="panel-heading"><h2>纠错</h2><a href="#dictionary" class="text-button">编辑词汇与规则</a></div>
           <div class="document-actions">
             <button id="run-review" class="button secondary" type="button">识别并纠错</button>
@@ -184,7 +175,7 @@
           <details id="applied-details" hidden><summary>查看已应用的修正</summary><ul id="applied-entries" class="task-list"></ul></details>
         </div>
 
-        <div id="step-organize" class="workflow-panel" hidden>
+        <div id="step-organize" class="workflow-panel" tabindex="-1">
           <div class="panel-heading"><h2>整理文稿</h2></div>
           <fieldset id="organize-options">
             <legend class="sr-only">整理方向</legend>
@@ -203,11 +194,18 @@
           <ul id="organized-docs" class="history-list"></ul>
         </div>
 
-        <div id="step-export" class="workflow-panel" hidden>
+        <div id="step-export" class="workflow-panel" tabindex="-1">
           <div class="panel-heading"><h2>导出当前文档</h2></div>
           <div id="document-exports" class="document-actions"></div>
         </div>
       </aside>
+      <div id="version-tabs" class="version-tabs" role="tablist" aria-label="文稿版本">
+        <button id="version-zh" role="tab" type="button" data-version="zh" aria-controls="version-panel" aria-selected="true">中文</button>
+        <button id="version-en" role="tab" type="button" data-version="en" aria-controls="version-panel" aria-selected="false" tabindex="-1">英文</button>
+        <button id="version-bilingual" role="tab" type="button" data-version="bilingual" aria-controls="version-panel" aria-selected="false" tabindex="-1">双语</button>
+        <button id="version-script" role="tab" type="button" data-version="script" aria-controls="version-panel" aria-selected="false" tabindex="-1">讲稿</button>
+        <button id="version-notes" role="tab" type="button" data-version="notes" aria-controls="version-panel" aria-selected="false" tabindex="-1">笔记</button>
+      </div>
     </section>
 
     <dialog id="clip-dialog">
