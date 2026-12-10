@@ -45,7 +45,8 @@ def text_value(value, limit, allow_empty=False):
 
 def editor_document(doc):
     visible = {key: value for key, value in doc.items() if key != "yuque"}
-    visible["editor_html"] = publishing.render_markup(doc["body"])
+    visible["source_view"] = documents.source_view(doc)
+    visible["editor_html"] = publishing.render_markup(document_versions.source_body(doc))
     return visible
 
 
@@ -105,7 +106,7 @@ def get_document(doc_id):
     return editor_document(required_doc(documents.get(doc_id)))
 
 
-@bp.route("/documents/<doc_id>/versions", methods=["GET", "POST"])
+@bp.route("/documents/<doc_id>/versions", methods=["GET", "POST", "PUT"])
 def versions(doc_id):
     view = request.args.get("view")
     if view and view not in document_versions.LABELS:
@@ -115,12 +116,34 @@ def versions(doc_id):
         with jobs.transaction() as db:
             doc = required_doc(documents.read(db, doc_id))
             result = document_versions.enqueue(db, doc, retry=data.get("retry") is True)
+    elif request.method == "PUT":
+        if not view:
+            abort(400, "请选择要保存的文稿版本。")
+        data = payload()
+        title = text_value(data.get("title"), 600).strip()
+        body = text_value(data.get("body"), TEXT_LIMIT, allow_empty=True)
+        lake = text_value(data["lake"], LAKE_LIMIT, allow_empty=True) if "lake" in data else None
+        with jobs.transaction() as db:
+            doc = required_doc(documents.read(db, doc_id))
+            if doc["state"] in documents.WORKING or view == documents.source_view(doc):
+                abort(409, "该版本当前不能通过此入口保存。")
+            result = document_versions.status(db, doc, view)
+            if "body" not in result or data.get("revision") != result["revision"]:
+                abort(409, "该版本已有更新，请重新打开文档后再操作。")
+            if lake is None:
+                lake = result.get("lake", "") if result["body"] == body else ""
+            result.update(document_versions.save_edit(db, doc_id, view, body, title, lake, result["revision"]))
+            result["titles"][view] = title
+            if data.get("save") is True and not doc["saved"]:
+                doc["saved"] = True
+                documents.save(db, doc)
+            result["saved"] = doc["saved"]
     else:
         with closing(jobs.connection()) as db:
             doc = required_doc(documents.read(db, doc_id))
             result = document_versions.status(db, doc, view)
-        if "body" in result:
-            result["html"] = publishing.render_markup(result.pop("body"))
+    if "body" in result:
+        result["html"] = publishing.render_markup(result["body"])
     return result
 
 
@@ -133,6 +156,7 @@ def update_document(doc_id):
     with jobs.transaction() as db:
         doc = required_doc(documents.read(db, doc_id))
         editable(doc, data)
+        doc.setdefault("source_view", documents.source_view(doc))
         body_changed = doc["body"] != body
         if body_changed:
             invalidate_review(doc)
@@ -220,6 +244,7 @@ def decide(doc_id):
                 for other in pending:
                     if other["offset"] >= end:
                         other["offset"] += len(replacement) - len(before)
+                doc.setdefault("source_view", documents.source_view(doc))
                 doc["body"] = doc["body"][:start] + replacement + doc["body"][end:]
                 doc.pop("lake", None)
         doc["version"] += 1
@@ -240,11 +265,12 @@ def export_document(doc_id, fmt):
             abort(404, "未知的文稿版本。")
         with closing(jobs.connection()) as db:
             version = document_versions.status(db, doc, view)
-        if view != "zh" or not version["native"]:
-            if "body" not in version:
-                abort(409, "该版本尚未生成。")
-            body = version["body"]
-        title = f"{title} · {document_versions.LABELS[view]}"
+        if "body" not in version:
+            abort(409, "该版本尚未生成。")
+        body = version["body"]
+        title = f"{version['title']} · {document_versions.LABELS[view]}"
+    elif documents.source_view(doc) == "en":
+        body = document_versions.source_body(doc)
     try:
         binary = publishing.export(title, body, fmt)
     except asr.ServiceError as exc:

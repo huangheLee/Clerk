@@ -19,32 +19,52 @@ def fingerprint(body):
     return hashlib.sha256(body.encode("utf-8")).hexdigest()
 
 
-def source_is_chinese(body):
-    han = len(re.findall(r"[\u3400-\u9fff]", body))
-    other_words = len(re.findall(r"[^\W\d_\u3400-\u9fff]+", body))
-    return han > other_words and not re.search(r"[\u3040-\u30ff\uac00-\ud7af]", body)
-
-
 def status(db, doc, view=None):
-    native = source_is_chinese(doc["body"])
+    origin = documents.source_view(doc)
+    source = fingerprint(doc["body"])
     row = db.execute("SELECT state, result FROM document_versions WHERE id = ? AND source = ?",
-                     (doc["id"], fingerprint(doc["body"]))).fetchone()
+                     (doc["id"], source)).fetchone()
     if row:
         state, data = row
         result = json.loads(data)
     else:
         state, result = ("pending" if doc["body"].strip() else "empty"), {}
     versions = result.get("versions", {})
+    titles = dict(db.execute(
+        "SELECT view, json_extract(data, '$.title') FROM document_version_edits WHERE id = ?", (doc["id"],)
+    ))
+    ready = set(versions) | titles.keys() | {origin}
     response = {
-        "state": state, "native": native, "ready": list(versions),
-        "errors": result.get("errors", {}),
+        "state": state, "native": origin == "zh", "source_view": origin,
+        "ready": [key for key in LABELS if key in ready], "titles": titles, "errors": result.get("errors", {}),
     }
-    if view in versions:
+    if view == origin:
+        response.update(body=source_body(doc), title=doc["title"], lake=doc.get("lake", ""),
+                        revision=f"source:{doc['version']}")
+    elif view in titles:
+        edit = db.execute("SELECT data FROM document_version_edits WHERE id = ? AND view = ?",
+                          (doc["id"], view)).fetchone()
+        response.update(json.loads(edit[0]))
+    elif view in versions:
         body = versions[view]
         if view in {"en", "bilingual"}:
             body = publishing.shorten_english(body, bilingual=view == "bilingual")
-        response["body"] = body
+        response.update(body=body, title=doc["title"], revision=f"generated:{source}")
     return response
+
+
+def source_body(doc):
+    body = doc["body"]
+    return publishing.shorten_english(body) if documents.source_view(doc) == "en" else body
+
+
+def save_edit(db, doc_id, view, body, title, lake, revision):
+    number = int(revision.removeprefix("edited:")) if revision.startswith("edited:") else 0
+    data = {"body": body, "title": title, "lake": lake, "revision": f"edited:{number + 1}"}
+    db.execute("""INSERT INTO document_version_edits(id, view, data) VALUES (?, ?, ?)
+        ON CONFLICT(id, view) DO UPDATE SET data = excluded.data""",
+        (doc_id, view, json.dumps(data, ensure_ascii=False)))
+    return data
 
 
 def enqueue(db, doc, retry=False):
@@ -86,7 +106,7 @@ def claim():
             db.execute("DELETE FROM document_versions WHERE id = ?", (doc_id,))
 
 
-def parallel_text(body, native):
+def parallel_text(body, origin):
     english, chinese, bilingual = [], [], []
     instruction = (
         '逐段翻译。返回 JSON {"paragraphs":[{"en":"英文译文","zh":"简体中文译文"}]}。'
@@ -94,8 +114,10 @@ def parallel_text(body, native):
         "保留原文内容、数字、专名和 Markdown 格式。英语原文保留在 en 中。"
         "en 按句意切成便于阅读的短段，用空行分隔，尽量每段不超过 72 个字符。"
     )
-    if native:
+    if origin == "zh":
         instruction += "本稿已有中文原文，zh 可省略。"
+    if origin == "en":
+        instruction += "本稿已有英文原文，en 可省略。"
     for block in documents.blocks(body, limit=2400):
         paragraphs = [part.strip() for part in re.split(r"\n+", block) if part.strip()]
         if not paragraphs:
@@ -104,8 +126,9 @@ def parallel_text(body, native):
         if len(pairs) != len(paragraphs):
             raise asr.ServiceError("译文段落数与原稿不一致，请重试。")
         for original, pair in zip(paragraphs, pairs):
-            en = pair.get("en") if isinstance(pair, dict) else None
-            zh = original if native else (pair.get("zh") if isinstance(pair, dict) else None)
+            pair = pair if isinstance(pair, dict) else {}
+            en = original if origin == "en" else pair.get("en")
+            zh = original if origin == "zh" else pair.get("zh")
             if not all(isinstance(text, str) and text.strip() for text in (en, zh)):
                 raise asr.ServiceError("模型未返回完整的中英文译文，请重试。")
             chinese.append(zh.strip())
@@ -113,22 +136,22 @@ def parallel_text(body, native):
             english_quote = "\n".join(f"> {line}" for line in en.strip().splitlines())
             bilingual.extend((zh.strip(), english_quote))
     return {
-        "zh": body if native else "\n\n".join(chinese),
-        "en": "\n\n".join(english),
+        "zh": body if origin == "zh" else "\n\n".join(chinese),
+        "en": body if origin == "en" else "\n\n".join(english),
         "bilingual": "\n\n".join(bilingual),
     }
 
 
 def generate(doc, source, completed):
     body = doc["body"]
-    native = source_is_chinese(body)
-    if native:
-        completed["zh"] = body
+    origin = documents.source_view(doc)
+    if origin in LABELS:
+        completed[origin] = body
     errors = {}
     operations = {}
     with ThreadPoolExecutor(max_workers=3) as pool:
         if not all(view in completed for view in ("zh", "en", "bilingual")):
-            operations["bilingual"] = pool.submit(parallel_text, body, native)
+            operations["bilingual"] = pool.submit(parallel_text, body, origin)
         for view in ("script", "notes"):
             if view not in completed:
                 operations[view] = pool.submit(documents.render, body, view)

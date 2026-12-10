@@ -79,17 +79,18 @@ function createLakeEditor() {
     $("use-markdown").hidden = false;
     message("editor-status", "编辑器已启动，正在载入正文…");
     send("load", { revision, html: source.html, lake: source.lake });
-    send("lock", { locked });
+    send("lock", { locked: true });
     timeout = setTimeout(() => fallback("content"), 12000);
   }
 
-  function set(doc) {
+  function set(doc, markdown = false) {
     const next = { id: doc.id, body: doc.body, html: doc.editor_html, lake: doc.lake || "" };
-    if (source && next.id === source.id && next.body === source.body && next.lake === source.lake) return;
+    if (source && next.id === source.id && next.body === source.body && next.lake === source.lake && next.html === source.html) return;
     source = next;
     revision++;
     $("doc-body").value = doc.body;
-    if (phase === "ready") loadSource();
+    if (markdown && phase !== "fallback") fallback("manual");
+    else if (phase === "ready") loadSource();
     else if (phase === "empty") start();
   }
 
@@ -119,7 +120,7 @@ function createLakeEditor() {
     locked = value;
     $("doc-editor").inert = value;
     $("doc-body").disabled = value;
-    if (phase === "ready") send("lock", { locked });
+    if (phase === "ready") send("lock", { locked: locked || !loaded });
   }
 
   async function read() {
@@ -152,6 +153,7 @@ function createLakeEditor() {
     } else if (source && data.type === "loaded" && data.revision === revision) {
       clearTimeout(timeout);
       loaded = true;
+      send("lock", { locked });
       $("use-markdown").hidden = true;
       message("editor-status");
     } else if (data.revision === revision && pending.has(data.id)) {
@@ -169,11 +171,11 @@ function createLakeEditor() {
 
   $("use-markdown").onclick = () => fallback("manual");
   $("retry-editor").onclick = () => {
-    if ($("doc-body").value !== source?.body) {
+    if (source?.html === null || $("doc-body").value !== source?.body) {
       message("editor-status", "请先保存 Markdown 改动，再重新加载编辑器。");
       return;
     }
     start();
   };
-  return { set, clear, read, lock };
+  return { set, clear, read, lock, canRead: () => Boolean(source && (phase === "fallback" || loaded)) };
 }

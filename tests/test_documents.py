@@ -72,6 +72,48 @@ class DocumentWorkflowTest(unittest.TestCase):
             self.assertEqual(export.get_data(as_text=True), "First paragraph.\n\nSecond paragraph.")
         self.assertEqual(self.client.get(url).json["body"], doc["body"])
 
+    def test_source_language_and_independent_versions_survive_regeneration(self):
+        with jobs.transaction() as db:
+            english = documents.create(db, "Meeting", "We will review the agenda and discuss next steps.")
+            chinese = documents.create(db, "会议", "本次会议主要讨论项目交付，API 由团队负责。")
+            legacy = documents.create(db, "Old document", "This is an older English transcript.")
+            legacy.pop("source_view")
+            documents.save(db, legacy)
+            document_versions.enqueue(db, english)
+        english_url = f"/api/documents/{english['id']}"
+        self.assertEqual(self.client.get(english_url).json["source_view"], "en")
+        self.assertEqual(self.client.get(f"/api/documents/{chinese['id']}").json["source_view"], "zh")
+        self.assertEqual(self.client.get(f"/api/documents/{legacy['id']}").json["source_view"], "en")
+        _, source, _ = document_versions.claim()
+        document_versions.save_result(english["id"], source, {
+            "zh": "中文译文", "en": "旧英语生成稿", "bilingual": "双语稿", "script": "讲稿", "notes": "笔记",
+        }, {})
+        self.assertEqual(self.client.get(f"{english_url}/versions?view=en").json["body"], english["body"])
+
+        for view in ("zh", "bilingual", "script", "notes"):
+            url = f"{english_url}/versions?view={view}"
+            old = self.client.get(url).json
+            draft = {"body": f"Edited {view}", "title": f"Custom {view}", "lake": "<p>Rich content</p>",
+                     "revision": old["revision"], "save": True}
+            saved = self.put(url, draft)
+            self.assertEqual(saved["revision"], "edited:1")
+            self.assertEqual(saved["body"], draft["body"])
+            self.assertEqual(saved["lake"], draft["lake"])
+            self.assertEqual(self.client.put(url, json=draft, headers=self.headers).status_code, 409)
+
+        updated = self.put(english_url, {"title": "Meeting", "body": "现在原稿内容已改成中文。", "version": 0})
+        self.assertEqual(updated["source_view"], "en")
+        _, source, _ = document_versions.claim()
+        document_versions.save_result(english["id"], source, {"zh": "新机器译文", "notes": "新机器笔记"}, {})
+        edited = self.client.get(f"{english_url}/versions?view=notes").json
+        self.assertEqual(edited["body"], "Edited notes")
+        self.assertEqual(edited["title"], "Custom notes")
+        with self.client.get(f"{english_url}/export/md?view=notes") as export:
+            self.assertEqual(export.get_data(as_text=True), "Edited notes")
+            self.assertIn("Custom", export.headers["Content-Disposition"])
+        self.assertEqual(self.client.get(f"{english_url}/versions?view=en").json["body"], updated["body"])
+        self.assertEqual(self.client.get("/api/documents").json["documents"][0]["id"], english["id"])
+
     def test_saved_english_and_bilingual_versions_reflow_in_preview_and_export(self):
         with jobs.transaction() as db:
             doc = documents.create(db, "会议", "中文原稿。")

@@ -30,6 +30,8 @@ def initialize():
         db.execute("""CREATE TABLE IF NOT EXISTS document_versions (
             id TEXT PRIMARY KEY, source TEXT NOT NULL, state TEXT NOT NULL, result TEXT NOT NULL)""")
         db.execute("CREATE INDEX IF NOT EXISTS document_versions_state ON document_versions(state)")
+        db.execute("""CREATE TABLE IF NOT EXISTS document_version_edits (
+            id TEXT NOT NULL, view TEXT NOT NULL, data TEXT NOT NULL, PRIMARY KEY (id, view))""")
         db.execute("CREATE TABLE IF NOT EXISTS workspace_settings (key TEXT PRIMARY KEY, data TEXT NOT NULL)")
 
 
@@ -56,10 +58,27 @@ def get(doc_id):
         return read(db, doc_id)
 
 
+def detect_source_view(body):
+    text = re.sub(r"https?://\S+|\b[\w.+-]+@[\w.-]+\b", "", body)
+    han = len(re.findall(r"[\u3400-\u9fff]", text))
+    latin_words = len(re.findall(r"[A-Za-z]+(?:['’-][A-Za-z]+)*", text))
+    other = len(re.findall(r"[\u3040-\u30ff\uac00-\ud7af\u0400-\u052f\u0600-\u06ff\u0900-\u0dff\u0e00-\u0e7f]", text))
+    if han and han > latin_words and not re.search(r"[\u3040-\u30ff]", text) and han > other:
+        return "zh"
+    if latin_words and latin_words * 3 > other:
+        return "en"
+    return "original" if other or text.strip() else "zh"
+
+
+def source_view(doc):
+    return doc.get("source_view") or detect_source_view(doc["body"])
+
+
 def create(db, title, body, doc_id=None, origin=None, format_name="转录"):
     doc = {
         "id": doc_id or uuid.uuid4().hex, "title": title, "body": body,
         "origin": origin, "kind": format_name, "version": 0, "state": "idle",
+        "source_view": detect_source_view(body),
         "updated": time.time(), "saved": False, "review": [], "children": [],
     }
     db.execute("INSERT INTO documents VALUES (?, ?, ?, ?)",
@@ -306,6 +325,7 @@ def process(doc):
     results, errors = [], {}
     try:
         if task["operation"] == "review":
+            doc.setdefault("source_view", source_view(doc))
             corrected, audit = review_text(doc["body"], task["settings"])
             if corrected != doc["body"]:
                 doc.pop("lake", None)

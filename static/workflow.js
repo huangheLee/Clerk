@@ -5,52 +5,76 @@
   let navigation = 0;
   let busy = false;
   const tabs = Array.from($("version-tabs").querySelectorAll("[role=tab]"));
+  const labels = Object.fromEntries(tabs.map((tab) => [tab.dataset.version, tab.firstChild.textContent.trim()]));
+  const formats = { docx: "Word", md: "Markdown", pdf: "PDF", txt: "TXT" };
+  const versionEntries = new Map();
+  const drafts = new Map();
   let selected = "zh";
-  let showOriginal = false;
+  let editorKey = null;
+  let exportsKey = null;
   let versionStatus = null;
   let versionRequest = 0;
   let versionTimer;
-  const translatedSource = () => versionStatus?.native === false && versionStatus.state !== "empty";
-  const previewing = () => selected !== "zh" || (!showOriginal && translatedSource());
+  const isSource = () => current?.source_view === selected;
+  const record = () => current && (drafts.get(selected)?.base || (isSource() ? current : versionEntries.get(selected)));
   const running = () => current && ["queued", "running"].includes(current.state);
   const locked = () => busy || running();
   const endpoint = () => `/api/documents/${current.id}`;
   const editor = createLakeEditor();
-  const fields = async () => ({ title: $("doc-title").value, ...await editor.read() });
-  const dirty = (draft) => current && (draft.title !== current.title || draft.body !== current.body ||
-    (draft.lake !== undefined && draft.lake !== (current.lake || "")));
   const json = (method, body) => ({ method, body: JSON.stringify(body), headers: { "Content-Type": "application/json" } });
 
+  async function fields(allowUnloaded = false) {
+    const displayed = drafts.get(selected)?.values || record();
+    const snapshot = allowUnloaded && !editor.canRead() ? {} : await editor.read();
+    const body = snapshot.body ?? displayed.body;
+    const lake = snapshot.lake ?? (body === displayed.body ? displayed.lake || "" : "");
+    return { title: $("doc-title").value, body, lake };
+  }
+
+  const dirty = (draft, base) => draft.title !== base.title || draft.body !== base.body || draft.lake !== (base.lake || "");
+
   function renderVersion() {
-    const preview = Boolean(previewing());
-    $("document").classList.toggle("showing-version", preview);
-    $("source-writing-area").hidden = preview;
-    $("version-preview").hidden = !preview;
-    $("version-panel").setAttribute("aria-labelledby", `version-${selected}`);
-    $("edit-source").hidden = selected !== "zh" || !translatedSource();
-    $("edit-source").textContent = showOriginal ? "查看中文译稿" : "编辑原稿";
+    const base = record();
+    const key = base ? `${current.id}:${selected}:${base.revision ?? base.version}` : null;
+    if (key !== editorKey && base) {
+      const values = drafts.get(selected)?.values || base;
+      const markdown = values.body !== base.body && !values.lake;
+      editor.set({ id: `${current.id}:${selected}`, body: values.body, lake: values.lake,
+        editor_html: markdown ? null : base.editor_html }, markdown);
+      $("doc-title").value = values.title;
+    } else if (!base && current) {
+      $("doc-title").value = current.title;
+    }
+    editorKey = key;
+    $("document").classList.toggle("waiting-version", !base);
+    $("source-writing-area").hidden = !base;
+    $("version-preview").hidden = Boolean(base);
+    $("version-panel").setAttribute("aria-labelledby", selected === "original" ? "edit-source" : `version-${selected}`);
+    $("edit-source").hidden = current?.source_view !== "original";
     for (const tab of tabs) {
-      const active = tab.dataset.version === selected;
+      const view = tab.dataset.version;
+      const active = view === selected;
       tab.setAttribute("aria-selected", String(active));
-      tab.tabIndex = active ? 0 : -1;
+      tab.tabIndex = active || (selected === "original" && view === "zh") ? 0 : -1;
+      const mark = tab.querySelector(".source-mark");
+      if (mark) mark.hidden = view !== current?.source_view;
     }
-    const article = $("version-body");
-    const html = versionStatus?.view === selected ? versionStatus.html : "";
-    if (article.dataset.view !== selected || article.innerHTML !== (html || "")) {
-      article.innerHTML = html || "";
-      article.dataset.view = selected;
-      $("version-preview").scrollTop = 0;
-    }
-    article.lang = selected === "en" ? "en" : "zh-CN";
-    const key = ["zh", "en", "bilingual"].includes(selected) ? "bilingual" : selected;
-    const error = versionStatus?.errors?.[key] || versionStatus?.errors?.worker;
+    const errorKey = ["zh", "en", "bilingual"].includes(selected) ? "bilingual" : selected;
+    const error = versionStatus?.errors?.[errorKey] || versionStatus?.errors?.worker;
     const statuses = {
       pending: "正在准备生成文稿…", queued: "文稿等待生成…", running: "正在生成文稿…",
       failed: "该版本未能生成。", unavailable: "暂时无法生成文稿。", empty: "原稿为空。",
     };
-    message("version-message", html || !preview ? "" : error || statuses[versionStatus?.state] || "正在读取文稿…");
-    $("retry-versions").hidden = Boolean(html) || !["failed", "unavailable"].includes(versionStatus?.state);
+    message("version-message", base || !current ? "" : error || statuses[versionStatus?.state] || "正在读取文稿…");
+    $("retry-versions").hidden = Boolean(base) || !["failed", "unavailable"].includes(versionStatus?.state);
+    renderExports();
     showControls();
+  }
+
+  function rememberVersion(view, result) {
+    if (result.body !== undefined && view !== current.source_view) {
+      versionEntries.set(view, { ...result, editor_html: result.html });
+    }
   }
 
   async function refreshVersions(ensure = false, retry = false) {
@@ -59,22 +83,18 @@
     const requestId = ++versionRequest;
     const url = `${endpoint()}/versions`;
     const view = selected;
+    const viewUrl = isSource() || versionEntries.has(view) ? url : `${url}?view=${view}`;
     try {
-      let result = ensure ? await api(url, json("POST", { retry })) : await api(`${url}?view=${view}`);
+      let result = ensure ? await api(url, json("POST", { retry })) : await api(viewUrl);
       if (requestId !== versionRequest) return;
-      if (!ensure && result.state === "pending") {
-        result = await api(url, json("POST", { retry: false }));
-      }
+      if (!ensure && result.state === "pending") result = await api(url, json("POST", { retry: false }));
       if (requestId !== versionRequest) return;
-      if (result.ready.includes(view) && !result.html && (view !== "zh" || !result.native)) {
-        result = await api(`${url}?view=${view}`);
-      }
+      if (result.ready.includes(view) && result.body === undefined && viewUrl !== url) result = await api(viewUrl);
       if (requestId !== versionRequest) return;
-      versionStatus = { ...result, view };
+      rememberVersion(view, result);
+      versionStatus = result;
       renderVersion();
-      if (["queued", "running"].includes(result.state)) {
-        versionTimer = setTimeout(refreshVersions, 2000);
-      }
+      if (["queued", "running"].includes(result.state)) versionTimer = setTimeout(refreshVersions, 2000);
     } catch (error) {
       if (requestId !== versionRequest) return;
       versionStatus = { ...versionStatus, state: "unavailable", errors: { worker: error.message } };
@@ -82,15 +102,33 @@
     }
   }
 
-  function switchVersion(tab) {
-    if (selected === tab.dataset.version) return;
-    selected = tab.dataset.version;
-    showOriginal = false;
-    renderVersion();
-    refreshVersions();
+  async function switchVersion(view) {
+    if (!current || busy || selected === view) return;
+    const generation = navigation;
+    busy = true;
+    showControls();
+    try {
+      const base = record();
+      if (base) {
+        const values = await fields(true);
+        if (generation !== navigation) return;
+        if (dirty(values, base)) drafts.set(selected, { base, values });
+        else drafts.delete(selected);
+      }
+      selected = view;
+      renderVersion();
+      refreshVersions();
+    } catch (error) {
+      if (generation === navigation) message("document-message", error.message);
+    } finally {
+      if (generation === navigation) {
+        busy = false;
+        showControls();
+      }
+    }
   }
 
-  for (const tab of tabs) tab.onclick = () => switchVersion(tab);
+  for (const tab of tabs) tab.onclick = () => switchVersion(tab.dataset.version);
   $("version-tabs").addEventListener("keydown", (event) => {
     const index = tabs.indexOf(event.target);
     const destinations = {
@@ -101,15 +139,11 @@
     if (index < 0 || !(event.key in destinations)) return;
     event.preventDefault();
     const tab = tabs[destinations[event.key]];
-    switchVersion(tab);
+    switchVersion(tab.dataset.version);
     tab.focus();
   });
   $("retry-versions").onclick = () => refreshVersions(true, true);
-  $("edit-source").onclick = () => {
-    showOriginal = !showOriginal;
-    renderVersion();
-    if (showOriginal) $("doc-title").focus();
-  };
+  $("edit-source").onclick = () => switchVersion("original");
 
   function libraryItem(doc) {
     const item = node("li");
@@ -121,31 +155,31 @@
   }
 
   function showControls() {
-    const sourceDisabled = Boolean(locked() || !current);
-    const disabled = sourceDisabled || Boolean(previewing());
+    const disabled = Boolean(locked() || !record());
     $("document-fields").disabled = disabled;
-    $("doc-title").disabled = sourceDisabled;
-    $("doc-title").readOnly = Boolean(previewing());
+    $("save-document").textContent = current?.saved ? "更新平台文档" : "保存到平台";
+    $("doc-title").disabled = disabled;
     $("use-markdown").disabled = disabled;
     $("retry-editor").disabled = disabled;
-    editor.lock(sourceDisabled);
-    $("run-review").disabled = disabled;
-    $("keep-all").disabled = disabled;
-    for (const button of $("review-entries").querySelectorAll("button")) button.disabled = disabled;
-    for (const field of $("review-entries").querySelectorAll("input")) field.disabled = disabled;
+    editor.lock(disabled);
+    const reviewDisabled = disabled || !isSource();
+    $("run-review").disabled = reviewDisabled;
+    $("keep-all").disabled = reviewDisabled;
+    for (const button of $("review-entries").querySelectorAll("button")) button.disabled = reviewDisabled;
+    for (const field of $("review-entries").querySelectorAll("input")) field.disabled = reviewDisabled;
   }
 
   function setCurrent(doc) {
-    const sourceChanged = current?.id !== doc.id || current.body !== doc.body;
+    const opened = current?.id !== doc.id;
+    const sourceChanged = opened || current.body !== doc.body;
+    const titleChanged = current?.title !== doc.title;
     current = doc;
-    $("doc-title").value = current.title;
+    if (opened) selected = current.source_view;
+    if (sourceChanged || titleChanged) versionEntries.clear();
     if (sourceChanged) {
       versionStatus = null;
-      renderVersion();
       refreshVersions(true);
     }
-    editor.set(doc);
-    $("save-document").textContent = current.saved ? "更新平台文档" : "保存到平台";
     const pending = current.review.filter((edit) => edit.status === "pending");
     const applied = current.review.filter((edit) => ["auto", "rule", "accepted"].includes(edit.status));
     const retained = current.review.filter((edit) => edit.status === "kept").length;
@@ -163,39 +197,75 @@
     }));
     $("previous-organized").hidden = !current.children.length;
     $("organized-docs").replaceChildren(...current.children.map(libraryItem));
-    $("document-exports").replaceChildren(...Object.entries({ docx: "Word", md: "Markdown", pdf: "PDF", txt: "TXT" })
-      .map(([format, label]) => {
-        const link = node("a", "button secondary", label);
-        link.href = `${endpoint()}/export/${format}`;
-        link.download = "";
-        link.onclick = (event) => {
-          event.preventDefault();
-          const path = new URL(link.href);
-          const view = previewing() ? selected : "";
-          if (view) path.searchParams.set("view", view);
-          action(async (generation) => {
-            if (!view) await saveChanges(false, generation);
-            const response = await fetch(path);
-            if (!response.ok) {
-              const error = await response.json().catch(() => ({}));
-              throw new Error(error.error || "导出失败。");
-            }
-            const blob = await response.blob();
-            if (generation !== navigation) return;
-            const download = node("a");
-            download.href = URL.createObjectURL(blob);
-            const versionName = view ? tabs.find((tab) => tab.dataset.version === view).textContent : "";
-            download.download = `${current.title}${versionName ? " · " + versionName : ""}.${format}`;
-            document.body.append(download);
-            download.click();
-            download.remove();
-            setTimeout(() => URL.revokeObjectURL(download.href), 10000);
-            message("document-message", `已生成 ${label} 文件。`);
-          });
-        };
-        return link;
-      }));
-    showControls();
+    renderVersion();
+  }
+
+  function exportName(view, format) {
+    const title = versionStatus?.titles?.[view] || current.title;
+    const safeTitle = Array.from(title + " · " + labels[view], (char) =>
+      '\\/:*?"<>|'.includes(char) || char.charCodeAt(0) < 32 ? "_" : char
+    ).slice(0, 120).join("").replace(/^[ .]+|[ .]+$/g, "");
+    return (safeTitle || "文档") + "." + format;
+  }
+
+  function renderExports() {
+    const body = $("document-exports");
+    const key = current ? JSON.stringify([current.id, current.title, versionStatus?.ready, versionStatus?.titles]) : null;
+    if (key === exportsKey) return;
+    exportsKey = key;
+    if (!current) {
+      body.replaceChildren();
+      return;
+    }
+    const rows = Object.entries(labels).map(([view, label]) => {
+      const row = node("tr");
+      const heading = node("th", "", label);
+      heading.scope = "row";
+      row.append(heading);
+      for (const [format, formatLabel] of Object.entries(formats)) {
+        const cell = node("td");
+        const filename = exportName(view, format);
+        if (view === current.source_view || versionStatus?.ready?.includes(view)) {
+          const link = node("a", "", filename);
+          link.href = endpoint() + "/export/" + format + "?view=" + view;
+          link.download = filename;
+          link.onclick = (event) => {
+            if (selected !== view || locked()) return;
+            event.preventDefault();
+            exportVersion(view, format, formatLabel);
+          };
+          cell.append(link);
+        } else {
+          const pending = node("span", "meta", filename);
+          pending.title = "文稿生成后可下载";
+          cell.append(pending);
+        }
+        row.append(cell);
+      }
+      return row;
+    });
+    body.replaceChildren(...rows);
+  }
+
+  function exportVersion(view, format, label) {
+    action(async (generation) => {
+      await saveChanges(false, generation);
+      const response = await fetch(endpoint() + "/export/" + format + "?view=" + view);
+      if (!response.ok) {
+        const error = await response.json().catch(() => ({}));
+        throw new Error(error.error || "导出失败。");
+      }
+      const blob = await response.blob();
+      if (generation !== navigation) return;
+      const download = node("a");
+      download.href = URL.createObjectURL(blob);
+      download.download = exportName(view, format);
+      document.body.append(download);
+      download.click();
+      download.remove();
+      setTimeout(() => URL.revokeObjectURL(download.href), 10000);
+      message("document-message", "已生成 " + label + " 文件。");
+    });
   }
 
   function reviewEntry(edit) {
@@ -241,19 +311,34 @@
   }
 
   async function saveChanges(save, generation = navigation) {
+    const base = record();
     const draft = await fields();
     if (generation !== navigation) throw new Error("已离开当前文档。");
-    if (!save && !dirty(draft)) return;
-    const next = await api(endpoint(), json("PUT", { ...draft, version: current.version, save }));
+    if (!save && !dirty(draft, base)) return;
+    const view = selected;
+    const source = isSource();
+    const path = source ? endpoint() : `${endpoint()}/versions?view=${view}`;
+    const revision = source ? { version: base.version } : { revision: base.revision };
+    const next = await api(path, json("PUT", { ...draft, ...revision, save }));
     if (generation !== navigation) throw new Error("已离开当前文档。");
-    setCurrent(next);
+    drafts.delete(view);
+    if (source) {
+      setCurrent(next);
+    } else {
+      versionRequest++;
+      rememberVersion(view, next);
+      versionStatus = next;
+      current.saved = next.saved;
+      renderVersion();
+      refreshVersions();
+    }
   }
 
   function applyDecision(options) {
     action(async (generation) => {
       const draft = await fields();
       if (generation !== navigation) return;
-      if (dirty(draft)) {
+      if (dirty(draft, current)) {
         throw new Error("正文有未保存的修改。请保存并重新纠错，再处理此建议。");
       }
       const next = await api(`${endpoint()}/decisions`, json("POST", { ...options, version: current.version }));
@@ -378,7 +463,9 @@
       editor.clear();
       $("document-sidebar").scrollTop = 0;
       selected = "zh";
-      showOriginal = false;
+      editorKey = null;
+      versionEntries.clear();
+      drafts.clear();
       renderVersion();
     }
     if (id) {

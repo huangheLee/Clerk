@@ -144,7 +144,6 @@
             <div class="version-preview-content">
               <p id="version-message" class="meta" role="status" hidden></p>
               <button id="retry-versions" type="button" class="button secondary" hidden>重试生成</button>
-              <article id="version-body" lang="zh-CN"></article>
             </div>
           </section>
         </div>
@@ -174,8 +173,16 @@
         </div>
 
         <div id="step-export" class="workflow-panel" tabindex="-1">
-          <div class="panel-heading"><h2>导出当前文档</h2></div>
-          <div id="document-exports" class="document-actions"></div>
+          <div class="panel-heading"><h2 id="export-heading">导出文档</h2></div>
+          <div class="export-table-scroll">
+            <table class="export-table" aria-labelledby="export-heading">
+              <thead><tr>
+                <th scope="col">文稿</th><th scope="col">Word</th><th scope="col">Markdown</th>
+                <th scope="col">PDF</th><th scope="col">TXT</th>
+              </tr></thead>
+              <tbody id="document-exports"></tbody>
+            </table>
+          </div>
         </div>
         <section id="previous-organized" class="workflow-panel" aria-labelledby="previous-organized-title" hidden>
           <div class="panel-heading"><h2 id="previous-organized-title">已有整理稿</h2></div>
@@ -183,8 +190,8 @@
         </section>
       </aside>
       <div id="version-tabs" class="version-tabs" role="tablist" aria-label="文稿版本">
-        <button id="version-zh" role="tab" type="button" data-version="zh" aria-controls="version-panel" aria-selected="true">中文</button>
-        <button id="version-en" role="tab" type="button" data-version="en" aria-controls="version-panel" aria-selected="false" tabindex="-1">英文</button>
+        <button id="version-zh" role="tab" type="button" data-version="zh" aria-controls="version-panel" aria-selected="true">中文<span class="source-mark" hidden>原稿</span></button>
+        <button id="version-en" role="tab" type="button" data-version="en" aria-controls="version-panel" aria-selected="false" tabindex="-1">英文<span class="source-mark" hidden>原稿</span></button>
         <button id="version-bilingual" role="tab" type="button" data-version="bilingual" aria-controls="version-panel" aria-selected="false" tabindex="-1">双语</button>
         <button id="version-script" role="tab" type="button" data-version="script" aria-controls="version-panel" aria-selected="false" tabindex="-1">讲稿</button>
         <button id="version-notes" role="tab" type="button" data-version="notes" aria-controls="version-panel" aria-selected="false" tabindex="-1">笔记</button>
