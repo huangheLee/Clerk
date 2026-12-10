@@ -146,10 +146,6 @@
       refreshVersions(true);
     }
     editor.set(doc);
-    const isTranscript = current.kind === "转录";
-    const prefix = isTranscript ? "task" : "doc";
-    $("back-transcription").href = current.origin ? `#${prefix}=${current.origin}` : "#workspace";
-    $("back-transcription").textContent = isTranscript ? "转录" : "返回原文";
     $("save-document").textContent = current.saved ? "更新平台文档" : "保存到平台";
     const pending = current.review.filter((edit) => edit.status === "pending");
     const applied = current.review.filter((edit) => ["auto", "rule", "accepted"].includes(edit.status));
