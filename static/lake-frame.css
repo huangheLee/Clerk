@@ -6,16 +6,16 @@
   --editor-line: #e3e8e5;
   --editor-accent: #14624f;
 }
-html, body { min-height: 100%; margin: 0; }
+html, body { margin: 0; }
+html { overflow-y: hidden; }
 body { background: white; color: var(--editor-ink); }
-#lake-root { min-height: 100vh; overflow-wrap: anywhere; }
+#lake-root { display: flow-root; overflow-wrap: anywhere; }
 #lake-root .ne-editor { background: white; }
+#lake-root :is(.ne-editor-body, .ne-editor-wrap) { height: auto; overflow: visible; }
 #lake-root .ne-ui {
-  position: sticky;
-  top: 0;
   padding: 3px clamp(8px, 2vw, 24px);
   border-block: 1px solid var(--editor-line);
-  background: #f8faf9;
+  background: white;
 }
 #lake-root .ne-ui-toolbar {
   width: min(var(--writing-width), 100%);
@@ -46,7 +46,7 @@ body :is(.ne-card-toolbar-arrow-down-icon, .ne-ui-toolbar-arrow-down, .ne-ui-too
 }
 #lake-root .ne-editor-outer-wrap-box { min-width: 0; }
 #lake-root .ne-engine {
-  min-height: 55vh;
+  min-height: 13rem;
   padding: 0;
   color: var(--editor-ink);
   font-size: 16px;

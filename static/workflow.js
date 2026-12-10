@@ -148,6 +148,7 @@
     try {
       if (!await rememberDraft(generation)) return;
       selected = view;
+      window.scrollTo(0, 0);
       renderVersion();
       refreshVersions();
     } catch (error) {
@@ -593,7 +594,6 @@
     }
     if (id !== previous?.id) {
       editor.clear();
-      $("document-sidebar").scrollTop = 0;
       selected = "zh";
       editorKey = null;
       versionEntries.clear();
@@ -604,6 +604,7 @@
       renderVersion();
     }
     if (id) {
+      if (id !== previous?.id) window.scrollTo(0, 0);
       mountDirectory("editor-directory-slot");
       loadDirectory();
       showControls();

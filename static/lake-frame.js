@@ -41,6 +41,18 @@
     let baseline = "";
     let revision = null;
     let loading = Promise.resolve();
+    let measuredRevision = null;
+    let measuredHeight = 0;
+
+    function reportHeight() {
+      const height = Math.ceil(root.getBoundingClientRect().height);
+      if (revision === null || !height || (revision === measuredRevision && height === measuredHeight)) return;
+      measuredRevision = revision;
+      measuredHeight = height;
+      send("size", { revision, height });
+    }
+
+    new ResizeObserver(reportHeight).observe(root);
     window.addEventListener("message", async (event) => {
       const data = event.data;
       if (event.source !== window.parent || event.origin !== parentOrigin || data?.channel !== "zijing-lake") return;
@@ -50,6 +62,7 @@
             await editor.setDocument("text/lake", data.lake || data.html || "<p></p>");
             baseline = await getLake();
             revision = data.revision;
+            reportHeight();
             send("loaded", { revision });
           });
           await loading;

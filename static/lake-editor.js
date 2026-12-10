@@ -154,6 +154,9 @@ function createLakeEditor() {
       if (source) loadSource();
     } else if (data.type === "failed" || (source && data.type === "error" && data.id === undefined && data.revision === revision)) {
       fallback(data.reason, data.missing);
+    } else if (source && data.type === "size" && data.revision === revision &&
+        Number.isInteger(data.height) && data.height > 0 && data.height <= 16000000) {
+      iframe.style.height = `${data.height}px`;
     } else if (source && data.type === "loaded" && data.revision === revision) {
       clearTimeout(timeout);
       loaded = true;
