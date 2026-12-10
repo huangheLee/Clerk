@@ -254,6 +254,7 @@ footer { display: flex; justify-content: space-between; gap: 10px; color: var(--
   font-size: 10px;
   font-weight: 500;
 }
+#export-heading { min-width: 0; overflow-wrap: anywhere; }
 .export-table-scroll { overflow-x: auto; }
 .export-table {
   width: 100%;
@@ -270,9 +271,8 @@ footer { display: flex; justify-content: space-between; gap: 10px; color: var(--
   overflow-wrap: anywhere;
 }
 .export-table thead th:first-child { width: 3rem; }
-.export-table td :is(a, span) { display: block; overflow-wrap: anywhere; }
-.export-table td span { font-size: inherit; }
-.export-table a { color: var(--green-dark); text-decoration: underline; text-underline-offset: 2px; }
+.export-table :is(td, thead th:not(:first-child)) { text-align: center; }
+.export-download { min-height: 30px; padding: 3px 7px; font-size: 12px; white-space: nowrap; }
 #retry-versions { margin-top: 10px; }
 .version-tabs {
   grid-area: 2 / 1;

@@ -213,6 +213,7 @@
     const key = current ? JSON.stringify([current.id, current.title, versionStatus?.ready, versionStatus?.titles]) : null;
     if (key === exportsKey) return;
     exportsKey = key;
+    $("export-heading").textContent = current ? `导出文档： ${current.title}` : "导出文档";
     if (!current) {
       body.replaceChildren();
       return;
@@ -224,11 +225,12 @@
       row.append(heading);
       for (const [format, formatLabel] of Object.entries(formats)) {
         const cell = node("td");
-        const filename = exportName(view, format);
+        const description = `下载${label} ${formatLabel}`;
         if (view === current.source_view || versionStatus?.ready?.includes(view)) {
-          const link = node("a", "", filename);
+          const link = node("a", "button secondary export-download", "下载");
           link.href = endpoint() + "/export/" + format + "?view=" + view;
-          link.download = filename;
+          link.download = exportName(view, format);
+          link.setAttribute("aria-label", description);
           link.onclick = (event) => {
             if (selected !== view || locked()) return;
             event.preventDefault();
@@ -236,8 +238,11 @@
           };
           cell.append(link);
         } else {
-          const pending = node("span", "meta", filename);
+          const pending = node("button", "button secondary export-download", "下载");
+          pending.type = "button";
+          pending.disabled = true;
           pending.title = "文稿生成后可下载";
+          pending.setAttribute("aria-label", description);
           cell.append(pending);
         }
         row.append(cell);
