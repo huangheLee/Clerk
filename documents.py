@@ -1,14 +1,17 @@
 """Persistent document review and background work."""
 import json
+import logging
 import re
 import time
 import uuid
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import closing
+from functools import partial
 
 import asr
 import jobs
 
+LOGGER = logging.getLogger(__name__)
 FORMATS = {"script": "讲稿", "notes": "笔记", "handout": "讲义"}
 WORKING = {"queued", "running"}
 TEXT_BLOCK = 6500
@@ -257,32 +260,41 @@ def render(text, mode):
     return asr.edit_text(notes_prompt + "合并这些笔记并去重。", "\n\n".join(summaries))
 
 
+def translate(text, language):
+    prompt = f"完整翻译为{language}，保留段落、数字和 Markdown 格式。"
+    return "\n\n".join(asr.edit_text(prompt, block) for block in text_blocks(text))
+
+
 def organize(doc, task):
-    jobs_to_run = {}
+    body = doc["body"]
+    operations = [(mode, FORMATS[mode], partial(render, body, mode)) for mode in task["modes"]]
+    if task["topics"]:
+        operations.append(("topics", "话题拆分", partial(split_topics, body)))
+    if task["language"]:
+        operations.append(("translation", f"译文（{task['language']}）", partial(translate, body, task["language"])))
     results = []
     errors = {}
-    with ThreadPoolExecutor(max_workers=4) as pool:
-        for mode in task["modes"]:
-            jobs_to_run[mode] = pool.submit(render, doc["body"], mode)
-        if task["topics"]:
-            jobs_to_run["topics"] = pool.submit(split_topics, doc["body"])
-        if task["language"]:
-            prompt = f"完整翻译为{task['language']}，保留段落、数字和 Markdown 格式。"
 
-            def translate():
-                return "\n\n".join(asr.edit_text(prompt, text) for text in text_blocks(doc["body"]))
+    def collect(key, label, run):
+        try:
+            value = run()
+            if key == "topics":
+                results.extend(value)
+            else:
+                results.append({"title": f"{doc['title']} · {label}", "body": value, "kind": label})
+        except asr.ServiceError as exc:
+            errors[key] = f"{label}生成失败。{exc}"
+        except Exception:
+            LOGGER.exception("Document %s operation %s failed", doc["id"], key)
+            errors[key] = f"{label}处理异常。请查看 worker 日志，文档 ID {doc['id']}。"
 
-            jobs_to_run["translation"] = pool.submit(translate)
-        for key, work in jobs_to_run.items():
-            try:
-                value = work.result()
-                if key == "topics":
-                    results.extend(value)
-                else:
-                    label = FORMATS.get(key, f"译文（{task['language']}）")
-                    results.append({"title": f"{doc['title']} · {label}", "body": value, "kind": label})
-            except asr.ServiceError as exc:
-                errors[key] = str(exc)
+    if len(operations) == 1:
+        collect(*operations[0])
+    elif operations:
+        with ThreadPoolExecutor(max_workers=4) as pool:
+            pending = [(key, label, pool.submit(run)) for key, label, run in operations]
+            for key, label, future in pending:
+                collect(key, label, future.result)
     return results, errors
 
 

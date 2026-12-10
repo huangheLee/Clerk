@@ -105,6 +105,35 @@ class DocumentWorkflowTest(unittest.TestCase):
             self.assertEqual(self.client.get(url).json["state"], "idle")
             self.post("/api/jobs", {"items": [{"kind": "file", "name": "audio.wav", "size": 12}]}, status=201)
 
+    def test_translation_only_does_not_start_an_executor(self):
+        with jobs.transaction() as db:
+            doc = documents.create(db, "会议", "Text to translate")
+        url = "/api/documents/" + doc["id"]
+        self.post(url + "/process", {"operation": "organize", "language": "zh", "version": 0}, status=202)
+        with patch.object(documents, "ThreadPoolExecutor", side_effect=RuntimeError("threads unavailable")):
+            with patch.object(asr, "edit_text", return_value="已经翻译"):
+                documents.process(documents.claim())
+        result = self.client.get(url).json
+        self.assertEqual(result["errors"], {})
+        self.assertEqual(documents.get(result["children"][0]["id"])["body"], "已经翻译")
+
+    def test_translation_exception_preserves_successful_parallel_outputs(self):
+        with jobs.transaction() as db:
+            doc = documents.create(db, "会议", "Text to translate")
+        url = "/api/documents/" + doc["id"]
+        options = {"operation": "organize", "modes": ["notes"], "language": "zh", "version": 0}
+        self.post(url + "/process", options, status=202)
+        with self.assertLogs(documents.LOGGER, level="ERROR") as captured:
+            with patch.object(documents, "translate", side_effect=RuntimeError("unexpected")), (
+                patch.object(documents, "render", return_value="笔记完成")
+            ):
+                documents.process(documents.claim())
+        result = self.client.get(url).json
+        self.assertEqual(result["state"], "idle")
+        self.assertIn(doc["id"], result["errors"]["translation"])
+        self.assertIn("operation translation failed", captured.output[0])
+        self.assertEqual(documents.get(result["children"][0]["id"])["body"], "笔记完成")
+
     def test_embedded_lake_persists_rich_text_and_uses_markdown_for_export(self):
         with jobs.transaction() as db:
             doc = documents.create(db, "会议", "## 原始文本")

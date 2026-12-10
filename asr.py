@@ -28,12 +28,15 @@ def text_settings():
     key = os.getenv("TEXT_API_KEY", "").strip()
     if not key:
         raise ServiceError("请在服务端设置 TEXT_API_KEY，使用百炼按量计费 API Key。")
+    if not re.fullmatch(r"[!-~]+", key):
+        raise ServiceError("TEXT_API_KEY 包含空白或非 ASCII 字符，请从百炼控制台重新复制。")
     if key.startswith("sk-sp-"):
         raise ServiceError("TEXT_API_KEY 中是 Token Plan 密钥，请改用有文本模型权限的百炼按量计费 API Key。")
     url = os.getenv("TEXT_API_URL", "").strip() or TEXT_URL
     try:
         endpoint = urlsplit(url)
-        valid = endpoint.scheme in {"http", "https"} and endpoint.hostname and endpoint.username is None
+        valid = (endpoint.scheme in {"http", "https"} and endpoint.hostname
+                 and endpoint.username is None and endpoint.port != 0)
     except ValueError:
         valid = False
     if not valid:
@@ -108,6 +111,9 @@ def call(url, payload, key=None):
                     raise provider_error(status, read_error(exc), headers.get("x-request-id"), key) from None
             finally:
                 exc.close()
+        except HTTPException:
+            if attempt == 2:
+                raise ServiceError("百炼接口的 HTTP 响应中断或格式异常，请检查接口地址和网络后重试。") from None
         except (URLError, TimeoutError, OSError):
             if attempt == 2:
                 raise ServiceError("无法连接百炼接口，请稍后重试。") from None

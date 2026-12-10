@@ -203,7 +203,9 @@ def main():
                 except Exception:
                     LOGGER.exception("Document %s failed", doc["id"])
                     with jobs.transaction() as db:
-                        doc.update(state="idle", errors={"worker": "后台处理异常，请重试。"})
+                        doc.update(state="idle", errors={
+                            "worker": f"后台处理异常。请查看 worker 日志，文档 ID {doc['id']}。",
+                        })
                         doc.pop("task", None)
                         documents.save(db, doc)
                 continue

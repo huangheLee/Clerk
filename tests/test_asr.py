@@ -2,6 +2,7 @@ import io
 import json
 import unittest
 from email.message import Message
+from http.client import IncompleteRead
 from unittest.mock import patch
 from urllib.error import HTTPError
 
@@ -46,3 +47,13 @@ class TextProviderTest(unittest.TestCase):
         self.assertNotIn("sk-text-only", detail)
         self.assertNotIn("transcript", detail)
         request.assert_called_once()
+
+    def test_partial_http_response_becomes_a_service_error(self):
+        with (
+            patch.dict("os.environ", {"TEXT_API_KEY": "sk-text-only", "TEXT_API_URL": ""}),
+            patch.object(asr, "urlopen", side_effect=IncompleteRead(b"partial")) as request,
+            patch.object(asr.time, "sleep"),
+        ):
+            with self.assertRaisesRegex(asr.ServiceError, "HTTP 响应中断"):
+                asr.edit_text("test", "transcript")
+        self.assertEqual(request.call_count, 3)

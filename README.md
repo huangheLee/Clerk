@@ -41,7 +41,7 @@ docker compose -f compose.yaml -f compose.public.yaml ps
 
 在部署服务器的 `.env` 中填写 `TEXT_API_KEY`。默认使用北京地域的按量计费接口 `https://dashscope.aliyuncs.com/compatible-mode/v1/chat/completions`。使用业务空间专属接口时，把控制台给出的完整 Chat Completions 地址填入 `TEXT_API_URL`。`TEXT_MODEL` 默认为 `qwen3.6-plus`。
 
-修改配置后，用启动时相同的一组 Compose 文件重新创建服务。HTTP 403 时，页面会显示百炼错误码和请求 ID（如果返回），便于核对模型授权、业务空间或服务开通状态。原始转录只需要原有的语音识别配置。
+修改配置后，用启动时相同的一组 Compose 文件重新创建服务。HTTP 403 时，页面会显示百炼错误码和请求 ID（如果返回），便于核对模型授权、业务空间或服务开通状态。原始转录只需要原有的语音识别配置。如果页面显示后台处理异常，使用 `docker compose logs --tail=100 worker` 根据页面给出的文档 ID 查找对应堆栈。
 
 参见[百炼 OpenAI 兼容 API](https://help.aliyun.com/zh/model-studio/qwen-api-via-openai-chat-completions/)和[百炼错误码](https://help.aliyun.com/zh/model-studio/error-code-start)。
 
