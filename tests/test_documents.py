@@ -1,5 +1,7 @@
 import gzip
+import io
 import json
+from email.message import Message
 from threading import Event
 import tempfile
 import unittest
@@ -190,6 +192,7 @@ class DocumentWorkflowTest(unittest.TestCase):
             self.assertIn("frame-ancestors 'self'", policy)
             markup = frame.get_data(as_text=True)
             self.assertIn("/editor/lake-assets/lake.js", markup)
+            self.assertIn("/editor/lake-assets/antd.css?v=2", markup)
             self.assertNotIn("https://unpkg.com", markup)
             directives = dict(directive.strip().split(maxsplit=1) for directive in policy.split(";"))
             self.assertIn("https://gw.alipayobjects.com/os/bmw-prod/", directives["font-src"].split())
@@ -215,6 +218,32 @@ class DocumentWorkflowTest(unittest.TestCase):
                 self.assertEqual(gzip.decompress(response.get_data()), b"window.Doc = {};")
             self.assertEqual(self.client.get("/editor/lake-assets/unknown.js").status_code, 404)
         self.assertEqual(sources, list(lake_assets.ASSETS["lake.js"]))
+
+    def test_editor_stylesheets_strip_source_maps_from_old_cache_and_new_downloads(self):
+        css = b".editor{color:red}\n"
+        mapped_css = css + b"/*# sourceMappingURL=editor.css.map */\n"
+        legacy = jobs.DATA / "lake-assets-v1"
+        legacy.mkdir()
+        (legacy / "antd.css").write_bytes(mapped_css)
+        (legacy / "antd.css.gz").write_bytes(gzip.compress(mapped_css))
+        upstream = io.BytesIO(gzip.compress(mapped_css))
+        upstream.headers = Message()
+        upstream.headers["Content-Type"] = "text/css"
+        upstream.headers["Content-Encoding"] = "gzip"
+        upstream.headers["Content-Length"] = str(upstream.getbuffer().nbytes)
+
+        with patch.object(lake_assets, "build_opener") as opener:
+            opener.return_value.open.return_value = upstream
+            for name in ("antd.css", "lake.css"):
+                with self.subTest(name=name):
+                    url = f"/editor/lake-assets/{name}?v=2"
+                    with self.client.get(url, headers={"Accept-Encoding": "gzip"}) as response:
+                        self.assertEqual(response.status_code, 200)
+                        self.assertEqual(response.headers["Content-Encoding"], "gzip")
+                        self.assertEqual(gzip.decompress(response.get_data()), css)
+                    with self.client.get(url) as response:
+                        self.assertEqual(response.get_data(), css)
+            opener.return_value.open.assert_called_once()
 
     def test_editor_warmup_populates_cache_before_opening(self):
         started, unblock, finished = Event(), Event(), Event()

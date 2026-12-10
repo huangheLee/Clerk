@@ -1,6 +1,7 @@
 """Serve a fixed set of Lake assets from the deployment's origin."""
 import gzip
 import io
+import re
 import tempfile
 import time
 import zlib
@@ -19,6 +20,7 @@ LAKE = ALIPAY + "/render/p/yuyan_npm/@alipay_lakex-doc/1.71.0/umd"
 NPM_CDNS = ("https://cdn.jsdelivr.net/npm/", "https://unpkg.com/")
 ALLOWED_HOSTS = {"gw.alipayobjects.com", "cdn.jsdelivr.net", "unpkg.com"}
 MAX_BYTES = 32 * 1024 * 1024
+CSS_SOURCE_MAP = re.compile(rb"/\*#[ \t]*sourceMappingURL\s*=\s*[^\s*]+\s*\*/\s*\Z")
 
 
 def npm(path):
@@ -73,9 +75,10 @@ def download(url, target):
         decoded = data
     if not decoded or len(decoded) > MAX_BYTES or decoded.lstrip().startswith(b"<"):
         raise ValueError("invalid decoded editor asset")
-    if encoding == "gzip":
+    cleaned = CSS_SOURCE_MAP.sub(b"", decoded) if target.suffix == ".css" else decoded
+    if encoding == "gzip" and cleaned == decoded:
         atomic_write(target.with_suffix(target.suffix + ".gz"), data)
-    atomic_write(target, decoded)
+    atomic_write(target, cleaned)
 
 
 def atomic_write(target, data):
@@ -90,9 +93,14 @@ def atomic_write(target, data):
             temporary.unlink(missing_ok=True)
 
 
+def cache_path(name):
+    version = "lake-assets-v2" if name.endswith(".css") else "lake-assets-v1"
+    return jobs.DATA / version / name
+
+
 def get(name):
     # The caller checks membership before building any path or opening a URL.
-    target = jobs.DATA / "lake-assets-v1" / name
+    target = cache_path(name)
     if target.is_file():
         return target
     with _locks[name]:
@@ -101,6 +109,11 @@ def get(name):
         if _retry_after.get(name, 0) > time.monotonic():
             raise AssetUnavailable(name)
         target.parent.mkdir(exist_ok=True)
+        if target.suffix == ".css":
+            legacy = jobs.DATA / "lake-assets-v1" / name
+            if legacy.is_file():
+                atomic_write(target, CSS_SOURCE_MAP.sub(b"", legacy.read_bytes()))
+                return target
         for url in ASSETS[name]:
             try:
                 download(url, target)
@@ -141,10 +154,10 @@ def warm():
             _warm_lock.release()
 
     try:
-        root = jobs.DATA / "lake-assets-v1"
         now = time.monotonic()
-        missing = [name for name in ASSETS if _retry_after.get(name, 0) <= now and (
-            not (root / name).is_file() or not (root / (name + ".gz")).is_file()
+        paths = (cache_path(name) for name in ASSETS if _retry_after.get(name, 0) <= now)
+        missing = [path.name for path in paths if not (
+            path.is_file() and path.with_suffix(path.suffix + ".gz").is_file()
         )]
         if missing:
             Thread(target=prefetch, name="lake-warmup", daemon=True).start()
