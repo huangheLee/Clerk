@@ -189,7 +189,6 @@ def process(job):
     jobs.save(job)
     if job["state"] == "done":
         for index in range(len(job["items"])):
-            jobs.source_path(job["id"], index).unlink(missing_ok=True)
             (root / f"transcript-{index}.txt").unlink(missing_ok=True)
 
 

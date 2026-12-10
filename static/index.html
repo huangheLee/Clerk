@@ -81,10 +81,11 @@
       </div>
     </div>
 
-    <section id="history" class="card task-view" aria-labelledby="history-title" hidden>
-      <div class="card-heading"><h1 id="history-title">任务记录</h1><a href="#workspace" class="button secondary">新建转录</a></div>
-      <p id="history-empty" class="meta">此浏览器还没有转录任务。</p>
-      <ul id="history-list" class="history-list"></ul>
+    <section id="history" class="task-history task-view" aria-labelledby="history-title" hidden>
+      <div class="card-heading"><h1 id="history-title">任务记录</h1><a href="#workspace" class="button primary-small">新建转录</a></div>
+      <p id="history-empty" class="card meta">此浏览器还没有转录任务。</p>
+      <p id="history-feedback" class="meta" role="status" hidden></p>
+      <ul id="history-list" class="task-history-list"></ul>
     </section>
 
     <section id="task" class="card task-view" aria-labelledby="task-title" hidden>
@@ -216,7 +217,6 @@
         </div>
       </form>
     </dialog>
-    <footer><span>紫荆转录工作台</span><span>asr.zijing.org.cn</span></footer>
   </main>
 </body>
 </html>

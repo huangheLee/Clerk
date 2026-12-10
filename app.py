@@ -220,14 +220,31 @@ def uploaded(job_id, index):
     return path.stat().st_size if path.exists() else 0
 
 
+def downloadable_source(job, index):
+    item = job["items"][index]
+    source = job["items"][item.get("copy_of", index)]
+    path = jobs.source_path(job["id"], item.get("copy_of", index))
+    try:
+        size = path.stat().st_size
+    except FileNotFoundError:
+        return None
+    if size > 0 and (source["kind"] != "file" or size == source["size"]):
+        return path
+    return None
+
+
 def public_job(job):
     items = []
     for index, item in enumerate(job["items"]):
         visible = {key: value for key, value in item.items() if key != "url"}
+        visible["downloadable"] = downloadable_source(job, index) is not None
         if job["state"] == "draft" and item["kind"] == "file" and "copy_of" not in item:
             visible["uploaded"] = uploaded(job["id"], index)
         items.append(visible)
-    return {**job, "items": items}
+    root = jobs.directory(job["id"])
+    groups = [{**group, "downloadable": group["state"] == "done" and (root / f"output-{index}.txt").is_file()}
+              for index, group in enumerate(job["groups"])]
+    return {**job, "items": items, "groups": groups}
 
 
 @app.post("/api/jobs")
@@ -245,9 +262,29 @@ def create_job():
     return jsonify(public_job(jobs.create(items, groups, options))), 201
 
 
+@app.get("/api/jobs/history")
+def job_history():
+    ids = request.args.getlist("id")
+    if len(ids) > 100 or any(not re.fullmatch(r"[a-f0-9]{32}", job_id) for job_id in ids):
+        abort(400, "任务记录无效。")
+    return {"jobs": [public_job(job) for job in jobs.get_many(ids)]}
+
+
 @app.get("/api/jobs/<job_id>")
 def get_job(job_id):
     return public_job(job_or_404(jobs.get(job_id)))
+
+
+@app.get("/api/jobs/<job_id>/files/<int:index>")
+def download_source(job_id, index):
+    job = job_or_404(jobs.get(job_id))
+    if index >= len(job["items"]):
+        abort(404, "媒体文件不存在。")
+    path = downloadable_source(job, index)
+    if path is None:
+        abort(404, "媒体文件不可下载。")
+    return send_file(path, as_attachment=True, download_name=job["items"][index]["name"],
+                     mimetype="application/octet-stream", max_age=0)
 
 
 @app.put("/api/jobs/<job_id>/files/<int:index>")

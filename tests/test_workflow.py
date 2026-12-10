@@ -117,7 +117,14 @@ class WorkflowTest(unittest.TestCase):
             self.assertIn("译文（英语）", content)
             self.assertIn("filename*=UTF-8''", reply.headers["Content-Disposition"])
             reply.close()
-        self.assertFalse(jobs.source_path(result["id"], 0).exists())
+        with self.client.get(url + "/files/0") as reply:
+            self.assertEqual(reply.status_code, 200)
+            self.assertEqual(reply.get_data(), audio)
+            self.assertIn("attachment", reply.headers["Content-Disposition"])
+        history = self.client.get(f"/api/jobs/history?id={result['id']}").json["jobs"]
+        self.assertEqual(len(history), 1)
+        self.assertTrue(history[0]["items"][0]["downloadable"])
+        self.assertNotIn("url", history[0]["items"][1])
 
     def test_ten_sources_five_combined_and_duplicate_names(self):
         items = [{"kind": "file", "name": "会议.wav", "size": 100} for _ in range(10)]

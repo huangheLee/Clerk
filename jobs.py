@@ -73,6 +73,15 @@ def save(job, db=None):
                (job["state"], json.dumps(job, ensure_ascii=False), job["id"]))
 
 
+def get_many(ids):
+    if not ids:
+        return []
+    placeholders = ", ".join("?" for _ in ids)
+    with closing(connection()) as db:
+        rows = db.execute(f"SELECT data FROM jobs WHERE id IN ({placeholders})", tuple(ids))
+        return [json.loads(row[0]) for row in rows]
+
+
 def claim():
     with transaction() as db:
         row = db.execute("SELECT data FROM jobs WHERE state = 'queued' ORDER BY created LIMIT 1").fetchone()

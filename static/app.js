@@ -2,7 +2,7 @@
 
 const $ = (id) => document.getElementById(id);
 const state = {
-  items: [], nextId: 1, uploading: false, draft: null, poll: 0, visibleJob: null,
+  items: [], nextId: 1, uploading: false, draft: null, poll: 0, visibleJob: null, historySnapshot: null,
   limits: { file_limit: 8 * 1024 ** 3, job_limit: 16 * 1024 ** 3, file_count: 100, upload_chunk: 16 * 1024 ** 2 },
 };
 const states = {
@@ -352,26 +352,101 @@ async function submit() {
   }
 }
 
-function renderHistory() {
-  const entries = readHistory().sort((a, b) => b.created - a.created);
-  $("history-empty").hidden = entries.length > 0;
-  $("history-list").replaceChildren(...entries.map((entry) => {
-    const item = node("li");
-    const link = node("a", "history-row");
-    link.href = `#task=${entry.id}`;
-    const info = node("div");
-    const date = new Date(entry.created * 1000).toLocaleString("zh-CN");
-    info.append(node("strong", "", entry.name), node("span", "meta", `${date} · ${entry.count} 份输出`));
-    link.append(info, node("span", "meta", states[entry.state]));
-    item.append(link);
-    return item;
-  }));
+function taskFile(name, path) {
+  const file = node(path ? "a" : "span", "task-file-name", name);
+  file.title = name;
+  if (path) {
+    file.href = path;
+    file.download = name;
+  }
+  return file;
 }
 
-function taskRow(entry, action, details) {
+function historyTask(entry, job) {
+  const card = node("li", "history-task-card");
+  const header = node("div", "history-task-header");
+  const date = new Date(entry.created * 1000);
+  const time = node("time", "", date.toLocaleString("zh-CN", {
+    year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hour12: false,
+  }));
+  time.dateTime = date.toISOString();
+  const groups = job?.groups || [{ name: entry.name }];
+  const ready = job?.groups.filter((group) => group.downloadable).length;
+  const count = ready === undefined ? entry.count + " 份文本" : ready + " / " + groups.length + " 份文本";
+  header.append(time, node("span", "", count));
+
+  const grid = node("div", "history-task-grid");
+  const media = node("div", "history-task-column");
+  const mediaList = node("ul", "history-file-list");
+  const items = job?.items || [];
+  const endpoint = "/api/jobs/" + entry.id;
+  items.forEach((item, index) => {
+    const line = node("li");
+    line.append(taskFile(item.name, item.downloadable ? endpoint + "/files/" + index : ""));
+    if (!item.downloadable && job.state === "done") line.append(node("span", "history-file-note", "源文件不可下载"));
+    mediaList.append(line);
+  });
+  media.append(node("h2", "history-task-label", "媒体"), items.length ? mediaList : node("p", "meta", "暂无媒体"));
+
+  const text = node("div", "history-task-column");
+  const outputs = node("ul", "history-file-list");
+  groups.forEach((group, index) => {
+    const line = node("li");
+    line.append(taskFile(group.name, group.downloadable ? endpoint + "/outputs/" + index : ""));
+    outputs.append(line);
+  });
+  text.append(node("h2", "history-task-label", "文本"), outputs);
+
+  const status = node("div", "history-task-column");
+  const badge = node("span", "history-task-status", job ? states[job.state] : "记录不可用");
+  badge.dataset.state = job?.state || "unknown";
+  status.append(node("h2", "history-task-label", "状态"), badge);
+
+  const actions = node("div", "history-task-column");
+  const link = node("a", "button secondary", "查看任务");
+  link.href = "#task=" + entry.id;
+  actions.append(node("h2", "history-task-label", "操作"), link);
+  grid.append(media, text, status, actions);
+  card.append(header, grid);
+  return card;
+}
+
+async function renderHistory(generation) {
+  const entries = readHistory().filter((entry) => /^[a-f0-9]{32}$/.test(entry.id) && Number.isFinite(entry.created))
+    .sort((a, b) => b.created - a.created);
+  $("history-empty").hidden = entries.length > 0;
+  if (!entries.length) {
+    message("history-feedback");
+    return;
+  }
+  if (state.historySnapshot === null) message("history-feedback", "正在读取任务…");
+  try {
+    const query = new URLSearchParams(entries.map((entry) => ["id", entry.id]));
+    const { jobs } = await api("/api/jobs/history?" + query);
+    if (generation !== state.poll) return;
+    const byId = new Map(jobs.map((job) => [job.id, job]));
+    const snapshot = JSON.stringify(jobs);
+    if (snapshot !== state.historySnapshot) {
+      $("history-list").replaceChildren(...entries.map((entry) => historyTask(entry, byId.get(entry.id))));
+      state.historySnapshot = snapshot;
+    }
+    message("history-feedback");
+    if (jobs.some((job) => ["queued", "running"].includes(job.state))) {
+      setTimeout(() => {
+        if (generation === state.poll) renderHistory(generation);
+      }, 4000);
+    }
+  } catch (error) {
+    if (generation !== state.poll) return;
+    if (state.historySnapshot === null) $("history-list").replaceChildren(...entries.map((entry) => historyTask(entry)));
+    message("history-feedback", error.message);
+  }
+}
+
+function taskRow(entry, action, details, download) {
   const row = node("li", "task-row");
   const text = node("div");
-  text.append(node("strong", "", entry.name));
+  text.append(download ? taskFile(entry.name, download) : node("strong", "", entry.name));
   if (details) text.append(node("span", "meta", details));
   if (entry.error) text.append(node("span", "error", entry.error));
   row.append(text, action || node("span", "meta", states[entry.state]));
@@ -396,13 +471,9 @@ function renderJob(job) {
   }
   $("retry").hidden = !["partial", "failed"].includes(job.state);
   $("task-outputs").replaceChildren(...job.groups.map((group, index) => {
-    const download = group.state === "done" ? node("a", "button secondary", "下载 TXT") : null;
-    if (download) {
-      download.href = `/api/jobs/${job.id}/outputs/${index}`;
-      download.setAttribute("aria-label", `下载 ${group.name}`);
-    }
-    let actions = download;
-    if (download) {
+    const download = group.downloadable ? `/api/jobs/${job.id}/outputs/${index}` : "";
+    let actions = null;
+    if (group.state === "done") {
       actions = node("div", "document-actions");
       const edit = node("button", "button primary-small", "进入纠错");
       edit.type = "button";
@@ -417,12 +488,13 @@ function renderJob(job) {
           edit.disabled = false;
         }
       };
-      actions.append(edit, download);
+      actions.append(edit);
     }
-    return taskRow(group, actions, group.indices.length > 1 ? `合并 ${group.indices.length} 个来源` : "");
+    return taskRow(group, actions, group.indices.length > 1 ? `合并 ${group.indices.length} 个来源` : "", download);
   }));
-  $("task-sources").replaceChildren(...job.items.map((item) => taskRow(
+  $("task-sources").replaceChildren(...job.items.map((item, index) => taskRow(
     item, null, item.parts ? `${item.part} / ${item.parts} 段` : "",
+    item.downloadable ? `/api/jobs/${job.id}/files/${index}` : "",
   )));
   return active;
 }
@@ -471,7 +543,11 @@ function route() {
   }
   state.poll++;
   state.visibleJob = null;
-  if (history) renderHistory();
+  if (history) {
+    state.historySnapshot = null;
+    $("history-list").replaceChildren();
+    renderHistory(state.poll);
+  }
   if (id) {
     $("task-progress").hidden = true;
     $("retry").hidden = true;
