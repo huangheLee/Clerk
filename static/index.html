@@ -167,14 +167,10 @@
 
         <div id="step-export" class="workflow-panel">
           <div class="panel-heading"><h2 id="export-heading">导出文档</h2></div>
-          <div class="export-table-scroll">
-            <table class="export-table" aria-labelledby="export-heading">
-              <thead><tr>
-                <th scope="col">文稿</th><th scope="col">Word</th><th scope="col">Markdown</th>
-                <th scope="col">PDF</th><th scope="col">TXT</th>
-              </tr></thead>
-              <tbody id="document-exports"></tbody>
-            </table>
+          <div id="document-exports" class="document-actions">
+            <button type="button" class="button secondary" data-format="docx" aria-label="下载 Word" disabled>Word</button>
+            <button type="button" class="button secondary" data-format="pdf" aria-label="下载 PDF" disabled>PDF</button>
+            <button type="button" class="button secondary" data-format="md" aria-label="下载 Markdown" disabled>Markdown</button>
           </div>
         </div>
         <section id="previous-organized" class="workflow-panel" aria-labelledby="previous-organized-title" hidden>

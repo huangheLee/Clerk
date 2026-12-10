@@ -6,12 +6,11 @@
   let busy = false;
   const tabs = Array.from($("version-tabs").querySelectorAll("[role=tab]"));
   const labels = Object.fromEntries(tabs.map((tab) => [tab.dataset.version, tab.firstChild.textContent.trim()]));
-  const formats = { docx: "Word", md: "Markdown", pdf: "PDF", txt: "TXT" };
+  const exportButtons = $("document-exports").querySelectorAll("button[data-format]");
   const versionEntries = new Map();
   const drafts = new Map();
   let selected = "zh";
   let editorKey = null;
-  let exportsKey = null;
   let versionStatus = null;
   let versionRequest = 0;
   let versionTimer;
@@ -67,7 +66,7 @@
     };
     message("version-message", base || !current ? "" : error || statuses[versionStatus?.state] || "正在读取文稿…");
     $("retry-versions").hidden = Boolean(base) || !["failed", "unavailable"].includes(versionStatus?.state);
-    renderExports();
+    $("export-heading").textContent = current ? `导出文档： ${current.title}` : "导出文档";
     showControls();
   }
 
@@ -157,6 +156,7 @@
   function showControls() {
     const disabled = Boolean(locked() || !record());
     $("document-fields").disabled = disabled;
+    for (const button of exportButtons) button.disabled = disabled;
     $("save-document").textContent = current?.saved ? "更新平台文档" : "保存到平台";
     $("doc-title").disabled = disabled;
     $("retry-editor").disabled = disabled;
@@ -200,61 +200,19 @@
   }
 
   function exportName(view, format) {
-    const title = versionStatus?.titles?.[view] || current.title;
-    const safeTitle = Array.from(title + " · " + labels[view], (char) =>
+    const title = record().title;
+    const label = labels[view];
+    const safeTitle = Array.from(label ? `${title} · ${label}` : title, (char) =>
       '\\/:*?"<>|'.includes(char) || char.charCodeAt(0) < 32 ? "_" : char
     ).slice(0, 120).join("").replace(/^[ .]+|[ .]+$/g, "");
     return (safeTitle || "文档") + "." + format;
   }
 
-  function renderExports() {
-    const body = $("document-exports");
-    const key = current ? JSON.stringify([current.id, current.title, versionStatus?.ready, versionStatus?.titles]) : null;
-    if (key === exportsKey) return;
-    exportsKey = key;
-    $("export-heading").textContent = current ? `导出文档： ${current.title}` : "导出文档";
-    if (!current) {
-      body.replaceChildren();
-      return;
-    }
-    const rows = Object.entries(labels).map(([view, label]) => {
-      const row = node("tr");
-      const heading = node("th", "", label);
-      heading.scope = "row";
-      row.append(heading);
-      for (const [format, formatLabel] of Object.entries(formats)) {
-        const cell = node("td");
-        const description = `下载${label} ${formatLabel}`;
-        if (view === current.source_view || versionStatus?.ready?.includes(view)) {
-          const link = node("a", "button secondary export-download", "下载");
-          link.href = endpoint() + "/export/" + format + "?view=" + view;
-          link.download = exportName(view, format);
-          link.setAttribute("aria-label", description);
-          link.onclick = (event) => {
-            if (selected !== view || locked()) return;
-            event.preventDefault();
-            exportVersion(view, format, formatLabel);
-          };
-          cell.append(link);
-        } else {
-          const pending = node("button", "button secondary export-download", "下载");
-          pending.type = "button";
-          pending.disabled = true;
-          pending.title = "文稿生成后可下载";
-          pending.setAttribute("aria-label", description);
-          cell.append(pending);
-        }
-        row.append(cell);
-      }
-      return row;
-    });
-    body.replaceChildren(...rows);
-  }
-
   function exportVersion(view, format, label) {
     action(async (generation) => {
       await saveChanges(false, generation);
-      const response = await fetch(endpoint() + "/export/" + format + "?view=" + view);
+      const query = view === "original" ? "" : `?view=${view}`;
+      const response = await fetch(`${endpoint()}/export/${format}${query}`);
       if (!response.ok) {
         const error = await response.json().catch(() => ({}));
         throw new Error(error.error || "导出失败。");
@@ -270,6 +228,10 @@
       setTimeout(() => URL.revokeObjectURL(download.href), 10000);
       message("document-message", "已生成 " + label + " 文件。");
     });
+  }
+
+  for (const button of exportButtons) {
+    button.onclick = () => exportVersion(selected, button.dataset.format, button.textContent);
   }
 
   function reviewEntry(edit) {
@@ -479,7 +441,6 @@
         $("review-entries").replaceChildren();
         $("previous-organized").hidden = true;
         $("organized-docs").replaceChildren();
-        $("document-exports").replaceChildren();
       }
       message("document-message", "正在读取文档…");
       loadDocument(id, generation);

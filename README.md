@@ -31,7 +31,7 @@ docker compose -f compose.yaml -f compose.public.yaml ps
 1. **转录**。上传文件或粘贴音视频下载直链，可以混合添加。每个来源的“截取”支持指定起止秒数和多个拆分时间点。拆出的片段共享原文件，每个片段可以独立输出。用“合并选中”或“合并全部”可按列表顺序拼接音轨，再统一识别。取消勾选“先合并音轨再转录”时，先分别识别，再按组拼接文字。文件名在输出行自定义。
 2. **纠错**。从转录结果点“进入纠错”，再运行“识别并纠错”。固定规则及高置信错字会应用到正文并留下记录。疑似识别错误会列在待确认区，可保留原文、接受建议或输入自己的替换词，也可以把替换固化为规则。常用词和固定替换可在“词汇与替换规则”中持续维护。词表随站点账号保存在服务器。
 3. **整理**。转录完成后，后台默认生成中文、英文、双语、讲稿和笔记。在编辑器底部切换版本。中文或英文原稿会选中对应标签并标注「原稿」。每个版本都能独立编辑和保存，双语稿逐段对照，英文按短段排版。已有文稿打开后会自动补齐，保存正文修改后会重新生成。译稿、讲稿和笔记可按当前版本导出。过去手动生成的独立文档可从「已有整理稿」打开。
-4. **导出**。在编辑区保存到平台后，其他设备可从“文档库”打开同一份文档。「导出文档」标题显示文档名。表格按五个版本和四种格式提供下载按钮，支持 Word（DOCX）、Markdown、PDF 和 TXT。Docker 镜像包含 LibreOffice Writer 和 Noto CJK 字体，用于 Word 和 PDF 输出。
+4. **导出**。在编辑区保存到平台后，其他设备可从“文档库”打开同一份文档。「导出文档」标题显示文档名。选择底部的文稿标签后，点击 Word（DOCX）、PDF 或 Markdown 下载该版本。Docker 镜像包含 LibreOffice Writer 和 Noto CJK 字体，用于 Word 和 PDF 输出。
 
 单个媒体默认上限 8 GiB，每批总量上限 16 GiB、最多 100 个来源及片段。上传采用 16 MiB 分片，可在当前页面继续上传。提交后可关闭网页。转录进度和结果可通过当前浏览器的任务记录或任务地址查看。下载链接需直接返回媒体文件，支持重定向。FFmpeg 取第一条音轨，默认每约 4 分钟切分一次，再送到百炼 `qwen-audio-3.0-asr-flash`。可通过 `ASR_SEGMENT_SECONDS` 调整识别段长（1–290 秒）。翻译、纠错和整理默认使用百炼按量计费的 `qwen3.6-plus`，需要为 `TEXT_API_KEY` 单独填写有模型权限的普通百炼 API Key。
 
@@ -49,7 +49,7 @@ docker compose -f compose.yaml -f compose.public.yaml ps
 
 打开任何转录或整理结果，就可在工作台内用语雀 Lake 富文本编辑器修改正文。编辑内容随站内文档保存，Markdown 正文用于纠错、整理和导出，Lake 格式用于重新打开富文本。纠错改动正文后会按新 Markdown 重建编辑内容。
 
-编辑器在独立沙盒内运行。工作台在后台并行预热编辑器资源，并复用数据卷缓存。带版本号的资源支持 gzip 和长期浏览器缓存，文档库和任务页会在空闲时提前启动编辑器。同域的 /editor/lake-assets/ 由应用获取固定版本的公开资源，首次下载需要应用容器能访问 gw.alipayobjects.com 和提供工具栏图标的 mdn.alipayobjects.com，并能连接 cdn.jsdelivr.net 或 unpkg.com。资源加载失败时会自动切换到 Markdown 编辑，并提示缺失文件。参见 [Lake 嵌入示例](https://github.com/Entity-Now/yuque-rich-text)。
+编辑器在独立沙盒内运行。工作台在后台并行预热编辑器资源，并复用数据卷缓存。带版本号的资源支持 gzip 和长期 HTTP 缓存。文档库和任务页会在空闲时提前启动编辑器，同一页面打开文稿时可直接复用。Chrome 新标签页的编辑器沙盒可能重新向应用请求资源，应用会优先从数据卷缓存提供。同域的 /editor/lake-assets/ 由应用获取固定版本的公开资源，首次下载需要应用容器能访问 gw.alipayobjects.com 和提供工具栏图标的 mdn.alipayobjects.com，并能连接 cdn.jsdelivr.net 或 unpkg.com。资源加载失败时会自动切换到 Markdown 编辑，并提示缺失文件。参见 [Lake 嵌入示例](https://github.com/Entity-Now/yuque-rich-text)。
 
 使用 NGINX 时，检查 /editor/lake 的公开响应。此页面应使用应用返回的 frame-ancestors 'self'。如果配置为所有响应额外添加 X-Frame-Options: DENY 或 Content-Security-Policy: frame-ancestors 'none'，请把该规则移出 /editor/lake 的匹配范围。
 
