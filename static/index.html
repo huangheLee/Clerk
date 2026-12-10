@@ -118,30 +118,37 @@
     </section>
 
     <section id="document" class="document-layout" aria-label="文档编辑" hidden>
+      <header class="document-topbar">
+        <a href="#library" class="document-back"><span aria-hidden="true">‹</span> 文档库</a>
+        <fieldset id="document-fields" class="document-actions">
+          <legend class="sr-only">文档设置</legend>
+          <button id="save-document" type="button" class="button primary-small">保存到平台</button>
+        </fieldset>
+        <button id="document-sidebar-toggle" class="button secondary" type="button"
+          aria-controls="document-sidebar" aria-expanded="false">文档操作</button>
+      </header>
+
       <div class="document-editor">
-        <div id="doc-editor" class="doc-editor" aria-label="正文富文本编辑器"></div>
-        <textarea id="doc-body" aria-label="Markdown 正文" hidden></textarea>
+        <div class="document-title-row">
+          <label for="doc-title" class="sr-only">文档标题</label>
+          <input id="doc-title" type="text" maxlength="160" placeholder="未命名文档">
+        </div>
+        <div class="document-notices">
+          <p id="editor-status" class="meta" role="status" hidden></p>
+          <p id="document-message" role="status" hidden></p>
+        </div>
+        <div class="document-writing-area">
+          <div id="doc-editor" class="doc-editor" aria-label="正文富文本编辑器"></div>
+          <textarea id="doc-body" aria-label="Markdown 正文" hidden></textarea>
+        </div>
       </div>
-      <button id="document-sidebar-toggle" class="button secondary" type="button"
-        aria-controls="document-sidebar" aria-expanded="false">文档操作</button>
 
       <aside id="document-sidebar" class="document-sidebar" aria-label="文档操作">
-        <div class="card-heading">
-          <h1 id="doc-heading">文档工作流</h1>
-          <a href="#library" class="button secondary">返回文档库</a>
+        <div class="panel-heading"><h2>文档工作流</h2></div>
+        <div class="document-actions editor-mode-actions">
+          <button id="use-markdown" type="button" class="button secondary" hidden>先用 Markdown</button>
+          <button id="retry-editor" type="button" class="button secondary" hidden>重新加载编辑器</button>
         </div>
-        <fieldset id="document-fields" class="form-stack">
-          <legend class="sr-only">文档设置</legend>
-          <label for="doc-title">标题</label>
-          <input id="doc-title" type="text" maxlength="160">
-          <div class="document-actions">
-            <button id="save-document" type="button" class="button secondary">保存到平台</button>
-            <button id="use-markdown" type="button" class="button secondary" hidden>先用 Markdown</button>
-            <button id="retry-editor" type="button" class="button secondary" hidden>重新加载编辑器</button>
-          </div>
-        </fieldset>
-        <p id="editor-status" class="meta" role="status" hidden></p>
-        <p id="document-message" role="status" hidden></p>
         <div class="workflow-steps" aria-label="处理步骤">
           <a href="#workspace" id="back-transcription">转录</a>
           <button type="button" data-step="review" aria-pressed="true">纠错</button>

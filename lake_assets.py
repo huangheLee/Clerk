@@ -18,7 +18,7 @@ import jobs
 ALIPAY = "https://gw.alipayobjects.com"
 LAKE = ALIPAY + "/render/p/yuyan_npm/@alipay_lakex-doc/1.71.0/umd"
 NPM_CDNS = ("https://cdn.jsdelivr.net/npm/", "https://unpkg.com/")
-ALLOWED_HOSTS = {"gw.alipayobjects.com", "cdn.jsdelivr.net", "unpkg.com"}
+ALLOWED_HOSTS = {"gw.alipayobjects.com", "mdn.alipayobjects.com", "cdn.jsdelivr.net", "unpkg.com"}
 MAX_BYTES = 32 * 1024 * 1024
 CSS_SOURCE_MAP = re.compile(rb"/\*#[ \t]*sourceMappingURL\s*=\s*[^\s*]+\s*\*/\s*\Z")
 
@@ -34,6 +34,7 @@ ASSETS = {
     "codemirror.js": (ALIPAY + "/render/p/yuyan_v/180020010000005484/7.1.4/CodeMirror.js",),
     "lake.js": (LAKE + "/doc.umd.js",),
     "lake.css": (LAKE + "/doc.css",),
+    "lake-icons.js": ("https://mdn.alipayobjects.com/design_kitchencore/afts/file/V5A9T5utGK8AAAAAAAAAAAAADhulAQBr",),
     "turndown.js": npm("turndown@7.2.0/dist/turndown.js"),
     "turndown-gfm.js": npm("turndown-plugin-gfm@1.0.2/dist/turndown-plugin-gfm.js"),
 }

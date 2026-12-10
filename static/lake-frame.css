@@ -1,3 +1,65 @@
-html, body { margin: 0; min-height: 100%; }
-body { background: white; color: #172922; }
-#lake-root { box-sizing: border-box; min-height: 100vh; padding: 12px max(14px, 3vw); overflow-wrap: anywhere; }
+:root {
+  color-scheme: light;
+  --writing-width: 48rem;
+  --writing-gutter: clamp(20px, 6vw, 72px);
+  --editor-ink: #22312a;
+  --editor-line: #e3e8e5;
+  --editor-accent: #14624f;
+}
+html, body { min-height: 100%; margin: 0; }
+body { background: white; color: var(--editor-ink); }
+#lake-root { min-height: 100vh; overflow-wrap: anywhere; }
+#lake-root .ne-editor { background: white; }
+#lake-root .ne-ui {
+  position: sticky;
+  top: 0;
+  padding: 3px clamp(8px, 2vw, 24px);
+  border-block: 1px solid var(--editor-line);
+  background: #f8faf9;
+}
+#lake-root .ne-ui-toolbar {
+  width: min(var(--writing-width), 100%);
+  height: 42px;
+  margin-inline: auto;
+}
+body :is(.ne-card-toolbar-arrow-down-icon, .ne-ui-toolbar-arrow-down, .ne-ui-toolbar-color-dropdown-arrow) {
+  display: inline-grid;
+  place-items: center;
+  background-image: none !important;
+}
+body :is(.ne-card-toolbar-arrow-down-icon, .ne-ui-toolbar-arrow-down, .ne-ui-toolbar-color-dropdown-arrow)::after {
+  content: "";
+  box-sizing: border-box;
+  width: 6px;
+  height: 6px;
+  border: solid currentColor;
+  border-width: 0 1.5px 1.5px 0;
+  transform: translateY(-1px) rotate(45deg);
+}
+#lake-root .ne-editor-wrap-content {
+  flex: 0 1 auto;
+  min-width: 0;
+  box-sizing: border-box;
+  width: min(var(--writing-width), calc(100% - 2 * var(--writing-gutter)));
+  margin-inline: auto;
+  padding-block: 20px 48px;
+}
+#lake-root .ne-editor-outer-wrap-box { min-width: 0; }
+#lake-root .ne-engine {
+  min-height: 55vh;
+  padding: 0;
+  color: var(--editor-ink);
+  font-size: 16px;
+  line-height: 1.8;
+  --link-color: var(--editor-accent);
+}
+#lake-root .ne-engine :is(h1, h2, h3, h4, h5, h6) {
+  color: #172922;
+  font-weight: 700;
+  line-height: 1.4;
+}
+#lake-root .ne-engine > ne-p { margin-block: 0 0.65em; }
+#lake-root .ne-engine blockquote {
+  border-inline-start-color: #9cc8b4;
+  color: #495e53;
+}

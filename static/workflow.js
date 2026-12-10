@@ -48,6 +48,9 @@
   function showControls() {
     const disabled = Boolean(locked() || !current);
     $("document-fields").disabled = disabled;
+    $("doc-title").disabled = disabled;
+    $("use-markdown").disabled = disabled;
+    $("retry-editor").disabled = disabled;
     editor.lock(disabled);
     $("organize-options").disabled = disabled;
     $("run-review").disabled = disabled;
