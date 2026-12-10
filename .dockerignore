@@ -1,0 +1,12 @@
+**
+!requirements.txt
+!app.py
+!asr.py
+!jobs.py
+!media.py
+!worker.py
+!static/
+!static/**
+!document_routes.py
+!documents.py
+!publishing.py

@@ -1,0 +1,224 @@
+"""Process one persisted transcription batch at a time."""
+import fcntl
+import logging
+import shutil
+import time
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+import asr
+import documents
+import jobs
+import media
+
+LOGGER = logging.getLogger(__name__)
+
+
+def atomic_text(path, content):
+    temporary = path.with_suffix(".writing")
+    temporary.write_text(content, encoding="utf-8")
+    temporary.replace(path)
+
+
+def prepare_source(job, index):
+    index = job["items"][index].get("copy_of", index)
+    item = job["items"][index]
+    root = jobs.directory(job["id"])
+    source = jobs.source_path(job["id"], index)
+    if item["kind"] == "link" and not source.exists():
+        reserved = sum(entry.get("size", 0) for entry in job["items"] if "copy_of" not in entry)
+        remaining = jobs.JOB_LIMIT - reserved
+        if remaining <= 0:
+            raise asr.ServiceError("本批媒体已达到总大小限制。")
+        job["message"] = f"正在下载 {item['name']}"
+        jobs.save(job)
+        media.download(item["url"], source, min(jobs.FILE_LIMIT, remaining))
+    if item["kind"] == "link":
+        item["size"] = source.stat().st_size
+    return root, source
+
+
+def recognize_parts(job, parts, cache, label, item=None):
+    checkpoints = cache / str(media.SEGMENT_SECONDS)
+    checkpoints.mkdir(parents=True, exist_ok=True)
+    texts = []
+    for number, part in enumerate(parts, 1):
+        checkpoint = checkpoints / f"{part.stem}.txt"
+        if item is not None:
+            item.update(part=number, parts=len(parts))
+        job["message"] = f"正在识别 · {label}（{number}/{len(parts)} 段）"
+        jobs.save(job)
+        if not checkpoint.exists():
+            atomic_text(checkpoint, asr.recognize_file(part))
+        texts.append(checkpoint.read_text(encoding="utf-8"))
+        part.unlink()
+    return "\n".join(value for value in texts if value)
+
+
+def source_text(job, index):
+    item = job["items"][index]
+    root, source = prepare_source(job, index)
+    transcript = root / f"transcript-{index}.txt"
+    cache = root / f"segments-{index}"
+    if transcript.exists():
+        return transcript.read_text(encoding="utf-8")
+    job["message"] = f"正在提取音轨 · {item['name']}"
+    jobs.save(job)
+    with TemporaryDirectory(prefix="audio-", dir=root) as temporary:
+        parts = media.segments(source, Path(temporary), item.get("clip"))
+        text = recognize_parts(job, parts, cache, item["name"], item)
+    atomic_text(transcript, text)
+    shutil.rmtree(cache, ignore_errors=True)
+    return text
+
+
+def merged_text(job, index, group):
+    root = jobs.directory(job["id"])
+    transcript = root / f"raw-{index}.txt"
+    if transcript.is_file():
+        return transcript.read_text(encoding="utf-8")
+    sources = []
+    for member in group["indices"]:
+        item = job["items"][member]
+        try:
+            _, source = prepare_source(job, member)
+        except asr.ServiceError as exc:
+            item.update(state="failed", error=str(exc))
+            raise
+        sources.append((item, source))
+    job["message"] = f"正在合并音轨 · {group['name']}"
+    jobs.save(job)
+    cache = root / f"merged-cache-{index}"
+    with TemporaryDirectory(prefix="audio-", dir=root) as temporary:
+        folder = Path(temporary)
+        extracted = []
+        for number, (item, source) in enumerate(sources):
+            subfolder = folder / f"source-{number}"
+            subfolder.mkdir()
+            try:
+                extracted.extend(media.segments(source, subfolder, item.get("clip")))
+            except asr.ServiceError as exc:
+                item.update(state="failed", error=str(exc))
+                raise
+        parts = media.merge_segments(folder, extracted)
+        text = recognize_parts(job, parts, cache, group["name"], group)
+    atomic_text(transcript, text)
+    shutil.rmtree(cache, ignore_errors=True)
+    return text
+
+
+def process(job):
+    root = jobs.directory(job["id"])
+    for path in root.glob("audio-*"):
+        if path.is_dir():
+            shutil.rmtree(path)
+    merged_members = {member for group in job["groups"] if group.get("merge_media") for member in group["indices"]}
+    for index, item in enumerate(job["items"]):
+        if item["state"] == "done" or index in merged_members:
+            continue
+        item.update(state="running", error=None)
+        try:
+            source_text(job, index)
+            item["state"] = "done"
+        except asr.ServiceError as exc:
+            item.update(state="failed", error=str(exc))
+        jobs.save(job)
+
+    for index, group in enumerate(job["groups"]):
+        if group["state"] == "done":
+            continue
+        members = group["indices"]
+        is_merged = group.get("merge_media")
+        if not is_merged and any(job["items"][member]["state"] != "done" for member in members):
+            group.update(state="failed", error="组内有媒体未完成转录。")
+            jobs.save(job)
+            continue
+        group.update(state="running", error=None)
+        job["message"] = f"正在生成 · {group['name']}"
+        jobs.save(job)
+        try:
+            if is_merged:
+                for member in members:
+                    job["items"][member].update(state="running", error=None)
+                raw = merged_text(job, index, group)
+                for member in members:
+                    job["items"][member]["state"] = "done"
+            else:
+                sections = []
+                for member in members:
+                    transcript = (root / f"transcript-{member}.txt").read_text(encoding="utf-8")
+                    if len(members) > 1:
+                        name = job["items"][member]["name"]
+                        sections.append(f"【{name}】\n{transcript or '（未识别到语音）'}")
+                    else:
+                        sections.append(transcript)
+                raw = "\n\n".join(sections)
+                atomic_text(root / f"raw-{index}.txt", raw)
+            original = documents.render(raw, job["options"]["mode"])
+            language = job["options"]["language"]
+            result = original
+            if language and raw.strip():
+                prompt = f"将素材完整翻译成{language}，保持格式、段落顺序及数字。"
+                translated = "\n\n".join(asr.edit_text(prompt, block) for block in documents.text_blocks(original))
+                result = f"原文\n\n{original}\n\n译文（{language}）\n\n{translated}"
+            atomic_text(root / f"output-{index}.txt", result + "\n")
+            group["state"] = "done"
+        except asr.ServiceError as exc:
+            group.update(state="failed", error=str(exc))
+            if is_merged:
+                for member in members:
+                    item = job["items"][member]
+                    if item["state"] == "running":
+                        item.update(state="failed", error="合并转录未完成。")
+        jobs.save(job)
+
+    complete = sum(group["state"] == "done" for group in job["groups"])
+    if complete == len(job["groups"]):
+        job.update(state="done", message="转录完成")
+    elif complete:
+        job.update(state="partial", message="部分输出已完成")
+    else:
+        job.update(state="failed", message="转录未完成")
+    jobs.save(job)
+    if job["state"] == "done":
+        for index in range(len(job["items"])):
+            jobs.source_path(job["id"], index).unlink(missing_ok=True)
+            (root / f"transcript-{index}.txt").unlink(missing_ok=True)
+
+
+def main():
+    logging.basicConfig(level=logging.INFO)
+    jobs.initialize()
+    documents.initialize()
+    with (jobs.DATA / "worker.lock").open("a") as lock:
+        # Only one worker may recover and consume this queue at a time.
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        jobs.recover()
+        documents.recover()
+        while True:
+            doc = documents.claim()
+            if doc is not None:
+                try:
+                    documents.process(doc)
+                except Exception:
+                    LOGGER.exception("Document %s failed", doc["id"])
+                    with jobs.transaction() as db:
+                        doc.update(state="idle", errors={"worker": "后台处理异常，请重试。"})
+                        doc.pop("task", None)
+                        documents.save(db, doc)
+                continue
+            job = jobs.claim()
+            if job is None:
+                time.sleep(1)
+                continue
+            try:
+                process(job)
+            except Exception:
+                LOGGER.exception("Job %s failed", job["id"])
+                if job["state"] == "running":
+                    job.update(state="failed", message="后台处理异常，请重试。")
+                    jobs.save(job)
+
+
+if __name__ == "__main__":
+    main()

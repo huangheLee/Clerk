@@ -1,0 +1,533 @@
+"use strict";
+
+const $ = (id) => document.getElementById(id);
+const state = {
+  items: [], nextId: 1, uploading: false, draft: null, poll: 0, visibleJob: null,
+  limits: { file_limit: 8 * 1024 ** 3, job_limit: 16 * 1024 ** 3, file_count: 100, upload_chunk: 16 * 1024 ** 2 },
+};
+const states = {
+  waiting: "等待处理", draft: "待上传", queued: "排队中", running: "处理中",
+  done: "已完成", failed: "失败", partial: "部分完成",
+};
+const historyKey = "zijing-asr-jobs";
+
+function node(tag, className, text) {
+  const element = document.createElement(tag);
+  if (className) element.className = className;
+  if (text !== undefined) element.textContent = text;
+  return element;
+}
+
+async function api(path, options = {}) {
+  const response = await fetch(path, {
+    ...options, headers: { "X-ASR-Request": "1", ...options.headers },
+  });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    const error = new Error(data.error || `请求暂时失败（HTTP ${response.status}）`);
+    error.offset = data.offset;
+    throw error;
+  }
+  return data;
+}
+
+function message(id, value = "") {
+  const element = $(id);
+  element.textContent = value;
+  element.hidden = !value;
+}
+
+function displaySize(size) {
+  if (size >= 1024 ** 3) return `${(size / 1024 ** 3).toFixed(1).replace(/\.0$/, "")} GB`;
+  if (size >= 1024 ** 2) return `${(size / 1024 ** 2).toFixed(1)} MB`;
+  return `${Math.max(1, Math.round(size / 1024))} KB`;
+}
+
+function chooseTab(isFile) {
+  $("file-tab").setAttribute("aria-pressed", isFile);
+  $("url-tab").setAttribute("aria-pressed", !isFile);
+  $("file-panel").hidden = !isFile;
+  $("url-panel").hidden = isFile;
+  message("source-error");
+}
+
+function autoName(name) {
+  const dot = name.lastIndexOf(".");
+  return (dot > 0 ? name.slice(0, dot) : name) || "转录";
+}
+
+function groups() {
+  const output = new Map();
+  state.items.forEach((item, index) => {
+    const key = item.group || item;
+    if (!output.has(key)) output.set(key, { key, members: [], indices: [] });
+    output.get(key).members.push(item);
+    output.get(key).indices.push(index);
+  });
+  return [...output.values()];
+}
+
+function refreshActions() {
+  const count = state.items.filter((item) => item.selected).length;
+  const locked = state.uploading || Boolean(state.draft);
+  $("select-all").textContent = count === state.items.length ? "取消全选" : "全选";
+  $("select-all").disabled = locked;
+  $("group-selected").disabled = locked || count < 2;
+  $("group-all").disabled = locked || state.items.length < 2 || groups().length === 1;
+}
+
+function renderWorkspace() {
+  const locked = state.uploading || Boolean(state.draft);
+  $("source-count").textContent = `${state.items.length} 个来源`;
+  $("queue").hidden = state.items.length === 0;
+  for (const id of ["dropzone", "url-input"]) $(id).disabled = locked;
+  $("url-panel").querySelector("button").disabled = locked;
+  refreshActions();
+
+  $("sources-list").replaceChildren(...state.items.map((item) => {
+    const row = node("li", "source-row");
+    const label = node("label");
+    const check = node("input");
+    check.type = "checkbox";
+    check.checked = item.selected;
+    check.disabled = locked;
+    check.addEventListener("change", () => { item.selected = check.checked; refreshActions(); });
+    const info = node("div");
+    const descriptor = item.start || item.end != null
+      ? `截取 ${item.start || 0} 秒至 ${item.end == null ? "结尾" : item.end + " 秒"}`
+      : item.file ? displaySize(item.file.size) : "下载链接";
+    info.append(node("strong", "", item.name), node("span", "meta", descriptor));
+    label.append(check, info);
+    const remove = node("button", "text-button", "移除");
+    remove.type = "button";
+    remove.disabled = locked;
+    remove.setAttribute("aria-label", `移除 ${item.name}`);
+    remove.onclick = () => {
+      state.items = state.items.filter((candidate) => candidate.id !== item.id);
+      normalizeGroups();
+      renderWorkspace();
+    };
+    const edit = node("button", "text-button", "截取");
+    edit.type = "button";
+    edit.disabled = locked;
+    edit.setAttribute("aria-label", `截取或拆分 ${item.name}`);
+    edit.onclick = () => openClip(item);
+    row.append(label, edit, remove);
+    return row;
+  }));
+
+  const outputs = groups();
+  $("empty-outputs").hidden = outputs.length > 0;
+  $("output-count").textContent = outputs.length ? `${outputs.length} 份` : "";
+  $("output-list").replaceChildren(...outputs.map(({ key, members }, index) => {
+    const row = node("div", "output-row");
+    const field = node("label", "file-name");
+    const input = node("input");
+    input.type = "text";
+    input.maxLength = 120;
+    input.placeholder = autoName(members[0].name);
+    input.value = key.outputName || "";
+    input.disabled = locked;
+    input.setAttribute("aria-label", `第 ${index + 1} 个输出文件名`);
+    input.addEventListener("input", () => { key.outputName = input.value; });
+    field.append(input, node("span", "meta", ".txt"));
+    row.append(field);
+    if (members.length > 1) {
+      const membership = node("div", "output-members");
+      const split = node("button", "text-button", "拆分");
+      split.type = "button";
+      split.disabled = locked;
+      split.onclick = () => {
+        members.forEach((member) => { member.group = null; });
+        renderWorkspace();
+      };
+      membership.append(node("span", "meta", members.map((member) => member.name).join("、")), split);
+      row.append(membership);
+      const method = node("label", "merge-method");
+      const toggle = node("input");
+      toggle.type = "checkbox";
+      toggle.checked = key.mergeMedia !== false;
+      toggle.disabled = locked;
+      toggle.onchange = () => { key.mergeMedia = toggle.checked; };
+      method.append(toggle, node("span", "meta", "先合并音轨再转录"));
+      row.append(method);
+    }
+    return row;
+  }));
+  $("start").disabled = state.uploading || !state.items.length;
+  $("start").textContent = state.uploading ? "正在提交…" : state.draft ? "继续上传并提交" : "开始转录";
+}
+
+function normalizeGroups() {
+  for (const { key, members } of groups()) {
+    if (members.length === 1 && members[0].group === key) members[0].group = null;
+  }
+}
+
+function merge(items) {
+  if (items.length < 2 || state.draft || state.uploading) return;
+  const first = items[0];
+  const group = { outputName: first.group?.outputName || first.outputName, mergeMedia: true };
+  items.forEach((item) => { item.group = group; item.selected = false; });
+  normalizeGroups();
+  renderWorkspace();
+}
+
+function addItems(items) {
+  if (state.draft || state.uploading) return false;
+  if (state.items.length + items.length > state.limits.file_count) {
+    message("source-error", `每批最多添加 ${state.limits.file_count} 个来源。`);
+    return false;
+  }
+  const uniqueFiles = new Set([...state.items, ...items].map((item) => item.file).filter(Boolean));
+  const size = [...uniqueFiles].reduce((sum, file) => sum + file.size, 0);
+  if (size > state.limits.job_limit) {
+    message("source-error", `每批媒体总大小上限为 ${displaySize(state.limits.job_limit)}。`);
+    return false;
+  }
+  state.items.push(...items.map((item) => ({ ...item, id: state.nextId++, selected: false, group: null, sourceKey: {} })));
+  message("source-error");
+  message("submit-error");
+  renderWorkspace();
+  return true;
+}
+
+function addFiles(files) {
+  const selected = [...files];
+  if (selected.some((file) => !file.size || file.size > state.limits.file_limit)) {
+    message("source-error", `请选择非空文件，单文件上限为 ${displaySize(state.limits.file_limit)}。`);
+    return;
+  }
+  addItems(selected.map((file) => ({ name: file.name, file })));
+}
+
+function addLinks(event) {
+  event.preventDefault();
+  const urls = $("url-input").value.split(/\r?\n/).map((url) => url.trim()).filter(Boolean);
+  if (!urls.length) {
+    message("source-error", "请输入音视频下载直链。");
+    return;
+  }
+  const items = [];
+  for (const value of urls) {
+    try {
+      const parsed = new URL(value);
+      if (!["http:", "https:"].includes(parsed.protocol) || parsed.username || parsed.password || parsed.port === "0" ||
+          value.length > 8192 || /\s/.test(value)) throw new Error();
+      const lastPart = parsed.pathname.split("/").pop();
+      let name = lastPart || `媒体 ${state.items.length + items.length + 1}`;
+      try { name = decodeURIComponent(name); } catch { /* Keep the URL-encoded name. */ }
+      items.push({ url: parsed.href, name });
+    } catch {
+      message("source-error", "链接格式无效，请输入公网 HTTP(S) 下载地址，每行一条。");
+      return;
+    }
+  }
+  if (addItems(items)) $("url-input").value = "";
+}
+
+function readHistory() {
+  try { return JSON.parse(localStorage.getItem(historyKey)) || []; } catch { return []; }
+}
+
+function remember(job) {
+  const previous = readHistory().filter((saved) => saved.id !== job.id);
+  const entry = {
+    id: job.id, created: job.created, name: job.groups[0]?.name || "转录任务",
+    count: job.groups.length, state: job.state,
+  };
+  try { localStorage.setItem(historyKey, JSON.stringify([entry, ...previous].slice(0, 100))); } catch { /* Optional local history. */ }
+}
+
+async function uploadPiece(path, file, offset, completed, total) {
+  try {
+    return await api(path, {
+      method: "PUT", headers: { "Upload-Offset": offset, "Content-Type": "application/octet-stream" },
+      body: file.slice(offset, offset + state.limits.upload_chunk),
+    });
+  } catch (error) {
+    if (Number.isSafeInteger(error.offset) && error.offset >= 0 && error.offset <= file.size &&
+        error.offset !== offset) return { offset: error.offset };
+    message("upload-status", `已上传 ${Math.floor((completed + offset) / total * 100)}%`);
+    throw error;
+  }
+}
+
+let selectedClip = null;
+
+function openClip(item) {
+  selectedClip = item;
+  $("clip-title").textContent = `截取与拆分 · ${item.name}`;
+  $("clip-start").value = item.start || 0;
+  $("clip-end").value = item.end ?? "";
+  $("clip-points").value = "";
+  message("clip-error");
+  $("clip-dialog").showModal();
+}
+
+function editClip(event) {
+  event.preventDefault();
+  if (!selectedClip) return;
+  const start = Number($("clip-start").value || 0);
+  const end = $("clip-end").value ? Number($("clip-end").value) : null;
+  const raw = $("clip-points").value.trim();
+  const cuts = raw ? raw.split(/[，,、\s]+/).filter(Boolean).map(Number) : [];
+  const points = [start, ...cuts, ...(end === null ? [] : [end])];
+  if (points.some((point, index) => !Number.isInteger(point) || point < 0 || (index && point <= points[index - 1]))) {
+    message("clip-error", "请输入递增的整秒时间点，拆分点须位于截取范围内。");
+    return;
+  }
+  if (state.items.length + cuts.length > state.limits.file_count) {
+    message("clip-error", `每批最多包含 ${state.limits.file_count} 个来源及片段。`);
+    return;
+  }
+  if (!cuts.length) {
+    Object.assign(selectedClip, { start, end });
+  } else {
+    const index = state.items.indexOf(selectedClip);
+    const bounds = [start, ...cuts, end];
+    const title = selectedClip.outputName || autoName(selectedClip.name);
+    const clips = bounds.slice(0, -1).map((value, i) => ({
+      ...selectedClip, id: state.nextId++, start: value, end: bounds[i + 1], group: null, selected: false,
+      outputName: `${title}（片段 ${i + 1}）`,
+    }));
+    state.items.splice(index, 1, ...clips);
+    normalizeGroups();
+  }
+  $("clip-dialog").close();
+  renderWorkspace();
+}
+
+async function submit() {
+  if (state.uploading || !state.items.length) return;
+  state.uploading = true;
+  renderWorkspace();
+  message("submit-error");
+  try {
+    const firstUses = new Map();
+    const items = state.items.map(({ name, file, url, sourceKey, start, end }, index) => {
+      const source = file ? { kind: "file", name, size: file.size } : { kind: "link", url };
+      if (firstUses.has(sourceKey)) source.copy_of = firstUses.get(sourceKey);
+      else firstUses.set(sourceKey, index);
+      return { ...source, start: start || 0, end: end ?? null };
+    });
+    const definition = {
+      items,
+      groups: groups().map(({ key, indices }) => ({
+        indices, name: key.outputName || "", merge_media: indices.length > 1 && key.mergeMedia !== false,
+      })),
+    };
+    const draft = state.draft
+      ? await api(`/api/jobs/${state.draft}`)
+      : await api("/api/jobs", {
+        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(definition),
+      });
+    state.draft = draft.id;
+    const url = `/api/jobs/${draft.id}`;
+    if (draft.state === "draft") {
+      const total = draft.items.reduce((sum, item) => sum + (item.kind === "file" && item.copy_of === undefined ? item.size : 0), 0);
+      let completed = 0;
+      for (const [index, { file, name }] of state.items.entries()) {
+        if (!file || draft.items[index].copy_of !== undefined) continue;
+        let offset = draft.items[index].uploaded || 0;
+        while (offset < file.size) {
+          const percent = Math.floor((completed + offset) / total * 100);
+          message("upload-status", `上传中 ${percent}% · ${name}`);
+          ({ offset } = await uploadPiece(`${url}/files/${index}`, file, offset, completed, total));
+        }
+        completed += file.size;
+      }
+    }
+    const job = await api(`${url}/start`, { method: "POST" });
+    remember(job);
+    state.items = [];
+    state.draft = null;
+    message("upload-status");
+    location.hash = `task=${job.id}`;
+  } catch (error) {
+    message("submit-error", error.message || "提交失败，请重试。");
+  } finally {
+    state.uploading = false;
+    renderWorkspace();
+  }
+}
+
+function renderHistory() {
+  const entries = readHistory().sort((a, b) => b.created - a.created);
+  $("history-empty").hidden = entries.length > 0;
+  $("history-list").replaceChildren(...entries.map((entry) => {
+    const item = node("li");
+    const link = node("a", "history-row");
+    link.href = `#task=${entry.id}`;
+    const info = node("div");
+    const date = new Date(entry.created * 1000).toLocaleString("zh-CN");
+    info.append(node("strong", "", entry.name), node("span", "meta", `${date} · ${entry.count} 份输出`));
+    link.append(info, node("span", "meta", states[entry.state]));
+    item.append(link);
+    return item;
+  }));
+}
+
+function taskRow(entry, action, details) {
+  const row = node("li", "task-row");
+  const text = node("div");
+  text.append(node("strong", "", entry.name));
+  if (details) text.append(node("span", "meta", details));
+  if (entry.error) text.append(node("span", "error", entry.error));
+  row.append(text, action || node("span", "meta", states[entry.state]));
+  return row;
+}
+
+function renderJob(job) {
+  remember(job);
+  message("task-message", job.message);
+  const ready = job.groups.filter((group) => group.state === "done").length;
+  message("task-count", `已生成 ${ready} / ${job.groups.length} 份文件`);
+  const active = ["queued", "running"].includes(job.state);
+  const progress = $("task-progress");
+  progress.hidden = !active;
+  const segment = job.items.find((item) => item.state === "running" && item.parts);
+  progress.setAttribute("aria-label", "转录进度");
+  if (segment) {
+    progress.max = segment.parts;
+    progress.value = segment.part - 1;
+  } else {
+    progress.removeAttribute("value");
+  }
+  $("retry").hidden = !["partial", "failed"].includes(job.state);
+  $("task-outputs").replaceChildren(...job.groups.map((group, index) => {
+    const download = group.state === "done" ? node("a", "button secondary", "下载 TXT") : null;
+    if (download) {
+      download.href = `/api/jobs/${job.id}/outputs/${index}`;
+      download.setAttribute("aria-label", `下载 ${group.name}`);
+    }
+    let actions = download;
+    if (download) {
+      actions = node("div", "document-actions");
+      const edit = node("button", "button primary-small", "进入纠错");
+      edit.type = "button";
+      edit.onclick = async () => {
+        edit.disabled = true;
+        try {
+          const doc = await api(`/api/jobs/${job.id}/outputs/${index}/document`, { method: "POST" });
+          if (location.hash === `#task=${job.id}`) location.hash = `doc=${doc.id}`;
+        } catch (error) {
+          message("task-message", error.message);
+        } finally {
+          edit.disabled = false;
+        }
+      };
+      actions.append(edit, download);
+    }
+    return taskRow(group, actions, group.indices.length > 1 ? `合并 ${group.indices.length} 个来源` : "");
+  }));
+  $("task-sources").replaceChildren(...job.items.map((item) => taskRow(
+    item, null, item.parts ? `${item.part} / ${item.parts} 段` : "",
+  )));
+  return active;
+}
+
+async function pollJob(id, generation) {
+  try {
+    const job = await api(`/api/jobs/${id}`);
+    if (generation !== state.poll) return;
+    const serialized = JSON.stringify(job);
+    const active = serialized === state.visibleJob
+      ? ["queued", "running"].includes(job.state)
+      : renderJob(job);
+    state.visibleJob = serialized;
+    if (active) setTimeout(() => pollJob(id, generation), 2000);
+  } catch (error) {
+    if (generation !== state.poll) return;
+    message("task-message", error.message);
+    if (state.visibleJob || error instanceof TypeError) {
+      state.visibleJob = null;
+      setTimeout(() => pollJob(id, generation), 4000);
+    }
+  }
+}
+
+function route() {
+  const destination = location.hash.slice(1);
+  const id = /^task=([a-f0-9]{32})$/.exec(destination)?.[1];
+  const history = destination === "history";
+  const isLibrary = destination === "library";
+  const isDictionary = destination === "dictionary";
+  const isDocument = /^doc=[a-f0-9]{32}(?:-\d+)?$/.test(destination);
+  const workspace = !history && !id && !isLibrary && !isDictionary && !isDocument;
+  $("workspace").hidden = !workspace;
+  $("history").hidden = !history;
+  $("task").hidden = !id;
+  $("library").hidden = !isLibrary;
+  $("dictionary").hidden = !isDictionary;
+  $("document").hidden = !isDocument;
+  for (const [link, current] of [
+    ["workspace-link", workspace], ["history-link", history || Boolean(id)],
+    ["library-link", isLibrary || isDictionary || isDocument],
+  ]) {
+    if (current) $(link).setAttribute("aria-current", "page");
+    else $(link).removeAttribute("aria-current");
+  }
+  state.poll++;
+  state.visibleJob = null;
+  if (history) renderHistory();
+  if (id) {
+    $("task-progress").hidden = true;
+    $("retry").hidden = true;
+    $("task-outputs").replaceChildren();
+    $("task-sources").replaceChildren();
+    message("task-count");
+    message("task-message", "正在读取任务…");
+    pollJob(id, state.poll);
+  }
+}
+
+$("file-tab").onclick = () => chooseTab(true);
+$("url-tab").onclick = () => { chooseTab(false); $("url-input").focus(); };
+$("url-panel").onsubmit = addLinks;
+$("dropzone").onclick = () => $("file-input").click();
+$("file-input").onchange = (event) => { addFiles(event.target.files); event.target.value = ""; };
+for (const event of ["dragenter", "dragover", "dragleave", "drop"]) {
+  $("dropzone").addEventListener(event, (drag) => {
+    drag.preventDefault();
+    $("dropzone").classList.toggle("dragging", ["dragenter", "dragover"].includes(drag.type));
+    if (drag.type === "drop") addFiles(drag.dataTransfer.files);
+  });
+}
+$("select-all").onclick = () => {
+  const all = state.items.every((item) => item.selected);
+  state.items.forEach((item) => { item.selected = !all; });
+  renderWorkspace();
+};
+$("group-selected").onclick = () => merge(state.items.filter((item) => item.selected));
+$("group-all").onclick = () => merge(state.items);
+$("clip-form").onsubmit = editClip;
+$("clip-cancel").onclick = () => $("clip-dialog").close();
+$("start").onclick = submit;
+$("retry").onclick = async () => {
+  const id = location.hash.slice(6);
+  $("retry").disabled = true;
+  try {
+    await api(`/api/jobs/${id}/retry`, { method: "POST" });
+    if (location.hash === `#task=${id}`) route();
+  } catch (error) {
+    message("task-message", error.message);
+  } finally {
+    $("retry").disabled = false;
+  }
+};
+window.addEventListener("hashchange", route);
+
+const wave = "001012301234352314564232010203454642323653223012343243210101233452321020100100";
+$("waveform").append(...Array.from(wave, (height) => node("i", `h${height}`)));
+renderWorkspace();
+route();
+api("/api/config").then((result) => {
+  state.limits = result;
+  $("file-limit").textContent = `支持 MP3、WAV、MP4 等 · 单文件 ${displaySize(result.file_limit)}`;
+  $("organize-language").append(...Object.entries(result.languages).map(([code, title]) => {
+    const option = node("option", "", title);
+    option.value = code;
+    return option;
+  }));
+}).catch(() => { /* The initial upload defaults remain available. */ });

@@ -1,0 +1,181 @@
+import base64
+import shutil
+import subprocess
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+# Initialize Flask against a temporary data directory, never the live queue.
+with tempfile.TemporaryDirectory() as initial_dir:
+    with patch.dict("os.environ", {"DATA_DIR": initial_dir, "APP_PASSWORD": ""}):
+        import app
+        import asr
+        import jobs
+        import media
+        import worker
+
+
+@unittest.skipUnless(shutil.which("ffmpeg"), "ffmpeg is required")
+class WorkflowTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.media_directory = tempfile.TemporaryDirectory()
+        root = Path(cls.media_directory.name)
+        cls.wav = root / "audio.wav"
+        cls.video = root / "video.mp4"
+        subprocess.run([
+            "ffmpeg", "-loglevel", "error", "-f", "lavfi", "-i", "sine=frequency=733:duration=2.2",
+            str(cls.wav),
+        ], check=True)
+        subprocess.run([
+            "ffmpeg", "-loglevel", "error", "-f", "lavfi", "-i", "color=c=green:s=48x48:d=2.2",
+            "-i", str(cls.wav), "-c:v", "mpeg4", "-c:a", "aac", str(cls.video),
+        ], check=True)
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.media_directory.cleanup()
+
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        data = patch.object(jobs, "DATA", Path(temp.name))
+        data.start()
+        self.addCleanup(data.stop)
+        env = patch.dict("os.environ", {"TOKEN_PLAN_API_KEY": "placeholder", "APP_PASSWORD": ""})
+        env.start()
+        self.addCleanup(env.stop)
+        jobs.initialize()
+        self.client = app.app.test_client()
+        self.headers = {"X-ASR-Request": "1"}
+
+    def prepare(self, data):
+        response = self.client.post("/api/jobs", json=data, headers=self.headers)
+        self.assertEqual(response.status_code, 201, response.get_data(as_text=True))
+        return "/api/jobs/" + response.json["id"]
+
+    def put(self, url, offset, payload):
+        return self.client.put(url, data=payload, headers={**self.headers, "Upload-Offset": str(offset)})
+
+    def test_partial_merge_with_video_chunking_translation_and_download(self):
+        audio, video = self.wav.read_bytes(), self.video.read_bytes()
+        url = self.prepare({
+            "items": [
+                {"kind": "file", "name": "开场.wav", "size": len(audio)},
+                {"kind": "link", "url": "https://example.com/访谈.mp4"},
+                {"kind": "file", "name": "附件.mp4", "size": len(video)},
+            ],
+            "groups": [{"indices": [1, 0], "name": "合并稿.txt"}],
+            "mode": "script", "language": "en",
+        })
+        self.assertEqual(self.client.post(url + "/start", headers=self.headers).status_code, 409)
+        self.assertEqual(self.put(url + "/files/0", 0, audio[:150]).json["offset"], 150)
+        mismatch = self.put(url + "/files/0", 0, audio[:150])
+        self.assertEqual((mismatch.status_code, mismatch.json["offset"]), (409, 150))
+        self.assertEqual(self.put(url + "/files/0", 150, audio[150:]).json["offset"], len(audio))
+        self.assertEqual(self.put(url + "/files/2", 0, video).json["offset"], len(video))
+        self.assertEqual(self.client.post(url + "/start", headers=self.headers).status_code, 202)
+
+        requests = []
+
+        def provider(endpoint, payload, key=None):
+            requests.append(payload)
+            if endpoint == asr.ASR_URL:
+                audio_data = payload["input"]["messages"][0]["content"][0]["input_audio"]["data"]
+                self.assertTrue(audio_data.startswith("data:audio/mpeg;base64,"))
+                self.assertGreater(len(base64.b64decode(audio_data.split(",", 1)[1])), 0)
+                return {"output": {"text": "转录内容"}}
+            transcript = payload["messages"][1]["content"]
+            return {"choices": [{"message": {"content": transcript}, "finish_reason": "stop"}]}
+
+        def download(_url, path, limit):
+            self.assertGreaterEqual(limit, len(video))
+            path.write_bytes(video)
+
+        with patch.object(media, "SEGMENT_SECONDS", 1), patch.object(media, "download", download), patch.object(asr, "call", provider):
+            worker.process(jobs.claim())
+        result = self.client.get(url).json
+        self.assertEqual(result["state"], "done")
+        self.assertGreater(result["items"][0]["parts"], 1)
+        self.assertNotIn("url", result["items"][1])
+        self.assertEqual([group["name"] for group in result["groups"]], ["合并稿.txt", "附件.txt"])
+        outputs = sum("input" in payload for payload in requests)
+        self.assertEqual(outputs, sum(item["parts"] for item in result["items"]))
+        self.assertEqual(sum("messages" in payload for payload in requests), 4)
+        with self.client.get(url + "/outputs/0") as reply:
+            self.assertEqual(reply.status_code, 200)
+            content = reply.get_data(as_text=True)
+            self.assertLess(content.index("开场"), content.index("访谈"))
+            self.assertIn("译文（英语）", content)
+            self.assertIn("filename*=UTF-8''", reply.headers["Content-Disposition"])
+            reply.close()
+        self.assertFalse(jobs.source_path(result["id"], 0).exists())
+
+    def test_ten_sources_five_combined_and_duplicate_names(self):
+        items = [{"kind": "file", "name": "会议.wav", "size": 100} for _ in range(10)]
+        _, groups, options = app.build_plan({
+            "items": items, "groups": [{"indices": list(range(5))}], "mode": "notes",
+        })
+        self.assertEqual(groups[0]["indices"], list(range(5)))
+        self.assertEqual([group["indices"] for group in groups[1:]], [[i] for i in range(5, 10)])
+        self.assertEqual(groups[-1]["name"], "会议 (6).txt")
+        self.assertEqual(options["mode"], "notes")
+
+    def test_partial_failure_preserves_ready_outputs_and_retries(self):
+        payload = self.wav.read_bytes()
+        url = self.prepare({
+            "items": [{"kind": "file", "name": f"{i}.wav", "size": len(payload)} for i in range(2)],
+        })
+        for index in range(2):
+            self.put(url + f"/files/{index}", 0, payload)
+        self.client.post(url + "/start", headers=self.headers)
+        job = jobs.claim()
+        jobs.recover()
+        job = jobs.claim()
+        with patch.object(asr, "recognize_file", side_effect=["成功", asr.ServiceError("暂时无法识别")]):
+            worker.process(job)
+        self.assertEqual(self.client.get(url).json["state"], "partial")
+        self.assertEqual(self.client.post(url + "/retry", headers=self.headers).status_code, 202)
+        with patch.object(asr, "recognize_file", return_value="重试完成") as recognition:
+            worker.process(jobs.claim())
+        recognition.assert_called_once()
+        self.assertEqual(self.client.get(url).json["state"], "done")
+
+    def test_split_and_merge_audio_tracks(self):
+        wav = self.wav.read_bytes()
+        video = self.video.read_bytes()
+        root = self.prepare({
+            "items": [
+                {"kind": "file", "name": "音频.wav", "size": len(wav), "end": 1},
+                {"kind": "file", "name": "音频.wav", "size": len(wav), "copy_of": 0, "start": 1},
+                {"kind": "file", "name": "讲解.mp4", "size": len(video), "end": 1},
+            ],
+            "groups": [{"indices": [1, 2], "name": "合并", "merge_media": True}],
+        })
+        self.assertEqual(self.put(root + "/files/0", 0, wav).status_code, 200)
+        self.assertEqual(self.put(root + "/files/1", 0, wav).status_code, 409)
+        self.assertEqual(self.put(root + "/files/2", 0, video).status_code, 200)
+        self.assertEqual(self.client.post(root + "/start", headers=self.headers).status_code, 202)
+        with patch.object(media, "SEGMENT_SECONDS", 240), patch.object(asr, "recognize_file", return_value="识别") as recognize:
+            worker.process(jobs.claim())
+        self.assertEqual(self.client.get(root).json["state"], "done")
+        self.assertEqual(recognize.call_count, 2)
+        self.assertEqual(self.client.get(root).json["groups"][1]["name"], "合并.txt")
+
+    def test_auth_and_media_url_validation(self):
+        with patch.dict("os.environ", {"APP_USER": "asr", "APP_PASSWORD": "local-test-password"}):
+            self.assertEqual(self.client.get("/").status_code, 401)
+            self.assertEqual(self.client.get("/healthz").status_code, 200)
+            with self.client.get("/", auth=("asr", "local-test-password")) as response:
+                self.assertEqual(response.status_code, 200)
+                response.close()
+        self.assertEqual(self.client.post("/api/jobs", json={}).status_code, 403)
+        with self.assertRaises(asr.ServiceError):
+            media.open_public(media.parse_url("http://127.0.0.1/media.wav"))
+        with self.assertRaises(asr.ServiceError):
+            media.parse_url("file:///example.wav")
+
+
+if __name__ == "__main__":
+    unittest.main()

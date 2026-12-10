@@ -1,0 +1,20 @@
+FROM python:3.12-slim-bookworm
+
+ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 DATA_DIR=/data/store
+WORKDIR /app
+
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends ca-certificates ffmpeg libreoffice-writer fonts-noto-cjk \
+    && rm -rf /var/lib/apt/lists/* \
+    && groupadd --system asr \
+    && useradd --system --create-home --gid asr asr \
+    && install -d -o asr -g asr -m 0700 /data/store
+
+COPY requirements.txt .
+RUN pip install --no-cache-dir -r requirements.txt
+COPY app.py asr.py document_routes.py documents.py jobs.py media.py publishing.py worker.py ./
+COPY static ./static
+
+USER asr
+EXPOSE 8080
+CMD ["gunicorn", "--bind", "0.0.0.0:8080", "--workers", "1", "--threads", "4", "--timeout", "180", "app:app"]

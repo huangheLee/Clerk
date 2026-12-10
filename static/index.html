@@ -1,0 +1,199 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f5f7f5">
+  <meta name="description" content="将音频和视频转录成文字，批量处理或合并输出。">
+  <link rel="manifest" href="/static/app.webmanifest">
+  <link rel="icon" href="/static/icon-192.png" type="image/png">
+  <link rel="apple-touch-icon" href="/static/icon-192.png">
+  <link rel="stylesheet" href="/static/style.css">
+  <script defer src="/static/app.js"></script>
+  <script defer src="/static/lake-editor.js"></script>
+  <script defer src="/static/workflow.js"></script>
+  <title>紫荆转录工作台</title>
+</head>
+<body>
+  <header class="site-header">
+    <div class="shell header-inner">
+      <a class="brand" href="#workspace"><span class="brand-icon" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>紫荆转录</a>
+      <nav aria-label="主导航">
+        <a id="workspace-link" href="#workspace" aria-current="page">工作台</a>
+        <a id="history-link" href="#history">任务记录</a>
+        <a id="library-link" href="#library">文档库</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="shell">
+    <div id="workspace">
+      <section class="hero" aria-labelledby="main-title">
+        <div class="hero-copy">
+          <h1 id="main-title">把声音变成文字<span>。</span></h1>
+          <p>转录音频与视频，按需翻译、整理和合并。</p>
+        </div>
+        <div class="hero-art" aria-hidden="true"><div class="wave-grid"></div><div id="waveform"></div></div>
+      </section>
+
+      <div class="workspace-grid">
+        <section class="card sources" aria-labelledby="sources-title">
+          <div class="card-heading"><h2 id="sources-title">媒体来源</h2><span id="source-count" class="meta">0 个来源</span></div>
+          <div class="source-tabs" aria-label="导入方式">
+            <button id="file-tab" type="button" aria-pressed="true">上传文件</button>
+            <button id="url-tab" type="button" aria-pressed="false">添加链接</button>
+          </div>
+          <div id="file-panel">
+            <input id="file-input" type="file" accept="audio/*,video/*,.mkv,.m4a,.flac,.wmv,.wma,.avi,.ts,.opus,.amr" multiple hidden>
+            <button id="dropzone" class="dropzone" type="button">
+              <span class="upload-symbol" aria-hidden="true"><i></i></span>
+              <strong>选择或拖入音视频</strong>
+              <span id="file-limit" class="meta">支持 MP3、WAV、M4A、MP4、MOV 等</span>
+            </button>
+          </div>
+          <form id="url-panel" hidden>
+            <label class="field-label" for="url-input">音视频下载直链</label>
+            <textarea id="url-input" rows="3" placeholder="https://example.com/audio.mp3"></textarea>
+            <div class="url-actions"><span class="meta">可粘贴多条，每行一条</span><button class="button secondary" type="submit">添加到列表</button></div>
+          </form>
+          <div id="queue" hidden>
+            <div class="queue-actions">
+              <button id="select-all" class="text-button" type="button">全选</button>
+              <button id="group-selected" class="button secondary" type="button" disabled>合并选中</button>
+              <button id="group-all" class="button secondary" type="button" disabled>合并全部</button>
+            </div>
+            <ul id="sources-list" class="sources-list"></ul>
+          </div>
+          <p id="source-error" class="error" role="alert" hidden></p>
+        </section>
+
+        <section class="card settings" aria-labelledby="settings-title">
+          <div class="card-heading"><h2 id="settings-title">输出设置</h2><span class="format">TXT</span></div>
+          <div class="outputs">
+            <div class="outputs-heading"><h3>输出文件</h3><span id="output-count" class="meta"></span></div>
+            <p id="empty-outputs" class="meta">添加媒体后可截取、拆分或合并，提交后进入纠错和整理。</p>
+            <div id="output-list"></div>
+          </div>
+          <button id="start" type="button" class="button primary" disabled>开始转录</button>
+          <p id="upload-status" class="meta upload-status" aria-live="polite" hidden></p>
+          <p id="submit-error" class="error" role="alert" hidden></p>
+        </section>
+      </div>
+    </div>
+
+    <section id="history" class="card task-view" aria-labelledby="history-title" hidden>
+      <div class="card-heading"><h1 id="history-title">任务记录</h1><a href="#workspace" class="button secondary">新建转录</a></div>
+      <p id="history-empty" class="meta">此浏览器还没有转录任务。</p>
+      <ul id="history-list" class="history-list"></ul>
+    </section>
+
+    <section id="task" class="card task-view" aria-labelledby="task-title" hidden>
+      <div class="card-heading"><h1 id="task-title">转录任务</h1><a href="#history" class="button secondary">返回记录</a></div>
+      <p id="task-message" role="status"></p>
+      <progress id="task-progress" hidden></progress>
+      <p id="task-count" class="meta"></p>
+      <button id="retry" class="button secondary" type="button" hidden>重试未完成项</button>
+      <h2 class="task-heading">输出文件</h2>
+      <ul id="task-outputs" class="task-list"></ul>
+      <h2 class="task-heading">媒体来源</h2>
+      <ul id="task-sources" class="task-list"></ul>
+    </section>
+    <section id="library" class="card task-view" aria-labelledby="library-title" hidden>
+      <div class="card-heading"><h1 id="library-title">文档库</h1><a href="#dictionary" class="button secondary">词汇与替换规则</a></div>
+      <p id="library-message" class="meta" role="status"></p>
+      <ul id="library-list" class="history-list"></ul>
+    </section>
+
+    <section id="dictionary" class="card task-view" aria-labelledby="dictionary-title" hidden>
+      <div class="card-heading"><h1 id="dictionary-title">词汇与替换规则</h1><a href="#library" class="button secondary">返回文档库</a></div>
+      <form id="dictionary-form" class="form-stack">
+        <label for="custom-words">常用词汇</label>
+        <textarea id="custom-words" rows="5" placeholder="每行一个词，例如 紫荆"></textarea>
+        <label for="fixed-rules">固定替换</label>
+        <textarea id="fixed-rules" rows="5" placeholder="每行一条，例如 紫金 =&gt; 紫荆"></textarea>
+        <p class="meta">固定替换会在纠错时自动应用。可将右侧留空以删除原词。</p>
+        <div><button class="button secondary" type="submit">保存词表与规则</button></div>
+        <p id="dictionary-message" role="status" hidden></p>
+      </form>
+    </section>
+
+    <section id="document" class="card task-view" aria-labelledby="doc-heading" hidden>
+      <div class="card-heading"><h1 id="doc-heading">文档工作流</h1><a href="#library" class="button secondary">文档库</a></div>
+      <div class="workflow-steps" aria-label="处理步骤">
+        <a href="#workspace" id="back-transcription">转录</a>
+        <button type="button" data-step="review" aria-pressed="true">纠错</button>
+        <button type="button" data-step="organize" aria-pressed="false">整理</button>
+        <button type="button" data-step="export" aria-pressed="false">导出</button>
+      </div>
+      <p id="document-message" role="status" hidden></p>
+      <fieldset id="document-fields" class="form-stack">
+        <legend class="sr-only">文档正文</legend>
+        <label for="doc-title">标题</label>
+        <input id="doc-title" type="text" maxlength="160">
+        <div class="editor-heading"><span>正文</span><span class="meta">语雀 Lake 编辑器</span></div>
+        <div id="doc-editor" class="doc-editor" aria-label="正文富文本编辑器"></div>
+        <p id="editor-status" class="meta" role="status" hidden></p>
+        <textarea id="doc-body" rows="10" aria-label="Markdown 正文" hidden></textarea>
+        <div class="document-actions">
+          <button id="save-document" type="button" class="button secondary">保存到平台</button>
+          <button id="retry-editor" type="button" class="button secondary" hidden>重新加载编辑器</button>
+        </div>
+      </fieldset>
+
+      <div id="step-review" class="workflow-panel">
+        <div class="panel-heading"><h2>纠错</h2><a href="#dictionary" class="text-button">编辑词汇与规则</a></div>
+        <div class="document-actions">
+          <button id="run-review" class="button secondary" type="button">识别并纠错</button>
+          <button id="keep-all" class="button secondary" type="button" hidden>保留全部疑似原文</button>
+        </div>
+        <p id="review-summary" class="meta"></p>
+        <ul id="review-entries" class="task-list review-list"></ul>
+        <details id="applied-details" hidden><summary>查看已应用的修正</summary><ul id="applied-entries" class="task-list"></ul></details>
+      </div>
+
+      <div id="step-organize" class="workflow-panel" hidden>
+        <div class="panel-heading"><h2>整理文稿</h2></div>
+        <fieldset id="organize-options">
+          <legend class="sr-only">整理方向</legend>
+          <div class="document-options">
+            <label><input type="checkbox" value="script" name="direction"> 讲稿</label>
+            <label><input type="checkbox" value="notes" name="direction"> 笔记</label>
+            <label><input type="checkbox" value="handout" name="direction"> 讲义</label>
+            <label><input id="split-topics" type="checkbox"> 按讨论话题拆文档</label>
+          </div>
+          <div class="translation-choice">
+            <label for="organize-language">生成译文</label>
+            <select id="organize-language"><option value="">不翻译</option></select>
+          </div>
+          <button id="run-organize" type="button" class="button secondary">开始整理</button>
+        </fieldset>
+        <ul id="organized-docs" class="history-list"></ul>
+      </div>
+
+      <div id="step-export" class="workflow-panel" hidden>
+        <div class="panel-heading"><h2>导出当前文档</h2></div>
+        <div id="document-exports" class="document-actions"></div>
+      </div>
+    </section>
+
+    <dialog id="clip-dialog">
+      <form id="clip-form" class="form-stack">
+        <h2 id="clip-title">截取与拆分</h2>
+        <label for="clip-start">起始时间（秒）</label>
+        <input id="clip-start" type="number" min="0" step="1" value="0">
+        <label for="clip-end">结束时间（秒，留空到结尾）</label>
+        <input id="clip-end" type="number" min="1" step="1">
+        <label for="clip-points">拆分时间点（秒，可选）</label>
+        <input id="clip-points" type="text" placeholder="例如 60, 180">
+        <p class="meta">以原媒体起点计时。拆出的片段默认各自输出，可重新合并。</p>
+        <p id="clip-error" class="error" role="alert" hidden></p>
+        <div class="document-actions">
+          <button id="clip-cancel" type="button" class="button secondary">取消</button>
+          <button type="submit" class="button secondary">应用</button>
+        </div>
+      </form>
+    </dialog>
+    <footer><span>紫荆转录工作台</span><span>asr.zijing.org.cn</span></footer>
+  </main>
+</body>
+</html>

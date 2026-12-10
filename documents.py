@@ -1,0 +1,312 @@
+"""Persistent document review and background work."""
+import json
+import re
+import time
+import uuid
+from concurrent.futures import ThreadPoolExecutor
+from contextlib import closing
+
+import asr
+import jobs
+
+FORMATS = {"script": "讲稿", "notes": "笔记", "handout": "讲义"}
+WORKING = {"queued", "running"}
+TEXT_BLOCK = 6500
+LANGUAGES = {
+    "zh": "简体中文", "zh-Hant": "繁体中文", "en": "英语", "ja": "日语",
+    "ko": "韩语", "fr": "法语", "de": "德语", "es": "西班牙语",
+}
+
+
+def initialize():
+    with closing(jobs.connection()) as db, db:
+        db.execute("""CREATE TABLE IF NOT EXISTS documents (
+            id TEXT PRIMARY KEY, state TEXT NOT NULL, updated REAL NOT NULL, data TEXT NOT NULL
+        )""")
+        db.execute("CREATE INDEX IF NOT EXISTS documents_state ON documents(state, updated)")
+        db.execute("CREATE TABLE IF NOT EXISTS workspace_settings (key TEXT PRIMARY KEY, data TEXT NOT NULL)")
+
+
+def preferences(db=None):
+    if db is None:
+        with closing(jobs.connection()) as owned:
+            return preferences(owned)
+    row = db.execute("SELECT data FROM workspace_settings WHERE key = 'dictionary'").fetchone()
+    return json.loads(row[0]) if row else {"words": [], "rules": {}}
+
+
+def save_preferences(db, data):
+    db.execute("INSERT OR REPLACE INTO workspace_settings VALUES ('dictionary', ?)",
+               (json.dumps(data, ensure_ascii=False),))
+
+
+def read(db, doc_id):
+    row = db.execute("SELECT data FROM documents WHERE id = ?", (doc_id,)).fetchone()
+    return json.loads(row[0]) if row else None
+
+
+def get(doc_id):
+    with closing(jobs.connection()) as db:
+        return read(db, doc_id)
+
+
+def create(db, title, body, doc_id=None, origin=None, format_name="转录"):
+    doc = {
+        "id": doc_id or uuid.uuid4().hex, "title": title, "body": body,
+        "origin": origin, "kind": format_name, "version": 0, "state": "idle",
+        "updated": time.time(), "saved": False, "review": [], "children": [],
+    }
+    db.execute("INSERT INTO documents VALUES (?, ?, ?, ?)",
+               (doc["id"], doc["state"], doc["updated"], json.dumps(doc, ensure_ascii=False)))
+    return doc
+
+
+def save(db, doc):
+    doc["updated"] = time.time()
+    db.execute("UPDATE documents SET state = ?, updated = ?, data = ? WHERE id = ?",
+               (doc["state"], doc["updated"], json.dumps(doc, ensure_ascii=False), doc["id"]))
+
+
+def list_documents():
+    with closing(jobs.connection()) as db:
+        rows = db.execute("""SELECT id, json_extract(data, '$.title'), updated, json_extract(data, '$.kind')
+            FROM documents WHERE json_extract(data, '$.saved') = 1 ORDER BY updated DESC""")
+        return [dict(zip(("id", "title", "updated", "kind"), row)) for row in rows]
+
+
+def claim():
+    with jobs.transaction() as db:
+        row = db.execute("SELECT data FROM documents WHERE state = 'queued' ORDER BY updated LIMIT 1").fetchone()
+        if not row:
+            return None
+        doc = json.loads(row[0])
+        doc["state"] = "running"
+        save(db, doc)
+        return doc
+
+
+def recover():
+    with jobs.transaction() as db:
+        for row in db.execute("SELECT data FROM documents WHERE state = 'running'").fetchall():
+            doc = json.loads(row[0])
+            doc["state"] = "queued"
+            save(db, doc)
+
+
+def blocks(text, limit=4600):
+    while len(text) > limit:
+        cut = max(text.rfind(separator, limit // 2, limit) for separator in ("\n", "。", "！", "？", ". "))
+        cut = cut + 1 if cut >= 0 else limit
+        yield text[:cut]
+        text = text[cut:]
+    if text:
+        yield text
+
+
+def structured(prompt, text, field):
+    result = asr.edit_text(prompt, text, json_output=True)
+    try:
+        values = json.loads(result)[field]
+        if not isinstance(values, list):
+            raise TypeError
+        return values
+    except (ValueError, KeyError, TypeError):
+        raise asr.ServiceError("模型未返回可用的结构化结果，请重试。") from None
+
+
+def apply_rules(text, rules):
+    if not rules:
+        return text, []
+    pattern = re.compile("|".join(re.escape(term) for term in sorted(rules, key=len, reverse=True)))
+    applied = []
+
+    def replace(match):
+        original = match.group()
+        replacement = rules[original]
+        if original != replacement:
+            applied.append({"before": original, "after": replacement, "status": "rule", "reason": "固定替换规则"})
+        return replacement
+
+    return pattern.sub(replace, text), applied
+
+
+def review_text(body, settings):
+    body, audit = apply_rules(body, settings["rules"])
+    word_hint = "、".join(settings["words"])[:1600]
+    prompt = (
+        '逐字校对语音识别稿。返回 JSON 对象 {"edits":[{"before":"稿中唯一的原文片段",'
+        '"after":"替换后的片段","reason":"说明","certainty":"certain 或 uncertain"}]}。'
+        "仅找识别错误，保留口语、行文、事实、数字、专名。原文重复时扩充上下文使匹配唯一。"
+        "只有上下文足以确定的明显错字、同音误写、连写错误才标 certain。"
+        "涉及数字、姓名、机构、术语及其他语义判断，一律标 uncertain。无建议时返回空数组。"
+        f"常用词参考（这些词本身不要改动）\n{word_hint}"
+    )
+    pieces = []
+    offset = 0
+    for block in blocks(body):
+        changes = []
+        for edit in structured(prompt, block, "edits"):
+            if not isinstance(edit, dict):
+                continue
+            before, after = edit.get("before"), edit.get("after")
+            if (not isinstance(before, str) or not isinstance(after, str) or not before.strip()
+                    or before == after or len(before) > 240 or len(after) > 240 or block.count(before) != 1):
+                continue
+            start = block.index(before)
+            reason = str(edit.get("reason", ""))[:200]
+            certain = (edit.get("certainty") == "certain" and len(before) <= 40 and bool(after.strip())
+                       and not re.search(r"\d", before + after)
+                       and not any(word in before and word not in after for word in settings["words"]))
+            changes.append((start, before, after, reason, certain))
+        cursor = 0
+        fragments = []
+        for start, before, after, reason, certain in sorted(changes):
+            if start < cursor:
+                continue
+            prefix = block[cursor:start]
+            fragments.extend([prefix, after if certain else before])
+            offset += len(prefix)
+            audit.append({"before": before, "after": after, "reason": reason,
+                          "id": uuid.uuid4().hex, "offset": offset,
+                          "status": "auto" if certain else "pending"})
+            offset += len(after if certain else before)
+            cursor = start + len(before)
+        fragments.append(block[cursor:])
+        offset += len(block) - cursor
+        pieces.append("".join(fragments))
+    return "".join(pieces), audit
+
+
+def split_topics(text):
+    """Assign contiguous, original passages to topic documents without dropping text."""
+    grouped = {}
+    for block in blocks(text):
+        passages = [part for part in re.findall(r"[^\n。！？]+[。！？]*|\n+|[。！？]+", block) if part]
+        if not passages:
+            continue
+        paragraphs = []
+        paragraph = ""
+        for part in passages:
+            paragraph += part
+            if len(paragraph) >= 100 or ("\n" in part and paragraph.strip()):
+                paragraphs.append(paragraph)
+                paragraph = ""
+        if paragraph:
+            paragraphs.append(paragraph)
+        known = "、".join(list(grouped)[:40])
+        prompt = (
+            '为编号原文段落分配主题。返回 JSON {"topics":[{"title":"简短主题","paragraphs":[1,2]}]}。'
+            "每个编号恰好使用一次，主题按讨论内容归类。重复的主题沿用完全相同的标题。"
+            f"已经使用的主题名称：{known}"
+        )
+        numbered = "\n".join(f"{i}. {part}" for i, part in enumerate(paragraphs, 1))
+        labels = {}
+        for topic in structured(prompt, numbered, "topics"):
+            if not isinstance(topic, dict) or not isinstance(topic.get("title"), str):
+                continue
+            title = topic["title"].strip()[:60]
+            if not title or not isinstance(topic.get("paragraphs"), list):
+                continue
+            for index in topic["paragraphs"]:
+                if type(index) is int and 1 <= index <= len(paragraphs):
+                    labels.setdefault(index, title)
+        for i, part in enumerate(paragraphs, 1):
+            grouped.setdefault(labels.get(i, "其他讨论"), []).append(part)
+    return [{"title": title, "body": "".join(parts).strip(), "kind": "话题"}
+            for title, parts in grouped.items() if "".join(parts).strip()]
+
+
+def text_blocks(text, limit=TEXT_BLOCK):
+    start = 0
+    while start < len(text):
+        end = min(start + limit, len(text))
+        if end < len(text):
+            for separator in ("\n", "。", ". ", " "):
+                match = text.rfind(separator, start + limit // 2, end)
+                if match >= 0:
+                    end = match + len(separator)
+                    break
+        yield text[start:end]
+        start = end
+
+
+def render(text, mode):
+    if not text.strip():
+        return "（未识别到语音）"
+    if mode == "raw":
+        return text
+    blocks = list(text_blocks(text))
+    if mode in {"script", "handout"}:
+        prompt = "把素材整理成可直接朗读的讲稿正文。修正转写口误，保留原文语言、论点、数字、专名和顺序。"
+        if mode == "handout":
+            prompt = "整理为课堂讲义，用 Markdown 标题与列表组织原文概念、定义、步骤与已有示例。"
+        if len(blocks) > 1:
+            prompt += "仅整理当前段落，避免新增开场、结语和重复标题。"
+        return "\n\n".join(asr.edit_text(prompt, block) for block in blocks)
+    notes_prompt = "使用素材原文的主要语言整理笔记。按主题列要点，保留关键事实、数字及明确的行动项。"
+    if len(blocks) == 1:
+        return asr.edit_text(notes_prompt, blocks[0])
+    summaries = [asr.edit_text(notes_prompt + "将本段笔记控制在 1000 字符以内。", block) for block in blocks]
+    while len("\n\n".join(summaries)) > TEXT_BLOCK and len(summaries) > 1:
+        combined = "\n\n".join(summaries)
+        reduced = [asr.edit_text(notes_prompt + "将多份笔记归并去重，控制在 1000 字符以内。", block)
+                   for block in text_blocks(combined)]
+        if sum(map(len, reduced)) >= sum(map(len, summaries)):
+            return combined
+        summaries = reduced
+    return asr.edit_text(notes_prompt + "合并这些笔记并去重。", "\n\n".join(summaries))
+
+
+def organize(doc, task):
+    jobs_to_run = {}
+    results = []
+    errors = {}
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        for mode in task["modes"]:
+            jobs_to_run[mode] = pool.submit(render, doc["body"], mode)
+        if task["topics"]:
+            jobs_to_run["topics"] = pool.submit(split_topics, doc["body"])
+        if task["language"]:
+            prompt = f"完整翻译为{task['language']}，保留段落、数字和 Markdown 格式。"
+
+            def translate():
+                return "\n\n".join(asr.edit_text(prompt, text) for text in text_blocks(doc["body"]))
+
+            jobs_to_run["translation"] = pool.submit(translate)
+        for key, work in jobs_to_run.items():
+            try:
+                value = work.result()
+                if key == "topics":
+                    results.extend(value)
+                else:
+                    label = FORMATS.get(key, f"译文（{task['language']}）")
+                    results.append({"title": f"{doc['title']} · {label}", "body": value, "kind": label})
+            except asr.ServiceError as exc:
+                errors[key] = str(exc)
+    return results, errors
+
+
+def process(doc):
+    task = doc["task"]
+    results, errors = [], {}
+    try:
+        if task["operation"] == "review":
+            corrected, audit = review_text(doc["body"], task["settings"])
+            if corrected != doc["body"]:
+                doc.pop("lake", None)
+            doc.update(body=corrected, version=doc["version"] + 1, review=audit)
+        else:
+            results, errors = organize(doc, task)
+    except asr.ServiceError as exc:
+        errors[task["operation"]] = str(exc)
+    with jobs.transaction() as db:
+        for item in results:
+            child = create(db, item["title"][:160], item["body"], origin=doc["id"], format_name=item["kind"])
+            doc["children"].append({"id": child["id"], "title": child["title"], "kind": child["kind"]})
+        doc["state"] = "idle"
+        doc["errors"] = errors
+        doc["last_operation"] = task["operation"]
+        if task["operation"] == "organize":
+            doc["version"] += 1
+        doc.pop("task", None)
+        save(db, doc)

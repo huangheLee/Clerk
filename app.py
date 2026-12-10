@@ -1,0 +1,297 @@
+"""Web interface and resumable media intake."""
+import hmac
+import os
+import re
+import unicodedata
+from pathlib import Path
+from urllib.parse import unquote
+
+from flask import Flask, abort, jsonify, request, send_file, send_from_directory
+
+import asr
+import document_routes
+import documents
+import jobs
+from media import parse_url
+
+app = Flask(__name__, static_folder="static")
+app.config["MAX_CONTENT_LENGTH"] = jobs.UPLOAD_CHUNK
+MAX_METADATA = 1024 * 1024
+jobs.initialize()
+documents.initialize()
+app.register_blueprint(document_routes.bp)
+
+
+@app.before_request
+def authenticate():
+    if request.endpoint in {"health", "lake_editor"} or request.path in {
+        "/static/lake-frame.js", "/static/lake-frame.css",
+    }:
+        return
+    password = os.getenv("APP_PASSWORD")
+    if password:
+        auth = request.authorization
+        user = os.getenv("APP_USER", "asr").encode()
+        if (not auth or auth.type != "basic"
+                or not hmac.compare_digest((auth.username or "").encode(), user)
+                or not hmac.compare_digest((auth.password or "").encode(), password.encode())):
+            return "请登录转录工作台。", 401, {"WWW-Authenticate": 'Basic realm="Zijing ASR", charset="UTF-8"'}
+    if request.method in {"POST", "PUT"} and request.headers.get("X-ASR-Request") != "1":
+        abort(403)
+
+
+@app.after_request
+def headers(response):
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers["Referrer-Policy"] = "no-referrer"
+    response.headers["Content-Security-Policy"] = (
+        "default-src 'self'; object-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'"
+    )
+    if request.endpoint == "lake_editor":
+        response.headers["Content-Security-Policy"] = (
+            "sandbox allow-scripts; default-src 'none'; frame-ancestors 'self'; "
+            "connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; "
+            "img-src data: blob:; font-src data: https://at.alicdn.com; "
+            "style-src 'self' 'unsafe-inline' https://gw.alipayobjects.com; "
+            "script-src 'self' "
+            "https://gw.alipayobjects.com/render/p/yuyan_v/180020010000005484/7.1.4/CodeMirror.js "
+            "https://gw.alipayobjects.com/render/p/yuyan_npm/@alipay_lakex-doc/1.71.0/umd/doc.umd.js "
+            "https://unpkg.com/react@18.2.0/umd/react.production.min.js "
+            "https://unpkg.com/react-dom@18.2.0/umd/react-dom.production.min.js "
+            "https://unpkg.com/turndown@7.2.0/dist/turndown.js "
+            "https://unpkg.com/turndown-plugin-gfm@1.0.2/dist/turndown-plugin-gfm.js"
+        )
+    if request.path.startswith("/api/"):
+        response.headers["Cache-Control"] = "no-store"
+    return response
+
+
+@app.errorhandler(400)
+@app.errorhandler(403)
+@app.errorhandler(404)
+@app.errorhandler(409)
+@app.errorhandler(413)
+@app.errorhandler(503)
+def json_error(error):
+    if request.path.startswith("/api/"):
+        return jsonify(error=error.description), error.code
+    return error
+
+
+@app.get("/")
+def index():
+    return send_from_directory(app.static_folder, "index.html", max_age=0)
+
+
+@app.get("/editor/lake")
+def lake_editor():
+    return send_from_directory(app.static_folder, "lake-frame.html", max_age=0)
+
+
+@app.get("/healthz")
+def health():
+    return {"status": "ok"}
+
+
+@app.get("/api/config")
+def config():
+    return {"file_limit": jobs.FILE_LIMIT, "job_limit": jobs.JOB_LIMIT, "file_count": jobs.FILE_COUNT,
+            "upload_chunk": jobs.UPLOAD_CHUNK, "languages": documents.LANGUAGES}
+
+
+def filename(value, fallback, output=False):
+    if not isinstance(value, str):
+        return fallback
+    cleaned = re.sub(r'[\x00-\x1f\x7f<>:"/\\|?*]', "_", unicodedata.normalize("NFC", value))
+    cleaned = cleaned.strip().strip(".").strip()
+    if output and cleaned.lower().endswith(".txt"):
+        cleaned = cleaned[:-4].rstrip(" .")
+    cleaned = cleaned[:120].rstrip(" .")
+    if re.fullmatch(r"(?i:con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\..*)?", cleaned):
+        cleaned = "_" + cleaned
+    return cleaned or fallback
+
+
+def build_plan(data):
+    if not isinstance(data, dict):
+        abort(400, "任务配置无效。")
+    sources, group_specs = data.get("items"), data.get("groups", [])
+    mode, language = data.get("mode", "raw"), data.get("language", "")
+    if mode not in ("raw", "script", "notes") or not isinstance(language, str) or (
+        language and language not in documents.LANGUAGES
+    ):
+        abort(400, "输出选项无效。")
+    if not isinstance(sources, list) or not 1 <= len(sources) <= jobs.FILE_COUNT:
+        abort(400, f"每批请选择 1 至 {jobs.FILE_COUNT} 个来源。")
+    items = []
+    for index, item in enumerate(sources):
+        if not isinstance(item, dict):
+            abort(400, "媒体来源无效。")
+        fallback = f"媒体 {index + 1}"
+        if item.get("kind") == "link" and isinstance(item.get("url"), str):
+            url = item["url"]
+            try:
+                parsed = parse_url(url)
+            except asr.ServiceError as exc:
+                abort(400, str(exc))
+            name = filename(unquote(parsed.path.rsplit("/", 1)[-1]), fallback)
+            items.append({"kind": "link", "url": url, "name": name, "state": "waiting"})
+        elif item.get("kind") == "file" and type(item.get("size")) is int:
+            if not 0 < item["size"] <= jobs.FILE_LIMIT:
+                abort(413, "上传文件为空或超过单文件大小限制。")
+            items.append({"kind": "file", "size": item["size"], "state": "waiting",
+                          "name": filename(item.get("name"), fallback)})
+        else:
+            abort(400, "媒体来源无效。")
+        copy_of = item.get("copy_of")
+        if copy_of is not None:
+            if type(copy_of) is not int or not 0 <= copy_of < index:
+                abort(400, "媒体分段引用无效。")
+            source = items[copy_of]
+            if "copy_of" in source or any(items[-1].get(key) != source.get(key)
+                                         for key in ("kind", "size", "name", "url")):
+                abort(400, "媒体分段必须引用同一个文件或链接。")
+            items[-1]["copy_of"] = copy_of
+        start, end = item.get("start", 0), item.get("end")
+        if type(start) is not int or not 0 <= start <= 7 * 86400 or (
+            end is not None and (type(end) is not int or not start < end <= 7 * 86400)
+        ):
+            abort(400, "截取终点必须晚于起点，时间请使用整秒。")
+        if start or end is not None:
+            items[-1]["clip"] = {"start": start, "end": end}
+    if sum(item.get("size", 0) for item in items if "copy_of" not in item) > jobs.JOB_LIMIT:
+        abort(413, "上传文件总大小超过本批限制。")
+    if not isinstance(group_specs, list) or len(group_specs) > len(items):
+        abort(400, "输出分组无效。")
+    groups, used = [], set()
+    for group in group_specs:
+        indices = group.get("indices") if isinstance(group, dict) else None
+        if (not isinstance(indices, list) or not indices
+                or any(type(i) is not int or not 0 <= i < len(items) for i in indices)
+                or len(set(indices)) != len(indices) or used.intersection(indices)):
+            abort(400, "每个来源只能属于一个输出组。")
+        groups.append({"indices": sorted(indices), "name": group.get("name"),
+                       "merge_media": len(indices) > 1 and group.get("merge_media") is True})
+        used.update(indices)
+    groups.extend({"indices": [i], "name": None} for i in range(len(items)) if i not in used)
+    groups.sort(key=lambda group: group["indices"][0])
+    names = set()
+    for group in groups:
+        first = items[group["indices"][0]]["name"]
+        default = filename(Path(first).stem, "转录")
+        base = filename(group["name"], default, output=True)
+        candidate, count = base + ".txt", 2
+        while candidate.casefold() in names:
+            candidate = f"{base} ({count}).txt"
+            count += 1
+        names.add(candidate.casefold())
+        group.update(name=candidate, state="waiting")
+    return items, groups, {"mode": mode, "language": documents.LANGUAGES.get(language, "")}
+
+
+def job_or_404(job):
+    if job is None:
+        abort(404, "任务不存在。")
+    return job
+
+
+def uploaded(job_id, index):
+    path = jobs.source_path(job_id, index)
+    return path.stat().st_size if path.exists() else 0
+
+
+def public_job(job):
+    items = []
+    for index, item in enumerate(job["items"]):
+        visible = {key: value for key, value in item.items() if key != "url"}
+        if job["state"] == "draft" and item["kind"] == "file" and "copy_of" not in item:
+            visible["uploaded"] = uploaded(job["id"], index)
+        items.append(visible)
+    return {**job, "items": items}
+
+
+@app.post("/api/jobs")
+def create_job():
+    if not request.content_length or request.content_length > MAX_METADATA:
+        abort(413, "任务配置过大。")
+    items, groups, options = build_plan(request.get_json(silent=True))
+    if not asr.api_key():
+        abort(503, "服务端尚未配置百炼 API Key。")
+    return jsonify(public_job(jobs.create(items, groups, options))), 201
+
+
+@app.get("/api/jobs/<job_id>")
+def get_job(job_id):
+    return public_job(job_or_404(jobs.get(job_id)))
+
+
+@app.put("/api/jobs/<job_id>/files/<int:index>")
+def upload(job_id, index):
+    length = request.content_length or 0
+    offset = request.headers.get("Upload-Offset", "")
+    if not length or length > jobs.UPLOAD_CHUNK or not re.fullmatch(r"[0-9]{1,12}", offset):
+        abort(400, "上传分片无效。")
+    job = job_or_404(jobs.get(job_id))
+    if job["state"] != "draft" or index >= len(job["items"]):
+        abort(409, "该文件无法继续上传。")
+    item = job["items"][index]
+    if item["kind"] != "file" or "copy_of" in item:
+        abort(409, "该文件无法继续上传。")
+    payload = request.get_data(cache=False)
+    if len(payload) != length:
+        abort(400, "上传分片不完整。")
+    with jobs.transaction() as db:
+        job = job_or_404(jobs.load(job_id, db))
+        if job["state"] != "draft":
+            abort(409, "任务已提交。")
+        current = uploaded(job_id, index)
+        if current != int(offset):
+            return jsonify(offset=current), 409
+        if current + length > job["items"][index]["size"]:
+            abort(413, "上传大小超过申报大小。")
+        with jobs.source_path(job_id, index).open("ab") as handle:
+            handle.write(payload)
+            handle.flush()
+            os.fsync(handle.fileno())
+    return {"offset": current + length}
+
+
+@app.post("/api/jobs/<job_id>/start")
+def start(job_id):
+    with jobs.transaction() as db:
+        job = job_or_404(jobs.load(job_id, db))
+        if job["state"] == "draft":
+            if any(item["kind"] == "file" and "copy_of" not in item and uploaded(job_id, index) != item["size"]
+                   for index, item in enumerate(job["items"])):
+                abort(409, "请先上传所有文件。")
+            job.update(state="queued", message="等待后台处理")
+            jobs.save(job, db)
+    return public_job(job), 202
+
+
+@app.post("/api/jobs/<job_id>/retry")
+def retry(job_id):
+    with jobs.transaction() as db:
+        job = job_or_404(jobs.load(job_id, db))
+        if job["state"] in {"failed", "partial"}:
+            job.update(state="queued", message="等待重试")
+            jobs.save(job, db)
+        elif job["state"] not in {"queued", "running"}:
+            abort(409, "此任务无法重试。")
+    return public_job(job), 202
+
+
+@app.get("/api/jobs/<job_id>/outputs/<int:index>")
+def output(job_id, index):
+    job = job_or_404(jobs.get(job_id))
+    if index >= len(job["groups"]) or job["groups"][index]["state"] != "done":
+        abort(404, "输出尚未生成。")
+    path = jobs.directory(job_id) / f"output-{index}.txt"
+    if not path.is_file():
+        abort(404, "输出文件不存在。")
+    return send_file(path, as_attachment=True, download_name=job["groups"][index]["name"],
+                     mimetype="text/plain", max_age=0)
+
+
+if __name__ == "__main__":
+    app.run(host="127.0.0.1", port=int(os.getenv("PORT", "8080")))

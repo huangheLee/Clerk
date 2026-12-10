@@ -1,0 +1,128 @@
+import json
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+from test_workflow import app, asr, jobs
+import documents
+
+
+class DocumentWorkflowTest(unittest.TestCase):
+    def setUp(self):
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        data = patch.object(jobs, "DATA", Path(directory.name))
+        data.start()
+        self.addCleanup(data.stop)
+        env = patch.dict("os.environ", {"TOKEN_PLAN_API_KEY": "test", "APP_PASSWORD": ""})
+        env.start()
+        self.addCleanup(env.stop)
+        jobs.initialize()
+        documents.initialize()
+        self.client = app.app.test_client()
+        self.headers = {"X-ASR-Request": "1"}
+
+    def put(self, path, data):
+        response = self.client.put(path, json=data, headers=self.headers)
+        self.assertEqual(response.status_code, 200, response.get_data(as_text=True))
+        return response.json
+
+    def post(self, path, data=None, status=200):
+        response = self.client.post(path, json=data, headers=self.headers)
+        self.assertEqual(response.status_code, status, response.get_data(as_text=True))
+        return response.json
+
+    def test_correction_review_organization_and_export(self):
+        job = jobs.create([], [{"name": "会议.txt", "state": "done"}], {})
+        root = jobs.directory(job["id"])
+        (root / "raw-0.txt").write_text("紫金会议，重重要讨论。\n费用20元。\n进度待确认。", encoding="utf-8")
+        doc = self.post(f"/api/jobs/{job['id']}/outputs/0/document")
+        url = "/api/documents/" + doc["id"]
+        self.put("/api/dictionary", {"words": ["紫荆"], "rules": {"紫金": "紫荆"}})
+        self.post(url + "/process", {"operation": "review", "version": 0}, status=202)
+        fake = json.dumps({"edits": [
+            {"before": "重重要", "after": "重要", "certainty": "certain", "reason": "连续重复"},
+            {"before": "费用20元", "after": "费用30元", "certainty": "certain"},
+            {"before": "待确认", "after": "尚未确认", "certainty": "uncertain"},
+        ]})
+        with patch.object(asr, "edit_text", return_value=fake):
+            documents.process(documents.claim())
+        doc = self.client.get(url).json
+        self.assertIn("紫荆会议，重要讨论", doc["body"])
+        pending = [edit for edit in doc["review"] if edit["status"] == "pending"]
+        self.assertEqual([edit["before"] for edit in pending], ["费用20元", "待确认"])
+        self.post(url + "/process", {"operation": "organize", "modes": ["script"], "version": doc["version"]}, status=409)
+        doc = self.post(url + "/decisions", {"decision": "keep", "id": pending[0]["id"], "version": doc["version"]})
+        doc = self.post(url + "/decisions", {
+            "decision": "accept", "id": pending[1]["id"], "version": doc["version"],
+            "replacement": "待讨论", "remember": True,
+        })
+        self.assertIn("费用20元", doc["body"])
+        self.assertIn("进度待讨论", doc["body"])
+        self.assertEqual(self.client.get("/api/dictionary").json["rules"]["待确认"], "待讨论")
+        doc = self.put(url, {"title": "会议成稿", "body": doc["body"], "version": doc["version"], "save": True})
+
+        def text_model(prompt, source, json_output=False):
+            if json_output:
+                return json.dumps({"topics": [
+                    {"title": "开场", "paragraphs": [1]}, {"title": "费用", "paragraphs": [2]},
+                ]})
+            return "## 成稿\n\n" + source
+
+        self.post(url + "/process", {
+            "operation": "organize", "modes": ["script", "notes", "handout"], "topics": True,
+            "language": "en", "version": doc["version"],
+        }, status=202)
+        document = documents.claim()
+        documents.recover()
+        self.assertEqual(documents.claim()["id"], document["id"])
+        with patch.object(asr, "edit_text", side_effect=text_model):
+            documents.process(document)
+        doc = self.client.get(url).json
+        self.assertEqual({child["kind"] for child in doc["children"]}, {"讲稿", "笔记", "讲义", "话题", "译文（英语）"})
+        topics = [documents.get(child["id"]) for child in doc["children"] if child["kind"] == "话题"]
+        self.assertEqual({topic["title"] for topic in topics}, {"开场", "费用", "其他讨论"})
+        self.assertIn("进度待讨论", next(topic["body"] for topic in topics if topic["title"] == "其他讨论"))
+        self.assertEqual(self.client.get("/api/documents").json["documents"][0]["title"], "会议成稿")
+        for fmt in ("txt", "md"):
+            with self.client.get(url + "/export/" + fmt) as response:
+                self.assertEqual(response.status_code, 200)
+                self.assertIn("紫荆", response.get_data(as_text=True))
+                response.close()
+
+    def test_embedded_lake_persists_rich_text_and_uses_markdown_for_export(self):
+        with jobs.transaction() as db:
+            doc = documents.create(db, "会议", "## 原始文本")
+            doc["yuque"] = {"url": "https://www.yuque.com/example/private/legacy"}
+            documents.save(db, doc)
+        url = "/api/documents/" + doc["id"]
+        opened = self.client.get(url).json
+        self.assertEqual(opened["editor_html"].strip(), "<h2>原始文本</h2>")
+        self.assertNotIn("yuque", opened)
+        rich = "<p><span>正文加粗</span></p>"
+        saved = self.put(url, {"title": "会议", "body": "**正文加粗**", "lake": rich,
+                               "version": opened["version"], "save": True})
+        reloaded = self.client.get(url).json
+        self.assertEqual(reloaded["lake"], rich)
+        self.assertIn("<strong>正文加粗</strong>", reloaded["editor_html"])
+        with self.client.get(url + "/export/md") as response:
+            self.assertEqual(response.get_data(as_text=True), "**正文加粗**")
+        same = self.put(url, {"title": "新标题", "body": saved["body"], "version": saved["version"]})
+        self.assertEqual(same["lake"], rich)
+        updated = self.put(url, {"title": same["title"], "body": "Markdown正文", "version": same["version"]})
+        self.assertNotIn("lake", updated)
+        self.assertEqual(self.client.post(url + "/yuque", headers=self.headers).status_code, 404)
+
+    def test_editor_frame_has_its_own_content_policy(self):
+        with self.client.get("/") as parent:
+            self.assertIn("frame-ancestors 'none'", parent.headers["Content-Security-Policy"])
+            self.assertNotIn("gw.alipayobjects.com", parent.headers["Content-Security-Policy"])
+            self.assertNotIn("同步语雀", parent.get_data(as_text=True))
+        with self.client.get("/editor/lake") as frame:
+            self.assertEqual(frame.status_code, 200)
+            policy = frame.headers["Content-Security-Policy"]
+            self.assertIn("sandbox allow-scripts", policy)
+            self.assertIn("connect-src 'none'", policy)
+            self.assertIn("frame-ancestors 'self'", policy)
+            self.assertIn("doc.umd.js", frame.get_data(as_text=True))

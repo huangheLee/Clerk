@@ -1,0 +1,218 @@
+"""HTTP routes for the transcription document workflow."""
+import os
+from pathlib import Path
+
+from flask import Blueprint, abort, request, send_file
+
+import asr
+import documents
+import jobs
+import publishing
+
+bp = Blueprint("documents", __name__, url_prefix="/api")
+TEXT_LIMIT = 8 * 1024 * 1024
+LAKE_LIMIT = 6 * 1024 * 1024
+
+
+def payload():
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        abort(400, "请提交有效的文档数据。")
+    return data
+
+
+def required_doc(doc):
+    if doc is None:
+        abort(404, "文档不存在。")
+    return doc
+
+
+def editable(doc, data):
+    if doc["state"] in documents.WORKING:
+        abort(409, "文档正在处理，请稍后再试。")
+    if type(data.get("version")) is not int or doc["version"] != data["version"]:
+        abort(409, "文档已有更新，请重新打开文档后再操作。")
+
+
+def text_value(value, limit, allow_empty=False):
+    if (not isinstance(value, str) or len(value.encode("utf-8", "replace")) > limit
+            or (not allow_empty and not value.strip()) or "\x00" in value
+            or any(0xD800 <= ord(char) <= 0xDFFF for char in value)):
+        abort(400, "文档或词条内容无效，或超过长度限制。")
+    return value
+
+
+def editor_document(doc):
+    visible = {key: value for key, value in doc.items() if key != "yuque"}
+    visible["editor_html"] = publishing.render_markup(doc["body"])
+    return visible
+
+
+def invalidate_review(doc):
+    for edit in doc["review"]:
+        if edit["status"] == "pending":
+            edit["status"] = "stale"
+
+
+@bp.get("/dictionary")
+def dictionary():
+    return documents.preferences()
+
+
+@bp.put("/dictionary")
+def update_dictionary():
+    data = payload()
+    words, rules = data.get("words"), data.get("rules")
+    if not isinstance(words, list) or not isinstance(rules, dict) or len(words) > 300 or len(rules) > 300:
+        abort(400, "常用词和固定替换各最多保存 300 条。")
+    unique = list(dict.fromkeys(text_value(word, 240).strip() for word in words))
+    validated = {text_value(term, 720).strip(): text_value(value, 720, allow_empty=True)
+                 for term, value in rules.items()}
+    with jobs.transaction() as db:
+        data = {"words": unique, "rules": validated}
+        documents.save_preferences(db, data)
+    return data
+
+
+@bp.post("/jobs/<job_id>/outputs/<int:index>/document")
+def open_output(job_id, index):
+    job = jobs.get(job_id)
+    if job is None or index >= len(job["groups"]) or job["groups"][index]["state"] != "done":
+        abort(404, "没有可打开的转录输出。")
+    doc_id = f"{job_id}-{index}"
+    with jobs.transaction() as db:
+        doc = documents.read(db, doc_id)
+        if doc is None:
+            root = jobs.directory(job_id)
+            raw = root / f"raw-{index}.txt"
+            path = raw if raw.is_file() else root / f"output-{index}.txt"
+            if not path.is_file():
+                abort(404, "转录文本不存在。")
+            title = Path(job["groups"][index]["name"]).stem
+            doc = documents.create(db, title, path.read_text(encoding="utf-8"), doc_id, job_id)
+    return editor_document(doc)
+
+
+@bp.get("/documents")
+def library():
+    return {"documents": documents.list_documents()}
+
+
+@bp.get("/documents/<doc_id>")
+def get_document(doc_id):
+    return editor_document(required_doc(documents.get(doc_id)))
+
+
+@bp.put("/documents/<doc_id>")
+def update_document(doc_id):
+    data = payload()
+    title = text_value(data.get("title"), 600).strip()
+    body = text_value(data.get("body"), TEXT_LIMIT, allow_empty=True)
+    lake = text_value(data["lake"], LAKE_LIMIT, allow_empty=True) if "lake" in data else None
+    with jobs.transaction() as db:
+        doc = required_doc(documents.read(db, doc_id))
+        editable(doc, data)
+        body_changed = doc["body"] != body
+        if body_changed:
+            invalidate_review(doc)
+        if doc["title"] != title or body_changed or (lake is not None and lake != doc.get("lake", "")):
+            doc.update(title=title, body=body, version=doc["version"] + 1)
+            if lake:
+                doc["lake"] = lake
+            elif body_changed or lake == "":
+                doc.pop("lake", None)
+        if data.get("save") is True:
+            doc["saved"] = True
+        documents.save(db, doc)
+    return editor_document(doc)
+
+
+@bp.post("/documents/<doc_id>/process")
+def queue_processing(doc_id):
+    data = payload()
+    if not asr.api_key() and not os.getenv("TEXT_API_KEY"):
+        abort(503, "服务端尚未配置文本处理 API Key。")
+    operation = data.get("operation")
+    with jobs.transaction() as db:
+        doc = required_doc(documents.read(db, doc_id))
+        editable(doc, data)
+        if not doc["body"].strip():
+            abort(400, "文档为空。")
+        if operation == "review":
+            task = {"operation": operation, "settings": documents.preferences(db)}
+        elif operation == "organize":
+            modes, language, topics = data.get("modes", []), data.get("language", ""), data.get("topics") is True
+            if (not isinstance(modes, list) or any(not isinstance(mode, str) or mode not in documents.FORMATS
+                                                  for mode in modes)
+                    or not isinstance(language, str) or (language and language not in documents.LANGUAGES)
+                    or not (modes or topics or language)):
+                abort(400, "请选择至少一个有效的整理方向。")
+            if any(edit["status"] == "pending" for edit in doc["review"]):
+                abort(409, "请先处理待确认的纠错建议。")
+            task = {"operation": operation, "modes": list(dict.fromkeys(modes)),
+                    "topics": topics, "language": documents.LANGUAGES.get(language, "")}
+        else:
+            abort(400, "未知的文档操作。")
+        doc.update(task=task, state="queued", errors={})
+        documents.save(db, doc)
+    return editor_document(doc), 202
+
+
+@bp.post("/documents/<doc_id>/decisions")
+def decide(doc_id):
+    data = payload()
+    decision = data.get("decision")
+    if decision not in ("accept", "keep", "keep_all"):
+        abort(400, "无效的纠错操作。")
+    with jobs.transaction() as db:
+        doc = required_doc(documents.read(db, doc_id))
+        editable(doc, data)
+        pending = [edit for edit in doc["review"] if edit["status"] == "pending"]
+        if decision == "keep_all":
+            for edit in pending:
+                edit["status"] = "kept"
+        else:
+            edit = next((edit for edit in pending if edit["id"] == data.get("id")), None)
+            if edit is None:
+                abort(409, "这条建议已经处理。")
+            if decision == "keep":
+                edit["status"] = "kept"
+            else:
+                before = edit["before"]
+                replacement = text_value(data.get("replacement", edit["after"]), 720, allow_empty=True)
+                start, end = edit["offset"], edit["offset"] + len(before)
+                if doc["body"][start:end] != before:
+                    abort(409, "原文已发生变化，请重新纠错。")
+                if data.get("remember") is True:
+                    if any(char in before + replacement for char in "\r\n") or "=>" in before:
+                        abort(400, "跨行或包含规则分隔符的文本可直接替换，请另行设置词级固定规则。")
+                    settings = documents.preferences(db)
+                    if before not in settings["rules"] and len(settings["rules"]) >= 300:
+                        abort(400, "固定替换规则已达 300 条。")
+                    settings["rules"][before] = replacement
+                    documents.save_preferences(db, settings)
+                edit.update(status="accepted", after=replacement)
+                for other in pending:
+                    if other["offset"] >= end:
+                        other["offset"] += len(replacement) - len(before)
+                doc["body"] = doc["body"][:start] + replacement + doc["body"][end:]
+                doc.pop("lake", None)
+        doc["version"] += 1
+        documents.save(db, doc)
+    return editor_document(doc)
+
+
+@bp.get("/documents/<doc_id>/export/<fmt>")
+def export_document(doc_id, fmt):
+    if fmt not in publishing.EXPORTS:
+        abort(404, "未知的导出格式。")
+    doc = required_doc(documents.get(doc_id))
+    try:
+        binary = publishing.export(doc["title"], doc["body"], fmt)
+    except asr.ServiceError as exc:
+        abort(503, str(exc))
+    title = "".join("_" if character in '\\/:*?"<>|' or ord(character) < 32 else character
+                    for character in doc["title"])[:120].strip(" .") or "文档"
+    return send_file(binary, as_attachment=True, download_name=f"{title}.{fmt}",
+                     mimetype=publishing.EXPORTS[fmt], max_age=0)
+
