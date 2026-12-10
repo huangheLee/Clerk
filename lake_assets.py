@@ -1,9 +1,13 @@
 """Serve a fixed set of Lake assets from the deployment's origin."""
-from http.client import HTTPException
-from pathlib import Path
+import gzip
+import io
 import tempfile
 import time
-from threading import Lock
+import zlib
+from concurrent.futures import ThreadPoolExecutor
+from http.client import HTTPException
+from pathlib import Path
+from threading import Lock, Thread
 from urllib.error import URLError
 from urllib.parse import urlsplit
 from urllib.request import HTTPRedirectHandler, Request, build_opener
@@ -33,6 +37,7 @@ ASSETS = {
 }
 _locks = {name: Lock() for name in ASSETS}
 _retry_after = {}
+_warm_lock = Lock()
 
 
 class AssetUnavailable(Exception):
@@ -48,19 +53,32 @@ class AssetRedirects(HTTPRedirectHandler):
 
 
 def download(url, target):
-    request = Request(url, headers={"User-Agent": "Zijing-ASR Lake assets", "Accept-Encoding": "identity"})
+    request = Request(url, headers={"User-Agent": "Zijing-ASR Lake assets", "Accept-Encoding": "gzip"})
     opener = build_opener(AssetRedirects)
     with opener.open(request, timeout=7) as response:
         content_type = response.headers.get_content_type()
         length = response.headers.get("Content-Length", "")
-        encoding = response.headers.get("Content-Encoding", "identity")
-        if (content_type in {"text/html", "application/json"} or encoding.lower() != "identity"
+        encoding = response.headers.get("Content-Encoding", "identity").lower()
+        if (content_type in {"text/html", "application/json"} or encoding not in {"identity", "gzip"}
                 or (length.isdecimal() and int(length) > MAX_BYTES)):
             raise ValueError("invalid asset response")
         data = response.read(MAX_BYTES + 1)
-    if (not data or len(data) > MAX_BYTES or data.lstrip().startswith(b"<")
+    if (not data or len(data) > MAX_BYTES
             or (length.isdecimal() and len(data) != int(length))):
         raise ValueError("invalid asset body")
+    if encoding == "gzip":
+        with gzip.GzipFile(fileobj=io.BytesIO(data)) as stream:
+            decoded = stream.read(MAX_BYTES + 1)
+    else:
+        decoded = data
+    if not decoded or len(decoded) > MAX_BYTES or decoded.lstrip().startswith(b"<"):
+        raise ValueError("invalid decoded editor asset")
+    if encoding == "gzip":
+        atomic_write(target.with_suffix(target.suffix + ".gz"), data)
+    atomic_write(target, decoded)
+
+
+def atomic_write(target, data):
     temporary = None
     try:
         with tempfile.NamedTemporaryFile(dir=target.parent, delete=False) as file:
@@ -88,7 +106,49 @@ def get(name):
                 download(url, target)
                 _retry_after.pop(name, None)
                 return target
-            except (OSError, ValueError, HTTPException):
+            except (OSError, ValueError, EOFError, HTTPException, zlib.error):
                 continue
         _retry_after[name] = time.monotonic() + 15
         raise AssetUnavailable(name)
+
+
+def compressed(name):
+    source = get(name)
+    target = source.with_suffix(source.suffix + ".gz")
+    if not target.is_file():
+        with _locks[name]:
+            if not target.is_file():
+                atomic_write(target, gzip.compress(source.read_bytes(), compresslevel=4, mtime=0))
+    return target
+
+
+def warm():
+    if not _warm_lock.acquire(blocking=False):
+        return
+
+    def prepare(name):
+        try:
+            compressed(name)
+        except (AssetUnavailable, OSError):
+            # A browser request will report failures or retry once the cooldown passes.
+            pass
+
+    def prefetch():
+        try:
+            with ThreadPoolExecutor(max_workers=4, thread_name_prefix="lake-assets") as pool:
+                list(pool.map(prepare, missing))
+        finally:
+            _warm_lock.release()
+
+    try:
+        root = jobs.DATA / "lake-assets-v1"
+        now = time.monotonic()
+        missing = [name for name in ASSETS if _retry_after.get(name, 0) <= now and (
+            not (root / name).is_file() or not (root / (name + ".gz")).is_file()
+        )]
+        if missing:
+            Thread(target=prefetch, name="lake-warmup", daemon=True).start()
+        else:
+            _warm_lock.release()
+    except RuntimeError:
+        _warm_lock.release()

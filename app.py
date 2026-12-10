@@ -77,11 +77,13 @@ def json_error(error):
 
 @app.get("/")
 def index():
+    lake_assets.warm()
     return send_from_directory(app.static_folder, "index.html", max_age=0)
 
 
 @app.get("/editor/lake")
 def lake_editor():
+    lake_assets.warm()
     return send_from_directory(app.static_folder, "lake-frame.html", max_age=0)
 
 
@@ -90,12 +92,17 @@ def lake_asset(name):
     if name not in lake_assets.ASSETS:
         abort(404)
     try:
-        path = lake_assets.get(name)
+        accepts_gzip = request.accept_encodings.quality("gzip") > 0
+        path = lake_assets.compressed(name) if accepts_gzip else lake_assets.get(name)
     except lake_assets.AssetUnavailable:
         app.logger.warning("Lake asset upstream unavailable: %s", name)
         return "暂时无法获取编辑器资源。", 502, {"Cache-Control": "no-store"}
     mimetype = "text/css" if name.endswith(".css") else "application/javascript"
-    return send_file(path, mimetype=mimetype, max_age=86400)
+    response = send_file(path, mimetype=mimetype, download_name=name, max_age=86400)
+    response.vary.add("Accept-Encoding")
+    if accepts_gzip:
+        response.headers["Content-Encoding"] = "gzip"
+    return response
 
 
 @app.get("/healthz")

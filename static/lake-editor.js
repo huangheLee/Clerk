@@ -16,16 +16,20 @@ function createLakeEditor() {
     iframe?.contentWindow?.postMessage({ channel: "zijing-lake", type, ...data }, "*");
   }
 
-  function stop() {
-    clearTimeout(timeout);
-    iframe?.remove();
-    iframe = null;
-    loaded = false;
+  function cancelReads() {
     for (const { reject, timer } of pending.values()) {
       clearTimeout(timer);
       reject(new Error("正文编辑器已关闭。"));
     }
     pending.clear();
+  }
+
+  function stop() {
+    clearTimeout(timeout);
+    iframe?.remove();
+    iframe = null;
+    loaded = false;
+    cancelReads();
   }
 
   function fallback(reason, missing = []) {
@@ -34,6 +38,7 @@ function createLakeEditor() {
     $("doc-editor").hidden = true;
     $("doc-body").hidden = false;
     $("retry-editor").hidden = false;
+    $("use-markdown").hidden = true;
     const failures = {
       frame: "编辑器页面未启动，请检查反向代理是否阻止嵌入",
       timeout: "等待编辑器资源超时",
@@ -46,7 +51,8 @@ function createLakeEditor() {
       ? missing.filter((name) => typeof name === "string" && /^[a-z.-]{1,40}$/.test(name)).slice(0, 8)
       : [];
     const detail = failures[reason] || failures.runtime;
-    message("editor-status", detail + (files.length ? "（" + files.join("、") + "）" : "") + "。可暂用 Markdown 编辑。");
+    message("editor-status", reason === "manual" ? "正在使用 Markdown 编辑。" :
+      detail + (files.length ? "（" + files.join("、") + "）" : "") + "。可暂用 Markdown 编辑。");
   }
 
   function start() {
@@ -56,6 +62,7 @@ function createLakeEditor() {
     $("doc-editor").hidden = false;
     $("doc-body").hidden = true;
     $("retry-editor").hidden = true;
+    $("use-markdown").hidden = false;
     message("editor-status", "正在加载语雀 Lake 编辑器…");
     iframe = node("iframe", "lake-frame");
     iframe.title = "语雀 Lake 正文编辑器";
@@ -67,8 +74,13 @@ function createLakeEditor() {
 
   function loadSource() {
     loaded = false;
+    clearTimeout(timeout);
+    $("doc-editor").hidden = false;
+    $("use-markdown").hidden = false;
+    message("editor-status", "编辑器已启动，正在载入正文…");
     send("load", { revision, html: source.html, lake: source.lake });
     send("lock", { locked });
+    timeout = setTimeout(() => fallback("content"), 12000);
   }
 
   function set(doc) {
@@ -82,15 +94,24 @@ function createLakeEditor() {
   }
 
   function clear() {
-    stop();
-    phase = "empty";
     source = null;
     revision++;
-    $("doc-editor").replaceChildren();
+    if (phase === "ready") {
+      clearTimeout(timeout);
+      cancelReads();
+      loaded = false;
+      send("lock", { locked: true });
+      send("load", { revision, html: "<p></p>" });
+    } else {
+      stop();
+      phase = "empty";
+      $("doc-editor").replaceChildren();
+    }
     $("doc-editor").hidden = true;
     $("doc-body").hidden = true;
     $("doc-body").value = "";
     $("retry-editor").hidden = true;
+    $("use-markdown").hidden = true;
     message("editor-status");
   }
 
@@ -121,14 +142,16 @@ function createLakeEditor() {
         data?.channel !== "zijing-lake") return;
     if (data.type === "booting" && phase === "loading") {
       booted = true;
+      message("editor-status", "正在下载和初始化编辑器资源…");
     } else if (data.type === "ready" && phase === "loading") {
       phase = "ready";
       loadSource();
-    } else if (data.type === "failed" || (data.type === "error" && data.id === undefined && data.revision === revision)) {
+    } else if (source && (data.type === "failed" || (data.type === "error" && data.id === undefined && data.revision === revision))) {
       fallback(data.reason, data.missing);
-    } else if (data.type === "loaded" && data.revision === revision) {
+    } else if (source && data.type === "loaded" && data.revision === revision) {
       clearTimeout(timeout);
       loaded = true;
+      $("use-markdown").hidden = true;
       message("editor-status");
     } else if (data.revision === revision && pending.has(data.id)) {
       const { resolve, reject, timer } = pending.get(data.id);
@@ -143,6 +166,7 @@ function createLakeEditor() {
     }
   });
 
+  $("use-markdown").onclick = () => fallback("manual");
   $("retry-editor").onclick = () => {
     if ($("doc-body").value !== source?.body) {
       message("editor-status", "请先保存 Markdown 改动，再重新加载编辑器。");

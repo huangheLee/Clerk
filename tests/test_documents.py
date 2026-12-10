@@ -1,4 +1,6 @@
+import gzip
 import json
+from threading import Event
 import tempfile
 import unittest
 from pathlib import Path
@@ -171,6 +173,11 @@ class DocumentWorkflowTest(unittest.TestCase):
             self.assertEqual(self.client.get("/api/documents").status_code, 401)
 
     def test_editor_frame_has_its_own_content_policy(self):
+        with patch.object(lake_assets, "warm") as warm:
+            self.check_editor_frame()
+            self.assertEqual(warm.call_count, 2)
+
+    def check_editor_frame(self):
         with self.client.get("/") as parent:
             self.assertIn("frame-ancestors 'none'", parent.headers["Content-Security-Policy"])
             self.assertNotIn("gw.alipayobjects.com", parent.headers["Content-Security-Policy"])
@@ -201,5 +208,40 @@ class DocumentWorkflowTest(unittest.TestCase):
                     self.assertEqual(response.status_code, 200)
                     self.assertIn("javascript", response.mimetype)
                     self.assertEqual(response.get_data(), b"window.Doc = {};")
+                    self.assertIn("Accept-Encoding", response.vary)
+            with self.client.get("/editor/lake-assets/lake.js", headers={"Accept-Encoding": "gzip"}) as response:
+                self.assertEqual(response.headers["Content-Encoding"], "gzip")
+                self.assertIn("Accept-Encoding", response.vary)
+                self.assertEqual(gzip.decompress(response.get_data()), b"window.Doc = {};")
             self.assertEqual(self.client.get("/editor/lake-assets/unknown.js").status_code, 404)
         self.assertEqual(sources, list(lake_assets.ASSETS["lake.js"]))
+
+    def test_editor_warmup_populates_cache_before_opening(self):
+        started, unblock, finished = Event(), Event(), Event()
+        original = lake_assets.compressed
+
+        def fake_download(_url, target):
+            started.set()
+            if unblock.wait(2):
+                target.write_bytes(b"window.Doc = {};")
+
+        def tracked_compression(name):
+            try:
+                return original(name)
+            finally:
+                finished.set()
+
+        with (patch.object(lake_assets, "ASSETS", {"lake.js": lake_assets.ASSETS["lake.js"]}),
+              patch.object(lake_assets, "download", side_effect=fake_download) as downloader,
+              patch.object(lake_assets, "compressed", side_effect=tracked_compression)):
+            try:
+                with self.client.get("/") as page:
+                    self.assertEqual(page.status_code, 200)
+                self.assertTrue(started.wait(2))
+                lake_assets.warm()
+            finally:
+                unblock.set()
+                self.assertTrue(finished.wait(3))
+            with self.client.get("/editor/lake-assets/lake.js", headers={"Accept-Encoding": "gzip"}) as asset:
+                self.assertEqual(gzip.decompress(asset.get_data()), b"window.Doc = {};")
+            downloader.assert_called_once()

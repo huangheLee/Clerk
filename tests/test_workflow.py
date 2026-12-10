@@ -169,7 +169,7 @@ class WorkflowTest(unittest.TestCase):
         with patch.dict("os.environ", {"APP_USER": "asr", "APP_PASSWORD": "local-test-password"}):
             self.assertEqual(self.client.get("/").status_code, 401)
             self.assertEqual(self.client.get("/healthz").status_code, 200)
-            with self.client.get("/", auth=("asr", "local-test-password")) as response:
+            with patch.object(app.lake_assets, "warm"), self.client.get("/", auth=("asr", "local-test-password")) as response:
                 self.assertEqual(response.status_code, 200)
                 response.close()
         self.assertEqual(self.client.post("/api/jobs", json={}).status_code, 403)
