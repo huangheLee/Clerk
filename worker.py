@@ -8,6 +8,7 @@ from tempfile import TemporaryDirectory
 
 import asr
 import documents
+import document_versions
 import jobs
 import media
 
@@ -162,6 +163,12 @@ def process(job):
                 translated = "\n\n".join(asr.edit_text(prompt, block) for block in documents.text_blocks(original))
                 result = f"原文\n\n{original}\n\n译文（{language}）\n\n{translated}"
             atomic_text(root / f"output-{index}.txt", result + "\n")
+            with jobs.transaction() as db:
+                doc_id = f"{job['id']}-{index}"
+                doc = documents.read(db, doc_id)
+                if doc is None:
+                    doc = documents.create(db, Path(group["name"]).stem, raw, doc_id, job["id"])
+                document_versions.enqueue(db, doc)
             group["state"] = "done"
         except asr.ServiceError as exc:
             group.update(state="failed", error=str(exc))
@@ -195,11 +202,15 @@ def main():
         fcntl.flock(lock, fcntl.LOCK_EX)
         jobs.recover()
         documents.recover()
+        document_versions.recover()
         while True:
             doc = documents.claim()
             if doc is not None:
                 try:
                     documents.process(doc)
+                    if doc["last_operation"] == "review":
+                        with jobs.transaction() as db:
+                            document_versions.enqueue(db, documents.read(db, doc["id"]))
                 except Exception:
                     LOGGER.exception("Document %s failed", doc["id"])
                     with jobs.transaction() as db:
@@ -211,7 +222,17 @@ def main():
                 continue
             job = jobs.claim()
             if job is None:
-                time.sleep(1)
+                version_task = document_versions.claim()
+                if version_task is None:
+                    time.sleep(1)
+                    continue
+                doc, source, completed = version_task
+                try:
+                    document_versions.generate(doc, source, completed)
+                except Exception:
+                    LOGGER.exception("Document %s versions failed", doc["id"])
+                    document_versions.save_result(doc["id"], source, completed,
+                                                  {"worker": "后台生成异常，请重试。"})
                 continue
             try:
                 process(job)

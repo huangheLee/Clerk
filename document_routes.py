@@ -1,9 +1,11 @@
 """HTTP routes for the transcription document workflow."""
+from contextlib import closing
 from pathlib import Path
 
 from flask import Blueprint, abort, request, send_file
 
 import asr
+import document_versions
 import documents
 import jobs
 import publishing
@@ -89,6 +91,7 @@ def open_output(job_id, index):
                 abort(404, "转录文本不存在。")
             title = Path(job["groups"][index]["name"]).stem
             doc = documents.create(db, title, path.read_text(encoding="utf-8"), doc_id, job_id)
+        document_versions.enqueue(db, doc)
     return editor_document(doc)
 
 
@@ -100,6 +103,25 @@ def library():
 @bp.get("/documents/<doc_id>")
 def get_document(doc_id):
     return editor_document(required_doc(documents.get(doc_id)))
+
+
+@bp.route("/documents/<doc_id>/versions", methods=["GET", "POST"])
+def versions(doc_id):
+    view = request.args.get("view")
+    if view and view not in document_versions.LABELS:
+        abort(404, "未知的文稿版本。")
+    if request.method == "POST":
+        data = payload()
+        with jobs.transaction() as db:
+            doc = required_doc(documents.read(db, doc_id))
+            result = document_versions.enqueue(db, doc, retry=data.get("retry") is True)
+    else:
+        with closing(jobs.connection()) as db:
+            doc = required_doc(documents.read(db, doc_id))
+            result = document_versions.status(db, doc, view)
+        if "body" in result:
+            result["html"] = publishing.render_markup(result.pop("body"))
+    return result
 
 
 @bp.put("/documents/<doc_id>")
@@ -123,6 +145,8 @@ def update_document(doc_id):
         if data.get("save") is True:
             doc["saved"] = True
         documents.save(db, doc)
+        if body_changed:
+            document_versions.enqueue(db, doc)
     return editor_document(doc)
 
 
@@ -200,6 +224,7 @@ def decide(doc_id):
                 doc.pop("lake", None)
         doc["version"] += 1
         documents.save(db, doc)
+        document_versions.enqueue(db, doc)
     return editor_document(doc)
 
 
@@ -208,12 +233,24 @@ def export_document(doc_id, fmt):
     if fmt not in publishing.EXPORTS:
         abort(404, "未知的导出格式。")
     doc = required_doc(documents.get(doc_id))
+    title, body = doc["title"], doc["body"]
+    view = request.args.get("view")
+    if view:
+        if view not in document_versions.LABELS:
+            abort(404, "未知的文稿版本。")
+        with closing(jobs.connection()) as db:
+            version = document_versions.status(db, doc, view)
+        if view != "zh" or not version["native"]:
+            if "body" not in version:
+                abort(409, "该版本尚未生成。")
+            body = version["body"]
+        title = f"{title} · {document_versions.LABELS[view]}"
     try:
-        binary = publishing.export(doc["title"], doc["body"], fmt)
+        binary = publishing.export(title, body, fmt)
     except asr.ServiceError as exc:
         abort(503, str(exc))
     title = "".join("_" if character in '\\/:*?"<>|' or ord(character) < 32 else character
-                    for character in doc["title"])[:120].strip(" .") or "文档"
+                    for character in title)[:120].strip(" .") or "文档"
     return send_file(binary, as_attachment=True, download_name=f"{title}.{fmt}",
                      mimetype=publishing.EXPORTS[fmt], max_age=0)
 

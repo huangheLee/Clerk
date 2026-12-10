@@ -27,6 +27,9 @@ def initialize():
             id TEXT PRIMARY KEY, state TEXT NOT NULL, updated REAL NOT NULL, data TEXT NOT NULL
         )""")
         db.execute("CREATE INDEX IF NOT EXISTS documents_state ON documents(state, updated)")
+        db.execute("""CREATE TABLE IF NOT EXISTS document_versions (
+            id TEXT PRIMARY KEY, source TEXT NOT NULL, state TEXT NOT NULL, result TEXT NOT NULL)""")
+        db.execute("CREATE INDEX IF NOT EXISTS document_versions_state ON document_versions(state)")
         db.execute("CREATE TABLE IF NOT EXISTS workspace_settings (key TEXT PRIMARY KEY, data TEXT NOT NULL)")
 
 

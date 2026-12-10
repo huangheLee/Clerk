@@ -11,6 +11,7 @@ with tempfile.TemporaryDirectory() as initial_dir:
     with patch.dict("os.environ", {"DATA_DIR": initial_dir, "APP_PASSWORD": ""}):
         import app
         import asr
+        import documents
         import jobs
         import media
         import worker
@@ -49,6 +50,7 @@ class WorkflowTest(unittest.TestCase):
         env.start()
         self.addCleanup(env.stop)
         jobs.initialize()
+        documents.initialize()
         self.client = app.app.test_client()
         self.headers = {"X-ASR-Request": "1"}
 
@@ -99,6 +101,9 @@ class WorkflowTest(unittest.TestCase):
             worker.process(jobs.claim())
         result = self.client.get(url).json
         self.assertEqual(result["state"], "done")
+        doc_id = f"{result['id']}-0"
+        queued = self.client.get(f"/api/documents/{doc_id}/versions")
+        self.assertEqual(queued.json["state"], "queued")
         self.assertGreater(result["items"][0]["parts"], 1)
         self.assertNotIn("url", result["items"][1])
         self.assertEqual([group["name"] for group in result["groups"]], ["合并稿.txt", "附件.txt"])

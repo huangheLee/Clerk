@@ -137,9 +137,26 @@
           <p id="editor-status" class="meta" role="status" hidden></p>
           <p id="document-message" role="status" hidden></p>
         </div>
-        <div class="document-writing-area">
-          <div id="doc-editor" class="doc-editor" aria-label="正文富文本编辑器"></div>
-          <textarea id="doc-body" aria-label="Markdown 正文" hidden></textarea>
+        <div id="version-panel" class="document-writing-area" role="tabpanel" aria-labelledby="version-zh">
+          <div id="source-writing-area" class="source-writing-area">
+            <div id="doc-editor" class="doc-editor" aria-label="正文富文本编辑器"></div>
+            <textarea id="doc-body" aria-label="Markdown 正文" hidden></textarea>
+          </div>
+          <section id="version-preview" class="version-preview" aria-label="生成的文稿" hidden>
+            <div class="version-preview-content">
+              <p id="version-message" class="meta" role="status" hidden></p>
+              <button id="retry-versions" type="button" class="button secondary" hidden>重试生成</button>
+              <article id="version-body" lang="zh-CN"></article>
+            </div>
+          </section>
+        </div>
+        <button id="edit-source" class="button secondary version-source-button" type="button" hidden>编辑原稿</button>
+        <div id="version-tabs" class="version-tabs" role="tablist" aria-label="文稿版本">
+          <button id="version-zh" role="tab" type="button" data-version="zh" aria-controls="version-panel" aria-selected="true">中文</button>
+          <button id="version-en" role="tab" type="button" data-version="en" aria-controls="version-panel" aria-selected="false" tabindex="-1">英文</button>
+          <button id="version-bilingual" role="tab" type="button" data-version="bilingual" aria-controls="version-panel" aria-selected="false" tabindex="-1">双语对照</button>
+          <button id="version-script" role="tab" type="button" data-version="script" aria-controls="version-panel" aria-selected="false" tabindex="-1">讲稿</button>
+          <button id="version-notes" role="tab" type="button" data-version="notes" aria-controls="version-panel" aria-selected="false" tabindex="-1">笔记</button>
         </div>
       </div>
 

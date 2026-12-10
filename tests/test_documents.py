@@ -10,6 +10,7 @@ from unittest.mock import patch
 
 from test_workflow import app, asr, jobs
 import documents
+import document_versions
 import lake_assets
 
 
@@ -39,6 +40,66 @@ class DocumentWorkflowTest(unittest.TestCase):
         response = self.client.post(path, json=data, headers=self.headers)
         self.assertEqual(response.status_code, status, response.get_data(as_text=True))
         return response.json
+
+    def test_default_versions_keep_paragraphs_aligned_and_export_the_selected_view(self):
+        with jobs.transaction() as db:
+            doc = documents.create(db, "会议", "第一段。\n\n第二段。")
+        url = f"/api/documents/{doc['id']}"
+        self.assertEqual(self.post(f"{url}/versions", {})["state"], "queued")
+        self.assertEqual(self.post(f"{url}/versions", {})["state"], "queued")
+
+        def text_model(prompt, text, json_output=False):
+            if json_output:
+                self.assertEqual(json.loads(text), ["第一段。", "第二段。"])
+                return json.dumps({"paragraphs": [{"en": "First paragraph."}, {"en": "Second paragraph."}]})
+            return "讲稿内容" if "朗读" in prompt else "笔记内容"
+
+        claimed = document_versions.claim()
+        self.assertIsNotNone(claimed)
+        self.assertIsNone(document_versions.claim())
+        document_versions.recover()
+        claimed = document_versions.claim()
+        with patch.object(asr, "edit_text", side_effect=text_model):
+            document_versions.generate(*claimed)
+
+        result = self.client.get(f"{url}/versions?view=bilingual").json
+        self.assertEqual(result["state"], "ready")
+        self.assertEqual(set(result["ready"]), {"zh", "en", "bilingual", "script", "notes"})
+        positions = [result["html"].index(item) for item in ("第一段。", "First paragraph.", "第二段。", "Second paragraph.")]
+        self.assertEqual(positions, sorted(positions))
+        self.assertEqual(self.client.get(f"{url}/versions?view=notes").json["html"], "<p>笔记内容</p>\n")
+        with self.client.get(f"{url}/export/md?view=en") as export:
+            self.assertEqual(export.get_data(as_text=True), "First paragraph.\n\nSecond paragraph.")
+        self.assertEqual(self.client.get(url).json["body"], doc["body"])
+
+    def test_version_retry_keeps_successes_and_stale_completion_cannot_replace_new_source(self):
+        with jobs.transaction() as db:
+            doc = documents.create(db, "English source", "The source in English.")
+        url = f"/api/documents/{doc['id']}"
+        self.post(f"{url}/versions", {})
+
+        def text_model(prompt, text, json_output=False):
+            if json_output:
+                return json.dumps({"paragraphs": [{"en": text, "zh": "中文译文"}]})
+            if "朗读" in prompt:
+                raise asr.ServiceError("暂时不可用")
+            return "Notes."
+
+        old = document_versions.claim()
+        with patch.object(asr, "edit_text", side_effect=text_model):
+            document_versions.generate(*old)
+        status = self.client.get(f"{url}/versions?view=zh").json
+        self.assertFalse(status["native"])
+        self.assertIn("中文译文", status["html"])
+        self.assertEqual(status["state"], "failed")
+        self.assertIn("script", status["errors"])
+        self.post(f"{url}/versions", {"retry": True})
+        retry = document_versions.claim()
+        self.assertEqual(set(retry[2]), {"zh", "en", "bilingual", "notes"})
+        self.put(url, {"title": doc["title"], "body": "新原稿", "version": doc["version"]})
+        document_versions.save_result(doc["id"], retry[1], {"script": "过期讲稿"}, {})
+        self.assertEqual(self.client.get(f"{url}/versions?view=script").json["state"], "queued")
+        self.assertEqual(document_versions.claim()[0]["body"], "新原稿")
 
     def test_correction_review_organization_and_export(self):
         job = jobs.create([], [{"name": "会议.txt", "state": "done"}], {})
