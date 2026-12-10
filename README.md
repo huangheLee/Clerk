@@ -33,9 +33,17 @@ docker compose -f compose.yaml -f compose.public.yaml ps
 3. **整理**。可以同时选择讲稿、笔记、讲义、按话题拆文档和目标语言。后台并行处理所选方向，整理结果是独立文档。话题拆分根据原文段落分组，模型未分配的段落会进入“其他讨论”。
 4. **导出**。在编辑区保存到平台后，其他设备可从“文档库”打开同一份文档。“导出”支持 Word（DOCX）、Markdown、PDF 和 TXT。Docker 镜像包含 LibreOffice Writer 和 Noto CJK 字体，用于 Word 和 PDF 输出。
 
-单个媒体默认上限 8 GiB，每批总量上限 16 GiB、最多 100 个来源及片段。上传采用 16 MiB 分片，可在当前页面继续上传。提交后可关闭网页。转录进度和结果可通过当前浏览器的任务记录或任务地址查看。下载链接需直接返回媒体文件，支持重定向。FFmpeg 取第一条音轨，默认每约 4 分钟切分一次，再送到百炼 `qwen-audio-3.0-asr-flash`。可通过 `ASR_SEGMENT_SECONDS` 调整识别段长（1–290 秒）。文本处理默认使用 `qwen3.6-plus`，可通过 `TEXT_MODEL`、`TEXT_API_KEY` 覆盖。
+单个媒体默认上限 8 GiB，每批总量上限 16 GiB、最多 100 个来源及片段。上传采用 16 MiB 分片，可在当前页面继续上传。提交后可关闭网页。转录进度和结果可通过当前浏览器的任务记录或任务地址查看。下载链接需直接返回媒体文件，支持重定向。FFmpeg 取第一条音轨，默认每约 4 分钟切分一次，再送到百炼 `qwen-audio-3.0-asr-flash`。可通过 `ASR_SEGMENT_SECONDS` 调整识别段长（1–290 秒）。翻译、纠错和整理默认使用百炼按量计费的 `qwen3.6-plus`，需要为 `TEXT_API_KEY` 单独填写有模型权限的普通百炼 API Key。
 
 接口参见[百炼 Token Plan 语音识别文档](https://help.aliyun.com/zh/model-studio/token-plan-speech-recognition)和[兼容接口接入示例](https://help.aliyun.com/zh/simple-application-server/use-cases/hermes-agent-third-party-model)。
+
+## 文本处理配置及 HTTP 403
+
+在部署服务器的 `.env` 中填写 `TEXT_API_KEY`。默认使用北京地域的按量计费接口 `https://dashscope.aliyuncs.com/compatible-mode/v1/chat/completions`。使用业务空间专属接口时，把控制台给出的完整 Chat Completions 地址填入 `TEXT_API_URL`。`TEXT_MODEL` 默认为 `qwen3.6-plus`。
+
+修改配置后，用启动时相同的一组 Compose 文件重新创建服务。HTTP 403 时，页面会显示百炼错误码和请求 ID（如果返回），便于核对模型授权、业务空间或服务开通状态。原始转录只需要原有的语音识别配置。
+
+参见[百炼 OpenAI 兼容 API](https://help.aliyun.com/zh/model-studio/qwen-api-via-openai-chat-completions/)和[百炼错误码](https://help.aliyun.com/zh/model-studio/error-code-start)。
 
 ## 站内语雀 Lake 编辑器
 

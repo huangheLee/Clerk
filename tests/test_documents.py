@@ -16,7 +16,9 @@ class DocumentWorkflowTest(unittest.TestCase):
         data = patch.object(jobs, "DATA", Path(directory.name))
         data.start()
         self.addCleanup(data.stop)
-        env = patch.dict("os.environ", {"TOKEN_PLAN_API_KEY": "test", "APP_PASSWORD": ""})
+        env = patch.dict("os.environ", {
+            "TOKEN_PLAN_API_KEY": "test", "TEXT_API_KEY": "text-test", "TEXT_API_URL": "", "APP_PASSWORD": "",
+        })
         env.start()
         self.addCleanup(env.stop)
         jobs.initialize()
@@ -91,6 +93,17 @@ class DocumentWorkflowTest(unittest.TestCase):
                 self.assertEqual(response.status_code, 200)
                 self.assertIn("紫荆", response.get_data(as_text=True))
                 response.close()
+
+    def test_translation_requires_its_own_key_but_raw_transcripts_do_not(self):
+        with jobs.transaction() as db:
+            doc = documents.create(db, "会议", "正文")
+        url = "/api/documents/" + doc["id"]
+        with patch.dict("os.environ", {"TEXT_API_KEY": ""}):
+            response = self.post(url + "/process", {"operation": "organize", "language": "en", "version": 0},
+                                 status=503)
+            self.assertIn("TEXT_API_KEY", response["error"])
+            self.assertEqual(self.client.get(url).json["state"], "idle")
+            self.post("/api/jobs", {"items": [{"kind": "file", "name": "audio.wav", "size": 12}]}, status=201)
 
     def test_embedded_lake_persists_rich_text_and_uses_markdown_for_export(self):
         with jobs.transaction() as db:

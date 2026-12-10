@@ -43,7 +43,9 @@ class WorkflowTest(unittest.TestCase):
         data = patch.object(jobs, "DATA", Path(temp.name))
         data.start()
         self.addCleanup(data.stop)
-        env = patch.dict("os.environ", {"TOKEN_PLAN_API_KEY": "placeholder", "APP_PASSWORD": ""})
+        env = patch.dict("os.environ", {
+            "TOKEN_PLAN_API_KEY": "placeholder", "TEXT_API_KEY": "text-test", "TEXT_API_URL": "", "APP_PASSWORD": "",
+        })
         env.start()
         self.addCleanup(env.stop)
         jobs.initialize()

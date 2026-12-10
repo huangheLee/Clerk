@@ -225,6 +225,11 @@ def create_job():
     items, groups, options = build_plan(request.get_json(silent=True))
     if not asr.api_key():
         abort(503, "服务端尚未配置百炼 API Key。")
+    if options["mode"] != "raw" or options["language"]:
+        try:
+            asr.text_settings()
+        except asr.ServiceError as exc:
+            abort(503, str(exc))
     return jsonify(public_job(jobs.create(items, groups, options))), 201
 
 

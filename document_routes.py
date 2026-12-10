@@ -1,5 +1,4 @@
 """HTTP routes for the transcription document workflow."""
-import os
 from pathlib import Path
 
 from flask import Blueprint, abort, request, send_file
@@ -130,8 +129,6 @@ def update_document(doc_id):
 @bp.post("/documents/<doc_id>/process")
 def queue_processing(doc_id):
     data = payload()
-    if not asr.api_key() and not os.getenv("TEXT_API_KEY"):
-        abort(503, "服务端尚未配置文本处理 API Key。")
     operation = data.get("operation")
     with jobs.transaction() as db:
         doc = required_doc(documents.read(db, doc_id))
@@ -153,6 +150,10 @@ def queue_processing(doc_id):
                     "topics": topics, "language": documents.LANGUAGES.get(language, "")}
         else:
             abort(400, "未知的文档操作。")
+        try:
+            asr.text_settings()
+        except asr.ServiceError as exc:
+            abort(503, str(exc))
         doc.update(task=task, state="queued", errors={})
         documents.save(db, doc)
     return editor_document(doc), 202
