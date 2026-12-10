@@ -329,26 +329,6 @@ footer { display: flex; justify-content: space-between; gap: 10px; color: var(--
 }
 .document-sidebar .panel-heading h2 { font-size: 15px; }
 .document-sidebar .editor-mode-actions:has(button:not([hidden])) { margin-block: 12px; }
-.document-sidebar .workflow-steps {
-  display: grid;
-  gap: 4px;
-  margin-top: 14px;
-}
-.document-sidebar .workflow-steps > * {
-  display: flex;
-  align-items: center;
-  min-height: 42px;
-  padding: 8px 12px;
-  border: 0;
-  border-inline-start: 3px solid transparent;
-  border-radius: 7px;
-  background: transparent;
-  color: var(--muted);
-  font-size: 14px;
-  text-align: start;
-}
-.document-sidebar .workflow-steps > :hover { background: #edf2ef; }
-.document-sidebar .workflow-panel { scroll-margin-block-start: 12px; }
 @media (max-width: 780px) {
   .document-layout {
     grid-template-columns: minmax(0, 1fr);

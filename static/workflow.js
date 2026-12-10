@@ -388,13 +388,6 @@
     setTimeout(() => loadDocument(current.id, generation), 1000);
   });
   $("keep-all").onclick = () => applyDecision({ decision: "keep_all" });
-  document.querySelectorAll("[data-step]").forEach((button) => {
-    button.onclick = () => {
-      const panel = $(`step-${button.dataset.step}`);
-      panel.focus({ preventScroll: true });
-      panel.scrollIntoView({ block: "start", inline: "nearest" });
-    };
-  });
 
   async function loadLibrary(generation) {
     message("library-message", "正在读取文档…");

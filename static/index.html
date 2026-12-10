@@ -156,12 +156,7 @@
           <button id="use-markdown" type="button" class="button secondary" hidden>先用 Markdown</button>
           <button id="retry-editor" type="button" class="button secondary" hidden>重新加载编辑器</button>
         </div>
-        <nav class="workflow-steps" aria-label="处理步骤">
-          <button type="button" data-step="review" aria-controls="step-review">纠错</button>
-          <button type="button" data-step="export" aria-controls="step-export">导出</button>
-        </nav>
-
-        <div id="step-review" class="workflow-panel" tabindex="-1">
+        <div id="step-review" class="workflow-panel">
           <div class="panel-heading"><h2>纠错</h2><a href="#dictionary" class="text-button">编辑词汇与规则</a></div>
           <div class="document-actions">
             <button id="run-review" class="button secondary" type="button">识别并纠错</button>
@@ -172,7 +167,7 @@
           <details id="applied-details" hidden><summary>查看已应用的修正</summary><ul id="applied-entries" class="task-list"></ul></details>
         </div>
 
-        <div id="step-export" class="workflow-panel" tabindex="-1">
+        <div id="step-export" class="workflow-panel">
           <div class="panel-heading"><h2 id="export-heading">导出文档</h2></div>
           <div class="export-table-scroll">
             <table class="export-table" aria-labelledby="export-heading">
