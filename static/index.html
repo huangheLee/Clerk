@@ -166,12 +166,12 @@
           <button id="use-markdown" type="button" class="button secondary" hidden>先用 Markdown</button>
           <button id="retry-editor" type="button" class="button secondary" hidden>重新加载编辑器</button>
         </div>
-        <div class="workflow-steps" aria-label="处理步骤">
+        <nav class="workflow-steps" aria-label="处理步骤">
           <a href="#workspace" id="back-transcription">转录</a>
-          <button type="button" data-step="review" aria-pressed="true">纠错</button>
-          <button type="button" data-step="organize" aria-pressed="false">整理</button>
-          <button type="button" data-step="export" aria-pressed="false">导出</button>
-        </div>
+          <button type="button" data-step="review" aria-controls="step-review" aria-pressed="true">纠错</button>
+          <button type="button" data-step="organize" aria-controls="step-organize" aria-pressed="false">整理</button>
+          <button type="button" data-step="export" aria-controls="step-export" aria-pressed="false">导出</button>
+        </nav>
 
         <div id="step-review" class="workflow-panel">
           <div class="panel-heading"><h2>纠错</h2><a href="#dictionary" class="text-button">编辑词汇与规则</a></div>

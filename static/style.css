@@ -136,9 +136,6 @@ footer { display: flex; justify-content: space-between; gap: 10px; color: var(--
 .form-stack textarea { line-height: 1.65; }
 .form-stack input[type="number"] { padding: 8px 11px; border: 1px solid #cfdcd3; border-radius: 8px; width: 100%; }
 #document-message, #dictionary-message { margin: 10px 0; }
-.workflow-steps { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 17px; }
-.workflow-steps > * { padding: 7px 13px; font-size: 14px; color: var(--green-dark); border: 1px solid var(--line); border-radius: 8px; background: #fff; }
-.workflow-steps button[aria-pressed="true"] { border-color: #82af99; background: var(--pale); font-weight: 700; }
 .workflow-panel { border-top: 1px solid var(--line); padding-top: 17px; margin-top: 20px; }
 .panel-heading { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 10px; }
 .panel-heading h2 { font-size: 17px; }
@@ -317,24 +314,29 @@ footer { display: flex; justify-content: space-between; gap: 10px; color: var(--
 .document-sidebar .panel-heading h2 { font-size: 15px; }
 .document-sidebar .editor-mode-actions:has(button:not([hidden])) { margin-block: 12px; }
 .document-sidebar .workflow-steps {
-  gap: 2px;
-  margin: 14px 0 0;
-  padding: 3px;
-  border-radius: 8px;
-  background: #edf2ef;
+  display: grid;
+  gap: 4px;
+  margin-top: 14px;
 }
 .document-sidebar .workflow-steps > * {
-  flex: 1 1 auto;
-  padding: 6px 7px;
+  display: flex;
+  align-items: center;
+  min-height: 42px;
+  padding: 8px 12px;
   border: 0;
-  border-radius: 5px;
+  border-inline-start: 3px solid transparent;
+  border-radius: 7px;
   background: transparent;
-  text-align: center;
+  color: var(--muted);
+  font-size: 14px;
+  text-align: start;
 }
+.document-sidebar .workflow-steps > :hover { background: #edf2ef; }
 .document-sidebar .workflow-steps button[aria-pressed="true"] {
-  background: #fff;
+  border-inline-start-color: var(--green);
+  background: var(--pale);
   color: var(--green-dark);
-  box-shadow: 0 1px 3px #1729221c;
+  font-weight: 700;
 }
 #document-sidebar-toggle { display: none; }
 @media (max-width: 780px) {
