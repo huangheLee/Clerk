@@ -461,6 +461,7 @@ function route() {
   $("library").hidden = !isLibrary;
   $("dictionary").hidden = !isDictionary;
   $("document").hidden = !isDocument;
+  document.body.classList.toggle("document-open", isDocument);
   for (const [link, current] of [
     ["workspace-link", workspace], ["history-link", history || Boolean(id)],
     ["library-link", isLibrary || isDictionary || isDocument],

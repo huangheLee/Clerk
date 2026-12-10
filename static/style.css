@@ -135,7 +135,6 @@ footer { display: flex; justify-content: space-between; gap: 10px; color: var(--
 .form-stack label, .translation-choice label { font-size: 14px; font-weight: 650; }
 .form-stack textarea { line-height: 1.65; }
 .form-stack input[type="number"] { padding: 8px 11px; border: 1px solid #cfdcd3; border-radius: 8px; width: 100%; }
-#doc-body { min-height: 14rem; }
 #document-message, #dictionary-message { margin: 10px 0; }
 .workflow-steps { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 17px; }
 .workflow-steps > * { padding: 7px 13px; font-size: 14px; color: var(--green-dark); border: 1px solid var(--line); border-radius: 8px; background: #fff; }
@@ -163,10 +162,52 @@ footer { display: flex; justify-content: space-between; gap: 10px; color: var(--
   .brand-icon { width: 29px; height: 29px; }
   .task-row { flex-wrap: wrap; }
 }
-.editor-heading { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; font-size: 14px; font-weight: 650; }
-.editor-heading .meta { font-weight: 400; }
-.doc-editor { border: 1px solid #cfdcd3; border-radius: 8px; overflow: hidden; }
-.lake-frame { width: 100%; min-height: 340px; height: 48vh; border: 0; display: block; background: #fff; }
-@media (max-width: 490px) {
-  .lake-frame { min-height: 290px; }
+.document-open { overflow: hidden; background: var(--white); }
+.document-open .site-header, .document-open footer { display: none; }
+.document-open main.shell { width: 100%; }
+.document-layout {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) clamp(19rem, 29vw, 24rem);
+  grid-template-rows: minmax(0, 1fr);
+  height: 100vh;
+  height: 100dvh;
+}
+.document-editor { min-width: 0; min-height: 0; background: var(--white); }
+.doc-editor, .lake-frame, #doc-body { width: 100%; height: 100%; border: 0; display: block; }
+#doc-body { min-height: 0; padding: 18px clamp(16px, 4vw, 40px); border-radius: 0; resize: none; line-height: 1.65; }
+#doc-body:focus-visible { outline-offset: -3px; }
+.document-sidebar {
+  min-width: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  background: var(--background);
+  padding: 20px clamp(14px, 2vw, 22px);
+}
+.document-sidebar h1 { font-size: 19px; }
+.document-sidebar .card-heading { flex-wrap: wrap; margin-bottom: 16px; }
+.document-sidebar #editor-status { margin-top: 10px; }
+.document-sidebar .workflow-steps { margin: 14px 0 0; }
+#document-sidebar-toggle { display: none; }
+@media (max-width: 690px) {
+  .document-layout { grid-template-columns: minmax(0, 1fr) 44px; }
+  #document-sidebar-toggle {
+    display: inline-flex;
+    align-self: start;
+    justify-self: center;
+    writing-mode: vertical-rl;
+    margin-top: 10px;
+    min-width: 34px;
+    min-height: 86px;
+    padding: 8px 4px;
+  }
+  .document-sidebar {
+    display: none;
+    position: absolute;
+    z-index: 2;
+    inset: 0 44px 0 auto;
+    width: min(calc(100% - 44px), 360px);
+    box-shadow: -8px 0 20px #17292224;
+  }
+  .sidebar-open .document-sidebar { display: block; }
 }

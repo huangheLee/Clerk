@@ -20,6 +20,22 @@
     });
   }
 
+  const sidebarToggle = $("document-sidebar-toggle");
+
+  function showSidebar(open) {
+    $("document").classList.toggle("sidebar-open", open);
+    sidebarToggle.setAttribute("aria-expanded", String(open));
+    sidebarToggle.textContent = open ? "收起操作" : "文档操作";
+  }
+
+  sidebarToggle.onclick = () => showSidebar(sidebarToggle.getAttribute("aria-expanded") !== "true");
+  window.addEventListener("keydown", (event) => {
+    if (event.key === "Escape" && sidebarToggle.getAttribute("aria-expanded") === "true") {
+      showSidebar(false);
+      if (sidebarToggle.offsetWidth) sidebarToggle.focus();
+    }
+  });
+
   function libraryItem(doc) {
     const item = node("li");
     const link = node("a", "history-row");
@@ -277,7 +293,10 @@
     const previous = current;
     current = null;
     busy = false;
-    if (id !== previous?.id) editor.clear();
+    if (id !== previous?.id) {
+      editor.clear();
+      showSidebar(false);
+    }
     if (id) {
       showControls();
       if (id !== previous?.id) {

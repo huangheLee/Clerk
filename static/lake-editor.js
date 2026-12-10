@@ -118,6 +118,7 @@ function createLakeEditor() {
   function lock(value) {
     locked = value;
     $("doc-editor").inert = value;
+    $("doc-body").disabled = value;
     if (phase === "ready") send("lock", { locked });
   }
 

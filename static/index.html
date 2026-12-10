@@ -117,64 +117,73 @@
       </form>
     </section>
 
-    <section id="document" class="card task-view" aria-labelledby="doc-heading" hidden>
-      <div class="card-heading"><h1 id="doc-heading">文档工作流</h1><a href="#library" class="button secondary">文档库</a></div>
-      <div class="workflow-steps" aria-label="处理步骤">
-        <a href="#workspace" id="back-transcription">转录</a>
-        <button type="button" data-step="review" aria-pressed="true">纠错</button>
-        <button type="button" data-step="organize" aria-pressed="false">整理</button>
-        <button type="button" data-step="export" aria-pressed="false">导出</button>
-      </div>
-      <p id="document-message" role="status" hidden></p>
-      <fieldset id="document-fields" class="form-stack">
-        <legend class="sr-only">文档正文</legend>
-        <label for="doc-title">标题</label>
-        <input id="doc-title" type="text" maxlength="160">
-        <div class="editor-heading"><span>正文</span><span class="meta">语雀 Lake 编辑器</span></div>
+    <section id="document" class="document-layout" aria-label="文档编辑" hidden>
+      <div class="document-editor">
         <div id="doc-editor" class="doc-editor" aria-label="正文富文本编辑器"></div>
-        <p id="editor-status" class="meta" role="status" hidden></p>
-        <textarea id="doc-body" rows="10" aria-label="Markdown 正文" hidden></textarea>
-        <div class="document-actions">
-          <button id="save-document" type="button" class="button secondary">保存到平台</button>
-          <button id="use-markdown" type="button" class="button secondary" hidden>先用 Markdown</button>
-          <button id="retry-editor" type="button" class="button secondary" hidden>重新加载编辑器</button>
-        </div>
-      </fieldset>
-
-      <div id="step-review" class="workflow-panel">
-        <div class="panel-heading"><h2>纠错</h2><a href="#dictionary" class="text-button">编辑词汇与规则</a></div>
-        <div class="document-actions">
-          <button id="run-review" class="button secondary" type="button">识别并纠错</button>
-          <button id="keep-all" class="button secondary" type="button" hidden>保留全部疑似原文</button>
-        </div>
-        <p id="review-summary" class="meta"></p>
-        <ul id="review-entries" class="task-list review-list"></ul>
-        <details id="applied-details" hidden><summary>查看已应用的修正</summary><ul id="applied-entries" class="task-list"></ul></details>
+        <textarea id="doc-body" aria-label="Markdown 正文" hidden></textarea>
       </div>
+      <button id="document-sidebar-toggle" class="button secondary" type="button"
+        aria-controls="document-sidebar" aria-expanded="false">文档操作</button>
 
-      <div id="step-organize" class="workflow-panel" hidden>
-        <div class="panel-heading"><h2>整理文稿</h2></div>
-        <fieldset id="organize-options">
-          <legend class="sr-only">整理方向</legend>
-          <div class="document-options">
-            <label><input type="checkbox" value="script" name="direction"> 讲稿</label>
-            <label><input type="checkbox" value="notes" name="direction"> 笔记</label>
-            <label><input type="checkbox" value="handout" name="direction"> 讲义</label>
-            <label><input id="split-topics" type="checkbox"> 按讨论话题拆文档</label>
+      <aside id="document-sidebar" class="document-sidebar" aria-label="文档操作">
+        <div class="card-heading">
+          <h1 id="doc-heading">文档工作流</h1>
+          <a href="#library" class="button secondary">返回文档库</a>
+        </div>
+        <fieldset id="document-fields" class="form-stack">
+          <legend class="sr-only">文档设置</legend>
+          <label for="doc-title">标题</label>
+          <input id="doc-title" type="text" maxlength="160">
+          <div class="document-actions">
+            <button id="save-document" type="button" class="button secondary">保存到平台</button>
+            <button id="use-markdown" type="button" class="button secondary" hidden>先用 Markdown</button>
+            <button id="retry-editor" type="button" class="button secondary" hidden>重新加载编辑器</button>
           </div>
-          <div class="translation-choice">
-            <label for="organize-language">生成译文</label>
-            <select id="organize-language"><option value="">不翻译</option></select>
-          </div>
-          <button id="run-organize" type="button" class="button secondary">开始整理</button>
         </fieldset>
-        <ul id="organized-docs" class="history-list"></ul>
-      </div>
+        <p id="editor-status" class="meta" role="status" hidden></p>
+        <p id="document-message" role="status" hidden></p>
+        <div class="workflow-steps" aria-label="处理步骤">
+          <a href="#workspace" id="back-transcription">转录</a>
+          <button type="button" data-step="review" aria-pressed="true">纠错</button>
+          <button type="button" data-step="organize" aria-pressed="false">整理</button>
+          <button type="button" data-step="export" aria-pressed="false">导出</button>
+        </div>
 
-      <div id="step-export" class="workflow-panel" hidden>
-        <div class="panel-heading"><h2>导出当前文档</h2></div>
-        <div id="document-exports" class="document-actions"></div>
-      </div>
+        <div id="step-review" class="workflow-panel">
+          <div class="panel-heading"><h2>纠错</h2><a href="#dictionary" class="text-button">编辑词汇与规则</a></div>
+          <div class="document-actions">
+            <button id="run-review" class="button secondary" type="button">识别并纠错</button>
+            <button id="keep-all" class="button secondary" type="button" hidden>保留全部疑似原文</button>
+          </div>
+          <p id="review-summary" class="meta"></p>
+          <ul id="review-entries" class="task-list review-list"></ul>
+          <details id="applied-details" hidden><summary>查看已应用的修正</summary><ul id="applied-entries" class="task-list"></ul></details>
+        </div>
+
+        <div id="step-organize" class="workflow-panel" hidden>
+          <div class="panel-heading"><h2>整理文稿</h2></div>
+          <fieldset id="organize-options">
+            <legend class="sr-only">整理方向</legend>
+            <div class="document-options">
+              <label><input type="checkbox" value="script" name="direction"> 讲稿</label>
+              <label><input type="checkbox" value="notes" name="direction"> 笔记</label>
+              <label><input type="checkbox" value="handout" name="direction"> 讲义</label>
+              <label><input id="split-topics" type="checkbox"> 按讨论话题拆文档</label>
+            </div>
+            <div class="translation-choice">
+              <label for="organize-language">生成译文</label>
+              <select id="organize-language"><option value="">不翻译</option></select>
+            </div>
+            <button id="run-organize" type="button" class="button secondary">开始整理</button>
+          </fieldset>
+          <ul id="organized-docs" class="history-list"></ul>
+        </div>
+
+        <div id="step-export" class="workflow-panel" hidden>
+          <div class="panel-heading"><h2>导出当前文档</h2></div>
+          <div id="document-exports" class="document-actions"></div>
+        </div>
+      </aside>
     </section>
 
     <dialog id="clip-dialog">
