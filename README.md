@@ -1,0 +1,59 @@
+# 紫荆转录工作台
+
+手机和电脑均可使用，公网入口配置为 `https://asr.zijing.org.cn`。浏览器可将工作台添加到主屏幕或安装为应用，具体入口随浏览器而异。
+
+## 本机启动
+
+需要 Docker 和 Docker Compose。复制配置并填写 `.env` 中的 `TOKEN_PLAN_API_KEY`。
+
+```bash
+cp .env.example .env
+docker compose up -d --build
+```
+
+在本机访问 `http://127.0.0.1:8080`。修改 `WEB_PORT` 可使用其他端口。
+
+## 公网部署
+
+将 `asr.zijing.org.cn` 的 DNS 记录指向部署服务器，并确保公网可以访问服务器的 TCP 80 和 443 端口。使用 AAAA 记录时，服务器也需要具备相应的 IPv6 连通性。
+
+在服务器的 `.env` 设置 `TOKEN_PLAN_API_KEY`、`APP_USER` 和 `APP_PASSWORD` 后执行以下命令。Caddy 会为域名签发和续期 HTTPS 证书。网站使用共享的部署账号，访问者可通过任务链接和该账号查看对应任务及结果。
+
+```bash
+docker compose -f compose.yaml -f compose.public.yaml up -d --build
+docker compose -f compose.yaml -f compose.public.yaml ps
+```
+
+如果服务器已有 HTTPS 反向代理，可以使用基础 Compose 文件，把该域名代理到本机的 `127.0.0.1:8080`，同时配置 `APP_PASSWORD`。外层代理需要允许至少 16 MiB 的单次请求体，以接收上传分片。
+
+## 转录、纠错、整理、导出
+
+1. **转录**。上传文件或粘贴音视频下载直链，可以混合添加。每个来源的“截取”支持指定起止秒数和多个拆分时间点。拆出的片段共享原文件，每个片段可以独立输出。用“合并选中”或“合并全部”可按列表顺序拼接音轨，再统一识别。取消勾选“先合并音轨再转录”时，先分别识别，再按组拼接文字。文件名在输出行自定义。
+2. **纠错**。从转录结果点“进入纠错”，再运行“识别并纠错”。固定规则及高置信错字会应用到正文并留下记录。疑似识别错误会列在待确认区，可保留原文、接受建议或输入自己的替换词，也可以把替换固化为规则。常用词和固定替换可在“词汇与替换规则”中持续维护。词表随站点账号保存在服务器。
+3. **整理**。可以同时选择讲稿、笔记、讲义、按话题拆文档和目标语言。后台并行处理所选方向，整理结果是独立文档。话题拆分根据原文段落分组，模型未分配的段落会进入“其他讨论”。
+4. **导出**。在编辑区保存到平台后，其他设备可从“文档库”打开同一份文档。“导出”支持 Word（DOCX）、Markdown、PDF 和 TXT。Docker 镜像包含 LibreOffice Writer 和 Noto CJK 字体，用于 Word 和 PDF 输出。
+
+单个媒体默认上限 8 GiB，每批总量上限 16 GiB、最多 100 个来源及片段。上传采用 16 MiB 分片，可在当前页面继续上传。提交后可关闭网页。转录进度和结果可通过当前浏览器的任务记录或任务地址查看。下载链接需直接返回媒体文件，支持重定向。FFmpeg 取第一条音轨，默认每约 4 分钟切分一次，再送到百炼 `qwen-audio-3.0-asr-flash`。可通过 `ASR_SEGMENT_SECONDS` 调整识别段长（1–290 秒）。文本处理默认使用 `qwen3.6-plus`，可通过 `TEXT_MODEL`、`TEXT_API_KEY` 覆盖。
+
+接口参见[百炼 Token Plan 语音识别文档](https://help.aliyun.com/zh/model-studio/token-plan-speech-recognition)和[兼容接口接入示例](https://help.aliyun.com/zh/simple-application-server/use-cases/hermes-agent-third-party-model)。
+
+## 站内语雀 Lake 编辑器
+
+打开任何转录或整理结果，就可在工作台内用语雀 Lake 富文本编辑器修改正文。编辑内容随站内文档保存，Markdown 正文用于纠错、整理和导出，Lake 格式用于重新打开富文本。纠错改动正文后会按新 Markdown 重建编辑内容。
+
+编辑器在独立沙盒内加载公开的 Lake 运行时，浏览器需要能访问 gw.alipayobjects.com 和 unpkg.com 的编辑器资源。资源加载失败时，工作台提供 Markdown 输入和重新加载入口。参见 [Lake 嵌入示例](https://github.com/Entity-Now/yuque-rich-text)。
+
+## 维护
+
+公网部署时，下列命令中的 Compose 调用也应带上 `-f compose.yaml -f compose.public.yaml`。
+
+```bash
+docker compose ps
+docker compose logs -f web worker
+docker compose up -d --build
+```
+
+任务队列、未完成任务的输入、原始转录、词表和平台文档保存在 `asr-data` 卷中。Worker 重启后会接续排队和处理中任务，复用已完成的识别片段。全部输出生成后，服务会清理对应的媒体和中间转录文件，原始转录、TXT、平台文档和任务记录继续保留。未提交的上传和失败任务的媒体也会保留，管理员可按需备份和清理。日常升级保留数据卷。
+
+验证接口和 FFmpeg 流程时，可在安装了 Python、依赖和 FFmpeg 的环境运行 `python -m unittest discover -s tests -v`。测试替身模拟百炼接口，无需云端密钥。
+# Clerk
