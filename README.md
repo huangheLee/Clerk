@@ -11,7 +11,7 @@ cp .env.example .env
 docker compose up -d --build
 ```
 
-在本机访问 `http://127.0.0.1:8080`。修改 `WEB_PORT` 可使用其他端口。
+在本机访问 `http://127.0.0.1:8080`。Docker 默认在宿主机所有地址发布该端口，修改 `WEB_PORT` 可使用其他端口。需要通过服务器 IP 直接访问时，在 `.env` 设置 `APP_PASSWORD`，并允许客户端访问相应的 TCP 端口。
 
 ## 公网部署
 
