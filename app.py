@@ -12,6 +12,7 @@ import asr
 import document_routes
 import documents
 import jobs
+import lake_assets
 from media import parse_url
 
 app = Flask(__name__, static_folder="static")
@@ -24,8 +25,8 @@ app.register_blueprint(document_routes.bp)
 
 @app.before_request
 def authenticate():
-    if request.endpoint in {"health", "lake_editor"} or request.path in {
-        "/static/lake-frame.js", "/static/lake-frame.css",
+    if request.endpoint in {"health", "lake_editor", "lake_asset"} or request.path in {
+        "/static/lake-frame.js", "/static/lake-frame.css", "/static/lake-boot.js",
     }:
         return
     password = os.getenv("APP_PASSWORD")
@@ -52,14 +53,8 @@ def headers(response):
             "sandbox allow-scripts; default-src 'none'; frame-ancestors 'self'; "
             "connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; "
             "img-src data: blob:; font-src data: https://at.alicdn.com; "
-            "style-src 'self' 'unsafe-inline' https://gw.alipayobjects.com; "
-            "script-src 'self' "
-            "https://gw.alipayobjects.com/render/p/yuyan_v/180020010000005484/7.1.4/CodeMirror.js "
-            "https://gw.alipayobjects.com/render/p/yuyan_npm/@alipay_lakex-doc/1.71.0/umd/doc.umd.js "
-            "https://unpkg.com/react@18.2.0/umd/react.production.min.js "
-            "https://unpkg.com/react-dom@18.2.0/umd/react-dom.production.min.js "
-            "https://unpkg.com/turndown@7.2.0/dist/turndown.js "
-            "https://unpkg.com/turndown-plugin-gfm@1.0.2/dist/turndown-plugin-gfm.js"
+            "style-src 'self' 'unsafe-inline'; "
+            "script-src 'self'"
         )
     if request.path.startswith("/api/"):
         response.headers["Cache-Control"] = "no-store"
@@ -86,6 +81,19 @@ def index():
 @app.get("/editor/lake")
 def lake_editor():
     return send_from_directory(app.static_folder, "lake-frame.html", max_age=0)
+
+
+@app.get("/editor/lake-assets/<name>")
+def lake_asset(name):
+    if name not in lake_assets.ASSETS:
+        abort(404)
+    try:
+        path = lake_assets.get(name)
+    except lake_assets.AssetUnavailable:
+        app.logger.warning("Lake asset upstream unavailable: %s", name)
+        return "暂时无法获取编辑器资源。", 502, {"Cache-Control": "no-store"}
+    mimetype = "text/css" if name.endswith(".css") else "application/javascript"
+    return send_file(path, mimetype=mimetype, max_age=86400)
 
 
 @app.get("/healthz")

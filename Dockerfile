@@ -12,7 +12,7 @@ RUN apt-get update \
 
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
-COPY app.py asr.py document_routes.py documents.py jobs.py media.py publishing.py worker.py ./
+COPY app.py asr.py document_routes.py documents.py jobs.py lake_assets.py media.py publishing.py worker.py ./
 COPY static ./static
 
 USER asr

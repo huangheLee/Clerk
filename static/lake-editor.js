@@ -9,6 +9,7 @@ function createLakeEditor() {
   let phase = "empty";
   let loaded = false;
   let locked = false;
+  let booted = false;
   const pending = new Map();
 
   function send(type, data = {}) {
@@ -27,18 +28,31 @@ function createLakeEditor() {
     pending.clear();
   }
 
-  function fallback() {
+  function fallback(reason, missing = []) {
     stop();
     phase = "fallback";
     $("doc-editor").hidden = true;
     $("doc-body").hidden = false;
     $("retry-editor").hidden = false;
-    message("editor-status", "语雀 Lake 编辑器加载失败，可暂用 Markdown 编辑。");
+    const failures = {
+      frame: "编辑器页面未启动，请检查反向代理是否阻止嵌入",
+      timeout: "等待编辑器资源超时",
+      bootstrap: "编辑器启动脚本无法加载",
+      assets: "编辑器资源未加载",
+      runtime: "Lake 运行时初始化失败",
+      content: "Lake 未能载入当前文档",
+    };
+    const files = Array.isArray(missing)
+      ? missing.filter((name) => typeof name === "string" && /^[a-z.-]{1,40}$/.test(name)).slice(0, 8)
+      : [];
+    const detail = failures[reason] || failures.runtime;
+    message("editor-status", detail + (files.length ? "（" + files.join("、") + "）" : "") + "。可暂用 Markdown 编辑。");
   }
 
   function start() {
     stop();
     phase = "loading";
+    booted = false;
     $("doc-editor").hidden = false;
     $("doc-body").hidden = true;
     $("retry-editor").hidden = true;
@@ -48,7 +62,7 @@ function createLakeEditor() {
     iframe.setAttribute("sandbox", "allow-scripts");
     iframe.src = "/editor/lake";
     $("doc-editor").replaceChildren(iframe);
-    timeout = setTimeout(fallback, 18000);
+    timeout = setTimeout(() => fallback(booted ? "timeout" : "frame"), 40000);
   }
 
   function loadSource() {
@@ -105,11 +119,13 @@ function createLakeEditor() {
     const data = event.data;
     if (!iframe || event.source !== iframe.contentWindow || event.origin !== "null" ||
         data?.channel !== "zijing-lake") return;
-    if (data.type === "ready" && phase === "loading") {
+    if (data.type === "booting" && phase === "loading") {
+      booted = true;
+    } else if (data.type === "ready" && phase === "loading") {
       phase = "ready";
       loadSource();
     } else if (data.type === "failed" || (data.type === "error" && data.id === undefined && data.revision === revision)) {
-      fallback();
+      fallback(data.reason, data.missing);
     } else if (data.type === "loaded" && data.revision === revision) {
       clearTimeout(timeout);
       loaded = true;

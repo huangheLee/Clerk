@@ -41,7 +41,9 @@ docker compose -f compose.yaml -f compose.public.yaml ps
 
 打开任何转录或整理结果，就可在工作台内用语雀 Lake 富文本编辑器修改正文。编辑内容随站内文档保存，Markdown 正文用于纠错、整理和导出，Lake 格式用于重新打开富文本。纠错改动正文后会按新 Markdown 重建编辑内容。
 
-编辑器在独立沙盒内加载公开的 Lake 运行时，浏览器需要能访问 gw.alipayobjects.com 和 unpkg.com 的编辑器资源。资源加载失败时，工作台提供 Markdown 输入和重新加载入口。参见 [Lake 嵌入示例](https://github.com/Entity-Now/yuque-rich-text)。
+编辑器在独立沙盒内运行。同域的 /editor/lake-assets/ 由应用获取固定版本的公开资源，首次访问需让应用容器能连通 gw.alipayobjects.com，并能连接 cdn.jsdelivr.net 或 unpkg.com，之后复用数据卷内的缓存。资源请求失败时，页面提示缺失文件，可暂用 Markdown 编辑。参见 [Lake 嵌入示例](https://github.com/Entity-Now/yuque-rich-text)。
+
+使用 NGINX 时，检查 /editor/lake 的公开响应。此页面应使用应用返回的 frame-ancestors 'self'。如果配置为所有响应额外添加 X-Frame-Options: DENY 或 Content-Security-Policy: frame-ancestors 'none'，请把该规则移出 /editor/lake 的匹配范围。
 
 ## 维护
 

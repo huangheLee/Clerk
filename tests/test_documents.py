@@ -6,6 +6,7 @@ from unittest.mock import patch
 
 from test_workflow import app, asr, jobs
 import documents
+import lake_assets
 
 
 class DocumentWorkflowTest(unittest.TestCase):
@@ -125,4 +126,23 @@ class DocumentWorkflowTest(unittest.TestCase):
             self.assertIn("sandbox allow-scripts", policy)
             self.assertIn("connect-src 'none'", policy)
             self.assertIn("frame-ancestors 'self'", policy)
-            self.assertIn("doc.umd.js", frame.get_data(as_text=True))
+            markup = frame.get_data(as_text=True)
+            self.assertIn("/editor/lake-assets/lake.js", markup)
+            self.assertNotIn("https://unpkg.com", markup)
+            self.assertNotIn("gw.alipayobjects.com", policy)
+
+    def test_editor_assets_use_fixed_sources_and_cache_locally(self):
+        sources = []
+
+        def fake_download(url, target):
+            sources.append(url)
+            target.write_bytes(b"window.Doc = {};")
+
+        with patch.object(lake_assets, "download", side_effect=fake_download):
+            for _ in range(2):
+                with self.client.get("/editor/lake-assets/lake.js") as response:
+                    self.assertEqual(response.status_code, 200)
+                    self.assertIn("javascript", response.mimetype)
+                    self.assertEqual(response.get_data(), b"window.Doc = {};")
+            self.assertEqual(self.client.get("/editor/lake-assets/unknown.js").status_code, 404)
+        self.assertEqual(sources, list(lake_assets.ASSETS["lake.js"]))

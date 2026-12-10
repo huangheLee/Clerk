@@ -2,60 +2,84 @@
 
 (() => {
   const root = document.getElementById("lake-root");
-  const parentOrigin = new URL(location.href).origin;
-  const send = (type, value = {}) => {
-    window.parent.postMessage({ channel: "zijing-lake", type, ...value }, parentOrigin);
-  };
+  const { origin: parentOrigin, send, missing } = window.lakeBridge;
+  const runtime = window.Doc;
+  if (typeof runtime?.createOpenEditor !== "function" || typeof window.TurndownService !== "function") {
+    send("failed", { reason: "assets", missing });
+    return;
+  }
 
   try {
-    const editor = window.Doc.createOpenEditor(root, {
+    const toolbar = runtime.toolbarItems || {};
+    const items = ["undo", "redo", "style", "bold", "italic", "strikethrough",
+      "underline", "unorderedList", "orderedList", "taskList", "link", "quote"]
+      .map((name) => toolbar[name]).filter(Boolean);
+    const options = {
       darkMode: false,
       input: { autoSpacing: false },
       image: { isCaptureImageURL: () => false },
       envAdapter: { openLink() {} },
-    });
+    };
+    if (items.length) options.toolbar = { agentConfig: { default: { items } } };
+    const editor = runtime.createOpenEditor(root, options);
     const markdown = new window.TurndownService({
       headingStyle: "atx", bulletListMarker: "-", codeBlockStyle: "fenced",
     });
     if (window.turndownPluginGfm) markdown.use(window.turndownPluginGfm.gfm);
     markdown.remove(["script", "style", "iframe", "object"]);
 
-    // The frame stays on its own page even when a document contains a link.
     root.addEventListener("click", (event) => {
       if (event.target.closest?.("a[href]")) event.preventDefault();
     }, true);
 
+    async function getLake() {
+      const result = await editor.getDocument("text/lake");
+      if (typeof result !== "string") throw new Error("Lake serialization failed");
+      return result;
+    }
+
     let baseline = "";
     let revision = null;
-    window.addEventListener("message", (event) => {
+    let loading = Promise.resolve();
+    window.addEventListener("message", async (event) => {
       const data = event.data;
       if (event.source !== window.parent || event.origin !== parentOrigin || data?.channel !== "zijing-lake") return;
       try {
         if (data.type === "load") {
-          editor.setDocument(data.lake ? "text/lake" : "text/html", data.lake || data.html || "<p></p>");
-          baseline = editor.getDocument("text/lake");
-          if (typeof baseline !== "string") throw new Error("invalid Lake value");
-          revision = data.revision;
-          send("loaded", { revision });
+          loading = loading.catch(() => {}).then(async () => {
+            await editor.setDocument("text/lake", data.lake || data.html || "<p></p>");
+            baseline = await getLake();
+            revision = data.revision;
+            send("loaded", { revision });
+          });
+          await loading;
         } else if (data.type === "lock") {
           root.inert = Boolean(data.locked);
-        } else if (data.type === "read" && revision === data.revision) {
-          const lake = editor.getDocument("text/lake");
-          if (typeof lake !== "string") throw new Error("invalid Lake value");
+        } else if (data.type === "read") {
+          await loading;
+          if (revision !== data.revision) return;
+          const lake = await getLake();
           if (lake === baseline) {
             send("snapshot", { id: data.id, revision, changed: false });
           } else {
-            const markup = editor.getDocument("text/html");
-            if (typeof markup !== "string") throw new Error("invalid HTML value");
-            send("snapshot", { id: data.id, revision, changed: true, body: markdown.turndown(markup), lake });
+            let markup;
+            try {
+              markup = await editor.getDocument("text/html");
+            } catch {
+              markup = lake;
+            }
+            send("snapshot", { id: data.id, revision, changed: true,
+              body: markdown.turndown(typeof markup === "string" && markup ? markup : lake), lake });
           }
         }
-      } catch {
-        send("error", { id: data.id, revision: data.revision });
+      } catch (error) {
+        console.warn("Lake document operation failed", data.type, error?.name);
+        send("error", { id: data.id, revision: data.revision, reason: "content" });
       }
     });
     send("ready");
-  } catch {
-    send("failed");
+  } catch (error) {
+    console.warn("Lake editor initialization failed", error?.name, error?.message);
+    send("failed", { reason: "runtime", missing });
   }
 })();
