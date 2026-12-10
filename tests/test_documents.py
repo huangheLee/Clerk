@@ -157,6 +157,19 @@ class DocumentWorkflowTest(unittest.TestCase):
         self.assertNotIn("lake", updated)
         self.assertEqual(self.client.post(url + "/yuque", headers=self.headers).status_code, 404)
 
+    def test_manifest_and_icons_are_available_before_login(self):
+        with patch.dict("os.environ", {"APP_PASSWORD": "local-test-password"}):
+            with self.client.get("/static/app.webmanifest") as manifest:
+                self.assertEqual(manifest.status_code, 200)
+                self.assertEqual(manifest.mimetype, "application/manifest+json")
+                icons = [icon["src"] for icon in json.loads(manifest.get_data())["icons"]]
+            for url in ["/static/app.webmanifest", *icons]:
+                with self.client.head(url) as response:
+                    self.assertEqual(response.status_code, 200)
+                    self.assertNotIn("WWW-Authenticate", response.headers)
+            self.assertEqual(self.client.get("/").status_code, 401)
+            self.assertEqual(self.client.get("/api/documents").status_code, 401)
+
     def test_editor_frame_has_its_own_content_policy(self):
         with self.client.get("/") as parent:
             self.assertIn("frame-ancestors 'none'", parent.headers["Content-Security-Policy"])
@@ -171,7 +184,9 @@ class DocumentWorkflowTest(unittest.TestCase):
             markup = frame.get_data(as_text=True)
             self.assertIn("/editor/lake-assets/lake.js", markup)
             self.assertNotIn("https://unpkg.com", markup)
-            self.assertNotIn("gw.alipayobjects.com", policy)
+            directives = dict(directive.strip().split(maxsplit=1) for directive in policy.split(";"))
+            self.assertIn("https://gw.alipayobjects.com/os/bmw-prod/", directives["font-src"].split())
+            self.assertNotIn("gw.alipayobjects.com", directives["script-src"])
 
     def test_editor_assets_use_fixed_sources_and_cache_locally(self):
         sources = []

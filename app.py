@@ -27,6 +27,7 @@ app.register_blueprint(document_routes.bp)
 def authenticate():
     if request.endpoint in {"health", "lake_editor", "lake_asset"} or request.path in {
         "/static/lake-frame.js", "/static/lake-frame.css", "/static/lake-boot.js",
+        "/static/app.webmanifest", "/static/icon-192.png", "/static/icon-512.png",
     }:
         return
     password = os.getenv("APP_PASSWORD")
@@ -52,7 +53,8 @@ def headers(response):
         response.headers["Content-Security-Policy"] = (
             "sandbox allow-scripts; default-src 'none'; frame-ancestors 'self'; "
             "connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; "
-            "img-src data: blob:; font-src data: https://at.alicdn.com; "
+            "img-src data: blob:; "
+            "font-src data: https://at.alicdn.com https://gw.alipayobjects.com/os/bmw-prod/; "
             "style-src 'self' 'unsafe-inline'; "
             "script-src 'self'"
         )
