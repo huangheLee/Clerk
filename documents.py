@@ -94,9 +94,10 @@ def save(db, doc):
 
 def list_documents():
     with closing(jobs.connection()) as db:
-        rows = db.execute("""SELECT id, json_extract(data, '$.title'), updated, json_extract(data, '$.kind')
+        rows = db.execute("""SELECT id, json_extract(data, '$.title'), updated,
+            json_extract(data, '$.kind'), json_extract(data, '$.origin')
             FROM documents WHERE json_extract(data, '$.saved') = 1 ORDER BY updated DESC""")
-        return [dict(zip(("id", "title", "updated", "kind"), row)) for row in rows]
+        return [dict(zip(("id", "title", "updated", "kind", "origin"), row)) for row in rows]
 
 
 def claim():

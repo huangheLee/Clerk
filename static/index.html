@@ -98,10 +98,19 @@
       <h2 class="task-heading">媒体来源</h2>
       <ul id="task-sources" class="task-list"></ul>
     </section>
-    <section id="library" class="card task-view" aria-labelledby="library-title" hidden>
-      <div class="card-heading"><h1 id="library-title">文档库</h1><a href="#dictionary" class="button secondary">词汇与替换规则</a></div>
-      <p id="library-message" class="meta" role="status"></p>
-      <ul id="library-list" class="history-list"></ul>
+    <section id="library" class="library-layout task-view" aria-labelledby="library-title" hidden>
+      <div id="library-directory-slot" class="library-directory-slot">
+        <nav id="document-directory" class="document-directory" aria-labelledby="directory-title">
+          <h2 id="directory-title">文档目录</h2>
+          <p id="directory-message" class="meta" role="status" hidden></p>
+          <ul id="directory-list" class="directory-list"></ul>
+        </nav>
+      </div>
+      <div class="card library-content">
+        <div class="card-heading"><h1 id="library-title">文档库</h1><a href="#dictionary" class="button secondary">词汇与替换规则</a></div>
+        <p id="library-message" class="meta" role="status" hidden></p>
+        <ul id="library-list" class="history-list"></ul>
+      </div>
     </section>
 
     <section id="dictionary" class="card task-view" aria-labelledby="dictionary-title" hidden>
@@ -119,13 +128,16 @@
 
     <section id="document" class="document-layout" aria-label="文档编辑" hidden>
       <header class="document-topbar">
-        <a href="#library" class="document-back"><span aria-hidden="true">‹</span> 文档库</a>
+        <a id="document-back" href="#library" class="document-back"><span aria-hidden="true">‹</span> 文档库</a>
+        <button id="directory-toggle" class="button secondary" type="button"
+          aria-controls="editor-directory-slot" aria-expanded="false">目录</button>
         <fieldset id="document-fields" class="document-actions">
           <legend class="sr-only">文档设置</legend>
           <button id="save-document" type="button" class="button primary-small">保存到平台</button>
         </fieldset>
       </header>
 
+      <aside id="editor-directory-slot" class="editor-directory-slot" aria-label="左侧文档目录"></aside>
       <div class="document-editor">
         <div class="document-title-row">
           <label for="doc-title" class="sr-only">文档标题</label>

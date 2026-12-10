@@ -9,6 +9,7 @@
   const exportButtons = $("document-exports").querySelectorAll("button[data-format]");
   const versionEntries = new Map();
   const drafts = new Map();
+  const parkedDrafts = new Map();
   let selected = "zh";
   let editorKey = null;
   let versionStatus = null;
@@ -101,19 +102,51 @@
     }
   }
 
+  async function rememberDraft(generation) {
+    const base = record();
+    if (!base) return true;
+    const values = await fields(true);
+    if (generation !== navigation) return false;
+    if (dirty(values, base)) drafts.set(selected, { base, values });
+    else drafts.delete(selected);
+    return true;
+  }
+
+  async function openInPlace(event) {
+    if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+    const destination = event.currentTarget.hash;
+    event.preventDefault();
+    if (destination === location.hash) {
+      showDirectory(false);
+      return;
+    }
+    if (!current) {
+      location.hash = destination;
+      return;
+    }
+    if (busy) return;
+    const generation = navigation;
+    busy = true;
+    showControls();
+    try {
+      if (await rememberDraft(generation)) location.hash = destination;
+    } catch (error) {
+      if (generation === navigation) message("document-message", error.message);
+    } finally {
+      if (generation === navigation) {
+        busy = false;
+        showControls();
+      }
+    }
+  }
+
   async function switchVersion(view) {
     if (!current || busy || selected === view) return;
     const generation = navigation;
     busy = true;
     showControls();
     try {
-      const base = record();
-      if (base) {
-        const values = await fields(true);
-        if (generation !== navigation) return;
-        if (dirty(values, base)) drafts.set(selected, { base, values });
-        else drafts.delete(selected);
-      }
+      if (!await rememberDraft(generation)) return;
       selected = view;
       renderVersion();
       refreshVersions();
@@ -144,13 +177,156 @@
   $("retry-versions").onclick = () => refreshVersions(true, true);
   $("edit-source").onclick = () => switchVersion("original");
 
-  function libraryItem(doc) {
+  function documentLink(doc, className) {
+    const link = node("a", className);
+    link.href = "#doc=" + doc.id;
+    link.target = "_self";
+    link.onclick = openInPlace;
+    return link;
+  }
+
+  function libraryItem(doc, showEdit = false) {
     const item = node("li");
-    const link = node("a", "history-row");
-    link.href = `#doc=${doc.id}`;
-    link.append(node("strong", "", doc.title), node("span", "meta", doc.kind));
+    const link = documentLink(doc, "history-row");
+    if (showEdit) {
+      const title = node("span", "library-document-title");
+      title.append(node("strong", "", doc.title), node("span", "meta", doc.kind));
+      link.append(title, node("span", "button secondary", "编辑"));
+    } else {
+      link.append(node("strong", "", doc.title), node("span", "meta", doc.kind));
+    }
     item.append(link);
     return item;
+  }
+
+  const directory = $("document-directory");
+  const directoryToggle = $("directory-toggle");
+  const directoryDocs = new Map();
+  const collapsed = new Set();
+  let directoryReady = false;
+  let directoryLoading = false;
+  let treeKey = "";
+
+  function showDirectory(open) {
+    $("document").classList.toggle("directory-open", open);
+    directoryToggle.setAttribute("aria-expanded", String(open));
+  }
+
+  directoryToggle.onclick = () => showDirectory(directoryToggle.getAttribute("aria-expanded") !== "true");
+  $("document").addEventListener("keydown", (event) => {
+    if (event.key === "Escape" && directoryToggle.getAttribute("aria-expanded") === "true") {
+      showDirectory(false);
+      directoryToggle.focus();
+    }
+  });
+  $("document-back").onclick = openInPlace;
+
+  function mountDirectory(id) {
+    const slot = $(id);
+    if (directory.parentElement !== slot) slot.append(directory);
+    renderDirectory();
+  }
+
+  function sortLibrary() {
+    return [...directoryDocs.values()].sort((a, b) => b.updated - a.updated);
+  }
+
+  function renderDirectory() {
+    const docs = sortLibrary();
+    if (current && !directoryDocs.has(current.id)) docs.unshift(current);
+    const key = JSON.stringify([current?.id, docs.map(({ id, title, kind, origin }) => [id, title, kind, origin])]);
+    if (key === treeKey) return;
+    treeKey = key;
+    const entries = new Map(docs.map((doc) => [doc.id, { doc, children: [] }]));
+    const roots = [];
+    const ancestors = new Set();
+    const parent = (doc) => doc && doc.kind !== "转录" && doc.origin !== doc.id ? entries.get(doc.origin) : undefined;
+    for (let entry = parent(current); entry && !ancestors.has(entry.doc.id); entry = parent(entry.doc)) {
+      ancestors.add(entry.doc.id);
+    }
+    for (const entry of entries.values()) {
+      const folder = parent(entry.doc);
+      if (folder) folder.children.push(entry);
+      else roots.push(entry);
+    }
+
+    function branch({ doc, children }) {
+      const item = node("li");
+      const row = node("div", "directory-row");
+      const link = documentLink(doc, "directory-link");
+      const icon = node("span", "directory-icon");
+      icon.setAttribute("aria-hidden", "true");
+      const title = node("span", "directory-name", doc.title);
+      link.title = doc.title;
+      link.append(icon, title);
+      if (doc.id === current?.id) link.setAttribute("aria-current", "page");
+      if (children.length) {
+        const toggle = node("button", "directory-branch");
+        toggle.type = "button";
+        toggle.setAttribute("aria-label", doc.title + " 的子文档");
+        const list = node("ul", "directory-list");
+        list.id = "directory-children-" + doc.id;
+        toggle.setAttribute("aria-controls", list.id);
+        const open = ancestors.has(doc.id) || !collapsed.has(doc.id);
+        list.hidden = !open;
+        toggle.setAttribute("aria-expanded", String(open));
+        toggle.onclick = () => {
+          list.hidden = !list.hidden;
+          toggle.setAttribute("aria-expanded", String(!list.hidden));
+          if (list.hidden) collapsed.add(doc.id);
+          else collapsed.delete(doc.id);
+        };
+        list.append(...children.map(branch));
+        row.append(toggle, link);
+        item.append(row, list);
+      } else {
+        row.append(link);
+        item.append(row);
+      }
+      return item;
+    }
+
+    $("directory-list").replaceChildren(...roots.map(branch));
+    if (directoryReady) message("directory-message", docs.length ? "" : "暂无文档");
+  }
+
+  function updateDirectory(doc) {
+    if (doc.saved) {
+      const { id, title, kind, origin, updated } = doc;
+      directoryDocs.set(id, { id, title, kind, origin, updated });
+    }
+    renderDirectory();
+  }
+
+  function renderLibrary() {
+    const docs = sortLibrary();
+    message("library-message", docs.length ? "" : "还没有保存到平台的文档。");
+    $("library-list").replaceChildren(...docs.map((doc) => libraryItem(doc, true)));
+  }
+
+  async function loadDirectory(refresh = false) {
+    if (directoryLoading || (directoryReady && !refresh)) return;
+    directoryLoading = true;
+    if (!directoryReady) {
+      message("directory-message", "正在读取目录…");
+      message("library-message", "正在读取文档…");
+    }
+    try {
+      const response = await api("/api/documents");
+      directoryDocs.clear();
+      for (const doc of response.documents) directoryDocs.set(doc.id, doc);
+      directoryReady = true;
+      if (current) updateDirectory(current);
+      else renderDirectory();
+      if (directoryDocs.size) message("directory-message");
+      else message("directory-message", current ? "" : "暂无文档");
+      renderLibrary();
+    } catch (error) {
+      message("directory-message", error.message);
+      message("library-message", error.message);
+    } finally {
+      directoryLoading = false;
+    }
   }
 
   function showControls() {
@@ -195,7 +371,8 @@
       return item;
     }));
     $("previous-organized").hidden = !current.children.length;
-    $("organized-docs").replaceChildren(...current.children.map(libraryItem));
+    $("organized-docs").replaceChildren(...current.children.map((doc) => libraryItem(doc)));
+    updateDirectory(current);
     renderVersion();
   }
 
@@ -295,6 +472,7 @@
       rememberVersion(view, next);
       versionStatus = next;
       current.saved = next.saved;
+      updateDirectory(current);
       renderVersion();
       refreshVersions();
     }
@@ -350,19 +528,6 @@
   });
   $("keep-all").onclick = () => applyDecision({ decision: "keep_all" });
 
-  async function loadLibrary(generation) {
-    message("library-message", "正在读取文档…");
-    $("library-list").replaceChildren();
-    try {
-      const response = await api("/api/documents");
-      if (generation !== navigation) return;
-      message("library-message", response.documents.length ? "" : "还没有保存到平台的文档。");
-      $("library-list").replaceChildren(...response.documents.map(libraryItem));
-    } catch (error) {
-      if (generation === navigation) message("library-message", error.message);
-    }
-  }
-
   function fillDictionary(data) {
     $("custom-words").value = data.words.join("\n");
     $("fixed-rules").value = Object.entries(data.rules).map(([before, after]) => `${before} => ${after}`).join("\n");
@@ -414,6 +579,7 @@
     const id = /^doc=([a-f0-9]{32}(?:-\d+)?)$/.exec(hash)?.[1];
     const previous = current;
     current = null;
+    showDirectory(false);
     busy = false;
     clearTimeout(versionTimer);
     versionRequest++;
@@ -431,10 +597,15 @@
       selected = "zh";
       editorKey = null;
       versionEntries.clear();
+      if (previous && drafts.size) parkedDrafts.set(previous.id, new Map(drafts));
       drafts.clear();
+      for (const [view, draft] of parkedDrafts.get(id) || []) drafts.set(view, draft);
+      parkedDrafts.delete(id);
       renderVersion();
     }
     if (id) {
+      mountDirectory("editor-directory-slot");
+      loadDirectory();
       showControls();
       if (id !== previous?.id) {
         $("doc-title").value = "";
@@ -445,7 +616,9 @@
       message("document-message", "正在读取文档…");
       loadDocument(id, generation);
     } else if (hash === "library") {
-      loadLibrary(generation);
+      mountDirectory("library-directory-slot");
+      if (directoryReady) renderLibrary();
+      loadDirectory(true);
     } else if (hash === "dictionary") {
       const returnTo = previous ? `doc=${previous.id}` : "library";
       const back = $("dictionary").querySelector(".card-heading a");
