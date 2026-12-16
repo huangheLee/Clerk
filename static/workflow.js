@@ -301,7 +301,7 @@
   const directoryToggle = $("directory-toggle");
   const directoryDocs = new Map();
   const referenceSelect = $("review-reference");
-  const reviewTabs = [$("pending-tab"), $("applied-tab")];
+  const reviewTabs = [$("pending-tab"), $("noun-tab"), $("accepted-tab"), $("ignored-tab")];
   function selectReviewTab(active) {
     for (const tab of reviewTabs) {
       tab.setAttribute("aria-selected", String(tab === active));
@@ -314,28 +314,10 @@
     tab.onkeydown = event => {
       if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
       event.preventDefault();
-      const next = event.key === "Home" ? reviewTabs[0] : event.key === "End" ? reviewTabs[1] : reviewTabs.find(item => item !== tab);
+      const index = reviewTabs.indexOf(tab);
+      const next = event.key === "Home" ? reviewTabs[0] : event.key === "End" ? reviewTabs.at(-1)
+        : reviewTabs[(index + (event.key === "ArrowRight" ? 1 : -1) + reviewTabs.length) % reviewTabs.length];
       selectReviewTab(next);
-      next.focus();
-    };
-  }
-  const resultTabs = [$("noun-tab"), $("accepted-tab"), $("ignored-tab")];
-  function selectResultTab(active) {
-    for (const tab of resultTabs) {
-      tab.setAttribute("aria-selected", String(tab === active));
-      tab.tabIndex = tab === active ? 0 : -1;
-      $(tab.getAttribute("aria-controls")).hidden = tab !== active;
-    }
-  }
-  for (const tab of resultTabs) {
-    tab.onclick = () => selectResultTab(tab);
-    tab.onkeydown = event => {
-      if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
-      event.preventDefault();
-      const index = resultTabs.indexOf(tab);
-      const next = event.key === "Home" ? resultTabs[0] : event.key === "End" ? resultTabs[2]
-        : resultTabs[(index + (event.key === "ArrowRight" ? 1 : -1) + resultTabs.length) % resultTabs.length];
-      selectResultTab(next);
       next.focus();
     };
   }
