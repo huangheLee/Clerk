@@ -1272,7 +1272,6 @@
       $(name + "-entries").replaceChildren(...entries.slice(0, 500).map((edit) => {
         const item = node("li", "audit-row");
         item.append(node("span", "", name === "noun" || name === "ignored" ? edit.before : `${edit.before} → ${edit.after || "删除"}`));
-        if (name === "noun") item.append(node("span", "meta", "已保存为专有名词"));
         if (edit.learned) item.append(node("span", "meta", "已加入上下文规则"));
         if (name !== "noun") {
           const button = node("button", "icon-button review-history-action");
