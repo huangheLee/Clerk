@@ -1645,7 +1645,7 @@
 
   async function saveAndReloadRules() {
     saveCurrentGroup();
-    
+
     try {
       await api("/api/dictionary", json("PUT", {
         groups: allGroupsData,
@@ -1654,6 +1654,7 @@
       }));
     } catch (error) {
       console.error("Failed to save rules:", error);
+      message("dictionary-message", "保存失败：" + error.message);
     }
   }
 
@@ -1877,14 +1878,11 @@
 
   async function dictionary(generation) {
     message("dictionary-message", "正在读取词表…");
-    const form = $("dictionary-form");
-    form.querySelector("button[type=submit]").disabled = true;
     try {
       const data = await api("/api/dictionary");
       if (generation !== navigation) return;
       fillDictionary(data);
       message("dictionary-message");
-      form.querySelector("button[type=submit]").disabled = false;
     } catch (error) {
       if (generation === navigation) message("dictionary-message", error.message);
     }
