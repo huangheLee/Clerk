@@ -1306,12 +1306,12 @@
       decision: "accept", id: edit.id, replacement: replacement.value, remember,
     });
     const actions = node("div", "review-actions");
-    for (const [label, path, run] of [
-      ["替换", "M4 10l4 4 8-9", () => accept(false)],
-      ["保留原文", "M5 5l10 10M15 5L5 15", () => applyDecision({ decision: "keep", id: edit.id })],
-      ["替换并保存为固定规则", "M5 3h10v14l-5-3-5 3z", () => accept(true)],
+    for (const [action, label, path, run] of [
+      ["accept", "替换", "M4 10l4 4 8-9", () => accept(false)],
+      ["keep", "保留原文", "M5 5l10 10M15 5L5 15", () => applyDecision({ decision: "keep", id: edit.id })],
+      ["save", "替换并保存为固定规则", "M5 3h10v14l-5-3-5 3z", () => accept(true)],
     ]) {
-      const button = node("button", "icon-button");
+      const button = node("button", `icon-button review-${action}`);
       button.type = "button";
       button.title = label;
       button.setAttribute("aria-label", label);
