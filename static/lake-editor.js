@@ -26,9 +26,40 @@ function lakeAssetUrl(asset) {
   return asset.url || `/editor/lake-assets/${asset.name}?v=${LAKE_ASSET_VERSION}`;
 }
 
+// Only pinned vendor files live here. Application scripts follow their own HTTP validators.
+async function openLakeCache() {
+  try {
+    return await new Promise((resolve, reject) => {
+      const request = indexedDB.open("zijing-lake-assets", 1);
+      request.onupgradeneeded = () => request.result.createObjectStore("bundles");
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = request.onblocked = () => reject(new Error("cache unavailable"));
+    });
+  } catch { return null; }
+}
+
+async function cachedVendorAssets(db) {
+  if (!db) return null;
+  try {
+    const bundle = await new Promise((resolve, reject) => {
+      const read = db.transaction("bundles").objectStore("bundles").get("vendor");
+      read.onsuccess = () => resolve(read.result);
+      read.onerror = () => reject(read.error);
+    });
+    if (bundle?.version === LAKE_ASSET_VERSION && bundle.expires > Date.now() &&
+        LAKE_ASSETS.every(asset => asset.url || bundle.files[asset.name] instanceof ArrayBuffer)) {
+      return bundle.files;
+    }
+  } catch { /* Browser storage is optional. */ }
+  return null;
+}
+
 async function fetchLakeAssets() {
   const startedAt = performance.now();
+  const db = await openLakeCache();
+  const files = await cachedVendorAssets(db);
   const results = await Promise.allSettled(LAKE_ASSETS.map(async (asset) => {
+    if (!asset.url && files) return { ...asset, bytes: files[asset.name] };
     const response = await fetch(lakeAssetUrl(asset), { credentials: "omit" });
     if (!response.ok) throw new Error(String(response.status));
     return { name: asset.name, kind: asset.kind, bytes: await response.arrayBuffer() };
@@ -39,6 +70,18 @@ async function fetchLakeAssets() {
     if (result.status === "fulfilled") items.push(result.value);
     else missing.push(LAKE_ASSETS[index].name);
   });
+  if (db) {
+    try {
+      if (!missing.length && !files) {
+        const vendor = items.filter(item => !LAKE_ASSETS.find(asset => asset.name === item.name).url);
+        db.transaction("bundles", "readwrite").objectStore("bundles").put({
+          version: LAKE_ASSET_VERSION, expires: Date.now() + 86400000,
+          files: Object.fromEntries(vendor.map(item => [item.name, item.bytes])),
+        }, "vendor");
+      }
+    } catch { /* Continue with the bytes already in memory if storage is full. */ }
+    db.close();
+  }
   if (missing.length) throw Object.assign(new Error("编辑器资源获取失败"), { missing });
   const networkBytes = LAKE_ASSETS.reduce((sum, asset) =>
     sum + (performance.getEntriesByName(new URL(lakeAssetUrl(asset), location.href).href).at(-1)?.transferSize || 0), 0);
@@ -48,7 +91,7 @@ async function fetchLakeAssets() {
     ms: Math.round(performance.now() - startedAt),
     networkKb: Math.round(networkBytes / 1024),
   };
-  console.log("[LakePerf][parent] assets-fetched", { count: items.length, ...payload, items: undefined });
+  console.log("[LakePerf][parent] assets-fetched", { vendorCacheHit: Boolean(files), count: items.length, ...payload, items: undefined });
   return payload;
 }
 
@@ -186,7 +229,14 @@ function createLakeEditor(copyText) {
     pending.clear();
   }
 
+  function showPreview(visible) {
+    const preview = $("doc-loading-preview");
+    preview.hidden = !visible;
+    preview.textContent = visible ? source.body : "";
+  }
+
   function stop() {
+    showPreview(false);
     frameStartToken++;
     clearTimeout(timeout);
     iframe?.remove();
@@ -240,7 +290,10 @@ function createLakeEditor(copyText) {
     $("doc-editor").hidden = !source;
     $("doc-body").hidden = true;
     $("retry-editor").hidden = true;
-    if (source) message("editor-status", "正在打开编辑器…");
+    if (source) {
+      showPreview(true);
+      message("editor-status", "正在打开编辑器…");
+    }
     timeout = setTimeout(() => fallback(booted ? "timeout" : "frame"), 40000);
     loadLakeAssets().then((payload) => {
       if (token !== frameStartToken) return;
@@ -287,12 +340,14 @@ function createLakeEditor(copyText) {
     else if (phase === "ready") loadSource();
     else if (phase === "empty") start();
     else if (phase === "loading") {
+      showPreview(true);
       $("doc-editor").hidden = false;
       message("editor-status", "正在打开编辑器…");
     }
   }
 
   function clear() {
+    showPreview(false);
     source = null;
     pendingHeading = null;
     outlineHeadings = [];
@@ -369,6 +424,7 @@ function createLakeEditor(copyText) {
     } else if (source && data.type === "loaded" && data.revision === revision) {
       clearTimeout(timeout);
       loaded = true;
+      showPreview(false);
       logStartup("document-loaded");
       send("lock", { locked });
       message("editor-status");

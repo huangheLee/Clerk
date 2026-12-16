@@ -848,3 +848,19 @@ a.task-file-name:hover { text-decoration-thickness: 2px; color: var(--green); }
   }
   .document-outline-panel { grid-area: 3 / 1; padding: 16px 18px 20px; }
 }
+
+#doc-loading-preview {
+  max-width: var(--writing-width);
+  margin: 0 auto;
+  padding: 20px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  line-height: 1.8;
+}
+#doc-loading-preview:not([hidden]) + #doc-editor {
+  position: absolute;
+  inset-inline: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+#source-writing-area { position: relative; }
