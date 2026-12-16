@@ -75,23 +75,16 @@ def short_prose(line):
     return parts
 
 
-def shorten_english(body, bilingual=False):
-    """Reflow prose while retaining the Markdown structure and bilingual pairs."""
+def shorten_english(body):
+    """Reflow prose while retaining the Markdown structure."""
     lines = body.splitlines()
     paragraphs = [
         token.map for token in markdown_parser().parse(body)
-        if token.type == "paragraph_open" and token.level == int(bilingual)
+        if token.type == "paragraph_open" and token.level == 0
     ]
     changed = False
     for start, end in reversed(paragraphs):
         original = lines[start:end]
-        if bilingual:
-            if not all(line.lstrip().startswith(">") for line in original):
-                continue
-            original = [line.lstrip()[1:].lstrip() for line in original]
-            text = " ".join(original)
-            if len(re.findall(r"[a-zA-Z]+", text)) < len(re.findall(r"[\u3400-\u9fff]", text)):
-                continue
         if not any(len(line) > ENGLISH_PARAGRAPH_LENGTH for line in original) and len(original) <= 3:
             continue
         parts = [part for line in original for part in short_prose(line)]
@@ -100,9 +93,7 @@ def shorten_english(body, bilingual=False):
         for index, part in enumerate(parts[1:], 1):
             parts[index] = re.sub(r"^(>|[#*+-](?=\s)|\d{1,9}([.)])(?=\s))",
                                   lambda match: match[0][:-1] + "\\" + match[0][-1], part)
-        separator = "\n>\n" if bilingual else "\n\n"
-        replacement = separator.join(f"> {part}" if bilingual else part for part in parts)
-        lines[start:end] = replacement.split("\n")
+        lines[start:end] = "\n\n".join(parts).split("\n")
         changed = True
     if not changed:
         return body

@@ -44,6 +44,7 @@
     let measuredRevision = null;
     let measuredHeight = 0;
     let originalMarkup = "";
+    let bilingual = false;
     let layoutWidth = 0;
     let resizeTimer;
 
@@ -51,14 +52,76 @@
       return root.querySelector(".ne-engine")?.clientWidth || Math.min(768, window.innerWidth * 0.88);
     }
 
+    function formatBilingual(content, measure) {
+      let items = [];
+      const output = document.createDocumentFragment();
+      function flush() {
+        for (const { run, start, end } of bilingualLayout(items, measure)) {
+          const line = document.createElement("p");
+          for (const part of run.parts) {
+            if (part.start >= end || part.start + part.text.length <= start) continue;
+            const copy = part.node.cloneNode(true);
+            const walker = document.createTreeWalker(copy, NodeFilter.SHOW_TEXT);
+            let offset = part.start;
+            while (walker.nextNode()) {
+              const node = walker.currentNode;
+              const length = node.length;
+              node.data = node.data.slice(Math.max(0, start - offset), Math.max(0, end - offset));
+              offset += length;
+            }
+            for (const inline of copy.querySelectorAll("[id], [data-lake-id]")) {
+              inline.removeAttribute("id");
+              inline.removeAttribute("data-lake-id");
+            }
+            if (line.hasChildNodes() && run.english) line.append(" ");
+            line.append(...copy.childNodes);
+          }
+          if (run.english) {
+            const quote = document.createElement("blockquote");
+            quote.append(line);
+            output.append(quote);
+          } else output.append(line);
+        }
+        items = [];
+      }
+      for (const block of Array.from(content.children)) {
+        const quoted = block.matches("blockquote, ne-quote");
+        const paragraphs = quoted ? Array.from(block.children) : [block];
+        if (!paragraphs.length || block.querySelector("img, ne-card") ||
+            paragraphs.some((paragraph) => !paragraph.matches("p, ne-p"))) {
+          flush();
+          output.append(block);
+          continue;
+        }
+        for (const paragraph of paragraphs) {
+          // Older drafts can put both languages in a single paragraph with soft breaks.
+          for (const br of paragraph.querySelectorAll("br")) {
+            const range = paragraph.ownerDocument.createRange();
+            range.selectNodeContents(paragraph);
+            range.setEndBefore(br);
+            const line = range.extractContents();
+            if (line.textContent.trim()) items.push({ node: line, text: line.textContent, quoted });
+            br.remove();
+          }
+          if (paragraph.textContent.trim()) items.push({ node: paragraph, text: paragraph.textContent, quoted });
+        }
+      }
+      flush();
+      content.replaceChildren(output);
+    }
+
     function formatParagraphs(markup) {
       const area = root.querySelector(".ne-engine");
       layoutWidth = writingWidth();
-      const measure = paragraphBreaks(layoutWidth, getComputedStyle(area || root).fontFamily);
+      const measure = paragraphBreaks(layoutWidth - (bilingual ? 48 : 0), getComputedStyle(area || root).fontFamily);
       const template = document.createElement("template");
       template.innerHTML = markup;
       let changed = false;
       try {
+        if (bilingual) {
+          formatBilingual(template.content, measure);
+          return template.innerHTML;
+        }
         for (const paragraph of template.content.querySelectorAll("p, ne-p")) {
           if (paragraph.closest("pre, table, li, ne-table, ne-li") || paragraph.querySelector("img, ne-card")) continue;
           const walker = document.createTreeWalker(paragraph, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT);
@@ -120,6 +183,7 @@
         if (data.type === "load") {
           loading = loading.catch(() => {}).then(async () => {
             originalMarkup = data.lake || data.html || "<p></p>";
+            bilingual = data.bilingual;
             await editor.setDocument("text/lake", formatParagraphs(originalMarkup));
             baseline = await getLake();
             revision = data.revision;

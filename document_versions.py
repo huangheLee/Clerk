@@ -47,8 +47,8 @@ def status(db, doc, view=None):
         response.update(json.loads(edit[0]))
     elif view in versions:
         body = versions[view]
-        if view in {"en", "bilingual"}:
-            body = publishing.shorten_english(body, bilingual=view == "bilingual")
+        if view == "en":
+            body = publishing.shorten_english(body)
         response.update(body=body, title=doc["title"], revision=f"generated:{source}")
     return response
 
@@ -138,27 +138,45 @@ def aligned_translation(paragraphs, origin, instruction):
     yield translations["zh"], translations["en"]
 
 
+def translation_units(paragraph):
+    """Translate short source phrases together so each has its own counterpart."""
+    if re.search(r"[\x60*_\[\]|]|^(\s*#|>|- )|https?://", paragraph):
+        yield paragraph
+        return
+    limit = 40 if re.search(r"[\u3400-\u9fff]", paragraph) else 84
+    while len(paragraph) > limit:
+        window = paragraph[:limit]
+        end = max((match.end() for match in re.finditer(r"[。！？；]|[.!?;](?=\s)", window)), default=0)
+        if not end:
+            end = max((match.end() for match in re.finditer(r"[,，、：]|\s+", window)), default=0)
+        if not end:
+            end = limit
+        yield paragraph[:end].strip()
+        paragraph = paragraph[end:].lstrip()
+    if paragraph:
+        yield paragraph
+
+
 def parallel_text(body, origin):
     english, chinese, bilingual = [], [], []
     instruction = (
         '逐段翻译。返回 JSON {"paragraphs":[{"en":"英文译文","zh":"简体中文译文"}]}。'
         "输入是原文段落组成的 JSON 数组。按原顺序逐一对应，每段返回一个对象，不能合并或遗漏。"
         "保留原文内容、数字、专名和 Markdown 格式。英语原文保留在 en 中。"
-        "en 按句意切成便于阅读的短段，用空行分隔，尽量每段不超过 72 个字符。"
+        "相邻片段可能属于同一句话，结合上下文翻译。每个字段只写对应片段的译文，禁止在字段内另起段落。"
     )
     if origin == "zh":
         instruction += "本稿已有中文原文，zh 可省略。"
     if origin == "en":
         instruction += "本稿已有英文原文，en 可省略。"
     for block in documents.blocks(body, limit=2400):
-        paragraphs = [part.strip() for part in re.split(r"\n+", block) if part.strip()]
+        paragraphs = [unit for part in block.splitlines() for unit in translation_units(part.strip())]
         for offset in range(0, len(paragraphs), 8):
             batch = paragraphs[offset:offset + 8]
             for zh, en in aligned_translation(batch, origin, instruction):
                 chinese.append(zh)
                 english.append(en)
-                english_quote = "\n".join(f"> {line}" for line in en.splitlines())
-                bilingual.extend((zh, english_quote))
+                bilingual.extend((re.sub(r"\s*\n\s*", " ", zh), "> " + re.sub(r"\s*\n\s*", " ", en)))
     return {
         "zh": body if origin == "zh" else "\n\n".join(chinese),
         "en": body if origin == "en" else "\n\n".join(english),

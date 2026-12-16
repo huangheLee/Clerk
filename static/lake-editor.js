@@ -15,10 +15,16 @@ function createLakeEditor() {
 
   function displayMarkdown() {
     const field = $("doc-body");
-    const measure = paragraphBreaks(field.clientWidth, getComputedStyle(field).fontFamily);
+    const measure = paragraphBreaks(field.clientWidth - (source.bilingual ? 24 : 0), getComputedStyle(field).fontFamily);
     let fence = "";
     try {
-      displayedMarkdown = source.body.split(/(\r?\n(?:[ \t]*\r?\n)+)/).map((block) => {
+      if (source.bilingual) {
+        const items = source.body.split(/\r?\n/).map((line) => ({
+          text: line.replace(/^\s*>\s?/, "").trim(), quoted: /^\s*>/.test(line),
+        })).filter((item) => item.text);
+        displayedMarkdown = bilingualLayout(items, measure).map(({ run, start, end }) =>
+          (run.english ? "> " : "") + run.text.slice(start, end).trim()).join("\n\n");
+      } else displayedMarkdown = source.body.split(/(\r?\n(?:[ \t]*\r?\n)+)/).map((block) => {
         const code = Boolean(fence);
         for (const marker of block.matchAll(/^ {0,3}(\x60{3,}|~{3,})/gm)) {
           if (!fence) fence = marker[1];
@@ -121,13 +127,14 @@ function createLakeEditor() {
     clearTimeout(timeout);
     $("doc-editor").hidden = false;
     message("editor-status", "编辑器已启动，正在载入正文…");
-    send("load", { revision, html: source.html, lake: source.lake });
+    send("load", { revision, html: source.html, lake: source.lake, bilingual: source.bilingual });
     send("lock", { locked: true });
     timeout = setTimeout(() => fallback("content"), 12000);
   }
 
   function set(doc, markdown = false) {
-    const next = { id: doc.id, body: doc.body, html: doc.editor_html, lake: doc.lake || "" };
+    const next = { id: doc.id, body: doc.body, html: doc.editor_html, lake: doc.lake || "",
+      bilingual: doc.id.endsWith(":bilingual") };
     if (source && next.id === source.id && next.body === source.body && next.lake === source.lake && next.html === source.html) return;
     source = next;
     revision++;

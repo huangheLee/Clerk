@@ -208,7 +208,24 @@ class DocumentWorkflowTest(unittest.TestCase):
         self.assertEqual(self.client.get(f"{english_url}/versions?view=en").json["body"], updated["body"])
         self.assertEqual(self.client.get("/api/documents").json["documents"][0]["id"], english["id"])
 
-    def test_saved_english_and_bilingual_versions_reflow_in_preview_and_export(self):
+    def test_bilingual_translation_pairs_short_units_even_with_multiline_results(self):
+        source = "这是课程中的一段话。我们接着来看下一段内容。" * 10
+        units = []
+
+        def translate(prompt, text, json_output):
+            batch = json.loads(text)
+            units.extend(batch)
+            return json.dumps({"paragraphs": [{"en": "First line.\n\nNext line."} for _ in batch]})
+
+        with patch.object(asr, "edit_text", side_effect=translate):
+            versions = document_versions.parallel_text(source, "zh")
+        self.assertEqual("".join(units), source)
+        self.assertGreater(len(units), 1)
+        paragraphs = versions["bilingual"].split("\n\n")
+        self.assertEqual(paragraphs[::2], units)
+        self.assertEqual(paragraphs[1::2], ["> First line. Next line."] * len(units))
+
+    def test_english_reflows_independently_but_bilingual_preview_keeps_pairs(self):
         with jobs.transaction() as db:
             doc = documents.create(db, "会议", "中文原稿。")
             document_versions.enqueue(db, doc)
@@ -225,7 +242,7 @@ class DocumentWorkflowTest(unittest.TestCase):
         preview = self.client.get(f"{url}/versions?view=bilingual").json["html"]
         self.assertIn(f"<p>{original_quote}</p>", preview)
         self.assertIn('<a href="https://example.com/team">project group</a>', preview)
-        self.assertGreaterEqual(preview.count("<p>"), 5)
+        self.assertEqual(preview.count("<p>"), 3)
         self.assertIn("The notes preserve the original", preview)
         with self.client.get(f"{url}/export/md?view=en") as export:
             markdown = export.get_data(as_text=True)
