@@ -26,7 +26,7 @@ app.register_blueprint(document_routes.bp)
 @app.before_request
 def authenticate():
     if request.endpoint in {"health", "lake_editor", "lake_asset"} or request.path in {
-        "/static/lake-frame.js", "/static/lake-frame.css", "/static/lake-boot.js",
+        "/static/lake-frame.js", "/static/lake-frame.css", "/static/lake-boot.js", "/static/paragraphs.js",
         "/static/app.webmanifest", "/static/icon-192.png", "/static/icon-512.png",
     }:
         return

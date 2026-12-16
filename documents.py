@@ -92,12 +92,43 @@ def save(db, doc):
                (doc["state"], doc["updated"], json.dumps(doc, ensure_ascii=False), doc["id"]))
 
 
-def list_documents():
-    with closing(jobs.connection()) as db:
-        rows = db.execute("""SELECT id, json_extract(data, '$.title'), updated,
-            json_extract(data, '$.kind'), json_extract(data, '$.origin'), rowid
-            FROM documents WHERE json_extract(data, '$.saved') = 1 ORDER BY updated DESC""")
-        return [dict(zip(("id", "title", "updated", "kind", "origin", "creation_order"), row)) for row in rows]
+def list_documents(db=None):
+    if db is None:
+        with closing(jobs.connection()) as connection:
+            return list_documents(connection)
+    rows = db.execute("""SELECT id, json_extract(data, '$.title'), updated,
+        json_extract(data, '$.kind'), json_extract(data, '$.origin'), rowid
+        FROM documents WHERE json_extract(data, '$.saved') = 1 ORDER BY updated DESC""")
+    docs = [dict(zip(("id", "title", "updated", "kind", "origin", "creation_order"), row)) for row in rows]
+    row = db.execute("SELECT data FROM workspace_settings WHERE key = 'directory'").fetchone()
+    layout = json.loads(row[0]) if row else []
+    positions = {key: (index, parent) for index, (key, parent) in enumerate(layout)}
+    ids = {doc["id"] for doc in docs}
+    for doc in docs:
+        default = doc["origin"] if doc["kind"] != "转录" else None
+        doc["position"], parent = positions.get(doc["id"], (-1, default))
+        doc["parent"] = parent if parent in ids else None
+    return docs
+
+
+def move_document(db, source, target, placement):
+    docs = sorted(list_documents(db), key=lambda doc: doc["position"])
+    entries = {doc["id"]: doc for doc in docs}
+    if source not in entries or target not in entries or source == target:
+        raise ValueError("请选择不同的已保存文档。")
+    parent = target if placement == "inside" else entries[target]["parent"]
+    ancestor = parent
+    while ancestor:
+        if ancestor == source:
+            raise ValueError("不能将文档移入自己的子目录。")
+        ancestor = entries[ancestor]["parent"]
+    moving = entries[source]
+    moving["parent"] = parent
+    docs.remove(moving)
+    index = len(docs) if placement == "inside" else docs.index(entries[target]) + int(placement == "after")
+    docs.insert(index, moving)
+    layout = [(doc["id"], doc["parent"]) for doc in docs]
+    db.execute("INSERT OR REPLACE INTO workspace_settings VALUES ('directory', ?)", (json.dumps(layout),))
 
 
 def claim():

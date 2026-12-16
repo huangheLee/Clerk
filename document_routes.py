@@ -110,6 +110,20 @@ def library():
     return {"documents": documents.list_documents()}
 
 
+@bp.post("/documents/move")
+def move_document():
+    data = payload()
+    source, target, placement = data.get("source"), data.get("target"), data.get("placement")
+    if not isinstance(source, str) or not isinstance(target, str) or placement not in ("before", "after", "inside"):
+        abort(400, "请选择有效的目录位置。")
+    with jobs.transaction() as db:
+        try:
+            documents.move_document(db, source, target, placement)
+        except ValueError as exc:
+            abort(400, str(exc))
+        return {"documents": documents.list_documents(db)}
+
+
 @bp.post("/documents")
 def add_document():
     uploading = request.mimetype == "multipart/form-data"

@@ -41,6 +41,32 @@ class DocumentWorkflowTest(unittest.TestCase):
         self.assertEqual(response.status_code, status, response.get_data(as_text=True))
         return response.json
 
+    def test_directory_moves_keep_subtrees_and_reject_cycles(self):
+        with jobs.transaction() as db:
+            first = documents.create(db, "课程", "正文")
+            child = documents.create(db, "讲义", "内容", origin=first["id"], format_name="讲义")
+            second = documents.create(db, "笔记", "正文")
+            for doc in (first, child, second):
+                doc["saved"] = True
+                documents.save(db, doc)
+
+        def move(source, target, placement, status=200):
+            return self.post("/api/documents/move", {"source": source["id"], "target": target["id"],
+                                                    "placement": placement}, status=status)
+
+        move(first, second, "inside")
+        move(second, child, "inside", 400)
+        move(second, child, "before", 400)
+        rows = {doc["id"]: doc for doc in documents.list_documents()}
+        self.assertEqual(rows[first["id"]]["parent"], second["id"])
+        self.assertEqual(rows[child["id"]]["parent"], first["id"])
+        move(child, second, "after")
+        move(first, second, "before")
+        ordered = sorted(documents.list_documents(), key=lambda doc: doc["position"])
+        self.assertEqual([doc["title"] for doc in ordered], ["课程", "笔记", "讲义"])
+        self.assertTrue(all(doc["parent"] is None for doc in ordered))
+        self.assertEqual(documents.get(child["id"]), child)
+
     def test_import_text_documents_and_reject_invalid_files_before_saving(self):
         def upload(name, data):
             return self.client.post("/api/documents", headers=self.headers,

@@ -262,11 +262,96 @@
     return doc.title.toLocaleLowerCase().includes(query);
   }
 
+  let dragging = null;
+  let dropRow = null;
+  let moving = false;
+
+  function previewDrop(row, y) {
+    if (dropRow) delete dropRow.dataset.drop;
+    dropRow = null;
+    if (!row?.dataset.id || dragging.contains(row)) return;
+    const bounds = row.getBoundingClientRect();
+    const ratio = (y - bounds.top) / bounds.height;
+    row.dataset.drop = ratio < 0.3 ? "before" : ratio > 0.7 ? "after" : "inside";
+    dropRow = row;
+  }
+
+  function endDrag() {
+    dragging?.classList.remove("dragging");
+    dragging = null;
+    if (dropRow) delete dropRow.dataset.drop;
+    dropRow = null;
+  }
+
+  async function commitDrop() {
+    if (!dragging || !dropRow) return endDrag();
+    const source = dragging.firstElementChild.dataset.id;
+    const { id: target, drop: placement } = dropRow.dataset;
+    endDrag();
+    moving = true;
+    try {
+      const result = await api("/api/documents/move", json("POST", { source, target, placement }));
+      if (placement === "inside") collapsed.delete(target);
+      replaceDirectory(result.documents);
+    } catch (error) {
+      message("directory-message", error.message);
+    } finally {
+      moving = false;
+    }
+  }
+
+  function enableDrag(item, row, link, icon, id) {
+    row.dataset.id = id;
+    icon.title = "拖到上沿或下沿排序，拖到中间成为子文档";
+    link.ondragstart = (event) => {
+      if (moving || directoryLoading) return event.preventDefault();
+      dragging = item;
+      event.dataTransfer.effectAllowed = "move";
+      event.dataTransfer.setData("text/plain", id);
+      item.classList.add("dragging");
+    };
+    link.ondragend = endDrag;
+    // Touch users can drag the document icon while the title remains scrollable.
+    icon.onpointerdown = (event) => {
+      if (event.pointerType === "mouse" || moving || directoryLoading || dragging) return;
+      icon.setPointerCapture(event.pointerId);
+      dragging = item;
+      item.classList.add("dragging");
+    };
+    icon.onpointermove = (event) => {
+      if (!icon.hasPointerCapture(event.pointerId)) return;
+      const element = document.elementFromPoint(event.clientX, event.clientY);
+      previewDrop(element?.closest(".directory-row"), event.clientY);
+    };
+    icon.onpointerup = (event) => {
+      if (!icon.hasPointerCapture(event.pointerId)) return;
+      if (dropRow) icon.addEventListener("click", (click) => {
+        click.preventDefault();
+        click.stopPropagation();
+      }, { once: true });
+      commitDrop();
+    };
+    icon.onpointercancel = endDrag;
+  }
+
+  directory.ondragover = (event) => {
+    if (!dragging) return;
+    event.preventDefault();
+    previewDrop(event.target.closest(".directory-row"), event.clientY);
+    event.dataTransfer.dropEffect = dropRow ? "move" : "none";
+  };
+  directory.ondrop = (event) => {
+    if (!dragging) return;
+    event.preventDefault();
+    previewDrop(event.target.closest(".directory-row"), event.clientY);
+    commitDrop();
+  };
+
   function renderDirectory() {
-    const docs = sortLibrary();
+    const docs = sortLibrary().sort((a, b) => a.position - b.position);
     if (current && !directoryDocs.has(current.id)) docs.unshift(current);
     const query = $("directory-search").value.trim().toLocaleLowerCase();
-    const key = JSON.stringify([directoryReady, current?.id, query, docs.map(({ id, title, kind, origin }) => [id, title, kind, origin])]);
+    const key = JSON.stringify([directoryReady, current?.id, query, docs.map(({ id, title, kind, parent }) => [id, title, kind, parent])]);
     if (key === treeKey) return;
     treeKey = key;
     const referenceId = current?.task?.reference_id || referenceSelect.value;
@@ -279,8 +364,8 @@
     const entries = new Map(docs.map((doc) => [doc.id, { doc, children: [] }]));
     const roots = [];
     const ancestors = new Set();
-    const parent = (doc) => doc && doc.kind !== "转录" && doc.origin !== doc.id ? entries.get(doc.origin) : undefined;
-    for (let entry = parent(current); entry && !ancestors.has(entry.doc.id); entry = parent(entry.doc)) {
+    const parent = (doc) => doc && entries.get(doc.parent === undefined && doc.kind !== "转录" ? doc.origin : doc.parent);
+    for (let entry = parent(directoryDocs.get(current?.id) || current); entry && !ancestors.has(entry.doc.id); entry = parent(entry.doc)) {
       ancestors.add(entry.doc.id);
     }
     for (const entry of entries.values()) {
@@ -300,6 +385,8 @@
       const title = node("span", "directory-name", doc.title);
       link.title = doc.title;
       link.append(icon, title);
+      link.draggable = directoryDocs.has(doc.id);
+      if (link.draggable) enableDrag(item, row, link, icon, doc.id);
       if (doc.id === current?.id) link.setAttribute("aria-current", "page");
       if (visibleChildren.length) {
         const toggle = node("button", "directory-branch");
@@ -346,7 +433,7 @@
   function updateDirectory(doc) {
     if (doc.saved) {
       const { id, title, kind, origin, updated } = doc;
-      directoryDocs.set(id, { id, title, kind, origin, updated,
+      directoryDocs.set(id, { position: -1, ...directoryDocs.get(id), id, title, kind, origin, updated,
         creation_order: directoryDocs.get(id)?.creation_order ?? Number.MAX_SAFE_INTEGER });
     }
     renderDirectory();
@@ -366,6 +453,16 @@
     $("library-list").replaceChildren(...docs.map((doc) => libraryItem(doc, true)));
   }
 
+  function replaceDirectory(docs) {
+    directoryDocs.clear();
+    for (const doc of docs) directoryDocs.set(doc.id, doc);
+    directoryReady = true;
+    treeKey = "";
+    if (current) updateDirectory(current);
+    else renderDirectory();
+    renderLibrary();
+  }
+
   async function loadDirectory(refresh = false) {
     if (directoryLoading || (directoryReady && !refresh)) return;
     directoryLoading = true;
@@ -376,13 +473,7 @@
     }
     try {
       const response = await api("/api/documents");
-      directoryDocs.clear();
-      for (const doc of response.documents) directoryDocs.set(doc.id, doc);
-      directoryReady = true;
-      treeKey = "";
-      if (current) updateDirectory(current);
-      else renderDirectory();
-      renderLibrary();
+      replaceDirectory(response.documents);
     } catch (error) {
       directoryError = error.message;
       message("directory-message", error.message);

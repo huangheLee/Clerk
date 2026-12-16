@@ -10,7 +10,45 @@ function createLakeEditor() {
   let loaded = false;
   let locked = false;
   let booted = false;
+  let displayedMarkdown = "";
   const pending = new Map();
+
+  function displayMarkdown() {
+    const field = $("doc-body");
+    const measure = paragraphBreaks(field.clientWidth, getComputedStyle(field).fontFamily);
+    let fence = "";
+    try {
+      displayedMarkdown = source.body.split(/(\r?\n(?:[ \t]*\r?\n)+)/).map((block) => {
+        const code = Boolean(fence);
+        for (const marker of block.matchAll(/^ {0,3}(\x60{3,}|~{3,})/gm)) {
+          if (!fence) fence = marker[1];
+          else if (marker[1].startsWith(fence)) fence = "";
+        }
+        if (code || fence || /^(\s*$| {4}|\t| {0,3}(#{1,6} |>|[-*+] |\d+[.)] |\||\x60{3}|~{3}))/m.test(block)
+            || /[*_\x60\[\]|]/.test(block)) return block;
+        const pieces = [];
+        let start = 0;
+        for (const end of measure.cuts(block)) {
+          pieces.push(block.slice(start, end));
+          start = end;
+        }
+        pieces.push(block.slice(start));
+        return pieces.join("\n\n");
+      }).join("");
+      field.value = displayedMarkdown;
+      displayedMarkdown = field.value;
+    } finally {
+      measure.remove();
+    }
+  }
+
+  let resizeTimer;
+  window.addEventListener("resize", () => {
+    clearTimeout(resizeTimer);
+    resizeTimer = setTimeout(() => {
+      if (source && phase === "fallback" && $("doc-body").value === displayedMarkdown) displayMarkdown();
+    }, 200);
+  });
 
   function send(type, data = {}) {
     iframe?.contentWindow?.postMessage({ channel: "zijing-lake", type, ...data }, "*");
@@ -41,6 +79,7 @@ function createLakeEditor() {
     phase = "fallback";
     $("doc-editor").hidden = true;
     $("doc-body").hidden = false;
+    displayMarkdown();
     $("retry-editor").hidden = false;
     const failures = {
       frame: "编辑器页面未启动，请检查反向代理是否阻止嵌入",
@@ -91,6 +130,7 @@ function createLakeEditor() {
     revision++;
     $("doc-body").value = doc.body;
     if (markdown && phase !== "fallback") fallback("manual");
+    else if (phase === "fallback") displayMarkdown();
     else if (phase === "ready") loadSource();
     else if (phase === "empty") start();
     else if (phase === "loading") {
@@ -129,7 +169,10 @@ function createLakeEditor() {
 
   async function read() {
     if (!source) throw new Error("请先打开文档。");
-    if (phase === "fallback") return { body: $("doc-body").value };
+    if (phase === "fallback") {
+      const value = $("doc-body").value;
+      return { body: value === displayedMarkdown ? source.body : value };
+    }
     if (!loaded) throw new Error("语雀 Lake 编辑器正在加载，请稍后再试。");
     const id = ++nextRequest;
     return new Promise((resolve, reject) => {
@@ -176,7 +219,7 @@ function createLakeEditor() {
   });
 
   $("retry-editor").onclick = () => {
-    if (source?.html === null || $("doc-body").value !== source?.body) {
+    if (source?.html === null || $("doc-body").value !== displayedMarkdown) {
       message("editor-status", "请先保存 Markdown 改动，再重新加载编辑器。");
       return;
     }
