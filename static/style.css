@@ -223,7 +223,7 @@ a.task-file-name:hover { text-decoration-thickness: 2px; color: var(--green); }
 .review-entry, .audit-row { display: grid; gap: 6px; padding: 10px 0; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
 .review-entry {
   column-gap: 0;
-  grid-template-columns: minmax(0, 1fr) auto minmax(105px, 1fr);
+  grid-template-columns: minmax(0, 40%) auto minmax(0, 1fr);
 }
 .review-replacement { display: contents; }
 .review-replacement > * { align-self: center; }
