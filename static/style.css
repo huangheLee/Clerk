@@ -203,6 +203,7 @@ a.task-file-name:hover { text-decoration-thickness: 2px; color: var(--green); }
 .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .document-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .task-row > .document-actions { flex: 0 0 auto; }
+#step-export .document-actions .button { font-size: 16px; padding: 8px 14px; }
 .primary-small { color: #fff; background: var(--green); }
 .primary-small:hover { background: var(--green-dark); }
 .form-stack { display: grid; gap: 8px; }

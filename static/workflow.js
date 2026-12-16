@@ -159,7 +159,6 @@
     };
     message("version-message", base || !current ? "" : error || statuses[versionStatus?.state] || "正在读取文稿…");
     $("retry-versions").hidden = Boolean(base) || !["failed", "unavailable"].includes(versionStatus?.state);
-    $("export-heading").textContent = current ? `导出文档： ${current.title}` : "导出文档";
     showControls();
   }
 
@@ -943,7 +942,6 @@
         $("doc-title").value = title;
         editorKey = current.id + ":" + selected + ":" + version;
       }
-      $("export-heading").textContent = "导出文档： " + title;
     }
   }
 
