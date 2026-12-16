@@ -1484,34 +1484,94 @@
   let previousContextRules = {};
   let currentGroup = "默认";
   let allGroupsData = {}; // Store all groups data in memory
-  
+
   function fillDictionary(data) {
     const groups = data.groups || {"默认": {words: [], rules: {}}};
     allGroupsData = {...groups}; // Store in memory
     const groupNames = Object.keys(groups);
-    
-    // Fill group selector
-    const select = $("group-select");
-    select.innerHTML = "";
-    for (const name of groupNames) {
-      const option = document.createElement("option");
-      option.value = name;
-      option.textContent = name;
-      select.appendChild(option);
-    }
-    
+
+    // Render group tabs
+    renderGroupTabs(groupNames);
+
     // Select current group or first one
-    if (groupNames.includes(currentGroup)) {
-      select.value = currentGroup;
-    } else {
+    if (!groupNames.includes(currentGroup)) {
       currentGroup = groupNames[0] || "默认";
-      select.value = currentGroup;
     }
-    
+
     fillGroupFields(allGroupsData[currentGroup]);
     previousContextRules = data.context_rules || {};
     $("context-rules").value = Object.entries(previousContextRules)
       .map(([before, after]) => before + " => " + after).join("\n");
+  }
+
+  function renderGroupTabs(groupNames) {
+    const container = $("group-tabs-container");
+    container.innerHTML = "";
+    
+    for (const name of groupNames) {
+      const tab = document.createElement("button");
+      tab.type = "button";
+      tab.className = "group-tab";
+      tab.textContent = name;
+      tab.setAttribute("role", "tab");
+      tab.setAttribute("aria-selected", name === currentGroup ? "true" : "false");
+      tab.dataset.groupName = name;
+      
+      // Add delete button (only show if more than 1 group)
+      if (groupNames.length > 1) {
+        const deleteBtn = document.createElement("button");
+        deleteBtn.type = "button";
+        deleteBtn.className = "delete-group-btn";
+        deleteBtn.textContent = "×";
+        deleteBtn.title = `删除分组「${name}」`;
+        deleteBtn.onclick = (e) => {
+          e.stopPropagation();
+          deleteGroup(name);
+        };
+        tab.appendChild(deleteBtn);
+      }
+      
+      tab.onclick = () => switchGroup(name);
+      container.appendChild(tab);
+    }
+  }
+
+  function switchGroup(newGroup) {
+    saveCurrentGroup(); // Save current group before switching
+    currentGroup = newGroup;
+    
+    // Update tab selection
+    const tabs = document.querySelectorAll(".group-tab");
+    tabs.forEach(tab => {
+      const isSelected = tab.dataset.groupName === newGroup;
+      tab.setAttribute("aria-selected", isSelected ? "true" : "false");
+    });
+    
+    fillGroupFields(allGroupsData[currentGroup]);
+  }
+
+  function deleteGroup(groupName) {
+    if (Object.keys(allGroupsData).length <= 1) {
+      alert("至少需要保留一个分组。");
+      return;
+    }
+    if (!confirm(`确定要删除分组「${groupName}」吗？`)) return;
+
+    // Save current group first
+    saveCurrentGroup();
+
+    // Delete from memory
+    delete allGroupsData[groupName];
+
+    // If deleting current group, switch to another
+    if (currentGroup === groupName) {
+      const remaining = Object.keys(allGroupsData);
+      currentGroup = remaining[0] || "默认";
+    }
+
+    // Re-render tabs
+    renderGroupTabs(Object.keys(allGroupsData));
+    fillGroupFields(allGroupsData[currentGroup]);
   }
   
   function fillGroupFields(groupData) {
@@ -1555,13 +1615,6 @@
     }
     return Object.fromEntries(entries);
   }
-  
-  // Group selector change handler
-  $("group-select").onchange = () => {
-    saveCurrentGroup(); // Save current group before switching
-    currentGroup = $("group-select").value;
-    fillGroupFields(allGroupsData[currentGroup]);
-  };
 
   $("dictionary-form").onsubmit = async (event) => {
     event.preventDefault();
@@ -1587,53 +1640,23 @@
     const name = prompt("请输入新分组名称：");
     if (!name || !name.trim()) return;
     const trimmed = name.trim();
-    const select = $("group-select");
-    
+
     if (allGroupsData[trimmed]) {
       alert("该分组已存在。");
       return;
     }
-    
+
     // Save current group first
     saveCurrentGroup();
-    
+
     // Create new empty group
     allGroupsData[trimmed] = {words: [], rules: {}};
-    
-    // Add to selector
-    const option = document.createElement("option");
-    option.value = trimmed;
-    option.textContent = trimmed;
-    select.appendChild(option);
-    select.value = trimmed;
+
+    // Switch to new group
     currentGroup = trimmed;
-    
-    // Clear fields
-    $("custom-words").value = "";
-    $("fixed-rules").value = "";
-  };
-  
-  // Delete group button
-  $("delete-group").onclick = () => {
-    const select = $("group-select");
-    if (Object.keys(allGroupsData).length <= 1) {
-      alert("至少需要保留一个分组。");
-      return;
-    }
-    if (!confirm(`确定要删除分组「${currentGroup}」吗？`)) return;
-    
-    // Save current group first
-    saveCurrentGroup();
-    
-    // Delete from memory
-    delete allGroupsData[currentGroup];
-    
-    // Remove from selector and select another
-    const option = select.querySelector(`option[value="${CSS.escape(currentGroup)}"]`);
-    if (option) option.remove();
-    
-    // Select first available group
-    currentGroup = select.value;
+
+    // Re-render tabs
+    renderGroupTabs(Object.keys(allGroupsData));
     fillGroupFields(allGroupsData[currentGroup]);
   };
 

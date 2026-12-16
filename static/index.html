@@ -105,11 +105,10 @@
       <div class="card-heading"><h1 id="dictionary-title">词汇与替换规则</h1><a href="#library" class="button secondary">返回文档库</a></div>
       <form id="dictionary-form" class="form-stack">
         <div class="dictionary-groups-header">
-          <label for="group-select">规则分组</label>
-          <div class="group-selector">
-            <select id="group-select" aria-label="选择规则分组"></select>
-            <button type="button" id="add-group" class="button secondary" title="新建分组">+</button>
-            <button type="button" id="delete-group" class="button secondary" title="删除当前分组">−</button>
+          <label>规则分组</label>
+          <div class="group-tabs" role="tablist" aria-label="规则分组">
+            <div id="group-tabs-container" class="group-tabs-list"></div>
+            <button type="button" id="add-group" class="group-tab-add" title="新建分组">＋</button>
           </div>
         </div>
         <label for="custom-words">常用词汇与专有名词</label>
