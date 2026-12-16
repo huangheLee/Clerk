@@ -1199,10 +1199,11 @@
 
   function setCurrent(doc) {
     const opened = current?.id !== doc.id;
+    const keepEditing = !opened && current?.editing === true;
     const sourceChanged = opened || current.body !== doc.body;
     const titleChanged = current?.title !== doc.title;
     current = doc;
-    if (opened) current.editing = editOnOpen.delete(doc.id);
+    current.editing = opened ? editOnOpen.delete(doc.id) : keepEditing;
     if (opened) selected = current.source_view;
     if (sourceChanged || titleChanged) versionEntries.clear();
     if (sourceChanged) {
