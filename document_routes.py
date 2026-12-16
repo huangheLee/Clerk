@@ -101,6 +101,37 @@ def library():
     return {"documents": documents.list_documents()}
 
 
+@bp.post("/documents")
+def add_document():
+    data = payload()
+    title = text_value(data.get("title"), 600).strip()
+    source_ids = data.get("source_ids", [])
+    if (not isinstance(source_ids, list)
+            or any(not isinstance(doc_id, str) or not doc_id.isascii() or not 1 <= len(doc_id) <= 64
+                   for doc_id in source_ids)
+            or len(set(source_ids)) != len(source_ids)):
+        abort(400, "请选择有效且不重复的来源文档。")
+
+    sections = []
+    separator = "\n\n---\n\n"
+    size = 0
+    with jobs.transaction() as db:
+        for doc_id in source_ids:
+            source = required_doc(documents.read(db, doc_id))
+            if not source.get("saved"):
+                abort(404, "来源文档尚未保存到文档库。")
+            body = source["body"]
+            if body.strip():
+                size += len(body.encode("utf-8")) + (len(separator) if sections else 0)
+                if size > TEXT_LIMIT:
+                    abort(400, "合并后的正文超过长度限制。")
+                sections.append(body)
+        doc = documents.create(db, title, separator.join(sections), format_name="合并文档" if source_ids else "文档")
+        doc["saved"] = True
+        documents.save(db, doc)
+    return editor_document(doc), 201
+
+
 @bp.get("/documents/<doc_id>")
 def get_document(doc_id):
     return editor_document(required_doc(documents.get(doc_id)))

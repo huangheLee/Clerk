@@ -204,8 +204,13 @@
   const directoryToggle = $("directory-toggle");
   const directoryDocs = new Map();
   const collapsed = new Set();
+  const directoryDialog = $("directory-dialog");
+  const directoryForm = $("directory-form");
+  const mergeMode = $("directory-merge-mode");
+  const mergeOrder = [];
   let directoryReady = false;
   let directoryLoading = false;
+  let directoryError = "";
   let treeKey = "";
 
   function showDirectory(open) {
@@ -232,10 +237,15 @@
     return [...directoryDocs.values()].sort((a, b) => b.updated - a.updated);
   }
 
+  function matchesTitle(doc, query) {
+    return doc.title.toLocaleLowerCase().includes(query);
+  }
+
   function renderDirectory() {
     const docs = sortLibrary();
     if (current && !directoryDocs.has(current.id)) docs.unshift(current);
-    const key = JSON.stringify([current?.id, docs.map(({ id, title, kind, origin }) => [id, title, kind, origin])]);
+    const query = $("directory-search").value.trim().toLocaleLowerCase();
+    const key = JSON.stringify([directoryReady, current?.id, query, docs.map(({ id, title, kind, origin }) => [id, title, kind, origin])]);
     if (key === treeKey) return;
     treeKey = key;
     const entries = new Map(docs.map((doc) => [doc.id, { doc, children: [] }]));
@@ -252,6 +262,8 @@
     }
 
     function branch({ doc, children }) {
+      const visibleChildren = children.map(branch).filter(Boolean);
+      if (query && !matchesTitle(doc, query) && !visibleChildren.length) return null;
       const item = node("li");
       const row = node("div", "directory-row");
       const link = documentLink(doc, "directory-link");
@@ -261,23 +273,25 @@
       link.title = doc.title;
       link.append(icon, title);
       if (doc.id === current?.id) link.setAttribute("aria-current", "page");
-      if (children.length) {
+      if (visibleChildren.length) {
         const toggle = node("button", "directory-branch");
         toggle.type = "button";
         toggle.setAttribute("aria-label", doc.title + " 的子文档");
         const list = node("ul", "directory-list");
         list.id = "directory-children-" + doc.id;
         toggle.setAttribute("aria-controls", list.id);
-        const open = ancestors.has(doc.id) || !collapsed.has(doc.id);
+        const open = Boolean(query) || ancestors.has(doc.id) || !collapsed.has(doc.id);
         list.hidden = !open;
         toggle.setAttribute("aria-expanded", String(open));
         toggle.onclick = () => {
           list.hidden = !list.hidden;
           toggle.setAttribute("aria-expanded", String(!list.hidden));
-          if (list.hidden) collapsed.add(doc.id);
-          else collapsed.delete(doc.id);
+          if (!query) {
+            if (list.hidden) collapsed.add(doc.id);
+            else collapsed.delete(doc.id);
+          }
         };
-        list.append(...children.map(branch));
+        list.append(...visibleChildren);
         row.append(toggle, link);
         item.append(row, list);
       } else {
@@ -287,9 +301,19 @@
       return item;
     }
 
-    $("directory-list").replaceChildren(...roots.map(branch));
-    if (directoryReady) message("directory-message", docs.length ? "" : "暂无文档");
+    const branches = roots.map(branch).filter(Boolean);
+    $("directory-list").replaceChildren(...branches);
+    if (directoryReady) message("directory-message", branches.length ? "" : query ? "没有匹配的文档" : "暂无文档");
   }
+
+  $("directory-search").addEventListener("input", renderDirectory);
+  $("directory-search").addEventListener("keydown", (event) => {
+    if (event.key !== "Escape" || !event.currentTarget.value) return;
+    event.preventDefault();
+    event.stopPropagation();
+    event.currentTarget.value = "";
+    renderDirectory();
+  });
 
   function updateDirectory(doc) {
     if (doc.saved) {
@@ -308,6 +332,7 @@
   async function loadDirectory(refresh = false) {
     if (directoryLoading || (directoryReady && !refresh)) return;
     directoryLoading = true;
+    directoryError = "";
     if (!directoryReady) {
       message("directory-message", "正在读取目录…");
       message("library-message", "正在读取文档…");
@@ -317,18 +342,142 @@
       directoryDocs.clear();
       for (const doc of response.documents) directoryDocs.set(doc.id, doc);
       directoryReady = true;
+      treeKey = "";
       if (current) updateDirectory(current);
       else renderDirectory();
-      if (directoryDocs.size) message("directory-message");
-      else message("directory-message", current ? "" : "暂无文档");
       renderLibrary();
     } catch (error) {
+      directoryError = error.message;
       message("directory-message", error.message);
       message("library-message", error.message);
     } finally {
       directoryLoading = false;
+      if (directoryDialog.open) renderMergeSources();
     }
   }
+
+  function renderMergeSources() {
+    const query = $("directory-source-search").value.trim().toLocaleLowerCase();
+    const docs = sortLibrary().filter((doc) => matchesTitle(doc, query));
+    const selectedIds = new Set(mergeOrder.map((doc) => doc.id));
+    $("directory-source-list").replaceChildren(...docs.map((doc) => {
+      const item = node("li");
+      const label = node("label", "directory-source-option");
+      const checkbox = node("input");
+      checkbox.type = "checkbox";
+      checkbox.checked = selectedIds.has(doc.id);
+      checkbox.dataset.sourceId = doc.id;
+      checkbox.onchange = () => {
+        if (checkbox.checked) mergeOrder.push(doc);
+        else mergeOrder.splice(mergeOrder.findIndex((source) => source.id === doc.id), 1);
+        renderMergeOrder();
+      };
+      label.append(checkbox, node("span", "directory-source-name", doc.title), node("span", "directory-source-kind", doc.kind));
+      item.append(label);
+      return item;
+    }));
+    const empty = directoryLoading ? "正在读取文档…" : directoryError || (query ? "没有匹配的文档" : "暂无已保存的文档");
+    message("directory-source-message", docs.length ? "" : empty);
+  }
+
+  function renderMergeOrder(focusIndex, focusAction) {
+    const list = $("directory-merge-order");
+    list.replaceChildren(...mergeOrder.map((doc, index) => {
+      const item = node("li");
+      const row = node("div", "directory-order-row");
+      row.append(node("span", "directory-source-name", doc.title));
+      for (const [action, symbol, offset] of [["上移", "↑", -1], ["下移", "↓", 1], ["移除", "×", 0]]) {
+        const destination = index + offset;
+        const button = node("button", "directory-action", symbol);
+        button.type = "button";
+        button.title = action;
+        button.setAttribute("aria-label", `${action} ${doc.title}`);
+        button.disabled = destination < 0 || destination >= mergeOrder.length;
+        button.dataset.action = action;
+        button.onclick = () => {
+          mergeOrder.splice(index, 1);
+          if (offset) {
+            mergeOrder.splice(destination, 0, doc);
+            renderMergeOrder(destination, action);
+          } else {
+            const source = $("directory-source-list").querySelector(`[data-source-id="${doc.id}"]`);
+            if (source) source.checked = false;
+            renderMergeOrder();
+            (source || $("directory-source-search")).focus();
+          }
+        };
+        row.append(button);
+      }
+      item.append(row);
+      return item;
+    }));
+    $("directory-order-message").textContent = mergeOrder.length ? `已选 ${mergeOrder.length} 篇，按下列顺序合并原稿正文。` : "勾选已有文档后可调整顺序。";
+    $("directory-submit").disabled = mergeMode.checked && !mergeOrder.length;
+    if (focusIndex !== undefined) {
+      const row = list.children[focusIndex];
+      (row.querySelector(`[data-action="${focusAction}"]:enabled`) || row.querySelector("button:enabled"))?.focus();
+    }
+  }
+
+  function renderDirectoryMode() {
+    $("directory-merge-fields").hidden = !mergeMode.checked;
+    $("directory-submit").textContent = mergeMode.checked ? "合并并创建" : "创建文档";
+    renderMergeOrder();
+  }
+
+  $("directory-add").onclick = () => {
+    if (busy) return;
+    directoryForm.reset();
+    mergeOrder.length = 0;
+    message("directory-form-error");
+    renderDirectoryMode();
+    directoryDialog.showModal();
+  };
+  for (const mode of directoryForm.elements["directory-mode"]) {
+    mode.onchange = () => {
+      renderDirectoryMode();
+      if (mergeMode.checked) {
+        loadDirectory(!directoryReady || Boolean(directoryError));
+        renderMergeSources();
+      }
+    };
+  }
+  $("directory-source-search").addEventListener("input", renderMergeSources);
+  $("directory-cancel").onclick = () => directoryDialog.close();
+  directoryDialog.addEventListener("cancel", (event) => {
+    if ($("directory-form-fields").disabled) event.preventDefault();
+  });
+
+  directoryForm.onsubmit = async (event) => {
+    event.preventDefault();
+    const fields = $("directory-form-fields");
+    const title = $("directory-new-title").value.trim();
+    if (fields.disabled || (mergeMode.checked && !mergeOrder.length)) return;
+    if (!title) {
+      message("directory-form-error", "请输入文档标题。");
+      $("directory-new-title").focus();
+      return;
+    }
+    const generation = navigation;
+    const source_ids = mergeMode.checked ? mergeOrder.map((doc) => doc.id) : [];
+    message("directory-form-error");
+    fields.disabled = true;
+    try {
+      if (current && !await rememberDraft(generation)) return;
+      const doc = await api("/api/documents", json("POST", { title, source_ids }));
+      updateDirectory(doc);
+      renderLibrary();
+      if (generation === navigation) {
+        $("directory-search").value = "";
+        directoryDialog.close();
+        location.hash = "doc=" + doc.id;
+      }
+    } catch (error) {
+      if (generation === navigation) message("directory-form-error", error.message);
+    } finally {
+      fields.disabled = false;
+    }
+  };
 
   function showControls() {
     const disabled = Boolean(locked() || !record());
@@ -580,6 +729,7 @@
     const id = /^doc=([a-f0-9]{32}(?:-\d+)?)$/.exec(hash)?.[1];
     const previous = current;
     current = null;
+    if (directoryDialog.open) directoryDialog.close();
     showDirectory(false);
     busy = false;
     clearTimeout(versionTimer);

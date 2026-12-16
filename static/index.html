@@ -102,7 +102,14 @@
     <section id="library" class="library-layout task-view" aria-labelledby="library-title" hidden>
       <div id="library-directory-slot" class="library-directory-slot">
         <nav id="document-directory" class="document-directory" aria-labelledby="directory-title">
-          <h2 id="directory-title">文档目录</h2>
+          <div class="directory-heading">
+            <h2 id="directory-title">文档目录</h2>
+            <button id="directory-add" class="directory-action" type="button" aria-label="添加文档" title="添加文档" aria-haspopup="dialog">＋</button>
+          </div>
+          <div class="directory-search">
+            <span class="search-icon" aria-hidden="true"></span>
+            <input id="directory-search" type="search" placeholder="搜索文档" aria-label="搜索文档目录" aria-controls="directory-list">
+          </div>
           <p id="directory-message" class="meta" role="status" hidden></p>
           <ul id="directory-list" class="directory-list"></ul>
         </nav>
@@ -199,6 +206,41 @@
         <button id="version-notes" role="tab" type="button" data-version="notes" aria-controls="version-panel" aria-selected="false" tabindex="-1">笔记</button>
       </div>
     </section>
+
+    <dialog id="directory-dialog" aria-labelledby="directory-dialog-title">
+      <form id="directory-form">
+        <fieldset id="directory-form-fields" class="form-stack">
+          <h2 id="directory-dialog-title">添加文档</h2>
+          <div class="directory-modes" aria-label="添加方式" role="group">
+            <label><input type="radio" name="directory-mode" value="blank" checked> 空白文档</label>
+            <label><input id="directory-merge-mode" type="radio" name="directory-mode" value="merge"> 从现有文档合并</label>
+          </div>
+          <label for="directory-new-title">文档标题</label>
+          <input id="directory-new-title" type="text" placeholder="输入标题" maxlength="160" required autofocus>
+          <div id="directory-merge-fields" class="directory-merge-fields" hidden>
+            <section aria-labelledby="directory-sources-title">
+              <h3 id="directory-sources-title">选择来源文档</h3>
+              <div class="directory-search">
+                <span class="search-icon" aria-hidden="true"></span>
+                <input id="directory-source-search" type="search" placeholder="搜索已有文档" aria-label="搜索来源文档" aria-controls="directory-source-list">
+              </div>
+              <p id="directory-source-message" class="meta" role="status" hidden></p>
+              <ul id="directory-source-list" class="directory-source-list"></ul>
+            </section>
+            <section aria-labelledby="directory-order-title">
+              <h3 id="directory-order-title">合并顺序</h3>
+              <p id="directory-order-message" class="meta" role="status"></p>
+              <ol id="directory-merge-order" class="directory-merge-order"></ol>
+            </section>
+          </div>
+          <p id="directory-form-error" class="error" role="alert" hidden></p>
+          <div class="document-actions directory-dialog-actions">
+            <button id="directory-cancel" type="button" class="button secondary">取消</button>
+            <button id="directory-submit" type="submit" class="button primary-small">创建文档</button>
+          </div>
+        </fieldset>
+      </form>
+    </dialog>
 
     <dialog id="clip-dialog">
       <form id="clip-form" class="form-stack">

@@ -41,6 +41,27 @@ class DocumentWorkflowTest(unittest.TestCase):
         self.assertEqual(response.status_code, status, response.get_data(as_text=True))
         return response.json
 
+    def test_add_document_merges_saved_sources_in_requested_order(self):
+        path = "/api/documents"
+        first = self.post(path, {"title": "第一份"}, status=201)
+        second = self.post(path, {"title": "第二份"}, status=201)
+        self.assertTrue(first["saved"])
+        self.assertEqual(first["body"], "")
+        for doc, body in ((first, "**第一段**"), (second, "## 第二段\n\n正文")):
+            self.put(f"{path}/{doc['id']}", {"title": doc["title"], "body": body, "version": doc["version"]})
+
+        merged = self.post(path, {"title": "汇总", "source_ids": [second["id"], first["id"]]}, status=201)
+        self.assertEqual(merged["body"], "## 第二段\n\n正文\n\n---\n\n**第一段**")
+        self.assertTrue(merged["saved"])
+        self.assertEqual(documents.get(first["id"])["body"], "**第一段**")
+        self.assertEqual(documents.get(second["id"])["body"], "## 第二段\n\n正文")
+        with jobs.transaction() as db:
+            draft = documents.create(db, "未保存", "草稿正文")
+        self.post(path, {"title": "重复", "source_ids": [first["id"], first["id"]]}, status=400)
+        self.post(path, {"title": "无效", "source_ids": [first["id"], draft["id"]]}, status=404)
+        self.assertEqual({doc["id"] for doc in self.client.get(path).json["documents"]},
+                         {first["id"], second["id"], merged["id"]})
+
     def test_default_versions_keep_paragraphs_aligned_and_export_the_selected_view(self):
         with jobs.transaction() as db:
             doc = documents.create(db, "会议", "第一段。\n\n第二段。")

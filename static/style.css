@@ -255,8 +255,57 @@ a.task-file-name:hover { text-decoration-thickness: 2px; color: var(--green); }
   gap: 10px;
   padding: 15px 10px;
 }
-.document-directory h2, .document-directory > p { padding-inline: 8px; }
+.directory-heading { display: flex; align-items: center; justify-content: space-between; gap: 4px; padding-inline: 8px 2px; }
+.document-directory > p { padding-inline: 8px; }
 .document-directory h2 { font-size: 15px; }
+.directory-action {
+  display: grid;
+  place-items: center;
+  flex: 0 0 auto;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 17px;
+  line-height: 1;
+}
+.directory-action:hover:not(:disabled) { background: var(--pale); color: var(--green-dark); }
+.directory-action:disabled { opacity: .4; }
+.directory-search { position: relative; min-width: 0; }
+.directory-search input {
+  width: 100%;
+  min-width: 0;
+  min-height: 35px;
+  padding: 5px 8px 5px 29px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: #fff;
+  color: var(--ink);
+  font-size: 14px;
+}
+.search-icon {
+  position: absolute;
+  top: calc(50% - 6px);
+  left: 10px;
+  width: 11px;
+  height: 11px;
+  border: 1.5px solid var(--muted);
+  border-radius: 50%;
+  pointer-events: none;
+}
+.search-icon::after {
+  content: "";
+  position: absolute;
+  top: 7px;
+  left: 7px;
+  width: 5px;
+  border-top: 1.5px solid var(--muted);
+  transform: rotate(45deg);
+  transform-origin: left;
+}
 .directory-list { margin: 0; padding: 0; list-style: none; }
 .directory-list .directory-list { margin-inline-start: 12px; padding-inline-start: 4px; border-inline-start: 1px solid var(--line); }
 .directory-row { display: flex; align-items: center; gap: 2px; min-width: 0; }
@@ -313,6 +362,46 @@ a.task-file-name:hover { text-decoration-thickness: 2px; color: var(--green); }
   transform: rotate(-45deg);
 }
 .directory-branch[aria-expanded="true"]::after { transform: rotate(45deg); }
+
+#directory-dialog {
+  width: min(38rem, calc(100% - 24px));
+  max-height: calc(100dvh - 24px);
+  padding: clamp(14px, 4vw, 24px);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: white;
+  color: var(--ink);
+}
+#directory-dialog::backdrop { background: #14292266; }
+#directory-form-fields { min-width: 0; }
+.directory-modes { display: flex; flex-wrap: wrap; gap: 8px 16px; padding-block: 4px 8px; }
+.directory-modes label, .directory-source-option { display: flex; align-items: center; gap: 7px; cursor: pointer; }
+#directory-dialog input:is([type="radio"], [type="checkbox"]) { margin: 0; accent-color: var(--green); }
+.directory-merge-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-block: 7px; }
+.directory-merge-fields > section { display: grid; align-content: start; gap: 8px; min-width: 0; }
+.directory-source-list, .directory-merge-order {
+  max-height: 14rem;
+  margin: 0;
+  padding: 3px;
+  overflow: auto;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+.directory-source-list { list-style: none; }
+.directory-merge-order { padding-inline-start: 29px; font-size: 14px; }
+.directory-source-list:empty, .directory-merge-order:empty { display: none; }
+.directory-source-option { padding: 7px 5px; border-radius: 4px; }
+.form-stack .directory-source-option { font-weight: 400; }
+.directory-source-option:hover, .directory-source-option:has(input:checked) { background: var(--pale); }
+.directory-source-name { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.directory-source-kind { flex: 0 0 auto; color: var(--muted); font-size: 12px; }
+.directory-order-row { display: flex; align-items: center; gap: 2px; min-height: 36px; }
+.directory-dialog-actions { justify-content: flex-end; margin-top: 8px; }
+#directory-submit:disabled { background: #698b7d; }
+@media (max-width: 530px) {
+  .directory-merge-fields { grid-template-columns: minmax(0, 1fr); }
+  .directory-source-list, .directory-merge-order { max-height: 10rem; }
+}
 
 .document-open { background: white; }
 .document-open .site-header { display: none; }
