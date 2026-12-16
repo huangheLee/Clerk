@@ -18,6 +18,14 @@ function lakePerf(stage, details = {}) {
     assetCount: assetEntries.length,
     latestAssetEndMs: Math.round(Math.max(0, ...assetEntries.map((entry) => entry.responseEnd))),
     totalAssetTransferKb: Math.round(assetEntries.reduce((sum, entry) => sum + (entry.transferSize || 0), 0) / 1024),
+    assets: assetEntries.map((entry) => ({
+      name: new URL(entry.name).pathname.split("/").pop(),
+      startMs: Math.round(entry.startTime),
+      durationMs: Math.round(entry.duration),
+      responseEndMs: Math.round(entry.responseEnd),
+      transferBytes: entry.transferSize,
+      decodedBytes: entry.decodedBodySize,
+    })),
   });
   if (typeof runtime?.createOpenEditor !== "function" || typeof window.TurndownService !== "function") {
     send("failed", { reason: "assets", missing });

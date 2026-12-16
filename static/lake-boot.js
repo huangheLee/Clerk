@@ -1,6 +1,21 @@
 "use strict";
 
 (() => {
+  try {
+    if (PerformanceObserver.supportedEntryTypes?.includes("longtask")) {
+      const observer = new PerformanceObserver((list) => {
+        for (const entry of list.getEntries()) {
+          if (entry.duration < 40) continue;
+          console.log("[LakePerf][iframe] long-task", {
+            startMs: Math.round(entry.startTime), durationMs: Math.round(entry.duration),
+            attribution: entry.attribution?.map((item) => ({ name: item.name, containerType: item.containerType })) || [],
+          });
+        }
+      });
+      observer.observe({ type: "longtask", buffered: true });
+    }
+  } catch { /* Long task timing is optional. */ }
+
   const origin = new URL(location.href).origin;
   window.KITCHEN_URL = document.currentScript?.dataset.icons;
   const send = (type, details = {}) => {
