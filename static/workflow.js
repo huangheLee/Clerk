@@ -1223,7 +1223,7 @@
     $("applied-details").hidden = applied.length === 0;
     $("applied-entries").replaceChildren(...applied.slice(0, 500).map((edit) => {
       const item = node("li", "audit-row");
-      item.append(node("span", "", `${edit.before} → ${edit.after || "删除"}`), node("span", "meta", edit.reason));
+      item.append(node("span", "", `${edit.before} → ${edit.after || "删除"}`));
       if (edit.learned) item.append(node("span", "meta", "已加入上下文规则"));
       return item;
     }));
@@ -1275,7 +1275,7 @@
     keep.onclick = () => applyDecision({ decision: "keep", id: edit.id });
     const actions = node("div", "document-actions");
     actions.append(accept, keep);
-    entry.append(node("strong", "", edit.before), node("div", "meta", edit.reason), editRow, actions);
+    entry.append(node("strong", "", edit.before), editRow, actions);
     return entry;
   }
 
