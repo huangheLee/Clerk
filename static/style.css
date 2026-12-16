@@ -248,7 +248,7 @@ a.task-file-name:hover { text-decoration-thickness: 2px; color: var(--green); }
   align-items: center;
   gap: 4px;
 }
-.review-entry .review-noun { grid-column: 1; justify-self: start; color: #8555a0; }
+.review-entry .review-noun { grid-column: 1; justify-self: center; color: #8555a0; }
 .review-entry .icon-button { width: 30px; height: 30px; }
 .review-actions .review-accept { color: #197448; }
 .review-actions .review-keep { color: #ba3540; }

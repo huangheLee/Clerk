@@ -1316,7 +1316,7 @@
     const actions = node("div", "review-actions");
     entry.append(editRow);
     for (const [action, label, path, run] of [
-      ["noun", "保存原词为专有名词", "M5 3h10v14l-5-3-5 3z", () => applyDecision({ decision: "proper_noun", id: edit.id })],
+      ["noun", "保存为专有名词", "M5 3h10v14l-5-3-5 3z", () => applyDecision({ decision: "proper_noun", id: edit.id })],
       ["accept", "替换", "M4 10l4 4 8-9", () => accept(false)],
       ["keep", "保留原文", "M5 5l10 10M15 5L5 15", () => applyDecision({ decision: "keep", id: edit.id })],
       ["save", "替换并保存为固定规则", "M3 3h11l3 3v11H3z M6 3v5h7V3 M6 17v-6h8v6", () => accept(true)],
