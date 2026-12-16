@@ -222,6 +222,8 @@
   const directoryDialog = $("directory-dialog");
   const directoryForm = $("directory-form");
   const mergeMode = $("directory-merge-mode");
+  const uploadMode = $("directory-upload-mode");
+  const fileInput = $("directory-file");
   const mergeOrder = [];
   const librarySelection = new Set();
   let manualOrder = false;
@@ -508,11 +510,26 @@
     }
   }
 
+  function updateUploadTitle() {
+    const file = fileInput.files[0];
+    message("directory-form-error");
+    if (!customTitle) $("directory-new-title").value = file ? file.name.replace(/\.[^.]+$/, "").slice(0, 160) : "";
+  }
+  fileInput.onchange = updateUploadTitle;
+
   function renderDirectoryMode() {
+    message("directory-form-error");
+    $("directory-upload-fields").hidden = !uploadMode.checked;
+    fileInput.disabled = !uploadMode.checked;
+    fileInput.required = uploadMode.checked;
     $("directory-merge-fields").hidden = !mergeMode.checked;
     $("directory-title-label").textContent = mergeMode.checked ? "合并后的文档标题" : "文档标题";
     if (!customTitle && !mergeMode.checked) $("directory-new-title").value = "";
     $("directory-submit").textContent = mergeMode.checked ? "合并并创建" : "创建文档";
+    if (uploadMode.checked) {
+      updateUploadTitle();
+      $("directory-submit").textContent = "上传并创建";
+    }
     updateMergeSelection();
     if (mergeMode.checked) {
       loadDirectory(!directoryReady || Boolean(directoryError));
@@ -559,11 +576,24 @@
     }
     const generation = navigation;
     const source_ids = mergeMode.checked ? mergeOrder.map((doc) => doc.id) : [];
+    let options = json("POST", { title, source_ids });
+    if (uploadMode.checked) {
+      const file = fileInput.files[0];
+      if (!file || file.size > 8 * 1024 * 1024 || !file.size) {
+        message("directory-form-error", "请选择非空且不超过 8 MB 的文件。");
+        return;
+      }
+      const body = new FormData();
+      body.append("file", file);
+      body.append("title", title);
+      options = { method: "POST", body };
+      $("directory-submit").textContent = "正在导入…";
+    }
     message("directory-form-error");
     fields.disabled = true;
     try {
       if (current && !await rememberDraft(generation)) return;
-      const doc = await api("/api/documents", json("POST", { title, source_ids }));
+      const doc = await api("/api/documents", options);
       if (source_ids.length) librarySelection.clear();
       updateDirectory(doc);
       renderLibrary();
@@ -576,6 +606,7 @@
       if (generation === navigation) message("directory-form-error", error.message);
     } finally {
       fields.disabled = false;
+      if (uploadMode.checked) $("directory-submit").textContent = "上传并创建";
     }
   };
 

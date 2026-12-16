@@ -41,6 +41,24 @@ class DocumentWorkflowTest(unittest.TestCase):
         self.assertEqual(response.status_code, status, response.get_data(as_text=True))
         return response.json
 
+    def test_import_text_documents_and_reject_invalid_files_before_saving(self):
+        def upload(name, data):
+            return self.client.post("/api/documents", headers=self.headers,
+                                    data={"title": "课程", "file": (io.BytesIO(data), name)})
+
+        for name, encoding in (("课程.MD", "utf-8-sig"), ("课程.markdown", "utf-8"),
+                               ("课程.txt", "gbk"), ("笔记.txt", "utf-16")):
+            body = "## 讲义\n\n正文内容"
+            response = upload(name, body.encode(encoding))
+            self.assertEqual(response.status_code, 201)
+            doc = documents.get(response.json["id"])
+            self.assertTrue(doc["saved"])
+            self.assertEqual(doc["body"], body)
+            self.assertEqual(doc["title"], "课程")
+        for name in ("wrong.pdf", "bad.doc", "bad.docx", "empty.txt"):
+            self.assertEqual(upload(name, b" ").status_code, 400)
+        self.assertEqual(len(documents.list_documents()), 4)
+
     def test_add_document_merges_saved_sources_in_requested_order(self):
         path = "/api/documents"
         first = self.post(path, {"title": "第一份"}, status=201)

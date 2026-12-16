@@ -112,7 +112,8 @@ def library():
 
 @bp.post("/documents")
 def add_document():
-    data = payload()
+    uploading = request.mimetype == "multipart/form-data"
+    data = request.form if uploading else payload()
     title = text_value(data.get("title"), 600).strip()
     source_ids = data.get("source_ids", [])
     if (not isinstance(source_ids, list)
@@ -122,6 +123,22 @@ def add_document():
         abort(400, "请选择有效且不重复的来源文档。")
 
     sections = []
+    kind = "合并文档" if source_ids else "文档"
+    if uploading:
+        upload = request.files.get("file")
+        if not upload or not upload.filename:
+            abort(400, "请选择要上传的文件。")
+        content = upload.read(TEXT_LIMIT + 1)
+        if len(content) > TEXT_LIMIT:
+            abort(413, "上传文件不能超过 8 MB。")
+        try:
+            body = publishing.import_body(upload.filename, content)
+        except asr.ServiceError as exc:
+            abort(400, str(exc))
+        if not body.strip():
+            abort(400, "文件中没有可导入的正文。")
+        sections.append(text_value(body, TEXT_LIMIT))
+        kind = "导入文档"
     separator = "\n\n---\n\n"
     size = 0
     with jobs.transaction() as db:
@@ -135,7 +152,7 @@ def add_document():
                 if size > TEXT_LIMIT:
                     abort(400, "合并后的正文超过长度限制。")
                 sections.append(body)
-        doc = documents.create(db, title, separator.join(sections), format_name="合并文档" if source_ids else "文档")
+        doc = documents.create(db, title, separator.join(sections), format_name=kind)
         doc["saved"] = True
         documents.save(db, doc)
     return editor_document(doc), 201

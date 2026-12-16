@@ -2,7 +2,9 @@
 import io
 import os
 import re
+import shutil
 import subprocess
+import zipfile
 from html import escape
 from html.parser import HTMLParser
 from pathlib import Path
@@ -107,6 +109,50 @@ def shorten_english(body, bilingual=False):
     return "\n".join(lines) + ("\n" if body.endswith("\n") else "")
 
 
+def convert_office(source, filter_name, output):
+    root = source.parent
+    office = os.getenv("OFFICE_BIN") or shutil.which("soffice") or "libreoffice"
+    try:
+        subprocess.run(
+            [office, f"-env:UserInstallation={(root / 'profile').as_uri()}", "--headless",
+             "--convert-to", filter_name, "--outdir", str(root), str(source)],
+            stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+            timeout=90, check=True,
+        )
+        return output.read_bytes()
+    except (OSError, subprocess.SubprocessError):
+        raise ServiceError("文档转换失败，请检查文件是否损坏、加密或 LibreOffice 是否可用。") from None
+
+
+def import_body(filename, data):
+    suffix = Path(filename).suffix.lower()
+    if suffix in {".doc", ".docx"}:
+        if suffix == ".docx":
+            try:
+                with zipfile.ZipFile(io.BytesIO(data)) as archive:
+                    archive.getinfo("word/document.xml")
+                    if sum(entry.file_size for entry in archive.infolist()) > 128 * 1024 ** 2:
+                        raise ServiceError("Word 文档解压后过大，请拆分后上传。")
+            except (zipfile.BadZipFile, KeyError):
+                raise ServiceError("无法识别此 DOCX 文件。") from None
+        elif not data.startswith((bytes.fromhex("d0cf11e0a1b11ae1"), b"{\\rtf")):
+            raise ServiceError("无法识别此 DOC 文件，请另存为 DOCX 后上传。")
+        with TemporaryDirectory(prefix="asr-import-") as temporary:
+            source = Path(temporary) / ("document" + suffix)
+            source.write_bytes(data)
+            data = convert_office(source, "txt:Text (encoded):UTF8", source.with_suffix(".txt"))
+    elif suffix not in {".txt", ".md", ".markdown"}:
+        raise ServiceError("请选择 Word、Markdown 或 TXT 文件。")
+    encoding = "utf-16" if data.startswith((b"\xff\xfe", b"\xfe\xff")) else "utf-8-sig"
+    try:
+        return data.decode(encoding)
+    except UnicodeDecodeError:
+        try:
+            return data.decode("gb18030")
+        except UnicodeDecodeError:
+            raise ServiceError("无法识别文件编码，请另存为 UTF-8 后上传。") from None
+
+
 def export(title, body, fmt):
     if fmt == "md":
         return io.BytesIO(body.encode("utf-8"))
@@ -126,16 +172,6 @@ def export(title, body, fmt):
             f'<h1>{escape(title)}</h1>{html}</body></html>', encoding="utf-8",
         )
         filter_name = "docx:Office Open XML Text" if fmt == "docx" else "pdf:writer_pdf_Export"
-        office = os.getenv("OFFICE_BIN", "soffice")
         output = root / f"document.{fmt}"
-        try:
-            subprocess.run(
-                [office, f"-env:UserInstallation={(root / 'profile').as_uri()}", "--headless",
-                 "--convert-to", filter_name, "--outdir", str(root), str(source)],
-                stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-                timeout=90, check=True,
-            )
-            return io.BytesIO(output.read_bytes())
-        except (OSError, subprocess.SubprocessError):
-            raise ServiceError("文档转换失败，请检查 LibreOffice 和字体配置。") from None
+        return io.BytesIO(convert_office(source, filter_name, output))
 

@@ -380,6 +380,17 @@ a.task-file-name:hover { text-decoration-thickness: 2px; color: var(--green); }
 }
 #directory-dialog::backdrop { background: #14292266; }
 #directory-form-fields { min-width: 0; }
+#directory-upload-fields { min-width: 0; }
+#directory-file { width: 100%; min-width: 0; font-size: 14px; }
+#directory-file::file-selector-button {
+  padding: 7px 12px;
+  margin-right: 10px;
+  border: 1px solid var(--line);
+  background: var(--pale);
+  color: var(--green-dark);
+  border-radius: 6px;
+  cursor: pointer;
+}
 .directory-modes { display: flex; flex-wrap: wrap; gap: 8px 16px; padding-block: 4px 8px; }
 .directory-modes label, .directory-source-option { display: flex; align-items: center; gap: 7px; cursor: pointer; }
 #directory-dialog input:is([type="radio"], [type="checkbox"]) { margin: 0; accent-color: var(--green); }
