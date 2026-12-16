@@ -1206,6 +1206,7 @@
     if (!current.editing) {
       current.editing = true;
       renderVersion();
+      if (isSource() && current.body.trim()) requestReview(true);
       return;
     }
     action(async (generation) => {
@@ -1540,6 +1541,7 @@
     const hash = location.hash.slice(1);
     const id = /^doc=([a-f0-9]{32}(?:-\d+)?)$/.exec(hash)?.[1];
     const previous = current;
+    editOnOpen.clear();
     $("document-outline-panel").hidden = !id;
     current = null;
     if (directoryDialog.open) directoryDialog.close();
