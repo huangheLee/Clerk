@@ -46,7 +46,11 @@
       }
     }
     const items = headings.filter((heading) => heading.title).map((heading, index) => {
-      const item = node("li", "outline-item", heading.title.replace(/[*_`]/g, ""));
+      const item = node("li", "outline-item");
+      const button = node("button", "outline-jump", heading.title.replace(/[*_`]/g, ""));
+      button.type = "button";
+      button.onclick = () => editor.jumpToHeading(index);
+      item.append(button);
       item.dataset.outlineIndex = String(index);
       item.style.setProperty("--outline-depth", heading.level - 1);
       return item;
@@ -1435,6 +1439,7 @@
     const hash = location.hash.slice(1);
     const id = /^doc=([a-f0-9]{32}(?:-\d+)?)$/.exec(hash)?.[1];
     const previous = current;
+    $("document-outline-panel").hidden = !id;
     current = null;
     if (directoryDialog.open) directoryDialog.close();
     if (actionDialog.open) actionDialog.close();

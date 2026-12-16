@@ -15,6 +15,24 @@ function createLakeEditor() {
   let frameStartToken = 0;
   let outlineHeadings = [];
   let outlineFrame = 0;
+  let pendingHeading = null;
+
+  function headingOffset() {
+    return ($("document").querySelector(".document-topbar")?.offsetHeight || 56) + 32;
+  }
+
+  function jumpToHeading(index) {
+    if (!source || !iframe) return;
+    const heading = outlineHeadings[index];
+    if (!heading) {
+      pendingHeading = index;
+      return;
+    }
+    pendingHeading = null;
+    const top = iframe.getBoundingClientRect().top + window.scrollY + heading.top;
+    window.scrollTo({ top: Math.ceil(top - headingOffset()) });
+    scheduleOutlineRefresh();
+  }
   const pending = new Map();
 
   function refreshActiveOutline() {
@@ -23,12 +41,11 @@ function createLakeEditor() {
     items.forEach((item) => item.removeAttribute("aria-current"));
     if (!iframe || !outlineHeadings.length) return;
     const frameTop = iframe.getBoundingClientRect().top + window.scrollY;
-    const topbar = $("document").querySelector(".document-topbar");
-    const marker = window.scrollY + (topbar?.offsetHeight || 56) + 32;
+    const marker = window.scrollY + headingOffset();
     let active = -1;
-    for (const heading of outlineHeadings) {
+    for (const [index, heading] of outlineHeadings.entries()) {
       if (frameTop + heading.top > marker) break;
-      active = heading.index;
+      active = index;
     }
     const selected = $("outline-list").querySelector(`[data-outline-index="${active}"]`);
     selected?.setAttribute("aria-current", "location");
@@ -185,6 +202,7 @@ function createLakeEditor() {
     source = next;
     revision++;
     outlineHeadings = [];
+    pendingHeading = null;
     $("doc-body").value = doc.body;
     if (markdown && phase !== "fallback") fallback("manual");
     else if (phase === "fallback") displayMarkdown();
@@ -198,6 +216,8 @@ function createLakeEditor() {
 
   function clear() {
     source = null;
+    pendingHeading = null;
+    outlineHeadings = [];
     revision++;
     if (phase === "ready") {
       clearTimeout(timeout);
@@ -263,6 +283,7 @@ function createLakeEditor() {
     } else if (source && data.type === "outline" && data.revision === revision && Array.isArray(data.headings)) {
       outlineHeadings = data.headings.filter((heading) => Number.isInteger(heading.index) &&
         Number.isFinite(heading.top) && heading.top >= 0 && heading.top <= 16000000).slice(0, 300);
+      if (pendingHeading !== null) jumpToHeading(pendingHeading);
       scheduleOutlineRefresh();
     } else if (source && data.type === "loaded" && data.revision === revision) {
       clearTimeout(timeout);
@@ -295,5 +316,5 @@ function createLakeEditor() {
     if (phase === "empty") start();
   }
 
-  return { set, clear, read, lock, warm, canRead: () => Boolean(source && (phase === "fallback" || loaded)) };
+  return { set, clear, read, lock, warm, jumpToHeading, canRead: () => Boolean(source && (phase === "fallback" || loaded)) };
 }

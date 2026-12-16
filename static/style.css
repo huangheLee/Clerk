@@ -542,6 +542,18 @@ a.task-file-name:hover { text-decoration-thickness: 2px; color: var(--green); }
   cursor: default;
   transition: background-color 120ms ease, color 120ms ease;
 }
+#outline-list .outline-item { padding: 0; }
+#outline-list .outline-jump {
+  display: block;
+  width: 100%;
+  padding: 5px 9px 5px calc(9px + var(--outline-depth, 0) * 13px);
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
 #outline-list li:hover { background: #f2f3f5; color: #1f2329; }
 #outline-list li[aria-current="location"] { background: #e8f3ff; color: #3370ff; font-weight: 600; }
 #outline-list li.outline-empty { padding: 8px 9px; color: #8f959e; font-size: 12px; }
