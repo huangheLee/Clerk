@@ -232,6 +232,15 @@ function lakePerf(stage, details = {}) {
           const rect = range.getBoundingClientRect();
           window.parent.postMessage({ channel: "zijing-lake", type: "jump-position", revision,
             top: rect.top + window.scrollY }, parentOrigin);
+          setTimeout(() => {
+            const current = range.getBoundingClientRect();
+            const marker = document.createElement("div");
+            marker.className = "review-jump-highlight";
+            Object.assign(marker.style, { left: current.left + "px", top: current.top + "px",
+              width: current.width + "px", height: current.height + "px" });
+            document.body.append(marker);
+            setTimeout(() => marker.remove(), 1250);
+          }, 180);
         } else if (data.type === "read") {
           await loading;
           if (revision !== data.revision) return;

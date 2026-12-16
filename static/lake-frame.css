@@ -76,3 +76,16 @@ body :is(.ne-card-toolbar-arrow-down-icon, .ne-ui-toolbar-arrow-down, .ne-ui-too
   background-color: revert !important;
   color: revert !important;
 }
+
+.review-jump-highlight {
+  position: fixed;
+  z-index: 10000;
+  pointer-events: none;
+  border-radius: 3px;
+  background: rgb(255 214 64 / 65%);
+  animation: review-jump-flash 420ms ease-in-out 2;
+}
+@keyframes review-jump-flash {
+  0%, 100% { opacity: 0; }
+  45% { opacity: 1; }
+}
