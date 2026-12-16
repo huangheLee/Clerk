@@ -506,8 +506,27 @@ a.task-file-name:hover { text-decoration-thickness: 2px; color: var(--green); }
 .document-back span { font-size: 23px; line-height: 1; }
 .document-back:hover { background: var(--pale); }
 .document-topbar .primary-small:disabled { background: #698b7d; }
-.document-top-actions { display: flex; align-items: center; gap: 8px; }
-.icon-button { width: 36px; height: 36px; display: inline-grid; place-items: center; border: 1px solid var(--line); border-radius: 8px; background: white; color: var(--green-dark); }
+.document-top-actions {
+  display: flex;
+  align-items: center;
+  gap: clamp(4px, 1vw, 8px);
+  margin-inline-start: auto;
+}
+.document-top-actions .button {
+  min-width: 56px;
+  height: 36px;
+  padding-inline: 12px;
+  border-radius: 6px;
+  font-weight: 550;
+  white-space: nowrap;
+}
+.document-top-actions .secondary { background: white; border-color: var(--line); }
+.document-top-actions .secondary:hover { background: var(--pale); }
+.document-top-actions #toggle-sidebar { margin-inline-start: clamp(0px, 1vw - 4px, 8px); }
+@media (max-width: 480px) {
+  .document-top-actions .button { min-width: 46px; padding-inline: 8px; }
+}
+.icon-button { width: 36px; height: 36px; display: inline-grid; place-items: center; border: 0; border-radius: 6px; background: transparent; color: #505953; }
 .icon-button svg { width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
 .icon-button svg.lark-icon { fill: currentColor; stroke: none; }
 .icon-button svg.rightboard-icon { width: 20px; height: 20px; }
