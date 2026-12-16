@@ -12,6 +12,19 @@ function lakePerf(stage, details = {}) {
   const root = document.getElementById("lake-root");
   const { origin: parentOrigin, send, missing, stats } = window.lakeBridge;
   const runtime = window.Doc;
+
+  // Keep horizontal mouse gestures inside the editor from navigating browser history.
+  window.addEventListener("wheel", event => {
+    if (Math.abs(event.deltaX) > Math.abs(event.deltaY)) event.preventDefault();
+  }, { capture: true, passive: false });
+  for (const type of ["pointerdown", "mousedown", "auxclick"]) {
+    window.addEventListener(type, event => {
+      if (event.button === 3 || event.button === 4) {
+        event.preventDefault();
+        event.stopImmediatePropagation();
+      }
+    }, true);
+  }
   lakePerf("library-scripts-executed", {
     assetCount: stats.count,
     totalAssetKb: Math.round(stats.bytes / 1024),
