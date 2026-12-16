@@ -1184,7 +1184,6 @@
     const reviewDisabled = disabled || !isSource();
     referenceSelect.disabled = reviewDisabled;
     $("run-review").disabled = reviewDisabled;
-    $("keep-all").disabled = reviewDisabled;
     for (const button of $("review-entries").querySelectorAll("button")) button.disabled = reviewDisabled;
     for (const field of $("review-entries").querySelectorAll("input")) field.disabled = reviewDisabled;
   }
@@ -1247,15 +1246,10 @@
     }
     const pending = current.review.filter((edit) => edit.status === "pending");
     const applied = current.review.filter((edit) => ["auto", "rule", "accepted"].includes(edit.status));
-    const retained = current.review.filter((edit) => edit.status === "kept").length;
-    $("review-summary").textContent = current.review.length
-      ? `已修正 ${applied.length} 处 · 待确认 ${pending.length} 处 · 已保留 ${retained} 处`
-      : current.last_operation === "review" && !Object.keys(current.errors || {}).length
-        ? "未发现需要修正的内容。" : "先运行纠错，确认列出的疑似识别错误。";
-    $("keep-all").hidden = pending.length < 1;
+    $("review-summary").hidden = current.review.length > 0;
+    $("review-summary").textContent = current.last_operation === "review" && !Object.keys(current.errors || {}).length
+      ? "未发现需要修正的内容。" : "先运行纠错，确认列出的疑似识别错误。";
     $("review-entries").replaceChildren(...pending.map(reviewEntry));
-    const learned = applied.filter((edit) => edit.learned).length;
-    if (learned) $("review-summary").append(" · 新增 " + learned + " 条上下文规则");
     $("applied-details").hidden = applied.length === 0;
     $("applied-entries").replaceChildren(...applied.slice(0, 500).map((edit) => {
       const item = node("li", "audit-row");
@@ -1434,7 +1428,6 @@
     message("document-message", "纠错已排队。");
     setTimeout(() => loadDocument(current.id, generation), 1000);
   });
-  $("keep-all").onclick = () => applyDecision({ decision: "keep_all" });
 
   let previousContextRules = {};
   function fillDictionary(data) {
