@@ -128,7 +128,7 @@ def move_document():
 def add_document():
     uploading = request.mimetype == "multipart/form-data"
     data = request.form if uploading else payload()
-    title = text_value(data.get("title"), 600).strip()
+    title = text_value(data.get("title", ""), 600, allow_empty=uploading).strip()
     source_ids = data.get("source_ids", [])
     if (not isinstance(source_ids, list)
             or any(not isinstance(doc_id, str) or not doc_id.isascii() or not 1 <= len(doc_id) <= 64
@@ -142,6 +142,9 @@ def add_document():
         upload = request.files.get("file")
         if not upload or not upload.filename:
             abort(400, "请选择要上传的文件。")
+        if not title:
+            stem = Path(upload.filename.replace("\\", "/")).stem.strip()
+            title = text_value(stem[:150] or "未命名文档", 600)
         content = upload.read(TEXT_LIMIT + 1)
         if len(content) > TEXT_LIMIT:
             abort(413, "上传文件不能超过 8 MB。")

@@ -221,8 +221,12 @@
   const collapsed = new Set();
   const directoryDialog = $("directory-dialog");
   const directoryForm = $("directory-form");
-  const mergeMode = $("directory-merge-mode");
-  const uploadMode = $("directory-upload-mode");
+  const addActions = $("directory-add-actions");
+  const addButton = $("directory-add");
+  const addMenu = $("directory-add-menu");
+  const dropzone = $("directory-dropzone");
+  const newTitle = $("directory-new-title");
+  let merging = false;
   const fileInput = $("directory-file");
   const mergeOrder = [];
   const librarySelection = new Set();
@@ -480,7 +484,7 @@
       message("library-message", error.message);
     } finally {
       directoryLoading = false;
-      if (directoryDialog.open) renderMergeSources();
+      if (directoryDialog.open && merging) renderMergeSources();
     }
   }
 
@@ -516,7 +520,7 @@
 
   function updateMergeSelection() {
     if (!manualOrder || mergeOrder.length < 2) recommendOrder();
-    if (!customTitle && mergeMode.checked) {
+    if (!customTitle && merging) {
       const first = mergeOrder[0]?.title || "";
       let prefix = first;
       for (const doc of mergeOrder) {
@@ -528,7 +532,7 @@
     renderMergeOrder();
   }
 
-  $("directory-new-title").oninput = () => { customTitle = true; };
+  newTitle.oninput = () => { customTitle = Boolean(newTitle.value.trim()); };
   $("restore-merge-order").onclick = () => {
     recommendOrder();
     renderMergeOrder();
@@ -594,112 +598,182 @@
     const basis = manualOrder ? "手动排序" : "按" + orderBasis + "推荐";
     $("directory-order-message").textContent = mergeOrder.length < 2
       ? "请至少选择两篇文章。" : "已选 " + mergeOrder.length + " 篇，" + basis + "。将按下列顺序合并原稿正文。";
-    $("directory-submit").disabled = mergeMode.checked && mergeOrder.length < 2;
+    $("directory-submit").disabled = merging && mergeOrder.length < 2;
     if (focusIndex !== undefined) {
       const row = list.children[focusIndex];
       (row.querySelector(`[data-action="${focusAction}"]:enabled`) || row.querySelector("button:enabled"))?.focus();
     }
   }
 
+  let menuCloseTimer;
+  function showAddMenu(open) {
+    clearTimeout(menuCloseTimer);
+    addMenu.hidden = !open;
+    addButton.setAttribute("aria-expanded", String(open));
+    if (!open) return;
+    const rect = addButton.getBoundingClientRect();
+    addMenu.style.left = Math.max(4, rect.right - addMenu.offsetWidth) + "px";
+    const above = rect.bottom + addMenu.offsetHeight > innerHeight && rect.top >= addMenu.offsetHeight;
+    addMenu.style.top = (above ? rect.top - addMenu.offsetHeight : rect.bottom) + "px";
+  }
+
+  addActions.onpointerenter = (event) => {
+    if (event.pointerType === "mouse" && !addButton.disabled) showAddMenu(true);
+  };
+  addActions.onpointerleave = (event) => {
+    if (event.pointerType === "mouse" && !addMenu.contains(document.activeElement)) {
+      menuCloseTimer = setTimeout(() => showAddMenu(false), 180);
+    }
+  };
+  addButton.onclick = (event) => showAddMenu(event.pointerType === "mouse" || addMenu.hidden);
+  addActions.onkeydown = (event) => {
+    if (event.key === "Escape" && !addMenu.hidden) {
+      event.stopPropagation();
+      showAddMenu(false);
+      addButton.focus();
+    } else if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+      event.preventDefault();
+      showAddMenu(true);
+      const next = event.key === "ArrowDown";
+      const sibling = next ? event.target.nextElementSibling : event.target.previousElementSibling;
+      const fallback = next ? addMenu.firstElementChild : addMenu.lastElementChild;
+      (event.target === addButton ? fallback : sibling || fallback).focus();
+    }
+  };
+  for (const type of ["pointerdown", "focusin"]) {
+    document.addEventListener(type, (event) => {
+      if (!addMenu.hidden && !addActions.contains(event.target)) showAddMenu(false);
+    });
+  }
+  window.addEventListener("scroll", () => {
+    if (!addMenu.hidden) showAddMenu(false);
+  }, true);
+
   function updateUploadTitle() {
     const file = fileInput.files[0];
     message("directory-form-error");
-    if (!customTitle) $("directory-new-title").value = file ? file.name.replace(/\.[^.]+$/, "").slice(0, 160) : "";
+    $("directory-file-name").textContent = file?.name || "拖拽文件到这里，或点击选择";
+    if (!customTitle) newTitle.value = file ? file.name.replace(/\.[^.]+$/, "").trim().slice(0, 150) : "";
   }
   fileInput.onchange = updateUploadTitle;
-
-  function renderDirectoryMode() {
-    message("directory-form-error");
-    $("directory-upload-fields").hidden = !uploadMode.checked;
-    fileInput.disabled = !uploadMode.checked;
-    fileInput.required = uploadMode.checked;
-    $("directory-merge-fields").hidden = !mergeMode.checked;
-    $("directory-title-label").textContent = mergeMode.checked ? "合并后的文档标题" : "文档标题";
-    if (!customTitle && !mergeMode.checked) $("directory-new-title").value = "";
-    $("directory-submit").textContent = mergeMode.checked ? "合并并创建" : "创建文档";
-    if (uploadMode.checked) {
-      updateUploadTitle();
-      $("directory-submit").textContent = "上传并创建";
+  dropzone.ondragover = (event) => {
+    event.preventDefault();
+    dropzone.classList.add("dragging");
+  };
+  dropzone.ondragleave = (event) => {
+    if (!dropzone.contains(event.relatedTarget)) dropzone.classList.remove("dragging");
+  };
+  dropzone.ondrop = (event) => {
+    event.preventDefault();
+    dropzone.classList.remove("dragging");
+    if (fileInput.matches(":disabled")) return;
+    if (event.dataTransfer.files.length !== 1) {
+      message("directory-form-error", "一次请选择一个文件。");
+      return;
     }
-    updateMergeSelection();
-    if (mergeMode.checked) {
-      loadDirectory(!directoryReady || Boolean(directoryError));
-      renderMergeSources();
-    }
-  }
+    fileInput.files = event.dataTransfer.files;
+    updateUploadTitle();
+  };
 
-  function openDirectoryDialog(fromLibrary) {
-    if (busy) return;
+  function openDirectoryDialog(mode) {
+    showAddMenu(false);
+    if (busy || addButton.disabled) return;
+    merging = mode === "merge";
     directoryForm.reset();
     mergeOrder.length = 0;
     manualOrder = false;
     customTitle = false;
-    $("directory-dialog-title").textContent = fromLibrary ? "合并文章" : "添加文档";
-    directoryForm.querySelector(".directory-modes").hidden = fromLibrary;
-    if (fromLibrary) {
-      mergeMode.checked = true;
-      mergeOrder.push(...sortLibrary().filter((doc) => librarySelection.has(doc.id)));
-    }
+    $("directory-dialog-title").textContent = merging ? "合并文章" : "导入文档";
+    $("directory-upload-fields").hidden = merging;
+    fileInput.disabled = merging;
+    fileInput.required = !merging;
+    newTitle.required = merging;
+    $("directory-merge-fields").hidden = !merging;
+    $("directory-title-label").textContent = merging ? "合并后的文档标题" : "文档标题（选填）";
+    newTitle.placeholder = merging ? "输入标题" : "默认使用文件名";
+    $("directory-submit").textContent = merging ? "合并并创建" : "导入";
     message("directory-form-error");
-    renderDirectoryMode();
+    if (merging) {
+      mergeOrder.push(...sortLibrary().filter((doc) => librarySelection.has(doc.id)));
+      loadDirectory(!directoryReady || Boolean(directoryError));
+      renderMergeSources();
+    } else {
+      updateUploadTitle();
+    }
+    updateMergeSelection();
     directoryDialog.showModal();
   }
-  $("directory-add").onclick = () => openDirectoryDialog(false);
-  $("library-merge").onclick = () => openDirectoryDialog(true);
-  for (const mode of directoryForm.elements["directory-mode"]) {
-    mode.onchange = renderDirectoryMode;
-  }
+
+  $("directory-blank").onclick = () => {
+    showAddMenu(false);
+    createDocument(json("POST", { title: "未命名文档" }), "blank");
+  };
+  $("directory-merge").onclick = $("library-merge").onclick = () => openDirectoryDialog("merge");
+  $("directory-import").onclick = () => openDirectoryDialog("import");
   $("directory-source-search").addEventListener("input", renderMergeSources);
   $("directory-cancel").onclick = () => directoryDialog.close();
   directoryDialog.addEventListener("cancel", (event) => {
     if ($("directory-form-fields").disabled) event.preventDefault();
   });
 
-  directoryForm.onsubmit = async (event) => {
+  directoryForm.onsubmit = (event) => {
     event.preventDefault();
-    const fields = $("directory-form-fields");
-    const title = $("directory-new-title").value.trim();
-    if (fields.disabled || (mergeMode.checked && mergeOrder.length < 2)) return;
-    if (!title) {
-      message("directory-form-error", "请输入文档标题。");
-      $("directory-new-title").focus();
-      return;
-    }
-    const generation = navigation;
-    const source_ids = mergeMode.checked ? mergeOrder.map((doc) => doc.id) : [];
-    let options = json("POST", { title, source_ids });
-    if (uploadMode.checked) {
-      const file = fileInput.files[0];
-      if (!file || file.size > 8 * 1024 * 1024 || !file.size) {
-        message("directory-form-error", "请选择非空且不超过 8 MB 的文件。");
+    const title = newTitle.value.trim();
+    if (merging) {
+      if (mergeOrder.length < 2) return;
+      if (!title) {
+        message("directory-form-error", "请输入文档标题。");
+        newTitle.focus();
         return;
       }
-      const body = new FormData();
-      body.append("file", file);
-      body.append("title", title);
-      options = { method: "POST", body };
-      $("directory-submit").textContent = "正在导入…";
+      const source_ids = mergeOrder.map((doc) => doc.id);
+      createDocument(json("POST", { title, source_ids }), "merge");
+      return;
     }
-    message("directory-form-error");
-    fields.disabled = true;
+    const file = fileInput.files[0];
+    if (!file || file.size > 8 * 1024 * 1024 || !file.size) {
+      message("directory-form-error", "请选择非空且不超过 8 MB 的文件。");
+      return;
+    }
+    const body = new FormData();
+    body.append("file", file);
+    body.append("title", title);
+    createDocument({ method: "POST", body }, "import");
+  };
+
+  async function createDocument(options, mode) {
+    if (busy || addButton.disabled) return;
+    const generation = navigation;
+    const status = mode === "blank" ? "directory-message" : "directory-form-error";
+    message(status);
+    addButton.disabled = true;
+    busy = true;
+    showControls();
+    $("directory-form-fields").disabled = true;
+    if (mode === "import") $("directory-submit").textContent = "正在导入…";
     try {
       if (current && !await rememberDraft(generation)) return;
       const doc = await api("/api/documents", options);
-      if (source_ids.length) librarySelection.clear();
+      if (mode === "merge") librarySelection.clear();
       updateDirectory(doc);
       renderLibrary();
       if (generation === navigation) {
         $("directory-search").value = "";
-        directoryDialog.close();
+        if (directoryDialog.open) directoryDialog.close();
         location.hash = "doc=" + doc.id;
       }
     } catch (error) {
-      if (generation === navigation) message("directory-form-error", error.message);
+      if (generation === navigation) message(status, error.message);
     } finally {
-      fields.disabled = false;
-      if (uploadMode.checked) $("directory-submit").textContent = "上传并创建";
+      addButton.disabled = false;
+      if (generation === navigation) {
+        busy = false;
+        showControls();
+      }
+      $("directory-form-fields").disabled = false;
+      if (mode === "import") $("directory-submit").textContent = "导入";
     }
-  };
+  }
 
   function showControls() {
     const disabled = Boolean(locked() || !record());
@@ -967,6 +1041,7 @@
     const previous = current;
     current = null;
     if (directoryDialog.open) directoryDialog.close();
+    showAddMenu(false);
     showDirectory(false);
     busy = false;
     clearTimeout(versionTimer);

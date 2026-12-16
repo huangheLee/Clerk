@@ -67,6 +67,15 @@ class DocumentWorkflowTest(unittest.TestCase):
         self.assertTrue(all(doc["parent"] is None for doc in ordered))
         self.assertEqual(documents.get(child["id"]), child)
 
+    def test_import_defaults_to_filename_when_title_is_optional(self):
+        for title in (None, "  ", "自定义标题"):
+            data = {"file": (io.BytesIO(b"notes"), "课程.第一讲.md")}
+            if title is not None:
+                data["title"] = title
+            response = self.client.post("/api/documents", headers=self.headers, data=data)
+            self.assertEqual(response.status_code, 201)
+            self.assertEqual(response.json["title"], (title or "").strip() or "课程.第一讲")
+
     def test_import_text_documents_and_reject_invalid_files_before_saving(self):
         def upload(name, data):
             return self.client.post("/api/documents", headers=self.headers,

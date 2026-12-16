@@ -105,7 +105,14 @@
         <nav id="document-directory" class="document-directory" aria-labelledby="directory-title">
           <div class="directory-heading">
             <h2 id="directory-title">文档目录</h2>
-            <button id="directory-add" class="directory-action" type="button" aria-label="添加文档" title="添加文档" aria-haspopup="dialog">＋</button>
+            <div id="directory-add-actions">
+              <button id="directory-add" class="directory-action" type="button" aria-label="添加文档" aria-controls="directory-add-menu" aria-expanded="false">＋</button>
+              <div id="directory-add-menu" role="group" aria-label="添加方式" hidden>
+                <button id="directory-blank" type="button">文档</button>
+                <button id="directory-merge" type="button" aria-haspopup="dialog">合并</button>
+                <button id="directory-import" type="button" aria-haspopup="dialog">导入</button>
+              </div>
+            </div>
           </div>
           <div class="directory-search">
             <span class="search-icon" aria-hidden="true"></span>
@@ -226,14 +233,13 @@
       <form id="directory-form">
         <fieldset id="directory-form-fields" class="form-stack">
           <h2 id="directory-dialog-title">添加文档</h2>
-          <div class="directory-modes" aria-label="添加方式" role="group">
-            <label><input type="radio" name="directory-mode" value="blank" checked> 空白文档</label>
-            <label><input id="directory-upload-mode" type="radio" name="directory-mode" value="upload"> 上传文件</label>
-            <label><input id="directory-merge-mode" type="radio" name="directory-mode" value="merge"> 从现有文档合并</label>
-          </div>
           <div id="directory-upload-fields" class="form-stack" hidden>
-            <label for="directory-file">Word、Markdown 或 TXT 文件</label>
-            <input id="directory-file" type="file" accept=".doc,.docx,.md,.markdown,.txt" aria-describedby="directory-file-info" disabled>
+            <label id="directory-dropzone" class="dropzone" for="directory-file">
+              <span class="upload-symbol" aria-hidden="true"><i></i></span>
+              <strong id="directory-file-name">拖拽文件到这里，或点击选择</strong>
+              <span class="meta">Word、Markdown、TXT</span>
+              <input id="directory-file" type="file" accept=".doc,.docx,.md,.markdown,.txt" aria-describedby="directory-file-info" disabled>
+            </label>
             <p id="directory-file-info" class="meta">最大 8 MB。Word 提取文字和段落，Markdown 保留原始标记。</p>
           </div>
           <label id="directory-title-label" for="directory-new-title">文档标题</label>
