@@ -250,6 +250,7 @@ a.task-file-name:hover { text-decoration-thickness: 2px; color: var(--green); }
   align-items: center;
   gap: 4px;
   justify-content: flex-start;
+  padding-left: calc(6px + 6px);
 }
 .review-entry .review-noun { grid-column: 1; justify-self: center; color: #8555a0; }
 .review-entry .icon-button { width: 30px; height: 30px; }
