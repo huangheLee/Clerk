@@ -122,6 +122,12 @@
         <a id="document-back" href="#library" class="document-back"><span aria-hidden="true">‹</span> 文档库</a>
         <button id="directory-toggle" class="button secondary" type="button"
           aria-controls="editor-directory-slot" aria-expanded="false">目录</button>
+        <div class="document-top-actions">
+          <button id="copy-markdown" class="icon-button" type="button" title="复制为 Markdown" aria-label="复制为 Markdown">⧉</button>
+          <button id="share-document" class="button secondary" type="button">分享</button>
+          <button id="edit-document" class="button primary-small" type="button">编辑</button>
+          <button id="toggle-sidebar" class="icon-button" type="button" title="收起右侧边栏" aria-label="收起右侧边栏" aria-expanded="true">◧</button>
+        </div>
         <fieldset id="document-fields" class="document-actions">
           <legend class="sr-only">文档设置</legend>
           <button id="save-document" type="button" class="button primary-small">保存到平台</button>
@@ -217,6 +223,10 @@
       </div>
 
       <aside id="document-sidebar" class="document-sidebar" aria-label="文档操作">
+        <section id="document-outline" class="workflow-panel" aria-label="文档大纲">
+          <div class="panel-heading"><h2>大纲</h2></div>
+          <ol id="outline-list"></ol>
+        </section>
         <div class="document-actions editor-mode-actions">
           <button id="retry-editor" type="button" class="button secondary" hidden>重新加载编辑器</button>
         </div>

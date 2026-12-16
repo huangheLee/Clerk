@@ -1005,12 +1005,20 @@
 
   function showControls() {
     const disabled = Boolean(locked() || !record());
+    const editing = current?.editing === true;
+    $("document").classList.toggle("editing-document", editing);
+    $("edit-document").textContent = editing ? "更新" : "编辑";
+    $("document-editor").classList.toggle("reading", !editing);
+    const collapsed = localStorage.getItem("zijing-sidebar-collapsed") === "true";
+    $("document-sidebar").classList.toggle("sidebar-collapsed", collapsed);
+    $("toggle-sidebar").setAttribute("aria-expanded", String(!collapsed));
     $("document-fields").disabled = disabled;
     for (const button of exportButtons) button.disabled = disabled;
     $("save-document").textContent = current?.saved ? "更新平台文档" : "保存到平台";
     $("doc-title").disabled = disabled;
     $("retry-editor").disabled = disabled;
-    editor.lock(disabled);
+    editor.lock(disabled || !editing);
+    $("doc-title").readOnly = !editing;
     const reviewDisabled = disabled || !isSource();
     referenceSelect.disabled = reviewDisabled;
     $("run-review").disabled = reviewDisabled;
@@ -1019,11 +1027,54 @@
     for (const field of $("review-entries").querySelectorAll("input")) field.disabled = reviewDisabled;
   }
 
+  $("edit-document").onclick = () => {
+    if (!current) return;
+    if (!current.editing) {
+      current.editing = true;
+      showControls();
+      return;
+    }
+    action(async (generation) => {
+      await saveChanges(true, generation);
+      if (generation === navigation && current) {
+        current.editing = false;
+        showControls();
+        message("document-message", "文档已更新");
+      }
+    });
+  };
+  $("toggle-sidebar").onclick = () => {
+    const collapsed = !$("document-sidebar").classList.contains("sidebar-collapsed");
+    $("document-sidebar").classList.toggle("sidebar-collapsed", collapsed);
+    localStorage.setItem("zijing-sidebar-collapsed", String(collapsed));
+    $("toggle-sidebar").setAttribute("aria-expanded", String(!collapsed));
+    $("toggle-sidebar").title = collapsed ? "展开右侧边栏" : "收起右侧边栏";
+    $("toggle-sidebar").setAttribute("aria-label", $("toggle-sidebar").title);
+  };
+  $("copy-markdown").onclick = async () => {
+    if (!current) return;
+    try {
+      await navigator.clipboard.writeText((await fields()).body);
+      message("document-message", "Markdown 已复制");
+    } catch { message("document-message", "复制失败"); }
+  };
+  $("share-document").onclick = async () => {
+    if (!current) return;
+    const url = new URL(location.href);
+    url.hash = "doc=" + current.id;
+    if (navigator.share) await navigator.share({ title: current.title, url: url.href });
+    else {
+      await navigator.clipboard.writeText(url.href);
+      message("document-message", "分享链接已复制");
+    }
+  };
+
   function setCurrent(doc) {
     const opened = current?.id !== doc.id;
     const sourceChanged = opened || current.body !== doc.body;
     const titleChanged = current?.title !== doc.title;
     current = doc;
+    if (opened) current.editing = false;
     if (opened) selected = current.source_view;
     if (sourceChanged || titleChanged) versionEntries.clear();
     if (sourceChanged) {
@@ -1031,6 +1082,12 @@
       refreshVersions(true);
     }
     const pending = current.review.filter((edit) => edit.status === "pending");
+    const headings = [...current.body.matchAll(/^\s*(#{1,6})\s+(.+)$/gm)];
+    $("outline-list").replaceChildren(...headings.map((match) => {
+      const item = node("li", "outline-item", match[2].replace(/[*_`]/g, ""));
+      item.style.setProperty("--outline-depth", match[1].length - 1);
+      return item;
+    }));
     const applied = current.review.filter((edit) => ["auto", "rule", "accepted"].includes(edit.status));
     const retained = current.review.filter((edit) => edit.status === "kept").length;
     $("review-summary").textContent = current.review.length
