@@ -1,0 +1,46 @@
+#!/bin/sh
+set -eu
+
+target=$(git config --local --get zijing.deployTarget || true)
+if [ -z "$target" ]; then
+    echo '请先用 git config --local zijing.deployTarget 设置 SSH 部署目标。' >&2
+    exit 1
+fi
+
+expected=$(git rev-parse HEAD)
+if [ "$expected" != "$(git rev-parse origin/main)" ]; then
+    echo '本地提交与 origin/main 不一致，请先检查推送结果。' >&2
+    exit 1
+fi
+
+ssh -o BatchMode=yes -o ConnectTimeout=15 -- "$target" sh -s -- "$expected" <<'REMOTE'
+set -eu
+cd /data/app/zijing-asr
+if [ "$(git branch --show-current)" != main ]; then
+    echo '服务器当前分支不是 main，请检查部署目录。' >&2
+    exit 1
+fi
+git pull --ff-only origin main
+if [ "$(git rev-parse HEAD)" != "$1" ]; then
+    echo '服务器提交与本次推送不一致，请检查远端分支。' >&2
+    exit 1
+fi
+git log -1 --oneline
+docker compose up -d --build
+docker compose ps
+docker compose exec -T web python - <<'PY'
+import time
+from urllib.request import urlopen
+
+for attempt in range(15):
+    try:
+        with urlopen("http://127.0.0.1:8080/healthz", timeout=3) as response:
+            print(response.read().decode())
+        break
+    except OSError:
+        if attempt == 14:
+            raise
+        time.sleep(2)
+PY
+docker compose ps --status running --services | grep -x worker
+REMOTE
