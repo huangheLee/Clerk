@@ -10,6 +10,7 @@
   const versionEntries = new Map();
   const drafts = new Map();
   const parkedDrafts = new Map();
+  const editOnOpen = new Set();
   let selected = "zh";
   let editorKey = null;
   let versionStatus = null;
@@ -1009,6 +1010,7 @@
       if (generation === navigation) {
         $("directory-search").value = "";
         if (directoryDialog.open) directoryDialog.close();
+        editOnOpen.add(doc.id);
         location.hash = "doc=" + doc.id;
       }
     } catch (error) {
@@ -1095,7 +1097,7 @@
     const sourceChanged = opened || current.body !== doc.body;
     const titleChanged = current?.title !== doc.title;
     current = doc;
-    if (opened) current.editing = false;
+    if (opened) current.editing = editOnOpen.delete(doc.id);
     if (opened) selected = current.source_view;
     if (sourceChanged || titleChanged) versionEntries.clear();
     if (sourceChanged) {
