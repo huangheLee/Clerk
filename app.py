@@ -25,7 +25,7 @@ app.register_blueprint(document_routes.bp)
 
 @app.before_request
 def authenticate():
-    if request.endpoint in {"health", "lake_editor", "lake_asset"} or request.path in {
+    if request.endpoint in {"health", "lake_editor", "lake_asset", "lake_asset_manifest"} or request.path in {
         "/static/lake-frame.js", "/static/lake-frame.css", "/static/lake-boot.js", "/static/paragraphs.js",
         "/static/app.webmanifest", "/static/icon-192.png", "/static/icon-512.png",
     }:
@@ -98,13 +98,22 @@ def lake_asset(name):
         app.logger.warning("Lake asset upstream unavailable: %s", name)
         return "暂时无法获取编辑器资源。", 502, {"Cache-Control": "no-store"}
     mimetype = "text/css" if name.endswith(".css") else "application/javascript"
-    versioned = request.args.get("v") == lake_assets.BROWSER_VERSION
-    response = send_file(path, mimetype=mimetype, download_name=name, max_age=31536000 if versioned else 86400)
-    if versioned:
-        response.cache_control.immutable = True
+    response = send_file(path, mimetype=mimetype, download_name=name, max_age=86400)
+    response.cache_control.public = True
     response.vary.add("Accept-Encoding")
     if accepts_gzip:
         response.headers["Content-Encoding"] = "gzip"
+    return response
+
+
+@app.get("/editor/lake-assets.json")
+def lake_asset_manifest():
+    response = jsonify({
+        "version": lake_assets.BROWSER_VERSION,
+        "assets": [f"/editor/lake-assets/{name}?v={lake_assets.BROWSER_VERSION}"
+                   for name in lake_assets.ASSETS],
+    })
+    response.headers["Cache-Control"] = "no-store"
     return response
 
 

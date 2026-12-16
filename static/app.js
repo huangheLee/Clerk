@@ -11,6 +11,35 @@ const states = {
 };
 const historyKey = "zijing-asr-jobs";
 
+window.lakeAssetsReady = (async () => {
+  const started = performance.now();
+  try {
+    const manifestResponse = await fetch("/editor/lake-assets.json", { cache: "no-store" });
+    if (!manifestResponse.ok) throw new Error(`资源清单请求失败（HTTP ${manifestResponse.status}）`);
+    const manifest = await manifestResponse.json();
+    const cacheKey = `zijing-lake-assets-${manifest.version}-checked-at`;
+    let lastChecked = 0;
+    try { lastChecked = Number(localStorage.getItem(cacheKey)) || 0; } catch { /* Continue without persistent expiry state. */ }
+    const expired = Date.now() - lastChecked >= 24 * 60 * 60 * 1000;
+    const cache = expired ? "reload" : "force-cache";
+    const results = await Promise.allSettled(manifest.assets.map(async (url) => {
+      const response = await fetch(url, { cache, credentials: "omit" });
+      if (!response.ok) throw new Error(`${url} 请求失败（HTTP ${response.status}）`);
+      await response.arrayBuffer();
+    }));
+    const failed = results.filter((result) => result.status === "rejected").length;
+    if (!failed) {
+      try { localStorage.setItem(cacheKey, String(Date.now())); } catch { /* HTTP cache still applies. */ }
+    }
+    console.info("[LakeCache] 页面预缓存完成", {
+      assetCount: manifest.assets.length, failed, refreshed: expired,
+      elapsedMs: Math.round(performance.now() - started),
+    });
+  } catch (error) {
+    console.warn("[LakeCache] 页面预缓存失败，编辑器将尝试直接加载", error?.message || error);
+  }
+})();
+
 function node(tag, className, text) {
   const element = document.createElement(tag);
   if (className) element.className = className;

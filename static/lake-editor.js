@@ -12,6 +12,7 @@ function createLakeEditor() {
   let booted = false;
   let iframeStartedAt = 0;
   let displayedMarkdown = "";
+  let frameStartToken = 0;
   let outlineHeadings = [];
   let outlineFrame = 0;
   const pending = new Map();
@@ -107,6 +108,7 @@ function createLakeEditor() {
   }
 
   function stop() {
+    frameStartToken++;
     clearTimeout(timeout);
     iframe?.remove();
     iframe = null;
@@ -143,6 +145,7 @@ function createLakeEditor() {
 
   function start() {
     stop();
+    const token = ++frameStartToken;
     phase = "loading";
     iframeStartedAt = performance.now();
     booted = false;
@@ -150,13 +153,19 @@ function createLakeEditor() {
     $("doc-body").hidden = true;
     $("retry-editor").hidden = true;
     if (source) message("editor-status", "正在打开编辑器…");
-    iframe = node("iframe", "lake-frame");
-    iframe.title = "语雀 Lake 正文编辑器";
-    iframe.setAttribute("sandbox", "allow-scripts");
-    iframe.src = "/editor/lake";
-    $("doc-editor").replaceChildren(iframe);
-    logStartup("iframe-start");
     timeout = setTimeout(() => fallback(booted ? "timeout" : "frame"), 40000);
+    const mountFrame = () => {
+      if (token !== frameStartToken || phase !== "loading") return;
+      iframe = node("iframe", "lake-frame");
+      iframe.title = "语雀 Lake 正文编辑器";
+      iframe.setAttribute("sandbox", "allow-scripts");
+      iframe.src = "/editor/lake";
+      $("doc-editor").replaceChildren(iframe);
+      logStartup("iframe-start");
+    };
+    if (window.lakeAssetsReady && typeof window.lakeAssetsReady.then === "function") {
+      window.lakeAssetsReady.then(mountFrame, mountFrame);
+    } else mountFrame();
   }
 
   function loadSource() {
