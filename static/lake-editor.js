@@ -163,9 +163,7 @@ function createLakeEditor() {
       $("doc-editor").replaceChildren(iframe);
       logStartup("iframe-start");
     };
-    if (window.lakeAssetsReady && typeof window.lakeAssetsReady.then === "function") {
-      window.lakeAssetsReady.then(mountFrame, mountFrame);
-    } else mountFrame();
+    mountFrame();
   }
 
   function loadSource() {

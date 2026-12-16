@@ -1458,8 +1458,8 @@
       parkedDrafts.delete(id);
       renderVersion();
     }
+    editor.warm();
     if (id) {
-      editor.warm();
       if (id !== previous?.id) window.scrollTo(0, 0);
       renderDirectory();
       loadDirectory();

@@ -25,7 +25,7 @@ app.register_blueprint(document_routes.bp)
 
 @app.before_request
 def authenticate():
-    if request.endpoint in {"health", "lake_editor", "lake_asset", "lake_asset_manifest"} or request.path in {
+    if request.endpoint in {"health", "lake_editor", "lake_asset"} or request.path in {
         "/static/lake-frame.js", "/static/lake-frame.css", "/static/lake-boot.js", "/static/paragraphs.js",
         "/static/app.webmanifest", "/static/icon-192.png", "/static/icon-512.png",
     }:
@@ -103,17 +103,6 @@ def lake_asset(name):
     response.vary.add("Accept-Encoding")
     if accepts_gzip:
         response.headers["Content-Encoding"] = "gzip"
-    return response
-
-
-@app.get("/editor/lake-assets.json")
-def lake_asset_manifest():
-    response = jsonify({
-        "version": lake_assets.BROWSER_VERSION,
-        "assets": [f"/editor/lake-assets/{name}?v={lake_assets.BROWSER_VERSION}"
-                   for name in lake_assets.ASSETS],
-    })
-    response.headers["Cache-Control"] = "no-store"
     return response
 
 

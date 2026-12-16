@@ -493,13 +493,6 @@ class DocumentWorkflowTest(unittest.TestCase):
                 with self.client.get(f"/editor/lake-assets/lake.js?v={version}") as response:
                     self.assertFalse(response.cache_control.immutable)
                     self.assertEqual(response.cache_control.max_age, 86400)
-            manifest = self.client.get("/editor/lake-assets.json")
-            self.assertEqual(manifest.json["version"], lake_assets.BROWSER_VERSION)
-            self.assertEqual(manifest.json["assets"], [
-                f"/editor/lake-assets/{name}?v={lake_assets.BROWSER_VERSION}"
-                for name in lake_assets.ASSETS
-            ])
-            self.assertEqual(manifest.headers["Cache-Control"], "no-store")
             with self.client.get("/editor/lake-assets/lake.js", headers={"Accept-Encoding": "gzip"}) as response:
                 self.assertEqual(response.headers["Content-Encoding"], "gzip")
                 self.assertIn("Accept-Encoding", response.vary)
