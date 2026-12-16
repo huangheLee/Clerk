@@ -1572,32 +1572,32 @@
 
   function addReplacementRule(before = "", after = "") {
     const container = $("replacement-rules-list");
-    
+
     // Remove empty state message if exists
     const emptyMsg = container.querySelector(".meta");
     if (emptyMsg) {
       emptyMsg.remove();
     }
-    
+
     const item = document.createElement("div");
     item.className = "replacement-rule-item";
-    
+
     const inputBefore = document.createElement("input");
     inputBefore.type = "text";
     inputBefore.placeholder = "原词";
     inputBefore.value = before;
     inputBefore.dataset.role = "before";
-    
+
     const arrow = document.createElement("span");
     arrow.className = "replacement-rule-arrow";
     arrow.textContent = "→";
-    
+
     const inputAfter = document.createElement("input");
     inputAfter.type = "text";
     inputAfter.placeholder = "替换为（留空则删除）";
     inputAfter.value = after;
     inputAfter.dataset.role = "after";
-    
+
     const deleteBtn = document.createElement("button");
     deleteBtn.type = "button";
     deleteBtn.className = "replacement-rule-delete";
@@ -1605,17 +1605,51 @@
     deleteBtn.title = "删除此规则";
     deleteBtn.onclick = () => {
       item.remove();
+      saveAndReloadRules();
     };
-    
+
+    // Auto-save on input change
+    let saveTimer;
+    const autoSave = () => {
+      clearTimeout(saveTimer);
+      saveTimer = setTimeout(() => {
+        saveAndReloadRules();
+      }, 500);
+    };
+    inputBefore.oninput = autoSave;
+    inputAfter.oninput = autoSave;
+    inputBefore.onblur = () => {
+      clearTimeout(saveTimer);
+      saveAndReloadRules();
+    };
+    inputAfter.onblur = () => {
+      clearTimeout(saveTimer);
+      saveAndReloadRules();
+    };
+
     item.appendChild(inputBefore);
     item.appendChild(arrow);
     item.appendChild(inputAfter);
     item.appendChild(deleteBtn);
     container.appendChild(item);
-    
+
     // Focus on the new before input
     if (!before) {
       inputBefore.focus();
+    }
+  }
+
+  async function saveAndReloadRules() {
+    saveCurrentGroup();
+    
+    try {
+      await api("/api/dictionary", json("PUT", {
+        groups: allGroupsData,
+        context_rules: previousContextRules,
+        previous_context_rules: previousContextRules,
+      }));
+    } catch (error) {
+      console.error("Failed to save rules:", error);
     }
   }
 
@@ -1713,25 +1747,6 @@
       if (generation === navigation) message("dictionary-message", error.message);
     }
   }
-
-  $("dictionary-form").onsubmit = async (event) => {
-    event.preventDefault();
-    const generation = navigation;
-    saveCurrentGroup(); // Save current group
-
-    try {
-      const data = await api("/api/dictionary", json("PUT", {
-        groups: allGroupsData,
-        context_rules: previousContextRules,
-        previous_context_rules: previousContextRules,
-      }));
-      if (generation !== navigation) return;
-      fillDictionary(data);
-      message("dictionary-message", "替换规则已保存。");
-    } catch (error) {
-      if (generation === navigation) message("dictionary-message", error.message);
-    }
-  };
 
   // Add replacement rule button
   $("add-replacement-rule").onclick = () => {
