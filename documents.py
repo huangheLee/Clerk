@@ -487,6 +487,21 @@ def split_paragraphs(body):
     return "".join(output)
 
 
+def chinese_ordinal(number):
+    digits = "零一二三四五六七八九"
+    if number < 10:
+        return digits[number]
+    for magnitude, suffix in ((10000, "万"), (1000, "千"), (100, "百"), (10, "十")):
+        if number >= magnitude:
+            high, low = divmod(number, magnitude)
+            prefix = "" if magnitude == 10 and high == 1 else chinese_ordinal(high)
+            gap = "零" if 0 < low < magnitude // 10 else ""
+            tail = chinese_ordinal(low) if low else ""
+            if low >= 10 and tail.startswith("十"):
+                tail = "一" + tail
+            return prefix + suffix + gap + tail
+
+
 def extract_structure(body):
     import publishing
 
@@ -494,6 +509,7 @@ def extract_structure(body):
     # Only insert before top-level prose. Lists, tables and code remain intact.
     units = []
     eligible = set()
+    paragraph_lengths = []
     preceding_heading = False
     for token in publishing.markdown_parser().parse(body):
         if token.level or not token.map or token.type == "inline":
@@ -502,13 +518,15 @@ def extract_structure(body):
         heading = token.type == "heading_open"
         if heading or token.type == "paragraph_open":
             units.append({"id": start + 1, "text": "".join(lines[start:end]).strip()[:1800]})
+            if not heading:
+                paragraph_lengths.append(len(units[-1]["text"]))
             if not heading and not preceding_heading:
                 eligible.add(start + 1)
         preceding_heading = heading
 
     prompt = (
         '根据当前段落的语义提取层级结构。段落编号 id 表示原文位置。仅在主要话题或子话题开始处添加简短标题，'
-        '使用原文语言。主要话题用二级标题，其下的子话题用三级标题。延续上一批的结构，避免重复已有标题。'
+        '标题不带序号，使用原文语言。主要话题用二级标题，其下的子话题用三级标题。延续上一批的结构，避免重复已有标题。'
         '仅选可用编号 eligible。返回 JSON {"headings":[{"id":1,"level":2,"title":"标题"}]}。'
         '无需添加时返回空数组。'
     )
@@ -541,8 +559,28 @@ def extract_structure(body):
                 section = item["text"][:120]
         batch = []
         size = 0
-    for number, (level, title) in insertions.items():
-        lines[number - 1] = "#" * level + " " + title + "\n\n" + lines[number - 1]
+    ordered = sorted(insertions.items())
+    sections = []
+    for _, (level, _) in ordered:
+        if level == 2 or not sections:
+            sections.append(False)
+        else:
+            sections[-1] = True
+    hierarchical = (bool(sections) and sum(sections) * 2 > len(sections)
+                    and sum(length >= 80 for length in paragraph_lengths) * 2 > len(paragraph_lengths))
+    major = minor = 0
+    for index, (number, (level, title)) in enumerate(ordered, 1):
+        if not hierarchical:
+            level, ordinal = 2, str(index)
+        elif level == 2 or not major:
+            major += 1
+            minor = 0
+            level, ordinal = 2, chinese_ordinal(major)
+        else:
+            minor += 1
+            ordinal = str(minor)
+        title = re.sub(r"^(?:[0-9]+|[一二三四五六七八九十百千万零]+)、\s*", "", title) or title
+        lines[number - 1] = f"{'#' * level} {ordinal}、{title}\n\n" + lines[number - 1]
     return "".join(lines)
 
 

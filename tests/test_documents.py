@@ -287,8 +287,17 @@ class DocumentWorkflowTest(unittest.TestCase):
                     {"id": 7, "level": 3, "title": "例子"}]
         with patch.object(asr, "edit_text", return_value=json.dumps({"headings": headings})):
             result = documents.extract_structure(body)
-        self.assertEqual(result, body.replace("新话题。", "## 话题\n\n新话题。")
-                         .replace("具体例子。", "### 例子\n\n具体例子。"))
+        self.assertEqual(result, body.replace("新话题。", "## 1、话题\n\n新话题。")
+                         .replace("具体例子。", "## 2、例子\n\n具体例子。"))
+
+    def test_structure_numbers_long_nested_topics(self):
+        body = "\n\n".join(word * 80 for word in "甲乙丙丁戊")
+        headings = [{"id": i * 2 + 1, "level": level, "title": "标题"}
+                    for i, level in enumerate([2, 3, 3, 2, 3])]
+        with patch.object(asr, "edit_text", return_value=json.dumps({"headings": headings[::-1]})):
+            result = documents.extract_structure(body)
+        self.assertEqual([line for line in result.splitlines() if line.startswith("#")],
+                         ["## 一、标题", "### 1、标题", "### 2、标题", "## 二、标题", "### 1、标题"])
 
     def test_split_paragraphs_uses_numbered_positions_and_preserves_repeated_text(self):
         with jobs.transaction() as db:
