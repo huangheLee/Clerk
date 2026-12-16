@@ -147,21 +147,23 @@ function createLakeEditor(copyText) {
     const reader = $("doc-reader");
     if (!reader.hidden) {
       const occurrence = source?.body.slice(0, offset).split(text).length - 1 || 0;
+      const nodes = [];
       const walker = document.createTreeWalker(reader, NodeFilter.SHOW_TEXT);
-      let node, found = 0;
-      while ((node = walker.nextNode())) {
-        let at = node.data.indexOf(text);
-        while (at >= 0) {
-          if (found++ === occurrence) {
-            const range = document.createRange();
-            range.setStart(node, at);
-            range.setEnd(node, at + text.length);
-            window.scrollTo({ top: Math.max(0, window.scrollY + range.getBoundingClientRect().top - headingOffset()) });
-            return;
-          }
-          at = node.data.indexOf(text, at + text.length);
-        }
+      let node, flat = "";
+      while ((node = walker.nextNode())) { nodes.push({ node, start: flat.length }); flat += node.data; }
+      let at = -1, from = 0;
+      for (let i = 0; i <= occurrence; i++) {
+        at = flat.indexOf(text, from);
+        if (at < 0) return;
+        from = at + text.length;
       }
+      const first = nodes.findLast(item => item.start <= at);
+      const last = nodes.findLast(item => item.start < at + text.length);
+      if (!first || !last) return;
+      const range = document.createRange();
+      range.setStart(first.node, at - first.start);
+      range.setEnd(last.node, at + text.length - last.start);
+      window.scrollTo({ top: Math.max(0, window.scrollY + range.getBoundingClientRect().top - headingOffset()) });
     } else if (iframe) {
       const occurrence = source?.body.slice(0, offset).split(text).length - 1 || 0;
       send("jump-text", { text, occurrence, revision });
@@ -428,7 +430,10 @@ function createLakeEditor(copyText) {
     const data = event.data;
     if (!iframe || event.source !== iframe.contentWindow || event.origin !== "null" ||
         data?.channel !== "zijing-lake") return;
-    if (data.type === "copy-selection" && source && data.revision === revision &&
+    if (data.type === "jump-position" && source && data.revision === revision && Number.isFinite(data.top)) {
+      const top = iframe.getBoundingClientRect().top + window.scrollY + data.top;
+      window.scrollTo({ top: Math.max(0, top - headingOffset()) });
+    } else if (data.type === "copy-selection" && source && data.revision === revision &&
         typeof data.text === "string" && data.text) {
       copyText(data.text);
     } else if (data.type === "booting" && phase === "loading") {

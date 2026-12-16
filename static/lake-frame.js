@@ -209,23 +209,29 @@ function lakePerf(stage, details = {}) {
           for (const toolbar of root.querySelectorAll(".ne-ui")) toolbar.inert = readOnly;
         } else if (data.type === "jump-text") {
           if (revision !== data.revision || typeof data.text !== "string" || !data.text) return;
-          const walker = document.createTreeWalker(root.querySelector(".ne-engine") || root, NodeFilter.SHOW_TEXT);
-          let textNode, occurrence = 0;
+          const engine = root.querySelector(".ne-engine") || root;
+          const walker = document.createTreeWalker(engine, NodeFilter.SHOW_TEXT);
+          const nodes = [];
+          let flat = "", textNode;
           while ((textNode = walker.nextNode())) {
-            let at = textNode.data.indexOf(data.text);
-            while (at >= 0) {
-              if (occurrence++ === data.occurrence) {
-                const range = document.createRange();
-                range.setStart(textNode, at);
-                range.setEnd(textNode, at + data.text.length);
-                const rect = range.getBoundingClientRect();
-                window.parent.postMessage({ channel: "zijing-lake", type: "jump-position", revision,
-                  top: rect.top + window.scrollY }, parentOrigin);
-                return;
-              }
-              at = textNode.data.indexOf(data.text, at + data.text.length);
-            }
+            nodes.push({ node: textNode, start: flat.length });
+            flat += textNode.data;
           }
+          let at = -1, from = 0;
+          for (let i = 0; i <= data.occurrence; i++) {
+            at = flat.indexOf(data.text, from);
+            if (at < 0) return;
+            from = at + data.text.length;
+          }
+          const first = nodes.findLast(item => item.start <= at);
+          const last = nodes.findLast(item => item.start < at + data.text.length);
+          if (!first || !last) return;
+          const range = document.createRange();
+          range.setStart(first.node, at - first.start);
+          range.setEnd(last.node, at + data.text.length - last.start);
+          const rect = range.getBoundingClientRect();
+          window.parent.postMessage({ channel: "zijing-lake", type: "jump-position", revision,
+            top: rect.top + window.scrollY }, parentOrigin);
         } else if (data.type === "read") {
           await loading;
           if (revision !== data.revision) return;
