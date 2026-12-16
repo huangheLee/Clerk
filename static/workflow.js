@@ -1281,7 +1281,7 @@
           button.setAttribute("aria-label", button.title);
           button.innerHTML = name === "accepted"
             ? '<svg viewBox="0 0 20 20"><path d="M4 8V4m0 4h4M4 8a7 7 0 1 1-1 5"/></svg>'
-            : '<svg viewBox="0 0 20 20"><path d="M5 5l10 10M15 5L5 15"/></svg>';
+            : '<svg viewBox="0 0 20 20"><path d="M3 5h14M8 5V3h4v2m3 0-1 12H6L5 5m3 3v6m4-6v6"/></svg>';
           button.onclick = () => applyDecision({ decision: name === "accepted" ? "rollback" : "remove_record", id: edit.id });
           item.append(button);
         } else {
@@ -1289,7 +1289,7 @@
           button.type = "button";
           button.title = "删除并重新检测";
           button.setAttribute("aria-label", button.title);
-          button.innerHTML = '<svg viewBox="0 0 20 20"><path d="M5 5l10 10M15 5L5 15"/></svg>';
+          button.innerHTML = '<svg viewBox="0 0 20 20"><path d="M3 5h14M8 5V3h4v2m3 0-1 12H6L5 5m3 3v6m4-6v6"/></svg>';
           button.onclick = () => applyDecision({ decision: "remove_record", id: edit.id });
           item.append(button);
         }
