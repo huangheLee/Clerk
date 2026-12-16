@@ -52,7 +52,7 @@ def headers(response):
     if request.endpoint == "lake_editor":
         response.headers["Content-Security-Policy"] = (
             "sandbox allow-scripts; default-src 'none'; frame-ancestors 'self'; "
-            "connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; "
+            "connect-src https://collect.alipay.com; object-src 'none'; base-uri 'none'; form-action 'none'; "
             "img-src data: blob:; "
             "font-src data: https://at.alicdn.com https://gw.alipayobjects.com/os/bmw-prod/; "
             "style-src 'self' 'unsafe-inline'; "

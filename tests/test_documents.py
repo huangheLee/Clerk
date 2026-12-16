@@ -461,7 +461,7 @@ class DocumentWorkflowTest(unittest.TestCase):
             self.assertEqual(frame.status_code, 200)
             policy = frame.headers["Content-Security-Policy"]
             self.assertIn("sandbox allow-scripts", policy)
-            self.assertIn("connect-src 'none'", policy)
+            self.assertIn("connect-src https://collect.alipay.com", policy)
             self.assertIn("frame-ancestors 'self'", policy)
             markup = frame.get_data(as_text=True)
             version = lake_assets.BROWSER_VERSION
