@@ -25,6 +25,36 @@
   const editor = createLakeEditor();
   const json = (method, body) => ({ method, body: JSON.stringify(body), headers: { "Content-Type": "application/json" } });
 
+  function renderOutline(body = "", html = "") {
+    const headings = [];
+    const lines = String(body).split(/\r?\n/);
+    for (let index = 0; index < lines.length; index++) {
+      const atx = /^\s{0,3}(#{1,6})\s+(.+?)\s*#*\s*$/.exec(lines[index]);
+      if (atx) {
+        headings.push({ level: atx[1].length, title: atx[2] });
+        continue;
+      }
+      if (lines[index].trim() && index + 1 < lines.length) {
+        const setext = /^\s{0,3}(=+|-+)\s*$/.exec(lines[index + 1]);
+        if (setext) headings.push({ level: setext[1][0] === "=" ? 1 : 2, title: lines[index].trim() });
+      }
+    }
+    if (!headings.length && html) {
+      const parsed = new DOMParser().parseFromString(html, "text/html");
+      for (const heading of parsed.querySelectorAll("h1,h2,h3,h4,h5,h6")) {
+        headings.push({ level: Number(heading.tagName.slice(1)), title: heading.textContent.trim() });
+      }
+    }
+    const items = headings.filter((heading) => heading.title).map((heading, index) => {
+      const item = node("li", "outline-item", heading.title.replace(/[*_`]/g, ""));
+      item.dataset.outlineIndex = String(index);
+      item.style.setProperty("--outline-depth", heading.level - 1);
+      return item;
+    });
+    if (!items.length) items.push(node("li", "outline-empty", "当前文档没有标题"));
+    $("outline-list").replaceChildren(...items);
+  }
+
   function showCopyToast(text) {
     const toast = $("copy-toast");
     toast.textContent = text;
@@ -66,9 +96,10 @@
 
   function renderVersion() {
     const base = record();
+    const values = drafts.get(selected)?.values || base;
+    renderOutline(values?.body || "", values?.editor_html || values?.html || "");
     const key = base ? `${current.id}:${selected}:${base.revision ?? base.version}` : null;
     if (key !== editorKey && base) {
-      const values = drafts.get(selected)?.values || base;
       const markdown = values.body !== base.body && !values.lake;
       editor.set({ id: `${current.id}:${selected}`, body: values.body, lake: values.lake,
         editor_html: markdown ? null : base.editor_html }, markdown);
@@ -1116,15 +1147,6 @@
       refreshVersions(true);
     }
     const pending = current.review.filter((edit) => edit.status === "pending");
-    const headings = [...current.body.matchAll(/^\s*(#{1,6})\s+(.+)$/gm)];
-    const outline = headings.map((match, index) => {
-      const item = node("li", "outline-item", match[2].replace(/[*_`]/g, ""));
-      item.dataset.outlineIndex = String(index);
-      item.style.setProperty("--outline-depth", match[1].length - 1);
-      return item;
-    });
-    if (!outline.length) outline.push(node("li", "outline-empty", "当前文档没有标题"));
-    $("outline-list").replaceChildren(...outline);
     const applied = current.review.filter((edit) => ["auto", "rule", "accepted"].includes(edit.status));
     const retained = current.review.filter((edit) => edit.status === "kept").length;
     $("review-summary").textContent = current.review.length
