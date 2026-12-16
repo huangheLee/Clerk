@@ -681,8 +681,7 @@ a.task-file-name:hover { text-decoration-thickness: 2px; color: var(--green); }
   align-self: start;
   min-width: 0;
   min-height: 100%;
-  padding: 18px 14px 28px;
-  border-inline-start: 1px solid #e5e6eb;
+  padding: 18px 18px 28px 14px;
   background: #fff;
 }
 .document-sidebar .panel-heading h2 { color: #1f2329; font-size: 14px; font-weight: 600; }
