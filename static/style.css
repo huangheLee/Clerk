@@ -251,6 +251,10 @@ a.task-file-name:hover { text-decoration-thickness: 2px; color: var(--green); }
 .library-content .card-heading { flex-wrap: wrap; }
 .library-document-title { min-width: 0; }
 .library-content .history-row > .button { flex: 0 0 auto; }
+.library-content .history-row { min-width: 0; }
+.library-content input[type="checkbox"] { flex: none; width: 17px; height: 17px; margin: 0; accent-color: var(--green); cursor: pointer; }
+.merge-order-heading { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; }
+.merge-order-heading button { padding-block: 0; }
 .document-directory {
   display: flex;
   flex-direction: column;

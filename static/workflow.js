@@ -190,6 +190,16 @@
     const item = node("li");
     const link = documentLink(doc, "history-row");
     if (showEdit) {
+      const check = node("input");
+      check.type = "checkbox";
+      check.setAttribute("aria-label", "选择合并 " + doc.title);
+      check.checked = librarySelection.has(doc.id);
+      check.onchange = () => {
+        if (check.checked) librarySelection.add(doc.id);
+        else librarySelection.delete(doc.id);
+        updateMergeButton();
+      };
+      item.append(check);
       const title = node("span", "library-document-title");
       title.append(node("strong", "", doc.title), node("span", "meta", doc.kind));
       link.append(title, node("span", "button secondary", "编辑"));
@@ -213,6 +223,10 @@
   const directoryForm = $("directory-form");
   const mergeMode = $("directory-merge-mode");
   const mergeOrder = [];
+  const librarySelection = new Set();
+  let manualOrder = false;
+  let orderBasis = "";
+  let customTitle = false;
   let directoryReady = false;
   let directoryLoading = false;
   let directoryError = "";
@@ -330,13 +344,22 @@
   function updateDirectory(doc) {
     if (doc.saved) {
       const { id, title, kind, origin, updated } = doc;
-      directoryDocs.set(id, { id, title, kind, origin, updated });
+      directoryDocs.set(id, { id, title, kind, origin, updated,
+        creation_order: directoryDocs.get(id)?.creation_order ?? Number.MAX_SAFE_INTEGER });
     }
     renderDirectory();
   }
 
+  function updateMergeButton() {
+    $("library-merge").textContent = librarySelection.size ? "合并文章（" + librarySelection.size + "）" : "合并文章";
+  }
+
   function renderLibrary() {
     const docs = sortLibrary();
+    for (const id of librarySelection) {
+      if (!directoryDocs.has(id)) librarySelection.delete(id);
+    }
+    updateMergeButton();
     message("library-message", docs.length ? "" : "还没有保存到平台的文档。");
     $("library-list").replaceChildren(...docs.map((doc) => libraryItem(doc, true)));
   }
@@ -368,6 +391,56 @@
     }
   }
 
+  function segmentNumbers(title) {
+    const digits = "零一二三四五六七八九";
+    const normalized = title.normalize("NFKC")
+      .replace(/([上中下])(?=[篇集段部半]?[)\]】\s_-]*$)/g, (part) => "上中下".indexOf(part) + 1)
+      .replace(/[零一二三四五六七八九十]+(?=[段节集部分讲篇课]|[)\]】\s_-]*$)/g, (part) => {
+        const [tens, units] = part.split("十");
+        if (units === undefined) return Array.from(part, (char) => digits.indexOf(char)).join("");
+        return (tens ? digits.indexOf(tens) : 1) * 10 + (units ? digits.indexOf(units) : 0);
+      });
+    return normalized.match(/\d+/g) || [];
+  }
+
+  const numericOrder = new Intl.Collator("zh", { numeric: true });
+  function recommendOrder() {
+    manualOrder = false;
+    const numbers = new Map(mergeOrder.map((doc) => [doc.id, segmentNumbers(doc.title).join("/")]));
+    const numbered = ![...numbers.values()].includes("") && new Set(numbers.values()).size > 1;
+    const first = mergeOrder[0];
+    const sameJob = first?.origin && mergeOrder.every((doc) => doc.kind === "转录" && doc.origin === first.origin);
+    orderBasis = numbered ? "标题编号或时间" : sameJob ? "转录任务顺序" : "文档创建顺序";
+    mergeOrder.sort((a, b) => {
+      if (numbered) {
+        const comparison = numericOrder.compare(numbers.get(a.id), numbers.get(b.id));
+        if (comparison) return comparison;
+      }
+      if (sameJob) return numericOrder.compare(a.id, b.id);
+      return a.creation_order - b.creation_order;
+    });
+  }
+
+  function updateMergeSelection() {
+    if (!manualOrder || mergeOrder.length < 2) recommendOrder();
+    if (!customTitle && mergeMode.checked) {
+      const first = mergeOrder[0]?.title || "";
+      let prefix = first;
+      for (const doc of mergeOrder) {
+        while (prefix && !doc.title.startsWith(prefix)) prefix = prefix.slice(0, -1);
+      }
+      const course = prefix.replace(/[\s._（(【\-第0-9]+$/u, "");
+      $("directory-new-title").value = mergeOrder.length < 2 ? "" : (course || "课程").slice(0, 150) + "（合并稿）";
+    }
+    renderMergeOrder();
+  }
+
+  $("directory-new-title").oninput = () => { customTitle = true; };
+  $("restore-merge-order").onclick = () => {
+    recommendOrder();
+    renderMergeOrder();
+  };
+
   function renderMergeSources() {
     const query = $("directory-source-search").value.trim().toLocaleLowerCase();
     const docs = sortLibrary().filter((doc) => matchesTitle(doc, query));
@@ -382,7 +455,7 @@
       checkbox.onchange = () => {
         if (checkbox.checked) mergeOrder.push(doc);
         else mergeOrder.splice(mergeOrder.findIndex((source) => source.id === doc.id), 1);
-        renderMergeOrder();
+        updateMergeSelection();
       };
       label.append(checkbox, node("span", "directory-source-name", doc.title), node("span", "directory-source-kind", doc.kind));
       item.append(label);
@@ -409,12 +482,13 @@
         button.onclick = () => {
           mergeOrder.splice(index, 1);
           if (offset) {
+            manualOrder = true;
             mergeOrder.splice(destination, 0, doc);
             renderMergeOrder(destination, action);
           } else {
             const source = $("directory-source-list").querySelector(`[data-source-id="${doc.id}"]`);
             if (source) source.checked = false;
-            renderMergeOrder();
+            updateMergeSelection();
             (source || $("directory-source-search")).focus();
           }
         };
@@ -423,8 +497,11 @@
       item.append(row);
       return item;
     }));
-    $("directory-order-message").textContent = mergeOrder.length ? `已选 ${mergeOrder.length} 篇，按下列顺序合并原稿正文。` : "勾选已有文档后可调整顺序。";
-    $("directory-submit").disabled = mergeMode.checked && !mergeOrder.length;
+    $("restore-merge-order").hidden = !manualOrder;
+    const basis = manualOrder ? "手动排序" : "按" + orderBasis + "推荐";
+    $("directory-order-message").textContent = mergeOrder.length < 2
+      ? "请至少选择两篇文章。" : "已选 " + mergeOrder.length + " 篇，" + basis + "。将按下列顺序合并原稿正文。";
+    $("directory-submit").disabled = mergeMode.checked && mergeOrder.length < 2;
     if (focusIndex !== undefined) {
       const row = list.children[focusIndex];
       (row.querySelector(`[data-action="${focusAction}"]:enabled`) || row.querySelector("button:enabled"))?.focus();
@@ -433,26 +510,36 @@
 
   function renderDirectoryMode() {
     $("directory-merge-fields").hidden = !mergeMode.checked;
+    $("directory-title-label").textContent = mergeMode.checked ? "合并后的文档标题" : "文档标题";
+    if (!customTitle && !mergeMode.checked) $("directory-new-title").value = "";
     $("directory-submit").textContent = mergeMode.checked ? "合并并创建" : "创建文档";
-    renderMergeOrder();
+    updateMergeSelection();
+    if (mergeMode.checked) {
+      loadDirectory(!directoryReady || Boolean(directoryError));
+      renderMergeSources();
+    }
   }
 
-  $("directory-add").onclick = () => {
+  function openDirectoryDialog(fromLibrary) {
     if (busy) return;
     directoryForm.reset();
     mergeOrder.length = 0;
+    manualOrder = false;
+    customTitle = false;
+    $("directory-dialog-title").textContent = fromLibrary ? "合并文章" : "添加文档";
+    directoryForm.querySelector(".directory-modes").hidden = fromLibrary;
+    if (fromLibrary) {
+      mergeMode.checked = true;
+      mergeOrder.push(...sortLibrary().filter((doc) => librarySelection.has(doc.id)));
+    }
     message("directory-form-error");
     renderDirectoryMode();
     directoryDialog.showModal();
-  };
+  }
+  $("directory-add").onclick = () => openDirectoryDialog(false);
+  $("library-merge").onclick = () => openDirectoryDialog(true);
   for (const mode of directoryForm.elements["directory-mode"]) {
-    mode.onchange = () => {
-      renderDirectoryMode();
-      if (mergeMode.checked) {
-        loadDirectory(!directoryReady || Boolean(directoryError));
-        renderMergeSources();
-      }
-    };
+    mode.onchange = renderDirectoryMode;
   }
   $("directory-source-search").addEventListener("input", renderMergeSources);
   $("directory-cancel").onclick = () => directoryDialog.close();
@@ -464,7 +551,7 @@
     event.preventDefault();
     const fields = $("directory-form-fields");
     const title = $("directory-new-title").value.trim();
-    if (fields.disabled || (mergeMode.checked && !mergeOrder.length)) return;
+    if (fields.disabled || (mergeMode.checked && mergeOrder.length < 2)) return;
     if (!title) {
       message("directory-form-error", "请输入文档标题。");
       $("directory-new-title").focus();
@@ -477,6 +564,7 @@
     try {
       if (current && !await rememberDraft(generation)) return;
       const doc = await api("/api/documents", json("POST", { title, source_ids }));
+      if (source_ids.length) librarySelection.clear();
       updateDirectory(doc);
       renderLibrary();
       if (generation === navigation) {

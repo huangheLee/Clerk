@@ -115,7 +115,13 @@
         </nav>
       </div>
       <div class="card library-content">
-        <div class="card-heading"><h1 id="library-title">文档库</h1><a href="#dictionary" class="button secondary">词汇与替换规则</a></div>
+        <div class="card-heading">
+          <h1 id="library-title">文档库</h1>
+          <div class="document-actions">
+            <button id="library-merge" class="button primary-small" type="button" aria-haspopup="dialog">合并文章</button>
+            <a href="#dictionary" class="button secondary">词汇与替换规则</a>
+          </div>
+        </div>
         <p id="library-message" class="meta" role="status" hidden></p>
         <ul id="library-list" class="history-list"></ul>
       </div>
@@ -223,7 +229,7 @@
             <label><input type="radio" name="directory-mode" value="blank" checked> 空白文档</label>
             <label><input id="directory-merge-mode" type="radio" name="directory-mode" value="merge"> 从现有文档合并</label>
           </div>
-          <label for="directory-new-title">文档标题</label>
+          <label id="directory-title-label" for="directory-new-title">文档标题</label>
           <input id="directory-new-title" type="text" placeholder="输入标题" maxlength="160" required autofocus>
           <div id="directory-merge-fields" class="directory-merge-fields" hidden>
             <section aria-labelledby="directory-sources-title">
@@ -236,7 +242,10 @@
               <ul id="directory-source-list" class="directory-source-list"></ul>
             </section>
             <section aria-labelledby="directory-order-title">
-              <h3 id="directory-order-title">合并顺序</h3>
+              <div class="merge-order-heading">
+                <h3 id="directory-order-title">合并顺序</h3>
+                <button id="restore-merge-order" type="button" class="text-button" hidden>恢复推荐顺序</button>
+              </div>
               <p id="directory-order-message" class="meta" role="status"></p>
               <ol id="directory-merge-order" class="directory-merge-order"></ol>
             </section>
