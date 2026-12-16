@@ -1106,11 +1106,13 @@
     }
     const pending = current.review.filter((edit) => edit.status === "pending");
     const headings = [...current.body.matchAll(/^\s*(#{1,6})\s+(.+)$/gm)];
-    $("outline-list").replaceChildren(...headings.map((match) => {
+    const outline = headings.map((match) => {
       const item = node("li", "outline-item", match[2].replace(/[*_`]/g, ""));
       item.style.setProperty("--outline-depth", match[1].length - 1);
       return item;
-    }));
+    });
+    if (!outline.length) outline.push(node("li", "outline-empty", "当前文档没有标题"));
+    $("outline-list").replaceChildren(...outline);
     const applied = current.review.filter((edit) => ["auto", "rule", "accepted"].includes(edit.status));
     const retained = current.review.filter((edit) => edit.status === "kept").length;
     $("review-summary").textContent = current.review.length
