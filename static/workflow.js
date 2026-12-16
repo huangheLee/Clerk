@@ -1297,21 +1297,29 @@
     replacement.type = "text";
     replacement.value = edit.after;
     replacement.setAttribute("aria-label", `替换「${edit.before}」的文本`);
-    const remember = node("input");
-    remember.type = "checkbox";
-    const rememberLabel = node("label", "meta remember-rule");
-    rememberLabel.append(remember, " 保存为固定规则");
+    const original = node("span", "review-original", edit.before);
+    original.title = edit.before;
     const editRow = node("div", "review-replacement");
-    editRow.append(replacement, rememberLabel);
-    const accept = node("button", "button secondary", "替换");
-    accept.type = "button";
-    accept.onclick = () => applyDecision({ decision: "accept", id: edit.id, replacement: replacement.value, remember: remember.checked });
-    const keep = node("button", "button secondary", "保留原文");
-    keep.type = "button";
-    keep.onclick = () => applyDecision({ decision: "keep", id: edit.id });
-    const actions = node("div", "document-actions");
-    actions.append(accept, keep);
-    entry.append(node("strong", "", edit.before), editRow, actions);
+    editRow.append(original, node("span", "review-arrow", "→"), replacement);
+
+    const accept = remember => applyDecision({
+      decision: "accept", id: edit.id, replacement: replacement.value, remember,
+    });
+    const actions = node("div", "review-actions");
+    for (const [label, path, run] of [
+      ["替换", "M4 10l4 4 8-9", () => accept(false)],
+      ["保留原文", "M5 5l10 10M15 5L5 15", () => applyDecision({ decision: "keep", id: edit.id })],
+      ["替换并保存为固定规则", "M5 3h10v14l-5-3-5 3z", () => accept(true)],
+    ]) {
+      const button = node("button", "icon-button");
+      button.type = "button";
+      button.title = label;
+      button.setAttribute("aria-label", label);
+      button.innerHTML = `<svg viewBox="0 0 20 20" aria-hidden="true"><path d="${path}"/></svg>`;
+      button.onclick = run;
+      actions.append(button);
+    }
+    entry.append(editRow, actions);
     return entry;
   }
 
