@@ -804,7 +804,8 @@ a.task-file-name:hover { text-decoration-thickness: 2px; color: var(--green); }
 .document-sidebar .panel-heading h2 { color: #1f2329; font-size: 14px; font-weight: 600; }
 .document-sidebar .workflow-panel { margin-top: 18px; padding-top: 16px; border-top-color: #e5e6eb; }
 .document-sidebar #step-review { margin-top: 18px; }
-.document-sidebar .editor-mode-actions:has(button:not([hidden])) { margin-block: 12px; }
+.document-sidebar .editor-mode-actions:has(button:not([hidden])) { margin-block: 12px; gap: 4px; }
+.editor-mode-actions .button { flex: 1 0 auto; padding-inline: 3px; font-size: 13px; }
 @media (max-width: 780px) {
   #directory-resizer, #sidebar-resizer { display: none; }
   .library-content { grid-area: 2 / 1; }

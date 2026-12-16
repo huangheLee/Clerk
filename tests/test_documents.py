@@ -280,6 +280,16 @@ class DocumentWorkflowTest(unittest.TestCase):
         self.assertEqual(self.client.get(f"{url}/versions?view=script").json["state"], "queued")
         self.assertEqual(document_versions.claim()[0]["body"], "新原稿")
 
+    def test_structure_adds_headings_only_before_eligible_paragraphs(self):
+        body = "## 已有标题\n\n保留段落。\n\n新话题。\n\n具体例子。"
+        headings = [{"id": 3, "level": 2, "title": "重复标题"},
+                    {"id": 5, "level": 2, "title": "话题"},
+                    {"id": 7, "level": 3, "title": "例子"}]
+        with patch.object(asr, "edit_text", return_value=json.dumps({"headings": headings})):
+            result = documents.extract_structure(body)
+        self.assertEqual(result, body.replace("新话题。", "## 话题\n\n新话题。")
+                         .replace("具体例子。", "### 例子\n\n具体例子。"))
+
     def test_split_paragraphs_uses_numbered_positions_and_preserves_repeated_text(self):
         with jobs.transaction() as db:
             doc = documents.create(db, "课堂", "再跟读。再跟读。下面练习发音。")

@@ -487,6 +487,65 @@ def split_paragraphs(body):
     return "".join(output)
 
 
+def extract_structure(body):
+    import publishing
+
+    lines = body.splitlines(keepends=True)
+    # Only insert before top-level prose. Lists, tables and code remain intact.
+    units = []
+    eligible = set()
+    preceding_heading = False
+    for token in publishing.markdown_parser().parse(body):
+        if token.level or not token.map or token.type == "inline":
+            continue
+        start, end = token.map
+        heading = token.type == "heading_open"
+        if heading or token.type == "paragraph_open":
+            units.append({"id": start + 1, "text": "".join(lines[start:end]).strip()[:1800]})
+            if not heading and not preceding_heading:
+                eligible.add(start + 1)
+        preceding_heading = heading
+
+    prompt = (
+        '根据当前段落的语义提取层级结构。段落编号 id 表示原文位置。仅在主要话题或子话题开始处添加简短标题，'
+        '使用原文语言。主要话题用二级标题，其下的子话题用三级标题。延续上一批的结构，避免重复已有标题。'
+        '仅选可用编号 eligible。返回 JSON {"headings":[{"id":1,"level":2,"title":"标题"}]}。'
+        '无需添加时返回空数组。'
+    )
+    insertions = {}
+    section = ""
+    batch = []
+    size = 0
+    for index, unit in enumerate(units):
+        batch.append(unit)
+        size += len(unit["text"])
+        if size < 5000 and index + 1 < len(units):
+            continue
+        allowed = {item["id"] for item in batch} & eligible
+        if allowed:
+            material = {"section": section, "paragraphs": batch, "eligible": sorted(allowed)}
+            headings = structured(prompt, json.dumps(material, ensure_ascii=False), "headings")
+            for item in headings:
+                if not isinstance(item, dict) or type(item.get("id")) is not int or item["id"] not in allowed:
+                    continue
+                title = item.get("title")
+                if not isinstance(title, str) or not title.strip():
+                    continue
+                level = 3 if str(item.get("level")) == "3" else 2
+                insertions[item["id"]] = (level, " ".join(title.split())[:120])
+        for item in batch:
+            point = insertions.get(item["id"])
+            if point and point[0] == 2:
+                section = point[1]
+            elif item["text"].startswith("#"):
+                section = item["text"][:120]
+        batch = []
+        size = 0
+    for number, (level, title) in insertions.items():
+        lines[number - 1] = "#" * level + " " + title + "\n\n" + lines[number - 1]
+    return "".join(lines)
+
+
 def process(doc):
     task = doc["task"]
     results, errors = [], {}
@@ -503,7 +562,7 @@ def process(doc):
             if corrected != doc["body"]:
                 doc.pop("lake", None)
             doc.update(body=corrected, version=doc["version"] + 1, review=audit)
-        elif task["operation"] == "split":
+        elif task["operation"] in ("split", "structure"):
             import document_versions
             view = task["view"]
             source = view == source_view(doc)
@@ -513,9 +572,9 @@ def process(doc):
                 with closing(jobs.connection()) as db:
                     entry = document_versions.status(db, doc, view)
                 if entry.get("revision") != task["revision"]:
-                    raise asr.ServiceError("文稿版本已更新，请重新拆分。")
+                    raise asr.ServiceError("文稿版本已更新，请重新操作。")
                 original = entry["body"]
-            formatted = split_paragraphs(original)
+            formatted = extract_structure(original) if task["operation"] == "structure" else split_paragraphs(original)
             if source and formatted != original:
                 doc.setdefault("source_view", view)
                 doc.update(body=formatted, version=doc["version"] + 1)
@@ -528,7 +587,7 @@ def process(doc):
     except asr.ServiceError as exc:
         errors[task["operation"]] = str(exc)
     with jobs.transaction() as db:
-        if task["operation"] == "split" and not errors and formatted != original:
+        if task["operation"] in ("split", "structure") and not errors and formatted != original:
             if source:
                 document_versions.enqueue(db, doc)
             else:

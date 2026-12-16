@@ -245,7 +245,9 @@
         aria-label="调整右侧边栏宽度" aria-controls="document-sidebar" aria-valuemin="200"></div>
       <aside id="document-sidebar" class="document-sidebar" aria-label="文档操作">
         <div class="document-actions editor-mode-actions">
+          <button id="run-review" class="button secondary" type="button" hidden>文本纠错</button>
           <button id="split-paragraphs" class="button secondary" type="button" hidden>拆分段落</button>
+          <button id="extract-structure" class="button secondary" type="button" hidden>提取结构</button>
           <button id="retry-editor" type="button" class="button secondary" hidden>重新加载编辑器</button>
         </div>
         <div id="step-review" class="workflow-panel">
@@ -256,7 +258,6 @@
             <p id="reference-hint" class="meta" hidden>参考文章提供术语和惯用写法。结合当前文章的句意和读音确认误识别后，自动学习转换规则。</p>
           </div>
           <div class="document-actions">
-            <button id="run-review" class="button secondary" type="button">识别并纠错</button>
             <button id="keep-all" class="button secondary" type="button" hidden>保留全部疑似原文</button>
           </div>
           <p id="review-summary" class="meta"></p>
