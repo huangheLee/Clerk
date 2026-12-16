@@ -1274,7 +1274,10 @@
         const text = node("button", "review-location", name === "noun" || name === "ignored" ? edit.before : `${edit.before} → ${edit.after || "删除"}`);
         text.type = "button";
         text.title = "定位到原文";
-        text.onclick = () => editor.jumpToText(edit.before, edit.offset || 0);
+        text.onclick = () => {
+          const target = name === "accepted" ? (edit.after || "") : edit.before;
+          if (target) editor.jumpToText(target, edit.offset || 0);
+        };
         item.append(text);
         if (edit.learned) item.append(node("span", "meta", "已加入上下文规则"));
         if (name !== "noun") {
