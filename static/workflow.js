@@ -1280,7 +1280,7 @@
           button.title = name === "accepted" ? "回退并恢复原文" : "删除并重新检测";
           button.setAttribute("aria-label", button.title);
           button.innerHTML = name === "accepted"
-            ? '<svg viewBox="0 0 20 20"><path d="M4 8V4m0 4h4M4 8a7 7 0 1 1-1 5"/></svg>'
+            ? '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h9l5 5v3"/><path d="M14 3v5h5M7 8h3M7 12h5"/><path d="m15 12-4 4 4 4M11 16h6a4 4 0 0 1 4 4v1"/></svg>'
             : '<svg viewBox="0 0 20 20"><path d="M3 5h14M8 5V3h4v2m3 0-1 12H6L5 5m3 3v6m4-6v6"/></svg>';
           button.onclick = () => applyDecision({ decision: name === "accepted" ? "rollback" : "remove_record", id: edit.id });
           item.append(button);
