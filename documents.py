@@ -222,13 +222,19 @@ def reference_passages(reference, block):
     return "\n…\n".join(passages[i] for i in sorted(ranked[:6]))
 
 
+def within_phrase_limit(text):
+    """The review list only shows phrase-level edits: at most 6 Chinese characters or 4 English words."""
+    return len(re.findall(r"[\u4e00-\u9fff]", text)) <= 6 and len(re.findall(r"[A-Za-z]+", text)) <= 4
+
+
 def review_text(body, settings, reference=""):
     body, audit = apply_rules(body, settings["rules"])
     word_hint = "、".join(settings["words"])[:1600]
     prompt = (
-        '逐字校对语音识别稿。返回 JSON 对象 {"edits":[{"before":"稿中唯一的原文片段",'
+        '逐字校对语音识别稿。返回 JSON 对象 {"edits":[{"before":"稿中待替换的最小词组",'
         '"after":"替换后的片段","reason":"说明","certainty":"certain 或 uncertain"}]}。'
-        "仅找识别错误，保留口语、行文、事实、数字、专名。原文重复时扩充上下文使匹配唯一。"
+        "仅找识别错误，保留口语、行文、事实、数字、专名。"
+        "before 中文不超过6个汉字、英文不超过4个单词；在原文中重复时另附 context 字段，逐字摘录包含该 before 的唯一原句。"
         "只有上下文足以确定的明显错字、同音误写、连写错误才标 certain。"
         "涉及数字、姓名、机构、术语及其他语义判断，一律标 uncertain。无建议时返回空数组。"
         f"常用词参考（这些词本身不要改动）\n{word_hint}"
@@ -261,7 +267,8 @@ def review_text(body, settings, reference=""):
                 continue
             before, after = edit.get("before"), edit.get("after")
             if (not isinstance(before, str) or not isinstance(after, str) or not before.strip()
-                    or before == after or len(before) > 240 or len(after) > 240):
+                    or before == after or len(before) > 240 or len(after) > 240
+                    or not within_phrase_limit(before)):
                 continue
             context = before if block.count(before) == 1 else edit.get("context")
             if not isinstance(context, str) or context.count(before) != 1 or block.count(context) != 1:

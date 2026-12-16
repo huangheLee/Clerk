@@ -364,6 +364,38 @@ class DocumentWorkflowTest(unittest.TestCase):
         self.put("/api/dictionary", {**stale, "previous_context_rules": settings["context_rules"]})
         self.assertEqual(documents.preferences()["context_rules"], {})
 
+    def test_review_keeps_only_phrase_sized_corrections(self):
+        body = ("紫金会议记录完整。今天的紫金会议内容完整。"
+                "we will review the notes. we shall review the agenda items now.")
+        edits = [
+            {"before": "紫金会议记录", "after": "紫荆会议记录", "certainty": "uncertain"},
+            {"before": "今天的紫金会议内容", "after": "今天的紫荆会议内容", "certainty": "uncertain"},
+            {"before": "review the notes", "after": "review the note", "certainty": "uncertain"},
+            {"before": "review the agenda items", "after": "review the agenda item", "certainty": "uncertain"},
+            {"before": "we shall review the agenda items", "after": "we shall review the item",
+             "certainty": "uncertain"},
+        ]
+        with patch.object(asr, "edit_text", return_value=json.dumps({"edits": edits})):
+            corrected, audit = documents.review_text(body, documents.preferences())
+        self.assertEqual([edit["before"] for edit in audit],
+                         ["紫金会议记录", "review the notes", "review the agenda items"])
+        self.assertEqual([edit["status"] for edit in audit], ["pending"] * 3)
+        self.assertEqual(corrected, body)
+
+    def test_review_locates_repeated_phrase_by_context(self):
+        body = "身体很好。今天身体也好。"
+        edits = [
+            {"before": "身体", "after": "身材", "context": "今天身体也好。", "certainty": "uncertain"},
+            {"before": "身体", "after": "身体状态", "certainty": "uncertain"},
+            {"before": "很好", "after": "不错", "context": "身体很好。", "certainty": "certain"},
+        ]
+        with patch.object(asr, "edit_text", return_value=json.dumps({"edits": edits})):
+            corrected, audit = documents.review_text(body, documents.preferences())
+        self.assertEqual([edit["before"] for edit in audit], ["很好", "身体"])
+        self.assertEqual([edit["status"] for edit in audit], ["auto", "pending"])
+        self.assertEqual([edit["offset"] for edit in audit], [2, 7])
+        self.assertEqual(corrected, "身体不错。今天身体也好。")
+
     def test_correction_review_organization_and_export(self):
         job = jobs.create([], [{"name": "会议.txt", "state": "done"}], {})
         root = jobs.directory(job["id"])
