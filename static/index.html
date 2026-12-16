@@ -265,8 +265,14 @@
             <ul id="review-entries" class="task-list review-list"></ul>
           </div>
           <div id="applied-panel" role="tabpanel" aria-labelledby="applied-tab" hidden>
-            <p id="applied-empty" class="meta">暂无已修正内容。</p>
-            <ul id="applied-entries" class="task-list"></ul>
+            <div class="review-tabs review-result-tabs" role="tablist" aria-label="已修正分类">
+              <button id="noun-tab" role="tab" type="button" aria-controls="noun-panel" aria-selected="true">专有名词</button>
+              <button id="accepted-tab" role="tab" type="button" aria-controls="accepted-panel" aria-selected="false" tabindex="-1">已采纳</button>
+              <button id="ignored-tab" role="tab" type="button" aria-controls="ignored-panel" aria-selected="false" tabindex="-1">已忽略</button>
+            </div>
+            <div id="noun-panel" role="tabpanel" aria-labelledby="noun-tab"><p id="noun-empty" class="meta">暂无专有名词。</p><ul id="noun-entries" class="task-list"></ul></div>
+            <div id="accepted-panel" role="tabpanel" aria-labelledby="accepted-tab" hidden><p id="accepted-empty" class="meta">暂无已采纳内容。</p><ul id="accepted-entries" class="task-list"></ul></div>
+            <div id="ignored-panel" role="tabpanel" aria-labelledby="ignored-tab" hidden><p id="ignored-empty" class="meta">暂无已忽略内容。</p><ul id="ignored-entries" class="task-list"></ul></div>
           </div>
         </div>
 

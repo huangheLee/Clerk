@@ -319,6 +319,26 @@
       next.focus();
     };
   }
+  const resultTabs = [$("noun-tab"), $("accepted-tab"), $("ignored-tab")];
+  function selectResultTab(active) {
+    for (const tab of resultTabs) {
+      tab.setAttribute("aria-selected", String(tab === active));
+      tab.tabIndex = tab === active ? 0 : -1;
+      $(tab.getAttribute("aria-controls")).hidden = tab !== active;
+    }
+  }
+  for (const tab of resultTabs) {
+    tab.onclick = () => selectResultTab(tab);
+    tab.onkeydown = event => {
+      if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
+      event.preventDefault();
+      const index = resultTabs.indexOf(tab);
+      const next = event.key === "Home" ? resultTabs[0] : event.key === "End" ? resultTabs[2]
+        : resultTabs[(index + (event.key === "ArrowRight" ? 1 : -1) + resultTabs.length) % resultTabs.length];
+      selectResultTab(next);
+      next.focus();
+    };
+  }
   const collapsed = new Set();
   const directoryDialog = $("directory-dialog");
   const directoryForm = $("directory-form");
@@ -1258,19 +1278,23 @@
       refreshVersions(true);
     }
     const pending = current.review.filter((edit) => edit.status === "pending");
-    const applied = current.review.filter((edit) => ["auto", "rule", "accepted", "proper_noun"].includes(edit.status));
+    const properNouns = current.review.filter(edit => edit.status === "proper_noun");
+    const accepted = current.review.filter(edit => ["auto", "rule", "accepted"].includes(edit.status));
+    const ignored = current.review.filter(edit => edit.status === "kept");
     $("review-summary").hidden = pending.length > 0;
     $("review-summary").textContent = current.review.length ? "暂无待修正内容。" : current.last_operation === "review" && !Object.keys(current.errors || {}).length
       ? "未发现需要修正的内容。" : "先运行纠错，确认列出的疑似识别错误。";
     $("review-entries").replaceChildren(...pending.map(reviewEntry));
-    $("applied-empty").hidden = applied.length > 0;
-    $("applied-entries").replaceChildren(...applied.slice(0, 500).map((edit) => {
-      const item = node("li", "audit-row");
-      item.append(node("span", "", edit.status === "proper_noun" ? edit.before : `${edit.before} → ${edit.after || "删除"}`));
-      if (edit.status === "proper_noun") item.append(node("span", "meta", "已保存为专有名词"));
-      if (edit.learned) item.append(node("span", "meta", "已加入上下文规则"));
-      return item;
-    }));
+    for (const [name, entries] of [["noun", properNouns], ["accepted", accepted], ["ignored", ignored]]) {
+      $(name + "-empty").hidden = entries.length > 0;
+      $(name + "-entries").replaceChildren(...entries.slice(0, 500).map((edit) => {
+        const item = node("li", "audit-row");
+        item.append(node("span", "", name === "noun" || name === "ignored" ? edit.before : `${edit.before} → ${edit.after || "删除"}`));
+        if (name === "noun") item.append(node("span", "meta", "已保存为专有名词"));
+        if (edit.learned) item.append(node("span", "meta", "已加入上下文规则"));
+        return item;
+      }));
+    }
     $("previous-organized").hidden = !current.children.length;
     $("organized-docs").replaceChildren(...current.children.map((doc) => libraryItem(doc)));
     updateDirectory(current);
@@ -1317,7 +1341,7 @@
     entry.append(editRow);
     for (const [action, label, path, run] of [
       ["noun", "保存为专有名词", "M5 3h10v14l-5-3-5 3z", () => applyDecision({ decision: "proper_noun", id: edit.id })],
-      ["accept", "替换", "M4 10l4 4 8-9", () => accept(false)],
+      ["accept", "采纳", "M4 10l4 4 8-9", () => accept(false)],
       ["keep", "忽略", "M5 5l10 10M15 5L5 15", () => applyDecision({ decision: "keep", id: edit.id })],
       ["save", "保存为固定规则", "M3 3h11l3 3v11H3z M6 3v5h7V3 M6 17v-6h8v6", () => accept(true)],
     ]) {
