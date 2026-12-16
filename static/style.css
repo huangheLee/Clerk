@@ -864,3 +864,15 @@ a.task-file-name:hover { text-decoration-thickness: 2px; color: var(--green); }
   pointer-events: none;
 }
 #source-writing-area { position: relative; }
+
+#doc-reader {
+  width: min(var(--writing-width), calc(100% - 2 * var(--writing-gutter)));
+  margin: 0 auto;
+  padding-block: 20px 48px;
+  line-height: 1.8;
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+#doc-reader p { margin: 0 0 0.65em; }
+#doc-reader pre { white-space: pre-wrap; }
+#doc-reader blockquote { border-inline-start: 3px solid var(--line); padding-inline-start: 1em; }

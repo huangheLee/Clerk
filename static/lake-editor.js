@@ -127,6 +127,11 @@ function createLakeEditor(copyText) {
   }
 
   function jumpToHeading(index) {
+    if (!$("doc-reader").hidden) {
+      const target = $("doc-reader").querySelectorAll("h1,h2,h3,h4,h5,h6")[index];
+      if (target) window.scrollTo({ top: Math.ceil(window.scrollY + target.getBoundingClientRect().top - headingOffset()) });
+      return;
+    }
     if (!source || !iframe) return;
     const heading = outlineHeadings[index];
     if (!heading) {
@@ -144,6 +149,16 @@ function createLakeEditor(copyText) {
     outlineFrame = 0;
     const items = $("outline-list").querySelectorAll("[data-outline-index]");
     items.forEach((item) => item.removeAttribute("aria-current"));
+    if (!$("doc-reader").hidden) {
+      const headings = $("doc-reader").querySelectorAll("h1,h2,h3,h4,h5,h6");
+      let active = -1;
+      for (const heading of headings) {
+        if (heading.getBoundingClientRect().top > headingOffset()) break;
+        active++;
+      }
+      items[active]?.setAttribute("aria-current", "location");
+      return;
+    }
     if (!iframe || !outlineHeadings.length) return;
     const frameTop = iframe.getBoundingClientRect().top + window.scrollY;
     const marker = window.scrollY + headingOffset();
@@ -351,17 +366,8 @@ function createLakeEditor(copyText) {
     pendingHeading = null;
     outlineHeadings = [];
     revision++;
-    if (phase === "ready") {
-      clearTimeout(timeout);
-      cancelReads();
-      loaded = false;
-      send("lock", { locked: true });
-      send("load", { revision, html: "<p></p>" });
-    } else if (phase !== "loading") {
-      stop();
-      phase = "empty";
-      $("doc-editor").replaceChildren();
-    }
+    stop();
+    phase = "empty";
     $("doc-editor").hidden = true;
     $("doc-body").hidden = true;
     $("doc-body").value = "";
@@ -461,8 +467,8 @@ function createLakeEditor(copyText) {
   });
 
   function warm() {
-    if (phase === "empty") start();
+    loadLakeAssets().catch(() => {});
   }
 
-  return { set, clear, read, lock, warm, jumpToHeading, canRead: () => Boolean(source && (phase === "fallback" || loaded)) };
+  return { set, clear, read, lock, warm, jumpToHeading, scheduleOutlineRefresh, canRead: () => Boolean(source && (phase === "fallback" || loaded)) };
 }

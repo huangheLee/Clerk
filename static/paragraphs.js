@@ -117,3 +117,104 @@ function bilingualLayout(items, measure) {
   }
   return output;
 }
+
+function formatBilingual(content, measure) {
+  let items = [];
+  const output = document.createDocumentFragment();
+  function flush() {
+    for (const { run, start, end } of bilingualLayout(items, measure)) {
+      const line = document.createElement("p");
+      for (const part of run.parts) {
+        if (part.start >= end || part.start + part.text.length <= start) continue;
+        const copy = part.node.cloneNode(true);
+        const walker = document.createTreeWalker(copy, NodeFilter.SHOW_TEXT);
+        let offset = part.start;
+        while (walker.nextNode()) {
+          const node = walker.currentNode;
+          const length = node.length;
+          node.data = node.data.slice(Math.max(0, start - offset), Math.max(0, end - offset));
+          offset += length;
+        }
+        for (const inline of copy.querySelectorAll("[id], [data-lake-id]")) {
+          inline.removeAttribute("id");
+          inline.removeAttribute("data-lake-id");
+        }
+        if (line.hasChildNodes() && run.english) line.append(" ");
+        line.append(...copy.childNodes);
+      }
+      if (run.english) {
+        const quote = document.createElement("blockquote");
+        quote.append(line);
+        output.append(quote);
+      } else output.append(line);
+    }
+    items = [];
+  }
+  for (const block of Array.from(content.children)) {
+    const quoted = block.matches("blockquote, ne-quote");
+    const paragraphs = quoted ? Array.from(block.children) : [block];
+    if (!paragraphs.length || block.querySelector("img, ne-card") ||
+        paragraphs.some((paragraph) => !paragraph.matches("p, ne-p"))) {
+      flush();
+      output.append(block);
+      continue;
+    }
+    for (const paragraph of paragraphs) {
+      // Older drafts can put both languages in a single paragraph with soft breaks.
+      for (const br of paragraph.querySelectorAll("br")) {
+        const range = paragraph.ownerDocument.createRange();
+        range.selectNodeContents(paragraph);
+        range.setEndBefore(br);
+        const line = range.extractContents();
+        if (line.textContent.trim()) items.push({ node: line, text: line.textContent, quoted });
+        br.remove();
+      }
+      if (paragraph.textContent.trim()) items.push({ node: paragraph, text: paragraph.textContent, quoted });
+    }
+  }
+  flush();
+  content.replaceChildren(output);
+}
+
+function layoutDocumentMarkup(markup, width, font, bilingual) {
+  const measure = paragraphBreaks(width - (bilingual ? 48 : 0), font);
+  const template = document.createElement("template");
+  template.innerHTML = markup;
+  let changed = false;
+  try {
+    if (bilingual) {
+      formatBilingual(template.content, measure);
+      return template.innerHTML;
+    }
+    for (const paragraph of template.content.querySelectorAll("p, ne-p")) {
+      if (paragraph.closest("pre, table, li, ne-table, ne-li") || paragraph.querySelector("img, ne-card")) continue;
+      const walker = document.createTreeWalker(paragraph, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT);
+      const nodes = [];
+      let text = "";
+      while (walker.nextNode()) {
+        const node = walker.currentNode;
+        if (node.nodeType !== Node.TEXT_NODE && node.localName !== "br") continue;
+        nodes.push({ node, start: text.length });
+        text += node.localName === "br" ? "\n" : node.data;
+      }
+      // Split from the end so earlier text offsets stay valid across inline formatting.
+      for (const cut of measure.cuts(text).reverse()) {
+        changed = true;
+        while (nodes.at(-1).start >= cut) nodes.pop();
+        const { node, start } = nodes.at(-1);
+        const range = paragraph.ownerDocument.createRange();
+        range.selectNodeContents(paragraph);
+        if (node.localName === "br") range.setStartAfter(node);
+        else range.setStart(node, cut - start);
+        const next = paragraph.cloneNode(false);
+        next.removeAttribute("id");
+        next.removeAttribute("data-id");
+        next.append(range.extractContents());
+        paragraph.after(next);
+      }
+    }
+    return changed ? template.innerHTML : markup;
+  } finally {
+    measure.remove();
+  }
+}

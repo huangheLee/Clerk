@@ -27,7 +27,8 @@
 
   function renderOutline(body = "", html = "") {
     const headings = [];
-    const lines = String(body).split(/\r?\n/);
+    const reader = $("doc-reader");
+    const lines = reader.hidden ? String(body).split(/\r?\n/) : [];
     for (let index = 0; index < lines.length; index++) {
       const atx = /^\s{0,3}(#{1,6})\s+(.+?)\s*#*\s*$/.exec(lines[index]);
       if (atx) {
@@ -39,8 +40,8 @@
         if (setext) headings.push({ level: setext[1][0] === "=" ? 1 : 2, title: lines[index].trim() });
       }
     }
-    if (!headings.length && html) {
-      const parsed = new DOMParser().parseFromString(html, "text/html");
+    if (!headings.length && (!reader.hidden || html)) {
+      const parsed = reader.hidden ? new DOMParser().parseFromString(html, "text/html") : reader;
       for (const heading of parsed.querySelectorAll("h1,h2,h3,h4,h5,h6")) {
         headings.push({ level: Number(heading.tagName.slice(1)), title: heading.textContent.trim() });
       }
@@ -59,6 +60,18 @@
     $("outline-list").replaceChildren(...items);
   }
 
+  function copyReaderSelection() {
+    const selection = window.getSelection();
+    const reader = $("doc-reader");
+    if (!reader.hidden && selection && !selection.isCollapsed &&
+        reader.contains(selection.anchorNode) && reader.contains(selection.focusNode)) copyText(selection.toString());
+  }
+  document.addEventListener("pointerup", copyReaderSelection);
+  document.addEventListener("keyup", event => {
+    if (event.shiftKey || event.key === "Shift" ||
+        ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "a")) copyReaderSelection();
+  });
+
   function showCopyToast(text) {
     const toast = $("copy-toast");
     toast.textContent = text;
@@ -69,7 +82,7 @@
 
   async function fields(allowUnloaded = false) {
     const displayed = drafts.get(selected)?.values || record();
-    const snapshot = allowUnloaded && !editor.canRead() ? {} : await editor.read();
+    const snapshot = !current.editing || (allowUnloaded && !editor.canRead()) ? {} : await editor.read();
     const body = snapshot.body ?? displayed.body;
     const lake = snapshot.lake ?? (body === displayed.body ? displayed.lake || "" : "");
     return { title: $("doc-title").value, body, lake };
@@ -103,16 +116,27 @@
   function renderVersion() {
     const base = record();
     const values = drafts.get(selected)?.values || base;
-    renderOutline(values?.body || "", values?.editor_html || values?.html || "");
-    const key = base ? `${current.id}:${selected}:${base.revision ?? base.version}` : null;
+    const reading = Boolean(base && !current.editing);
+    const reader = $("doc-reader");
+    reader.hidden = !reading;
+    $("source-writing-area").hidden = !base;
+    const key = base ? `${current.id}:${selected}:${base.revision ?? base.version}:${reading}` : null;
     if (key !== editorKey && base) {
       const markdown = values.body !== base.body && !values.lake;
-      editor.set({ id: `${current.id}:${selected}`, body: values.body, lake: values.lake,
+      if (reading) {
+        editor.clear();
+        if (values.body === base.body && base.editor_html != null) {
+          reader.innerHTML = layoutDocumentMarkup(base.editor_html, reader.clientWidth || 768,
+            getComputedStyle(reader).fontFamily, selected === "bilingual");
+        } else reader.textContent = values.body;
+      } else editor.set({ id: `${current.id}:${selected}`, body: values.body, lake: values.lake,
         editor_html: markdown ? null : base.editor_html }, markdown);
       $("doc-title").value = values.title;
     } else if (!base && current) {
       $("doc-title").value = current.title;
     }
+    renderOutline(values?.body || "", values?.editor_html || values?.html || "");
+    editor.scheduleOutlineRefresh();
     editorKey = key;
     $("document").classList.toggle("waiting-version", !base);
     $("source-writing-area").hidden = !base;
@@ -1166,14 +1190,14 @@
     if (!current) return;
     if (!current.editing) {
       current.editing = true;
-      showControls();
+      renderVersion();
       return;
     }
     action(async (generation) => {
       await saveChanges(true, generation);
       if (generation === navigation && current) {
         current.editing = false;
-        showControls();
+        renderVersion();
         message("document-message", "文档已更新");
       }
     });
@@ -1466,7 +1490,6 @@
     clearTimeout(versionTimer);
     versionRequest++;
     versionStatus = null;
-    if (!id && (hash === "library" || /^task=[a-f0-9]{32}$/.test(hash))) editor.warm();
     if (id !== previous?.id) {
       referenceSelect.value = "";
       showReferenceHint();
