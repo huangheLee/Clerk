@@ -1487,6 +1487,10 @@
 
   function fillDictionary(data) {
     const groups = data.groups || {"默认": {words: [], rules: {}}};
+    // Ensure at least one group exists
+    if (Object.keys(groups).length === 0) {
+      groups["默认"] = {words: [], rules: {}};
+    }
     allGroupsData = {...groups}; // Store in memory
     const groupNames = Object.keys(groups);
 
@@ -1821,12 +1825,6 @@
     // Re-render tabs
     renderGroupTabs(Object.keys(allGroupsData));
     fillGroupFields(allGroupsData[currentGroup]);
-  }
-      }
-      
-      tab.onclick = () => switchGroup(name);
-      container.appendChild(tab);
-    }
   }
 
   function switchGroup(newGroup) {
