@@ -1524,23 +1524,39 @@
     for (const [before, after] of entries) {
       const item = document.createElement("div");
       item.className = "replacement-rule-item";
-      
+
       const inputBefore = document.createElement("input");
       inputBefore.type = "text";
       inputBefore.placeholder = "原词";
       inputBefore.value = before;
       inputBefore.dataset.role = "before";
-      
+
+      const arrowWrapper = document.createElement("div");
+      arrowWrapper.className = "replacement-rule-arrow-wrapper";
+
       const arrow = document.createElement("span");
       arrow.className = "replacement-rule-arrow";
       arrow.textContent = "→";
-      
+
+      const addBtn = document.createElement("button");
+      addBtn.type = "button";
+      addBtn.className = "replacement-rule-add-btn";
+      addBtn.innerHTML = "＋";
+      addBtn.title = "在此规则后添加新规则";
+      addBtn.onclick = (e) => {
+        e.stopPropagation();
+        addReplacementRuleAfter(item);
+      };
+
+      arrowWrapper.appendChild(arrow);
+      arrowWrapper.appendChild(addBtn);
+
       const inputAfter = document.createElement("input");
       inputAfter.type = "text";
       inputAfter.placeholder = "替换为（留空则删除）";
       inputAfter.value = after;
       inputAfter.dataset.role = "after";
-      
+
       const deleteBtn = document.createElement("button");
       deleteBtn.type = "button";
       deleteBtn.className = "replacement-rule-delete";
@@ -1548,10 +1564,11 @@
       deleteBtn.title = "删除此规则";
       deleteBtn.onclick = () => {
         item.remove();
+        saveAndReloadRules();
       };
-      
+
       item.appendChild(inputBefore);
-      item.appendChild(arrow);
+      item.appendChild(arrowWrapper);
       item.appendChild(inputAfter);
       item.appendChild(deleteBtn);
       container.appendChild(item);
@@ -1592,9 +1609,25 @@
     inputBefore.value = before;
     inputBefore.dataset.role = "before";
 
+    const arrowWrapper = document.createElement("div");
+    arrowWrapper.className = "replacement-rule-arrow-wrapper";
+
     const arrow = document.createElement("span");
     arrow.className = "replacement-rule-arrow";
     arrow.textContent = "→";
+
+    const addBtn = document.createElement("button");
+    addBtn.type = "button";
+    addBtn.className = "replacement-rule-add-btn";
+    addBtn.innerHTML = "＋";
+    addBtn.title = "在此规则后添加新规则";
+    addBtn.onclick = (e) => {
+      e.stopPropagation();
+      addReplacementRuleAfter(item);
+    };
+
+    arrowWrapper.appendChild(arrow);
+    arrowWrapper.appendChild(addBtn);
 
     const inputAfter = document.createElement("input");
     inputAfter.type = "text";
@@ -1632,7 +1665,7 @@
     };
 
     item.appendChild(inputBefore);
-    item.appendChild(arrow);
+    item.appendChild(arrowWrapper);
     item.appendChild(inputAfter);
     item.appendChild(deleteBtn);
     container.appendChild(item);
@@ -1641,6 +1674,84 @@
     if (!before) {
       inputBefore.focus();
     }
+  }
+
+  function addReplacementRuleAfter(referenceItem) {
+    const container = $("replacement-rules-list");
+    const newItem = document.createElement("div");
+    newItem.className = "replacement-rule-item";
+
+    const inputBefore = document.createElement("input");
+    inputBefore.type = "text";
+    inputBefore.placeholder = "原词";
+    inputBefore.dataset.role = "before";
+
+    const arrowWrapper = document.createElement("div");
+    arrowWrapper.className = "replacement-rule-arrow-wrapper";
+
+    const arrow = document.createElement("span");
+    arrow.className = "replacement-rule-arrow";
+    arrow.textContent = "→";
+
+    const addBtn = document.createElement("button");
+    addBtn.type = "button";
+    addBtn.className = "replacement-rule-add-btn";
+    addBtn.innerHTML = "＋";
+    addBtn.title = "在此规则后添加新规则";
+    addBtn.onclick = (e) => {
+      e.stopPropagation();
+      addReplacementRuleAfter(newItem);
+    };
+
+    arrowWrapper.appendChild(arrow);
+    arrowWrapper.appendChild(addBtn);
+
+    const inputAfter = document.createElement("input");
+    inputAfter.type = "text";
+    inputAfter.placeholder = "替换为（留空则删除）";
+    inputAfter.dataset.role = "after";
+
+    const deleteBtn = document.createElement("button");
+    deleteBtn.type = "button";
+    deleteBtn.className = "replacement-rule-delete";
+    deleteBtn.innerHTML = "×";
+    deleteBtn.title = "删除此规则";
+    deleteBtn.onclick = () => {
+      newItem.remove();
+      saveAndReloadRules();
+    };
+
+    let saveTimer;
+    const autoSave = () => {
+      clearTimeout(saveTimer);
+      saveTimer = setTimeout(() => {
+        saveAndReloadRules();
+      }, 500);
+    };
+    inputBefore.oninput = autoSave;
+    inputAfter.oninput = autoSave;
+    inputBefore.onblur = () => {
+      clearTimeout(saveTimer);
+      saveAndReloadRules();
+    };
+    inputAfter.onblur = () => {
+      clearTimeout(saveTimer);
+      saveAndReloadRules();
+    };
+
+    newItem.appendChild(inputBefore);
+    newItem.appendChild(arrowWrapper);
+    newItem.appendChild(inputAfter);
+    newItem.appendChild(deleteBtn);
+
+    // Insert after reference item
+    if (referenceItem && referenceItem.nextSibling) {
+      container.insertBefore(newItem, referenceItem.nextSibling);
+    } else {
+      container.appendChild(newItem);
+    }
+
+    inputBefore.focus();
   }
 
   async function saveAndReloadRules() {
@@ -1665,16 +1776,34 @@
     for (const name of groupNames) {
       const tab = document.createElement("div");
       tab.className = "group-tab-wrapper";
-      
+
       // Create the tab button
       const tabBtn = document.createElement("button");
       tabBtn.type = "button";
       tabBtn.className = "group-tab";
-      tabBtn.textContent = name;
-      tabBtn.setAttribute("role", "tab");
-      tabBtn.setAttribute("aria-selected", name === currentGroup ? "true" : "false");
-      tabBtn.dataset.groupName = name;
       
+      // Create text span for group name
+      const nameSpan = document.createElement("span");
+      nameSpan.className = "group-tab-name";
+      nameSpan.textContent = name;
+      tabBtn.appendChild(nameSpan);
+
+      // Create actions container
+      const actions = document.createElement("span");
+      actions.className = "group-tab-actions";
+
+      // Add edit button
+      const editBtn = document.createElement("button");
+      editBtn.type = "button";
+      editBtn.className = "edit-group-btn";
+      editBtn.innerHTML = "✎";
+      editBtn.title = `重命名分组「${name}」`;
+      editBtn.onclick = (e) => {
+        e.stopPropagation();
+        startEditingGroup(tab, name);
+      };
+      actions.appendChild(editBtn);
+
       // Add delete button (only show if more than 1 group)
       if (groupNames.length > 1) {
         const deleteBtn = document.createElement("button");
@@ -1686,24 +1815,17 @@
           e.stopPropagation();
           deleteGroup(name);
         };
-        tabBtn.appendChild(deleteBtn);
+        actions.appendChild(deleteBtn);
       }
-      
-      // Add edit button
-      const editBtn = document.createElement("button");
-      editBtn.type = "button";
-      editBtn.className = "edit-group-btn";
-      editBtn.innerHTML = "✎";
-      editBtn.title = `重命名分组「${name}」`;
-      editBtn.onclick = (e) => {
-        e.stopPropagation();
-        startEditingGroup(tab, name);
-      };
-      tabBtn.appendChild(editBtn);
-      
+
+      tabBtn.appendChild(actions);
+      tabBtn.setAttribute("role", "tab");
+      tabBtn.setAttribute("aria-selected", name === currentGroup ? "true" : "false");
+      tabBtn.dataset.groupName = name;
+
       tabBtn.onclick = () => switchGroup(name);
       tab.appendChild(tabBtn);
-      
+
       // Create add button after this tab
       const addBtn = document.createElement("button");
       addBtn.type = "button";
@@ -1715,38 +1837,29 @@
         promptAddGroupAfter(name);
       };
       tab.appendChild(addBtn);
-      
+
       container.appendChild(tab);
     }
   }
 
   let editingTab = null;
-  
+
   function startEditingGroup(wrapper, oldName) {
     if (editingTab) return;
 
     const tabBtn = wrapper.querySelector(".group-tab");
-    
-    // Find the text node (skip button elements)
-    let textNode = null;
-    for (const node of tabBtn.childNodes) {
-      if (node.nodeType === Node.TEXT_NODE) {
-        textNode = node;
-        break;
-      }
-    }
-    
-    if (!textNode) return;
-    
+    const nameSpan = tabBtn.querySelector(".group-tab-name");
+
+    if (!nameSpan) return;
+
     const input = document.createElement("input");
     input.type = "text";
     input.className = "group-tab-input";
     input.value = oldName;
     input.maxLength = 50;
 
-    // Replace text with input
-    tabBtn.removeChild(textNode);
-    tabBtn.insertBefore(input, tabBtn.firstChild);
+    // Replace span with input
+    tabBtn.replaceChild(input, nameSpan);
     input.focus();
     input.select();
     editingTab = {wrapper, oldName, input};
@@ -1759,10 +1872,11 @@
         input.value = oldName;
       }
 
-      // Restore text node
-      input.remove();
-      const newText = document.createTextNode(newName || oldName);
-      tabBtn.insertBefore(newText, tabBtn.firstChild);
+      // Restore span
+      const newNameSpan = document.createElement("span");
+      newNameSpan.className = "group-tab-name";
+      newNameSpan.textContent = newName || oldName;
+      tabBtn.replaceChild(newNameSpan, input);
       editingTab = null;
     };
 
@@ -1867,13 +1981,85 @@
   }
   
   function fillGroupFields(groupData) {
+    const words = groupData?.words || [];
     const rules = groupData?.rules || {};
+    renderSpecializedWords(words);
     renderReplacementRules(rules);
   }
 
+  function renderSpecializedWords(words) {
+    const container = $("specialized-words-list");
+    container.innerHTML = "";
+
+    for (const word of words) {
+      const input = document.createElement("input");
+      input.type = "text";
+      input.className = "specialized-word-item";
+      input.placeholder = "专有名词";
+      input.value = word;
+      input.maxLength = 100;
+
+      let saveTimer;
+      const autoSave = () => {
+        clearTimeout(saveTimer);
+        saveTimer = setTimeout(() => {
+          saveAndReloadRules();
+        }, 500);
+      };
+      input.oninput = autoSave;
+      input.onblur = () => {
+        clearTimeout(saveTimer);
+        saveAndReloadRules();
+      };
+
+      container.appendChild(input);
+    }
+  }
+
+  function collectSpecializedWords() {
+    const inputs = document.querySelectorAll(".specialized-word-item");
+    const words = [];
+    for (const input of inputs) {
+      const value = input.value.trim();
+      if (value) {
+        words.push(value);
+      }
+    }
+    return words;
+  }
+
+  function addSpecializedWord(word = "") {
+    const container = $("specialized-words-list");
+    const input = document.createElement("input");
+    input.type = "text";
+    input.className = "specialized-word-item";
+    input.placeholder = "专有名词";
+    input.value = word;
+    input.maxLength = 100;
+
+    let saveTimer;
+    const autoSave = () => {
+      clearTimeout(saveTimer);
+      saveTimer = setTimeout(() => {
+        saveAndReloadRules();
+      }, 500);
+    };
+    input.oninput = autoSave;
+    input.onblur = () => {
+      clearTimeout(saveTimer);
+      saveAndReloadRules();
+    };
+
+    container.appendChild(input);
+    if (!word) {
+      input.focus();
+    }
+  }
+
   function saveCurrentGroup() {
+    const words = collectSpecializedWords();
     const rules = collectReplacementRules();
-    allGroupsData[currentGroup] = {words: [], rules};
+    allGroupsData[currentGroup] = {words, rules};
   }
 
   async function dictionary(generation) {
@@ -1888,9 +2074,9 @@
     }
   }
 
-  // Add replacement rule button
-  $("add-replacement-rule").onclick = () => {
-    addReplacementRule();
+  // Add specialized word button
+  $("add-specialized-word").onclick = () => {
+    addSpecializedWord();
   };
 
   function workflowRoute() {
