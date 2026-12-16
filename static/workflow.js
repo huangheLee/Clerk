@@ -1206,7 +1206,6 @@
     if (!current.editing) {
       current.editing = true;
       renderVersion();
-      if (isSource() && current.body.trim()) requestReview(true);
       return;
     }
     action(async (generation) => {
