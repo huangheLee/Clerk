@@ -400,7 +400,9 @@ a.task-file-name:hover { text-decoration-thickness: 2px; color: var(--green); }
   box-shadow: 0 5px 18px #17292220;
 }
 #directory-add-menu button {
-  display: block;
+  display: flex;
+  align-items: center;
+  gap: 10px;
   width: 100%;
   padding: 8px 14px;
   text-align: left;
@@ -409,6 +411,16 @@ a.task-file-name:hover { text-decoration-thickness: 2px; color: var(--green); }
   border: 0;
   border-radius: 6px;
   font-size: 14px;
+}
+#directory-add-menu svg {
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  pointer-events: none;
 }
 #directory-add[aria-expanded="true"], #directory-add-menu button:hover,
 #directory-add-menu button:focus-visible { background: var(--pale); color: var(--green-dark); }

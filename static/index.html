@@ -108,9 +108,24 @@
             <div id="directory-add-actions">
               <button id="directory-add" class="directory-action" type="button" aria-label="添加文档" aria-controls="directory-add-menu" aria-expanded="false">＋</button>
               <div id="directory-add-menu" role="group" aria-label="添加方式" hidden>
-                <button id="directory-blank" type="button">文档</button>
-                <button id="directory-merge" type="button" aria-haspopup="dialog">合并</button>
-                <button id="directory-import" type="button" aria-haspopup="dialog">导入</button>
+                <button id="directory-blank" type="button">
+                  <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9zM14 3v6h6M8 13h8M8 17h5"/>
+                  </svg>
+                  文档
+                </button>
+                <button id="directory-merge" type="button" aria-haspopup="dialog">
+                  <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M4 5h2c5 0 4 7 9 7h6M4 19h2c5 0 4-7 9-7M17 8l4 4-4 4"/>
+                  </svg>
+                  合并
+                </button>
+                <button id="directory-import" type="button" aria-haspopup="dialog">
+                  <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M12 15V3M7 8l5-5 5 5M4 14v5a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-5"/>
+                  </svg>
+                  导入
+                </button>
               </div>
             </div>
           </div>
