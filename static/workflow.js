@@ -301,13 +301,19 @@
 
   const layout = $("document");
   const resizer = $("directory-resizer");
+  const sidebarResizer = $("sidebar-resizer");
   const directorySlot = $("editor-directory-slot");
   const widthKey = "zijing-directory-width";
+  const sidebarWidthKey = "zijing-sidebar-width";
   const minWidth = Number(resizer.getAttribute("aria-valuemin"));
+  const sidebarMinWidth = Number(sidebarResizer.getAttribute("aria-valuemin"));
   let preferredWidth;
+  let preferredSidebarWidth;
   let resizeStart = null;
+  let sidebarResizeStart = null;
   try {
     preferredWidth = Number(localStorage.getItem(widthKey)) || undefined;
+    preferredSidebarWidth = Number(localStorage.getItem(sidebarWidthKey)) || undefined;
   } catch { /* Storage may be disabled. */ }
 
   function applyDirectoryWidth(requested = preferredWidth) {
@@ -327,10 +333,33 @@
     } catch { /* Keep the width for this page. */ }
   }
 
+  function applySidebarWidth(requested = preferredSidebarWidth) {
+    if (!sidebarResizer.offsetWidth) return;
+    const maxWidth = Math.max(sidebarMinWidth, Math.min(480,
+      Math.floor(layout.clientWidth * 0.35), layout.clientWidth - directorySlot.offsetWidth - 360));
+    const width = Math.round(Math.max(sidebarMinWidth, Math.min(requested ?? $("document-sidebar").offsetWidth, maxWidth)));
+    if (requested !== undefined) layout.style.setProperty("--preferred-actions-width", width + "px");
+    sidebarResizer.setAttribute("aria-valuemax", maxWidth);
+    sidebarResizer.setAttribute("aria-valuenow", width);
+    sidebarResizer.setAttribute("aria-valuetext", width + " 像素");
+  }
+
+  function rememberSidebarWidth() {
+    preferredSidebarWidth = $("document-sidebar").offsetWidth;
+    try { localStorage.setItem(sidebarWidthKey, String(preferredSidebarWidth)); }
+    catch { /* Keep the width for this page. */ }
+  }
+
   new ResizeObserver(() => {
     if (!resizeStart) applyDirectoryWidth();
   }).observe(resizer);
-  window.addEventListener("resize", () => applyDirectoryWidth());
+  new ResizeObserver(() => {
+    if (!sidebarResizeStart) applySidebarWidth();
+  }).observe(sidebarResizer);
+  window.addEventListener("resize", () => {
+    applyDirectoryWidth();
+    applySidebarWidth();
+  });
 
   function positionGrip(event) {
     const top = event.clientY - resizer.getBoundingClientRect().top;
@@ -362,6 +391,40 @@
     event.preventDefault();
     applyDirectoryWidth(directorySlot.offsetWidth + (event.key === "ArrowRight" ? 10 : -10));
     rememberWidth();
+  };
+
+  function positionSidebarGrip(event) {
+    const top = event.clientY - sidebarResizer.getBoundingClientRect().top;
+    sidebarResizer.style.setProperty("--grip-y", top + "px");
+  }
+
+  sidebarResizer.onpointerenter = positionSidebarGrip;
+  sidebarResizer.onpointerdown = (event) => {
+    if (event.button !== 0 || sidebarResizeStart) return;
+    event.preventDefault();
+    sidebarResizer.setPointerCapture(event.pointerId);
+    sidebarResizeStart = { x: event.clientX, width: $("document-sidebar").offsetWidth };
+    sidebarResizer.classList.add("resizing");
+    positionSidebarGrip(event);
+  };
+  sidebarResizer.onpointermove = (event) => {
+    positionSidebarGrip(event);
+    if (sidebarResizeStart && sidebarResizer.hasPointerCapture(event.pointerId)) {
+      applySidebarWidth(sidebarResizeStart.width + sidebarResizeStart.x - event.clientX);
+    }
+  };
+  sidebarResizer.onlostpointercapture = () => {
+    sidebarResizer.classList.remove("resizing");
+    if (sidebarResizeStart && $("document-sidebar").offsetWidth !== sidebarResizeStart.width && sidebarResizer.offsetWidth) {
+      rememberSidebarWidth();
+    }
+    sidebarResizeStart = null;
+  };
+  sidebarResizer.onkeydown = (event) => {
+    if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+    event.preventDefault();
+    applySidebarWidth($("document-sidebar").offsetWidth + (event.key === "ArrowLeft" ? 10 : -10));
+    rememberSidebarWidth();
   };
 
   function showDirectory(open) {
