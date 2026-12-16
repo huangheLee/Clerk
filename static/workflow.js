@@ -1500,8 +1500,123 @@
 
     fillGroupFields(allGroupsData[currentGroup]);
     previousContextRules = data.context_rules || {};
-    $("context-rules").value = Object.entries(previousContextRules)
-      .map(([before, after]) => before + " => " + after).join("\n");
+  }
+
+  function renderReplacementRules(rules) {
+    const container = $("replacement-rules-list");
+    container.innerHTML = "";
+    
+    const entries = Object.entries(rules);
+    if (entries.length === 0) {
+      // Show empty state
+      const emptyMsg = document.createElement("div");
+      emptyMsg.className = "meta";
+      emptyMsg.style.color = "#8a9b92";
+      emptyMsg.textContent = "暂无替换规则，点击下方 + 添加";
+      container.appendChild(emptyMsg);
+      return;
+    }
+    
+    for (const [before, after] of entries) {
+      const item = document.createElement("div");
+      item.className = "replacement-rule-item";
+      
+      const inputBefore = document.createElement("input");
+      inputBefore.type = "text";
+      inputBefore.placeholder = "原词";
+      inputBefore.value = before;
+      inputBefore.dataset.role = "before";
+      
+      const arrow = document.createElement("span");
+      arrow.className = "replacement-rule-arrow";
+      arrow.textContent = "→";
+      
+      const inputAfter = document.createElement("input");
+      inputAfter.type = "text";
+      inputAfter.placeholder = "替换为（留空则删除）";
+      inputAfter.value = after;
+      inputAfter.dataset.role = "after";
+      
+      const deleteBtn = document.createElement("button");
+      deleteBtn.type = "button";
+      deleteBtn.className = "replacement-rule-delete";
+      deleteBtn.innerHTML = "×";
+      deleteBtn.title = "删除此规则";
+      deleteBtn.onclick = () => {
+        item.remove();
+      };
+      
+      item.appendChild(inputBefore);
+      item.appendChild(arrow);
+      item.appendChild(inputAfter);
+      item.appendChild(deleteBtn);
+      container.appendChild(item);
+    }
+  }
+
+  function collectReplacementRules() {
+    const rules = {};
+    const items = document.querySelectorAll(".replacement-rule-item");
+    
+    for (const item of items) {
+      const before = item.querySelector('input[data-role="before"]').value.trim();
+      const after = item.querySelector('input[data-role="after"]').value.trim();
+      
+      if (before) {
+        rules[before] = after;
+      }
+    }
+    
+    return rules;
+  }
+
+  function addReplacementRule(before = "", after = "") {
+    const container = $("replacement-rules-list");
+    
+    // Remove empty state message if exists
+    const emptyMsg = container.querySelector(".meta");
+    if (emptyMsg) {
+      emptyMsg.remove();
+    }
+    
+    const item = document.createElement("div");
+    item.className = "replacement-rule-item";
+    
+    const inputBefore = document.createElement("input");
+    inputBefore.type = "text";
+    inputBefore.placeholder = "原词";
+    inputBefore.value = before;
+    inputBefore.dataset.role = "before";
+    
+    const arrow = document.createElement("span");
+    arrow.className = "replacement-rule-arrow";
+    arrow.textContent = "→";
+    
+    const inputAfter = document.createElement("input");
+    inputAfter.type = "text";
+    inputAfter.placeholder = "替换为（留空则删除）";
+    inputAfter.value = after;
+    inputAfter.dataset.role = "after";
+    
+    const deleteBtn = document.createElement("button");
+    deleteBtn.type = "button";
+    deleteBtn.className = "replacement-rule-delete";
+    deleteBtn.innerHTML = "×";
+    deleteBtn.title = "删除此规则";
+    deleteBtn.onclick = () => {
+      item.remove();
+    };
+    
+    item.appendChild(inputBefore);
+    item.appendChild(arrow);
+    item.appendChild(inputAfter);
+    item.appendChild(deleteBtn);
+    container.appendChild(item);
+    
+    // Focus on the new before input
+    if (!before) {
+      inputBefore.focus();
+    }
   }
 
   function renderGroupTabs(groupNames) {
@@ -1575,17 +1690,13 @@
   }
   
   function fillGroupFields(groupData) {
-    const words = groupData?.words || [];
     const rules = groupData?.rules || {};
-    $("custom-words").value = words.join("\n");
-    $("fixed-rules").value = Object.entries(rules)
-      .map(([before, after]) => before + " => " + (after || "")).join("\n");
+    renderReplacementRules(rules);
   }
-  
+
   function saveCurrentGroup() {
-    const words = $("custom-words").value.split(/\r?\n/).map((word) => word.trim()).filter(Boolean);
-    const rules = parseRules("fixed-rules");
-    allGroupsData[currentGroup] = {words, rules};
+    const rules = collectReplacementRules();
+    allGroupsData[currentGroup] = {words: [], rules};
   }
 
   async function dictionary(generation) {
@@ -1603,38 +1714,30 @@
     }
   }
 
-  function parseRules(id) {
-    const entries = [];
-    for (const line of $(id).value.split(/\r?\n/)) {
-      if (!line.trim()) continue;
-      const separator = line.indexOf("=>");
-      const before = line.slice(0, Math.max(0, separator)).trim();
-      const after = line.slice(separator + 2).trim();
-      if (!before || (id === "context-rules" && !after)) throw new Error("每条规则使用「原词 => 替换词」格式。");
-      entries.push([before, after]);
-    }
-    return Object.fromEntries(entries);
-  }
-
   $("dictionary-form").onsubmit = async (event) => {
     event.preventDefault();
     const generation = navigation;
     saveCurrentGroup(); // Save current group
-    
+
     try {
       const data = await api("/api/dictionary", json("PUT", {
         groups: allGroupsData,
-        context_rules: parseRules("context-rules"),
+        context_rules: previousContextRules,
         previous_context_rules: previousContextRules,
       }));
       if (generation !== navigation) return;
       fillDictionary(data);
-      message("dictionary-message", "词表和固定替换规则已保存。");
+      message("dictionary-message", "替换规则已保存。");
     } catch (error) {
       if (generation === navigation) message("dictionary-message", error.message);
     }
   };
-  
+
+  // Add replacement rule button
+  $("add-replacement-rule").onclick = () => {
+    addReplacementRule();
+  };
+
   // Add group button
   $("add-group").onclick = () => {
     const name = prompt("请输入新分组名称：");

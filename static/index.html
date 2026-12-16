@@ -111,15 +111,12 @@
             <button type="button" id="add-group" class="group-tab-add" title="新建分组">＋</button>
           </div>
         </div>
-        <label for="custom-words">常用词汇与专有名词</label>
-        <textarea id="custom-words" rows="5" placeholder="每行一个词，例如 紫荆"></textarea>
-        <label for="fixed-rules">固定替换</label>
-        <textarea id="fixed-rules" rows="5" placeholder="每行一条，例如 紫金 =&gt; 紫荆"></textarea>
-        <p class="meta">固定替换会在纠错时自动应用。可将右侧留空以删除原词。</p>
-        <label for="context-rules">上下文规则（全局）</label>
-        <textarea id="context-rules" rows="5" placeholder="每行一条，例如 哦，身体 =&gt; oh，shangti"></textarea>
-        <p class="meta">参考文章纠错时自动学习。下次纠错会结合语境判断是否替换，删除整行即可移除规则。</p>
-        <div><button class="button secondary" type="submit">保存词表与规则</button></div>
+        <div class="replacement-rules-section">
+          <label>替换规则</label>
+          <div id="replacement-rules-list" class="replacement-rules-list"></div>
+          <button type="button" id="add-replacement-rule" class="add-rule-button" title="添加新规则">＋</button>
+        </div>
+        <div><button class="button secondary" type="submit">保存规则</button></div>
         <p id="dictionary-message" role="status" hidden></p>
       </form>
     </section>
