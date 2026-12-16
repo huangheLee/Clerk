@@ -305,6 +305,16 @@ def queue_processing(doc_id):
                 if not reference["saved"] or not reference["body"].strip():
                     abort(400, "参考文章需要已保存且原稿正文非空。")
                 task.update(reference_id=reference_id, reference_version=reference["version"])
+        elif operation == "split":
+            view = data.get("view")
+            task = {"operation": operation, "view": view}
+            if view != documents.source_view(doc):
+                if not isinstance(view, str) or view not in document_versions.LABELS:
+                    abort(400, "无效的文稿版本。")
+                entry = document_versions.status(db, doc, view)
+                if not entry.get("body") or entry["revision"] != data.get("revision"):
+                    abort(409, "文稿版本已更新，请重新打开后再拆分。")
+                task["revision"] = entry["revision"]
         elif operation == "organize":
             modes, language, topics = data.get("modes", []), data.get("language", ""), data.get("topics") is True
             if (not isinstance(modes, list) or any(not isinstance(mode, str) or mode not in documents.FORMATS

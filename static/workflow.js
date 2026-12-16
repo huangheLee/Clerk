@@ -1150,6 +1150,8 @@
     $("doc-title").disabled = disabled;
     $("doc-title").tabIndex = editing ? 0 : -1;
     $("retry-editor").disabled = disabled;
+    $("split-paragraphs").hidden = !editing;
+    $("split-paragraphs").disabled = disabled;
     editor.lock(disabled || !editing);
     $("doc-title").readOnly = !editing;
     const reviewDisabled = disabled || !isSource();
@@ -1348,9 +1350,12 @@
       const result = await api(`/api/documents/${id}`);
       if (generation !== navigation) return;
       const previous = current?.state;
+      const splitView = current?.task?.operation === "split" && current.task.view;
+      if (splitView && result.state === "idle" && splitView !== result.source_view) versionEntries.delete(splitView);
       setCurrent(result);
+      if (splitView && result.state === "idle" && splitView !== result.source_view) refreshVersions();
       if (running()) {
-        const name = result.task?.operation === "review" ? "纠错" : "整理";
+        const name = result.task?.operation === "review" ? "纠错" : result.task?.operation === "split" ? "拆分段落" : "整理";
         message("document-message", result.state === "queued" ? `${name}等待处理…` : `正在${name}…`);
         setTimeout(() => loadDocument(id, generation), 2000);
       } else {
@@ -1369,6 +1374,16 @@
   $("save-document").onclick = () => action(async (generation) => {
     await saveChanges(true, generation);
     message("document-message", "已保存到文档库。");
+  });
+  $("split-paragraphs").onclick = () => action(async (generation) => {
+    await saveChanges(false, generation);
+    const next = await api(endpoint() + "/process", json("POST", {
+      operation: "split", view: selected, version: current.version, revision: record().revision,
+    }));
+    if (generation !== navigation) return;
+    setCurrent(next);
+    message("document-message", "拆分段落已排队…");
+    setTimeout(() => loadDocument(next.id, generation), 1000);
   });
   $("run-review").onclick = () => action(async (generation) => {
     await saveChanges(false, generation);

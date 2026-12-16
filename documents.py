@@ -438,6 +438,42 @@ def organize(doc, task):
     return results, errors
 
 
+def split_paragraphs(body):
+    """Ask for insertion points, then build the result exclusively from the source."""
+    output = []
+    previous = ""
+    for block in blocks(body):
+        prompt = (
+            '按语义把 current 中连续的转录文字拆成易读的小段，每段围绕一个意思，通常一到三句。'
+            '明显转入另一主题时增加简短小标题，沿用原文语言；普通停顿只分段。'
+            'previous 是上一段结尾，仅作语境。保留已有标题、列表、代码和段落结构。'
+            '返回 JSON {"breaks":[{"anchor":"新段开头的原文","heading":""}]}。'
+            'anchor 必须逐字复制 current 中唯一且足够定位的开头片段，按出现顺序返回。'
+            '只在需要新增分段或小标题的位置返回条目，heading 只写标题文字。无需修改返回空数组。'
+        )
+        points = structured(prompt, json.dumps({"previous": previous, "current": block}, ensure_ascii=False), "breaks")
+        cursor = 0
+        last = -1
+        for point in points:
+            anchor = point.get("anchor") if isinstance(point, dict) else None
+            heading = point.get("heading", "") if isinstance(point, dict) else None
+            if (not isinstance(anchor, str) or not anchor.strip() or block.count(anchor) != 1
+                    or not isinstance(heading, str) or len(heading) > 120 or len(heading.splitlines()) > 1):
+                raise asr.ServiceError("分段位置或小标题无效，请重试。")
+            pos = block.index(anchor)
+            if pos <= last:
+                raise asr.ServiceError("分段位置顺序无效，请重试。")
+            output.append(block[cursor:pos])
+            if pos or previous:
+                output.append("\n\n")
+            if heading.strip():
+                output.append("## " + heading.strip() + "\n\n")
+            cursor = last = pos
+        output.append(block[cursor:])
+        previous = block[-400:]
+    return "".join(output)
+
+
 def process(doc):
     task = doc["task"]
     results, errors = [], {}
@@ -454,11 +490,36 @@ def process(doc):
             if corrected != doc["body"]:
                 doc.pop("lake", None)
             doc.update(body=corrected, version=doc["version"] + 1, review=audit)
+        elif task["operation"] == "split":
+            import document_versions
+            view = task["view"]
+            source = view == source_view(doc)
+            if source:
+                original = doc["body"]
+            else:
+                with closing(jobs.connection()) as db:
+                    entry = document_versions.status(db, doc, view)
+                if entry.get("revision") != task["revision"]:
+                    raise asr.ServiceError("文稿版本已更新，请重新拆分。")
+                original = entry["body"]
+            formatted = split_paragraphs(original)
+            if source and formatted != original:
+                doc.setdefault("source_view", view)
+                doc.update(body=formatted, version=doc["version"] + 1)
+                doc.pop("lake", None)
+                for edit in doc["review"]:
+                    if edit["status"] == "pending":
+                        edit["status"] = "stale"
         else:
             results, errors = organize(doc, task)
     except asr.ServiceError as exc:
         errors[task["operation"]] = str(exc)
     with jobs.transaction() as db:
+        if task["operation"] == "split" and not errors and formatted != original:
+            if source:
+                document_versions.enqueue(db, doc)
+            else:
+                document_versions.save_edit(db, doc["id"], view, formatted, entry["title"], "", entry["revision"])
         if task.get("reference_id") and not errors:
             learn_context_rules(db, doc["review"], task["settings"])
         for item in results:
