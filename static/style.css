@@ -245,7 +245,7 @@ a.task-file-name:hover { text-decoration-thickness: 2px; color: var(--green); }
   background: white;
 }
 .review-actions {
-  grid-column: 2 / 4;
+  grid-column: 3;
   display: flex;
   align-items: center;
   gap: 4px;
