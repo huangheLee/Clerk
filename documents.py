@@ -42,7 +42,16 @@ def preferences(db=None):
         with closing(jobs.connection()) as owned:
             return preferences(owned)
     row = db.execute("SELECT data FROM workspace_settings WHERE key = 'dictionary'").fetchone()
-    return json.loads(row[0]) if row else {"words": [], "rules": {}}
+    if not row:
+        return {"groups": {"默认": {"words": [], "rules": {}}}, "context_rules": {}}
+    data = json.loads(row[0])
+    # Migrate old format to new grouped format
+    if "groups" not in data:
+        data = {
+            "groups": {"默认": {"words": data.get("words", []), "rules": data.get("rules", {})}},
+            "context_rules": data.get("context_rules", {})
+        }
+    return data
 
 
 def save_preferences(db, data):
@@ -231,9 +240,18 @@ def within_phrase_limit(text):
 
 def review_text(body, settings, reference="", decided=()):
     """Proofread one pass; `decided` holds original terms the user already settled, so they stay untouched."""
-    body, audit = apply_rules(body, settings["rules"])
-    skip = {*decided, *settings["words"]}
-    word_hint = "、".join(settings["words"])[:1600]
+    # Merge all groups' words and rules
+    all_words = []
+    all_rules = {}
+    groups = settings.get("groups", {})
+    for group_data in groups.values():
+        if isinstance(group_data, dict):
+            all_words.extend(group_data.get("words", []))
+            all_rules.update(group_data.get("rules", {}))
+    
+    body, audit = apply_rules(body, all_rules)
+    skip = {*decided, *all_words}
+    word_hint = "、".join(all_words)[:1600]
     prompt = (
         '逐字校对语音识别稿。返回 JSON 对象 {"edits":[{"before":"稿中待替换的最小词组",'
         '"after":"替换后的片段","reason":"说明","certainty":"certain 或 uncertain"}]}。'
@@ -341,13 +359,22 @@ def carry_decisions(previous, audit, original, body):
 def learn_context_rules(db, audit, original):
     settings = preferences(db)
     rules = settings.setdefault("context_rules", {})
+    
+    # Collect all words and rules from all groups
+    all_words = set()
+    all_rules = {}
+    for group_data in settings.get("groups", {}).values():
+        if isinstance(group_data, dict):
+            all_words.update(group_data.get("words", []))
+            all_rules.update(group_data.get("rules", {}))
+    
     candidates = {}
     for edit in audit:
         if edit.get("source") != "reference":
             continue
         before, after = edit["before"], edit["after"]
-        if (before in original.get("context_rules", {}) or before in rules or before in settings["rules"]
-                or before in settings["words"] or "=>" in before or len(after) > 40
+        if (before in original.get("context_rules", {}) or before in rules or before in all_rules
+                or before in all_words or "=>" in before or len(after) > 40
                 or before != before.strip() or after != after.strip() or re.search(r"[\r\n\x00]", before + after)):
             continue
         candidates.setdefault(before, {})[after] = edit

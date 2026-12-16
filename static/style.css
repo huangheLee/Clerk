@@ -211,6 +211,11 @@ a.task-file-name:hover { text-decoration-thickness: 2px; color: var(--green); }
 .form-stack textarea { line-height: 1.65; }
 .form-stack input[type="number"] { padding: 8px 11px; border: 1px solid #cfdcd3; border-radius: 8px; width: 100%; }
 #document-message, #dictionary-message { margin: 10px 0; }
+.dictionary-groups-header { display: grid; gap: 8px; }
+.dictionary-groups-header label { font-size: 14px; font-weight: 650; }
+.group-selector { display: flex; gap: 6px; align-items: center; }
+.group-selector select { flex: 1; padding: 6px 8px; font: inherit; border: 1px solid #cfdcd3; border-radius: 8px; }
+.group-selector .button { min-height: 32px; padding: 4px 10px; font-size: 16px; }
 .workflow-panel { border-top: 1px solid var(--line); padding-top: 17px; margin-top: 20px; }
 .panel-heading { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 10px; }
 .panel-heading h2 { font-size: 17px; }

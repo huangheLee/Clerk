@@ -64,12 +64,33 @@ def dictionary():
 @bp.put("/dictionary")
 def update_dictionary():
     data = payload()
-    words, rules = data.get("words"), data.get("rules")
-    if not isinstance(words, list) or not isinstance(rules, dict) or len(words) > 300 or len(rules) > 300:
-        abort(400, "常用词和固定替换各最多保存 300 条。")
-    unique = list(dict.fromkeys(text_value(word, 240).strip() for word in words))
-    validated = {text_value(term, 720).strip(): text_value(value, 720, allow_empty=True)
-                 for term, value in rules.items()}
+    groups_data = data.get("groups")
+    if not isinstance(groups_data, dict) or len(groups_data) == 0:
+        abort(400, "至少需要一个规则分组。")
+    if len(groups_data) > 50:
+        abort(400, "最多只能创建 50 个分组。")
+    
+    validated_groups = {}
+    for group_name, group_data in groups_data.items():
+        name = text_value(group_name, 120).strip()
+        if not name:
+            abort(400, "分组名称不能为空。")
+        if not isinstance(group_data, dict):
+            abort(400, f"分组「{name}」的数据格式无效。")
+        
+        words = group_data.get("words", [])
+        rules = group_data.get("rules", {})
+        
+        if not isinstance(words, list) or len(words) > 300:
+            abort(400, f"分组「{name}」的常用词最多 300 条。")
+        if not isinstance(rules, dict) or len(rules) > 300:
+            abort(400, f"分组「{name}」的固定替换最多 300 条。")
+        
+        unique_words = list(dict.fromkeys(text_value(word, 240).strip() for word in words))
+        validated_rules = {text_value(term, 720).strip(): text_value(value, 720, allow_empty=True)
+                          for term, value in rules.items()}
+        validated_groups[name] = {"words": unique_words, "rules": validated_rules}
+    
     with jobs.transaction() as db:
         context_rules = documents.preferences(db).get("context_rules", {})
         if "context_rules" in data:
@@ -80,9 +101,10 @@ def update_dictionary():
                 abort(400, "上下文规则最多保存 300 条。")
             context_rules = {text_value(term, 720).strip(): text_value(value, 720).strip()
                              for term, value in entries.items()}
-        data = {"words": unique, "rules": validated, "context_rules": context_rules}
-        documents.save_preferences(db, data)
-    return data
+        
+        result = {"groups": validated_groups, "context_rules": context_rules}
+        documents.save_preferences(db, result)
+    return result
 
 
 @bp.post("/jobs/<job_id>/outputs/<int:index>/document")

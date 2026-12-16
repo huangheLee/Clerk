@@ -104,12 +104,20 @@
     <section id="dictionary" class="card task-view" aria-labelledby="dictionary-title" hidden>
       <div class="card-heading"><h1 id="dictionary-title">词汇与替换规则</h1><a href="#library" class="button secondary">返回文档库</a></div>
       <form id="dictionary-form" class="form-stack">
+        <div class="dictionary-groups-header">
+          <label for="group-select">规则分组</label>
+          <div class="group-selector">
+            <select id="group-select" aria-label="选择规则分组"></select>
+            <button type="button" id="add-group" class="button secondary" title="新建分组">+</button>
+            <button type="button" id="delete-group" class="button secondary" title="删除当前分组">−</button>
+          </div>
+        </div>
         <label for="custom-words">常用词汇与专有名词</label>
         <textarea id="custom-words" rows="5" placeholder="每行一个词，例如 紫荆"></textarea>
         <label for="fixed-rules">固定替换</label>
         <textarea id="fixed-rules" rows="5" placeholder="每行一条，例如 紫金 =&gt; 紫荆"></textarea>
         <p class="meta">固定替换会在纠错时自动应用。可将右侧留空以删除原词。</p>
-        <label for="context-rules">上下文规则</label>
+        <label for="context-rules">上下文规则（全局）</label>
         <textarea id="context-rules" rows="5" placeholder="每行一条，例如 哦，身体 =&gt; oh，shangti"></textarea>
         <p class="meta">参考文章纠错时自动学习。下次纠错会结合语境判断是否替换，删除整行即可移除规则。</p>
         <div><button class="button secondary" type="submit">保存词表与规则</button></div>

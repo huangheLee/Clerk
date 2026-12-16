@@ -1482,24 +1482,62 @@
   $("run-review").onclick = () => requestReview();
 
   let previousContextRules = {};
+  let currentGroup = "默认";
+  let allGroupsData = {}; // Store all groups data in memory
+  
   function fillDictionary(data) {
-    $("custom-words").value = data.words.join("\n");
-    previousContextRules = data.context_rules || {};
-    for (const [id, rules] of [["fixed-rules", data.rules], ["context-rules", previousContextRules]]) {
-      $(id).value = Object.entries(rules).map(([before, after]) => before + " => " + after).join("\n");
+    const groups = data.groups || {"默认": {words: [], rules: {}}};
+    allGroupsData = {...groups}; // Store in memory
+    const groupNames = Object.keys(groups);
+    
+    // Fill group selector
+    const select = $("group-select");
+    select.innerHTML = "";
+    for (const name of groupNames) {
+      const option = document.createElement("option");
+      option.value = name;
+      option.textContent = name;
+      select.appendChild(option);
     }
+    
+    // Select current group or first one
+    if (groupNames.includes(currentGroup)) {
+      select.value = currentGroup;
+    } else {
+      currentGroup = groupNames[0] || "默认";
+      select.value = currentGroup;
+    }
+    
+    fillGroupFields(allGroupsData[currentGroup]);
+    previousContextRules = data.context_rules || {};
+    $("context-rules").value = Object.entries(previousContextRules)
+      .map(([before, after]) => before + " => " + after).join("\n");
+  }
+  
+  function fillGroupFields(groupData) {
+    const words = groupData?.words || [];
+    const rules = groupData?.rules || {};
+    $("custom-words").value = words.join("\n");
+    $("fixed-rules").value = Object.entries(rules)
+      .map(([before, after]) => before + " => " + (after || "")).join("\n");
+  }
+  
+  function saveCurrentGroup() {
+    const words = $("custom-words").value.split(/\r?\n/).map((word) => word.trim()).filter(Boolean);
+    const rules = parseRules("fixed-rules");
+    allGroupsData[currentGroup] = {words, rules};
   }
 
   async function dictionary(generation) {
     message("dictionary-message", "正在读取词表…");
     const form = $("dictionary-form");
-    form.querySelector("button").disabled = true;
+    form.querySelector("button[type=submit]").disabled = true;
     try {
       const data = await api("/api/dictionary");
       if (generation !== navigation) return;
       fillDictionary(data);
       message("dictionary-message");
-      form.querySelector("button").disabled = false;
+      form.querySelector("button[type=submit]").disabled = false;
     } catch (error) {
       if (generation === navigation) message("dictionary-message", error.message);
     }
@@ -1517,14 +1555,23 @@
     }
     return Object.fromEntries(entries);
   }
+  
+  // Group selector change handler
+  $("group-select").onchange = () => {
+    saveCurrentGroup(); // Save current group before switching
+    currentGroup = $("group-select").value;
+    fillGroupFields(allGroupsData[currentGroup]);
+  };
 
   $("dictionary-form").onsubmit = async (event) => {
     event.preventDefault();
     const generation = navigation;
-    const words = $("custom-words").value.split(/\r?\n/).map((word) => word.trim()).filter(Boolean);
+    saveCurrentGroup(); // Save current group
+    
     try {
       const data = await api("/api/dictionary", json("PUT", {
-        words, rules: parseRules("fixed-rules"), context_rules: parseRules("context-rules"),
+        groups: allGroupsData,
+        context_rules: parseRules("context-rules"),
         previous_context_rules: previousContextRules,
       }));
       if (generation !== navigation) return;
@@ -1533,6 +1580,61 @@
     } catch (error) {
       if (generation === navigation) message("dictionary-message", error.message);
     }
+  };
+  
+  // Add group button
+  $("add-group").onclick = () => {
+    const name = prompt("请输入新分组名称：");
+    if (!name || !name.trim()) return;
+    const trimmed = name.trim();
+    const select = $("group-select");
+    
+    if (allGroupsData[trimmed]) {
+      alert("该分组已存在。");
+      return;
+    }
+    
+    // Save current group first
+    saveCurrentGroup();
+    
+    // Create new empty group
+    allGroupsData[trimmed] = {words: [], rules: {}};
+    
+    // Add to selector
+    const option = document.createElement("option");
+    option.value = trimmed;
+    option.textContent = trimmed;
+    select.appendChild(option);
+    select.value = trimmed;
+    currentGroup = trimmed;
+    
+    // Clear fields
+    $("custom-words").value = "";
+    $("fixed-rules").value = "";
+  };
+  
+  // Delete group button
+  $("delete-group").onclick = () => {
+    const select = $("group-select");
+    if (Object.keys(allGroupsData).length <= 1) {
+      alert("至少需要保留一个分组。");
+      return;
+    }
+    if (!confirm(`确定要删除分组「${currentGroup}」吗？`)) return;
+    
+    // Save current group first
+    saveCurrentGroup();
+    
+    // Delete from memory
+    delete allGroupsData[currentGroup];
+    
+    // Remove from selector and select another
+    const option = select.querySelector(`option[value="${CSS.escape(currentGroup)}"]`);
+    if (option) option.remove();
+    
+    // Select first available group
+    currentGroup = select.value;
+    fillGroupFields(allGroupsData[currentGroup]);
   };
 
   function workflowRoute() {
