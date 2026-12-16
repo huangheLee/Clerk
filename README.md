@@ -49,7 +49,7 @@ docker compose -f compose.yaml -f compose.public.yaml ps
 
 打开任何转录或整理结果，就可在工作台内用语雀 Lake 富文本编辑器修改正文。编辑内容随站内文档保存，Markdown 正文用于纠错、整理和导出，Lake 格式用于重新打开富文本。纠错改动正文后会按新 Markdown 重建编辑内容。
 
-编辑器在独立沙盒内运行。每次打开工作台都会在隐藏 iframe 中提前启动编辑器，版本化的 iframe 页面和资源使用浏览器 24 小时缓存；缓存到期后重新获取，版本更新时 URL 变更。应用也会复用数据卷 gzip 缓存。同域的 /editor/lake-assets/ 由应用获取固定版本的公开资源，首次下载需要应用容器能访问 gw.alipayobjects.com 和提供工具栏图标的 mdn.alipayobjects.com，并能连接 cdn.jsdelivr.net 或 unpkg.com。资源加载失败时会自动切换到 Markdown 编辑，并提示缺失文件。参见 [Lake 嵌入示例](https://github.com/Entity-Now/yuque-rich-text)。
+编辑器在独立沙盒内运行。沙盒 iframe 的源是不透明的，浏览器不会缓存它发起的任何子资源，所以编辑器资源改由父页面获取：父页面按 static/lake-editor.js 中的 LAKE_ASSETS 清单拉取一次（同源请求，命中浏览器 24 小时 immutable 缓存），再用 postMessage 把字节交给 iframe，由 static/lake-boot.js 以 blob: 注入样式和脚本；iframe 自己只请求 /editor/lake 页面和 /static/lake-boot.js。刷新时资源不再重复走网络，编辑器就绪时间从数秒降到 1 秒以内。改动资源或清单时必须同步更新 lake_assets.BROWSER_VERSION 和 static/lake-editor.js 里的 LAKE_ASSET_VERSION，测试会校验两者一致。应用也会复用数据卷 gzip 缓存。同域的 /editor/lake-assets/ 由应用获取固定版本的公开资源，首次下载需要应用容器能访问 gw.alipayobjects.com 和提供工具栏图标的 mdn.alipayobjects.com，并能连接 cdn.jsdelivr.net 或 unpkg.com。资源加载失败时会自动切换到 Markdown 编辑，并提示缺失文件。参见 [Lake 嵌入示例](https://github.com/Entity-Now/yuque-rich-text)。
 
 使用 NGINX 时，检查 /editor/lake 的公开响应。此页面应使用应用返回的 frame-ancestors 'self'。如果配置为所有响应额外添加 X-Frame-Options: DENY 或 Content-Security-Policy: frame-ancestors 'none'，请把该规则移出 /editor/lake 的匹配范围。
 

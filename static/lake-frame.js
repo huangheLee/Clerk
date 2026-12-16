@@ -10,34 +10,14 @@ function lakePerf(stage, details = {}) {
 
 (() => {
   const root = document.getElementById("lake-root");
-  const { origin: parentOrigin, send, missing } = window.lakeBridge;
+  const { origin: parentOrigin, send, missing, stats } = window.lakeBridge;
   const runtime = window.Doc;
-  const assetEntries = performance.getEntriesByType("resource")
-    .filter((entry) => entry.name.includes("/editor/lake-assets/"));
-  for (const entry of assetEntries) {
-    console.log("[LakePerf][iframe] asset", new URL(entry.name).pathname.split("/").pop(), {
-      initiatorType: entry.initiatorType,
-      startMs: Math.round(entry.startTime),
-      requestStartMs: Math.round(entry.requestStart),
-      responseStartMs: Math.round(entry.responseStart),
-      responseEndMs: Math.round(entry.responseEnd),
-      durationMs: Math.round(entry.duration),
-      transferBytes: entry.transferSize,
-      decodedBytes: entry.decodedBodySize,
-    });
-  }
   lakePerf("library-scripts-executed", {
-    assetCount: assetEntries.length,
-    latestAssetEndMs: Math.round(Math.max(0, ...assetEntries.map((entry) => entry.responseEnd))),
-    totalAssetTransferKb: Math.round(assetEntries.reduce((sum, entry) => sum + (entry.transferSize || 0), 0) / 1024),
-    assets: assetEntries.map((entry) => ({
-      name: new URL(entry.name).pathname.split("/").pop(),
-      startMs: Math.round(entry.startTime),
-      durationMs: Math.round(entry.duration),
-      responseEndMs: Math.round(entry.responseEnd),
-      transferBytes: entry.transferSize,
-      decodedBytes: entry.decodedBodySize,
-    })),
+    assetCount: stats.count,
+    totalAssetKb: Math.round(stats.bytes / 1024),
+    receivedAtMs: stats.receivedMs,
+    injectedMs: stats.injectedMs,
+    assets: stats.items,
   });
   if (typeof runtime?.createOpenEditor !== "function" || typeof window.TurndownService !== "function") {
     send("failed", { reason: "assets", missing });

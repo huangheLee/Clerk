@@ -483,17 +483,40 @@ class DocumentWorkflowTest(unittest.TestCase):
             self.assertIn("connect-src https://collect.alipay.com", policy)
             self.assertIn("frame-ancestors 'self'", policy)
             markup = frame.get_data(as_text=True)
-            version = lake_assets.BROWSER_VERSION
-            for name in lake_assets.ASSETS:
-                self.assertIn(f"/editor/lake-assets/{name}?v={version}", markup)
+            # The sandboxed frame only requests the bootstrap; the parent posts everything else.
+            self.assertIn("/static/lake-boot.js", markup)
+            self.assertNotIn("/editor/lake-assets/", markup)
             self.assertFalse(frame.cache_control.immutable)
             self.assertNotIn("https://unpkg.com", markup)
             directives = dict(directive.strip().split(maxsplit=1) for directive in policy.split(";"))
             self.assertIn("https://gw.alipayobjects.com/os/bmw-prod/", directives["font-src"].split())
+            self.assertIn("blob:", directives["script-src"].split())
             self.assertNotIn("gw.alipayobjects.com", directives["script-src"])
         with self.client.get(f"/editor/lake?v={lake_assets.BROWSER_VERSION}") as frame:
             self.assertEqual(frame.cache_control.max_age, 86400)
             self.assertTrue(frame.cache_control.immutable)
+
+    def test_parent_page_delivers_every_editor_asset_in_order(self):
+        script = (Path(__file__).resolve().parents[1] / "static" / "lake-editor.js").read_text(encoding="utf-8")
+        self.assertIn(f'const LAKE_ASSET_VERSION = "{lake_assets.BROWSER_VERSION}";', script)
+        manifest = script.split("const LAKE_ASSETS = [", 1)[1].split("];", 1)[0]
+        for name in lake_assets.ASSETS:
+            self.assertIn(f'name: "{name}"', manifest)
+        for name in ("lake-frame.css", "paragraphs.js", "lake-frame.js"):
+            self.assertIn(f'url: "/static/{name}"', manifest)
+        self.assertLess(manifest.index('name: "react.js"'), manifest.index('name: "lake.js"'))
+        # The frame logic must stay last so it runs against an initialized editor.
+        self.assertLess(manifest.index('name: "paragraphs.js"'), manifest.index('name: "lake-frame.js"'))
+        self.assertEqual(manifest.rindex("name:"), manifest.index('name: "lake-frame.js"'))
+
+    def test_parent_can_fetch_frame_assets_without_credentials(self):
+        with patch.dict("os.environ", {"APP_PASSWORD": "local-test-password"}):
+            for path in ("/static/lake-frame.css", "/static/paragraphs.js", "/static/lake-frame.js",
+                         "/static/lake-boot.js"):
+                with self.client.get(path) as response:
+                    self.assertEqual(response.status_code, 200)
+                    self.assertNotIn("WWW-Authenticate", response.headers)
+            self.assertEqual(self.client.get("/").status_code, 401)
 
     def test_editor_assets_use_fixed_sources_and_cache_locally(self):
         sources = []
@@ -515,7 +538,6 @@ class DocumentWorkflowTest(unittest.TestCase):
                 with self.client.get(f"/editor/lake-assets/lake.js?v={version}") as response:
                     self.assertEqual(response.cache_control.immutable, version == lake_assets.BROWSER_VERSION)
                     self.assertEqual(response.cache_control.max_age, 86400)
-                    self.assertEqual(response.headers["Timing-Allow-Origin"], "*")
             with self.client.get("/editor/lake-assets/lake.js", headers={"Accept-Encoding": "gzip"}) as response:
                 self.assertEqual(response.headers["Content-Encoding"], "gzip")
                 self.assertIn("Accept-Encoding", response.vary)

@@ -1,5 +1,65 @@
 "use strict";
 
+// Keep in sync with lake_assets.BROWSER_VERSION; the frame markup and the asset
+// URLs are cached as immutable, so both must change together.
+const LAKE_ASSET_VERSION = "6";
+// The editor frame is sandboxed, which gives it an opaque origin the browser will
+// not cache anything for. The parent page fetches these once per load, where the
+// HTTP cache does apply, and posts the bytes to the frame. Order is load order.
+const LAKE_ASSETS = [
+  { name: "antd.css", kind: "css" },
+  { name: "lake.css", kind: "css" },
+  { name: "lake-frame.css", kind: "css", url: "/static/lake-frame.css" },
+  { name: "lake-icons.js", kind: "icons" },
+  { name: "react.js", kind: "script" },
+  { name: "react-dom.js", kind: "script" },
+  { name: "codemirror.js", kind: "script" },
+  { name: "lake.js", kind: "script" },
+  { name: "turndown.js", kind: "script" },
+  { name: "turndown-gfm.js", kind: "script" },
+  { name: "paragraphs.js", kind: "script", url: "/static/paragraphs.js" },
+  { name: "lake-frame.js", kind: "script", url: "/static/lake-frame.js" },
+];
+let lakeAssets = null;
+
+function lakeAssetUrl(asset) {
+  return asset.url || `/editor/lake-assets/${asset.name}?v=${LAKE_ASSET_VERSION}`;
+}
+
+async function fetchLakeAssets() {
+  const startedAt = performance.now();
+  const results = await Promise.allSettled(LAKE_ASSETS.map(async (asset) => {
+    const response = await fetch(lakeAssetUrl(asset), { credentials: "omit" });
+    if (!response.ok) throw new Error(String(response.status));
+    return { name: asset.name, kind: asset.kind, bytes: await response.arrayBuffer() };
+  }));
+  const items = [];
+  const missing = [];
+  results.forEach((result, index) => {
+    if (result.status === "fulfilled") items.push(result.value);
+    else missing.push(LAKE_ASSETS[index].name);
+  });
+  if (missing.length) throw Object.assign(new Error("编辑器资源获取失败"), { missing });
+  const networkBytes = LAKE_ASSETS.reduce((sum, asset) =>
+    sum + (performance.getEntriesByName(new URL(lakeAssetUrl(asset), location.href).href).at(-1)?.transferSize || 0), 0);
+  const payload = {
+    items,
+    bytes: items.reduce((sum, item) => sum + item.bytes.byteLength, 0),
+    ms: Math.round(performance.now() - startedAt),
+    networkKb: Math.round(networkBytes / 1024),
+  };
+  console.log("[LakePerf][parent] assets-fetched", { count: items.length, ...payload, items: undefined });
+  return payload;
+}
+
+function loadLakeAssets() {
+  lakeAssets ??= fetchLakeAssets().catch((error) => {
+    lakeAssets = null;
+    throw error;
+  });
+  return lakeAssets;
+}
+
 function createLakeEditor(copyText) {
   let iframe = null;
   let source = null;
@@ -10,6 +70,8 @@ function createLakeEditor(copyText) {
   let loaded = false;
   let locked = false;
   let booted = false;
+  let assetsSent = false;
+  let assetPayload = null;
   let iframeStartedAt = 0;
   let displayedMarkdown = "";
   let frameStartToken = 0;
@@ -160,23 +222,39 @@ function createLakeEditor(copyText) {
       detail + (files.length ? "（" + files.join("、") + "）" : "") + "。可暂用 Markdown 编辑。");
   }
 
+  function deliverAssets() {
+    if (phase !== "loading" || !booted || !assetPayload || assetsSent) return;
+    assetsSent = true;
+    logStartup("send-assets", { count: assetPayload.items.length, bytes: assetPayload.bytes,
+      fetchMs: assetPayload.ms, networkKb: assetPayload.networkKb });
+    send("assets", { items: assetPayload.items });
+  }
+
   function start() {
     stop();
     const token = ++frameStartToken;
     phase = "loading";
     iframeStartedAt = performance.now();
     booted = false;
+    assetsSent = false;
     $("doc-editor").hidden = !source;
     $("doc-body").hidden = true;
     $("retry-editor").hidden = true;
     if (source) message("editor-status", "正在打开编辑器…");
     timeout = setTimeout(() => fallback(booted ? "timeout" : "frame"), 40000);
+    loadLakeAssets().then((payload) => {
+      if (token !== frameStartToken) return;
+      assetPayload = payload;
+      deliverAssets();
+    }).catch((error) => {
+      if (token === frameStartToken && phase === "loading") fallback("assets", error?.missing);
+    });
     const mountFrame = () => {
       if (token !== frameStartToken || phase !== "loading") return;
       iframe = node("iframe", "lake-frame");
       iframe.title = "语雀 Lake 正文编辑器";
       iframe.setAttribute("sandbox", "allow-scripts");
-      iframe.src = "/editor/lake?v=5";
+      iframe.src = `/editor/lake?v=${LAKE_ASSET_VERSION}`;
       $("doc-editor").replaceChildren(iframe);
       logStartup("iframe-start");
     };
@@ -271,6 +349,7 @@ function createLakeEditor(copyText) {
     } else if (data.type === "booting" && phase === "loading") {
       booted = true;
       logStartup("iframe-booting");
+      deliverAssets();
     } else if (data.type === "ready" && phase === "loading") {
       phase = "ready";
       clearTimeout(timeout);

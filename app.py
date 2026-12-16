@@ -56,7 +56,7 @@ def headers(response):
             "img-src data: blob:; "
             "font-src data: https://at.alicdn.com https://gw.alipayobjects.com/os/bmw-prod/; "
             "style-src 'self' 'unsafe-inline'; "
-            "script-src 'self'"
+            "script-src 'self' blob:"
         )
     if request.path.startswith("/api/"):
         response.headers["Cache-Control"] = "no-store"
@@ -106,7 +106,6 @@ def lake_asset(name):
     response.cache_control.public = True
     response.cache_control.immutable = request.args.get("v") == lake_assets.BROWSER_VERSION
     response.vary.add("Accept-Encoding")
-    response.headers["Timing-Allow-Origin"] = "*"
     if accepts_gzip:
         response.headers["Content-Encoding"] = "gzip"
     return response
