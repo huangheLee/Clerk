@@ -1034,6 +1034,7 @@
     $("document-editor").classList.toggle("reading", !editing);
     const collapsed = localStorage.getItem("zijing-sidebar-collapsed") === "true";
     $("document-sidebar").classList.toggle("sidebar-collapsed", collapsed);
+    $("toggle-sidebar").classList.toggle("is-collapsed", collapsed);
     $("toggle-sidebar").setAttribute("aria-expanded", String(!collapsed));
     $("document-fields").disabled = disabled;
     for (const button of exportButtons) button.disabled = disabled;
@@ -1069,6 +1070,7 @@
   $("toggle-sidebar").onclick = () => {
     const collapsed = !$("document-sidebar").classList.contains("sidebar-collapsed");
     $("document-sidebar").classList.toggle("sidebar-collapsed", collapsed);
+    $("toggle-sidebar").classList.toggle("is-collapsed", collapsed);
     localStorage.setItem("zijing-sidebar-collapsed", String(collapsed));
     $("toggle-sidebar").setAttribute("aria-expanded", String(!collapsed));
     $("toggle-sidebar").title = collapsed ? "展开右侧边栏" : "收起右侧边栏";
