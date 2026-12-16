@@ -515,7 +515,7 @@ a.task-file-name:hover { text-decoration-thickness: 2px; color: var(--green); }
 #document-outline { display: block; }
 #outline-list { list-style: none; margin: 8px 0; padding: 0; }
 #outline-list li { padding: 4px 4px 4px calc(4px + var(--outline-depth, 0) * 10px); color: var(--muted); font-size: 13px; overflow-wrap: anywhere; }
-.editing-document #document-fields { display: none; }
+#document-fields { display: none; }
 .editing-document .document-editor #doc-title { cursor: text; }
 .document-top-actions button[title] { position: relative; }
 #outline-list { padding-left: 20px; }
