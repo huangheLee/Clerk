@@ -12,6 +12,7 @@
   const parkedDrafts = new Map();
   const editOnOpen = new Set();
   let selected = "zh";
+  let copyToastTimer;
   let editorKey = null;
   let versionStatus = null;
   let versionRequest = 0;
@@ -23,6 +24,14 @@
   const endpoint = () => `/api/documents/${current.id}`;
   const editor = createLakeEditor();
   const json = (method, body) => ({ method, body: JSON.stringify(body), headers: { "Content-Type": "application/json" } });
+
+  function showCopyToast(text) {
+    const toast = $("copy-toast");
+    toast.textContent = text;
+    toast.hidden = false;
+    clearTimeout(copyToastTimer);
+    copyToastTimer = setTimeout(() => { toast.hidden = true; }, 2000);
+  }
 
   async function fields(allowUnloaded = false) {
     const displayed = drafts.get(selected)?.values || record();
@@ -1079,7 +1088,8 @@
     if (!current) return;
     try {
       const { body } = await fields();
-      message("document-message", await copyText(body) ? "Markdown 已复制" : "复制失败，请检查浏览器剪贴板权限");
+      if (await copyText(body)) showCopyToast("已复制markdown格式到剪切板");
+      else message("document-message", "复制失败，请检查浏览器剪贴板权限");
     } catch { message("document-message", "读取文档内容失败"); }
   };
   $("share-document").onclick = async () => {

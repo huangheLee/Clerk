@@ -537,6 +537,26 @@ a.task-file-name:hover { text-decoration-thickness: 2px; color: var(--green); }
 #document-fields { display: none; }
 .editing-document .document-editor #doc-title { cursor: text; }
 .document-top-actions button[title] { position: relative; }
+.copy-toast {
+  position: fixed;
+  z-index: 20;
+  left: 50%;
+  bottom: max(28px, env(safe-area-inset-bottom));
+  transform: translateX(-50%);
+  max-width: calc(100vw - 32px);
+  padding: 10px 16px;
+  border: 1px solid #ffffff1f;
+  border-radius: 8px;
+  background: #252a30;
+  box-shadow: 0 6px 22px #17292230;
+  color: #fff;
+  font-size: 14px;
+  line-height: 1.5;
+  text-align: center;
+  pointer-events: none;
+  animation: toast-in 140ms ease-out;
+}
+@keyframes toast-in { from { opacity: 0; transform: translate(-50%, 6px); } to { opacity: 1; transform: translate(-50%, 0); } }
 .editing-document #save-document { display: none; }
 .document-sidebar #step-review { display: none; }
 .editing-document #step-review, .editing-document #step-export, .editing-document #previous-organized { display: block; }
