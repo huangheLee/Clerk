@@ -71,7 +71,16 @@ def update_dictionary():
     validated = {text_value(term, 720).strip(): text_value(value, 720, allow_empty=True)
                  for term, value in rules.items()}
     with jobs.transaction() as db:
-        data = {"words": unique, "rules": validated}
+        context_rules = documents.preferences(db).get("context_rules", {})
+        if "context_rules" in data:
+            if data.get("previous_context_rules") != context_rules:
+                abort(409, "上下文规则已有更新，请重新打开词表后再保存。")
+            entries = data["context_rules"]
+            if not isinstance(entries, dict) or len(entries) > 300:
+                abort(400, "上下文规则最多保存 300 条。")
+            context_rules = {text_value(term, 720).strip(): text_value(value, 720).strip()
+                             for term, value in entries.items()}
+        data = {"words": unique, "rules": validated, "context_rules": context_rules}
         documents.save_preferences(db, data)
     return data
 
@@ -216,6 +225,14 @@ def queue_processing(doc_id):
             abort(400, "文档为空。")
         if operation == "review":
             task = {"operation": operation, "settings": documents.preferences(db)}
+            reference_id = data.get("reference_id")
+            if reference_id is not None:
+                if not isinstance(reference_id, str) or not reference_id.isascii() or reference_id == doc_id:
+                    abort(400, "请选择其他已保存的文档作为参考。")
+                reference = required_doc(documents.read(db, reference_id))
+                if not reference["saved"] or not reference["body"].strip():
+                    abort(400, "参考文章需要已保存且原稿正文非空。")
+                task.update(reference_id=reference_id, reference_version=reference["version"])
         elif operation == "organize":
             modes, language, topics = data.get("modes", []), data.get("language", ""), data.get("topics") is True
             if (not isinstance(modes, list) or any(not isinstance(mode, str) or mode not in documents.FORMATS

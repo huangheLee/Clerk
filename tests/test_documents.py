@@ -190,6 +190,39 @@ class DocumentWorkflowTest(unittest.TestCase):
         self.assertEqual(self.client.get(f"{url}/versions?view=script").json["state"], "queued")
         self.assertEqual(document_versions.claim()[0]["body"], "新原稿")
 
+    def test_reference_review_learns_only_supported_corrections_in_context(self):
+        with jobs.transaction() as db:
+            ref = documents.create(db, "参考", "大家一起唱 oh，shangti。")
+            ref["saved"] = True
+            documents.save(db, ref)
+            doc = documents.create(db, "现场", "大家一起唱哦，身体。哦，身体好多了。待定。错音。")
+        url = "/api/documents/" + doc["id"]
+        options = {"operation": "review", "version": 0, "reference_id": ref["id"]}
+        self.post(url + "/process", {**options, "reference_id": doc["id"]}, status=400)
+        self.post(url + "/process", options, status=202)
+        edit = {"source": "reference", "before": "哦，身体", "after": "oh，shangti",
+                "context": "大家一起唱哦，身体。", "reason": "歌词语境与参考发音相符", "certainty": "certain"}
+        edits = [edit, {**edit, "before": "待定", "certainty": "uncertain"},
+                 {**edit, "before": "错音", "after": "参考中没有"}]
+        with patch.object(asr, "edit_text", return_value=json.dumps({"edits": edits})) as model:
+            documents.process(documents.claim())
+        self.assertEqual(json.loads(model.call_args.args[1])["reference"], ref["body"])
+        result = self.client.get(url).json
+        self.assertEqual(result["body"], "大家一起唱oh，shangti。哦，身体好多了。待定。错音。")
+        self.assertEqual([item["status"] for item in result["review"]], ["auto", "pending", "pending"])
+        self.assertTrue(result["review"][0]["learned"])
+        self.assertEqual(documents.get(ref["id"]), ref)
+        settings = self.client.get("/api/dictionary").json
+        self.assertEqual(settings["context_rules"], {"哦，身体": "oh，shangti"})
+        self.assertEqual(settings["rules"], {})
+        with patch.object(asr, "edit_text", return_value='{"edits":[]}') as model:
+            self.assertEqual(documents.review_text("哦，身体好多了。", settings), ("哦，身体好多了。", []))
+        self.assertEqual(json.loads(model.call_args.args[1])["rules"], settings["context_rules"])
+        stale = {**settings, "context_rules": {}, "previous_context_rules": {}}
+        self.assertEqual(self.client.put("/api/dictionary", json=stale, headers=self.headers).status_code, 409)
+        self.put("/api/dictionary", {**stale, "previous_context_rules": settings["context_rules"]})
+        self.assertEqual(documents.preferences()["context_rules"], {})
+
     def test_correction_review_organization_and_export(self):
         job = jobs.create([], [{"name": "会议.txt", "state": "done"}], {})
         root = jobs.directory(job["id"])

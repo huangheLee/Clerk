@@ -203,6 +203,11 @@
   const directory = $("document-directory");
   const directoryToggle = $("directory-toggle");
   const directoryDocs = new Map();
+  const referenceSelect = $("review-reference");
+  function showReferenceHint() {
+    $("reference-hint").hidden = !referenceSelect.value;
+  }
+  referenceSelect.onchange = showReferenceHint;
   const collapsed = new Set();
   const directoryDialog = $("directory-dialog");
   const directoryForm = $("directory-form");
@@ -248,6 +253,13 @@
     const key = JSON.stringify([directoryReady, current?.id, query, docs.map(({ id, title, kind, origin }) => [id, title, kind, origin])]);
     if (key === treeKey) return;
     treeKey = key;
+    const referenceId = current?.task?.reference_id || referenceSelect.value;
+    referenceSelect.replaceChildren(new Option("不使用参考文章", ""));
+    for (const doc of docs) {
+      if (doc.id !== current?.id) referenceSelect.add(new Option(doc.title + " · " + doc.kind, doc.id));
+    }
+    referenceSelect.value = directoryDocs.has(referenceId) && referenceId !== current?.id ? referenceId : "";
+    showReferenceHint();
     const entries = new Map(docs.map((doc) => [doc.id, { doc, children: [] }]));
     const roots = [];
     const ancestors = new Set();
@@ -488,6 +500,7 @@
     $("retry-editor").disabled = disabled;
     editor.lock(disabled);
     const reviewDisabled = disabled || !isSource();
+    referenceSelect.disabled = reviewDisabled;
     $("run-review").disabled = reviewDisabled;
     $("keep-all").disabled = reviewDisabled;
     for (const button of $("review-entries").querySelectorAll("button")) button.disabled = reviewDisabled;
@@ -514,10 +527,13 @@
         ? "未发现需要修正的内容。" : "先运行纠错，确认列出的疑似识别错误。";
     $("keep-all").hidden = pending.length < 1;
     $("review-entries").replaceChildren(...pending.map(reviewEntry));
+    const learned = applied.filter((edit) => edit.learned).length;
+    if (learned) $("review-summary").append(" · 新增 " + learned + " 条上下文规则");
     $("applied-details").hidden = applied.length === 0;
     $("applied-entries").replaceChildren(...applied.slice(0, 500).map((edit) => {
       const item = node("li", "audit-row");
       item.append(node("span", "", `${edit.before} → ${edit.after || "删除"}`), node("span", "meta", edit.reason));
+      if (edit.learned) item.append(node("span", "meta", "已加入上下文规则"));
       return item;
     }));
     $("previous-organized").hidden = !current.children.length;
@@ -670,7 +686,9 @@
   });
   $("run-review").onclick = () => action(async (generation) => {
     await saveChanges(false, generation);
-    const next = await api(`${endpoint()}/process`, json("POST", { operation: "review", version: current.version }));
+    const next = await api(endpoint() + "/process", json("POST", {
+      operation: "review", version: current.version, reference_id: referenceSelect.value || null,
+    }));
     if (generation !== navigation) return;
     setCurrent(next);
     message("document-message", "纠错已排队。");
@@ -678,9 +696,13 @@
   });
   $("keep-all").onclick = () => applyDecision({ decision: "keep_all" });
 
+  let previousContextRules = {};
   function fillDictionary(data) {
     $("custom-words").value = data.words.join("\n");
-    $("fixed-rules").value = Object.entries(data.rules).map(([before, after]) => `${before} => ${after}`).join("\n");
+    previousContextRules = data.context_rules || {};
+    for (const [id, rules] of [["fixed-rules", data.rules], ["context-rules", previousContextRules]]) {
+      $(id).value = Object.entries(rules).map(([before, after]) => before + " => " + after).join("\n");
+    }
   }
 
   async function dictionary(generation) {
@@ -698,23 +720,28 @@
     }
   }
 
+  function parseRules(id) {
+    const entries = [];
+    for (const line of $(id).value.split(/\r?\n/)) {
+      if (!line.trim()) continue;
+      const separator = line.indexOf("=>");
+      const before = line.slice(0, Math.max(0, separator)).trim();
+      const after = line.slice(separator + 2).trim();
+      if (!before || (id === "context-rules" && !after)) throw new Error("每条规则使用「原词 => 替换词」格式。");
+      entries.push([before, after]);
+    }
+    return Object.fromEntries(entries);
+  }
+
   $("dictionary-form").onsubmit = async (event) => {
     event.preventDefault();
     const generation = navigation;
     const words = $("custom-words").value.split(/\r?\n/).map((word) => word.trim()).filter(Boolean);
-    const entries = [];
-    for (const line of $("fixed-rules").value.split(/\r?\n/)) {
-      if (!line.trim()) continue;
-      const separator = line.indexOf("=>");
-      const before = line.slice(0, Math.max(0, separator)).trim();
-      if (!before) {
-        message("dictionary-message", "每条规则使用「原词 => 替换词」格式。");
-        return;
-      }
-      entries.push([before, line.slice(separator + 2).trim()]);
-    }
     try {
-      const data = await api("/api/dictionary", json("PUT", { words, rules: Object.fromEntries(entries) }));
+      const data = await api("/api/dictionary", json("PUT", {
+        words, rules: parseRules("fixed-rules"), context_rules: parseRules("context-rules"),
+        previous_context_rules: previousContextRules,
+      }));
       if (generation !== navigation) return;
       fillDictionary(data);
       message("dictionary-message", "词表和固定替换规则已保存。");
@@ -743,6 +770,8 @@
       else setTimeout(prepare, 300);
     }
     if (id !== previous?.id) {
+      referenceSelect.value = "";
+      showReferenceHint();
       editor.clear();
       selected = "zh";
       editorKey = null;

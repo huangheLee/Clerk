@@ -214,6 +214,8 @@ a.task-file-name:hover { text-decoration-thickness: 2px; color: var(--green); }
 .panel-heading { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 10px; }
 .panel-heading h2 { font-size: 17px; }
 #review-summary { margin-top: 10px; }
+.review-reference { margin-block: 8px 12px; grid-template-columns: minmax(0, 1fr); }
+.review-reference select { font-size: 14px; text-overflow: ellipsis; }
 .review-entry, .audit-row { display: grid; gap: 6px; padding: 10px 0; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
 .review-replacement { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .review-replacement input[type="text"] { max-width: min(100%, 35rem); }

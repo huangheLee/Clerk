@@ -129,6 +129,9 @@
         <label for="fixed-rules">固定替换</label>
         <textarea id="fixed-rules" rows="5" placeholder="每行一条，例如 紫金 =&gt; 紫荆"></textarea>
         <p class="meta">固定替换会在纠错时自动应用。可将右侧留空以删除原词。</p>
+        <label for="context-rules">上下文规则</label>
+        <textarea id="context-rules" rows="5" placeholder="每行一条，例如 哦，身体 =&gt; oh，shangti"></textarea>
+        <p class="meta">参考文章纠错时自动学习。下次纠错会结合语境判断是否替换，删除整行即可移除规则。</p>
         <div><button class="button secondary" type="submit">保存词表与规则</button></div>
         <p id="dictionary-message" role="status" hidden></p>
       </form>
@@ -176,6 +179,11 @@
         </div>
         <div id="step-review" class="workflow-panel">
           <div class="panel-heading"><h2>纠错</h2><a href="#dictionary" class="text-button">编辑词汇与规则</a></div>
+          <div class="form-stack review-reference">
+            <label for="review-reference">参考文章（可选）</label>
+            <select id="review-reference"><option value="">不使用参考文章</option></select>
+            <p id="reference-hint" class="meta" hidden>对照已保存的原稿纠错，自动将确定的近音误识别加入上下文规则。</p>
+          </div>
           <div class="document-actions">
             <button id="run-review" class="button secondary" type="button">识别并纠错</button>
             <button id="keep-all" class="button secondary" type="button" hidden>保留全部疑似原文</button>

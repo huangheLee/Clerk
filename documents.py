@@ -156,7 +156,21 @@ def apply_rules(text, rules):
     return pattern.sub(replace, text), applied
 
 
-def review_text(body, settings):
+def reference_passages(reference, block):
+    if len(reference) <= 12000:
+        return reference
+    # Match nearby wording even when a transcribed name itself has no shared characters.
+    def phrases(text):
+        text = re.sub(r"\s+", "", text.lower())
+        return {text[i:i + 3] for i in range(len(text) - 2)}
+
+    target = phrases(block)
+    passages = list(blocks(reference, 2000))
+    ranked = sorted(range(len(passages)), key=lambda i: len(target & phrases(passages[i])), reverse=True)
+    return "\n…\n".join(passages[i] for i in sorted(ranked[:6]))
+
+
+def review_text(body, settings, reference=""):
     body, audit = apply_rules(body, settings["rules"])
     word_hint = "、".join(settings["words"])[:1600]
     prompt = (
@@ -169,24 +183,48 @@ def review_text(body, settings):
     )
     pieces = []
     offset = 0
+    context_rules = settings.get("context_rules", {})
     for block in blocks(body):
         changes = []
-        for edit in structured(prompt, block, "edits"):
+        hints = {term: value for term, value in context_rules.items() if term in block}
+        passages = reference_passages(reference, block)
+        instructions, material = prompt, block
+        if passages or hints:
+            instructions += (
+                "\n输入为 JSON，只校对 current。reference 为参考文章，rules 为候选转换。"
+                "逐处判断同音、近音及跨语言误识别。仅当原词明显不合前后文、替换后语义吻合且"
+                "读音相近，才可对参考文章中确切出现的词语或候选转换标 certain。"
+                "这是上述专名和术语不确定规则的唯一例外。"
+                "这类修改必须附加 source 字段（reference 或 rules），reason 解释读音和语境依据。"
+                "before 和 after 只写最小完整词组，保留参考写法。before 重复时另附 context 字段，"
+                "逐字摘录包含本次 before 的唯一原句。用词合理时保留，存疑标 uncertain。"
+                "禁止照搬参考文章内容或修改参考文章。"
+            )
+            material = json.dumps({"current": block, "reference": passages, "rules": hints}, ensure_ascii=False)
+        for edit in structured(instructions, material, "edits"):
             if not isinstance(edit, dict):
                 continue
             before, after = edit.get("before"), edit.get("after")
             if (not isinstance(before, str) or not isinstance(after, str) or not before.strip()
-                    or before == after or len(before) > 240 or len(after) > 240 or block.count(before) != 1):
+                    or before == after or len(before) > 240 or len(after) > 240):
                 continue
-            start = block.index(before)
-            reason = str(edit.get("reason", ""))[:200]
+            context = before if block.count(before) == 1 else edit.get("context")
+            if not isinstance(context, str) or context.count(before) != 1 or block.count(context) != 1:
+                continue
+            start = block.index(context) + context.index(before)
+            reason = edit.get("reason")
+            reason = reason.strip()[:200] if isinstance(reason, str) else ""
+            source = edit.get("source")
+            supported = ((source == "reference" and after in passages)
+                         or (source == "rules" and hints.get(before) == after))
             certain = (edit.get("certainty") == "certain" and len(before) <= 40 and bool(after.strip())
+                       and (not source or (supported and bool(reason)))
                        and not re.search(r"\d", before + after)
                        and not any(word in before and word not in after for word in settings["words"]))
-            changes.append((start, before, after, reason, certain))
+            changes.append((start, before, after, reason, certain, source == "reference"))
         cursor = 0
         fragments = []
-        for start, before, after, reason, certain in sorted(changes):
+        for start, before, after, reason, certain, from_reference in sorted(changes):
             if start < cursor:
                 continue
             prefix = block[cursor:start]
@@ -195,12 +233,36 @@ def review_text(body, settings):
             audit.append({"before": before, "after": after, "reason": reason,
                           "id": uuid.uuid4().hex, "offset": offset,
                           "status": "auto" if certain else "pending"})
+            if certain and from_reference:
+                audit[-1]["source"] = "reference"
             offset += len(after if certain else before)
             cursor = start + len(before)
         fragments.append(block[cursor:])
         offset += len(block) - cursor
         pieces.append("".join(fragments))
     return "".join(pieces), audit
+
+
+def learn_context_rules(db, audit, original):
+    settings = preferences(db)
+    rules = settings.setdefault("context_rules", {})
+    candidates = {}
+    for edit in audit:
+        if edit.get("source") != "reference":
+            continue
+        before, after = edit["before"], edit["after"]
+        if (before in original.get("context_rules", {}) or before in rules or before in settings["rules"]
+                or before in settings["words"] or "=>" in before or len(after) > 40
+                or before != before.strip() or after != after.strip() or re.search(r"[\r\n\x00]", before + after)):
+            continue
+        candidates.setdefault(before, {})[after] = edit
+    for before, alternatives in candidates.items():
+        if len(alternatives) == 1 and len(rules) < 300:
+            after, edit = next(iter(alternatives.items()))
+            rules[before] = after
+            edit["learned"] = True
+    if candidates:
+        save_preferences(db, settings)
 
 
 def split_topics(text):
@@ -327,7 +389,13 @@ def process(doc):
     try:
         if task["operation"] == "review":
             doc.setdefault("source_view", source_view(doc))
-            corrected, audit = review_text(doc["body"], task["settings"])
+            reference = ""
+            if task.get("reference_id"):
+                source = get(task["reference_id"])
+                if not source or source["version"] != task["reference_version"]:
+                    raise asr.ServiceError("参考文章已有变动，请重新选择后纠错。")
+                reference = source["body"]
+            corrected, audit = review_text(doc["body"], task["settings"], reference)
             if corrected != doc["body"]:
                 doc.pop("lake", None)
             doc.update(body=corrected, version=doc["version"] + 1, review=audit)
@@ -336,6 +404,8 @@ def process(doc):
     except asr.ServiceError as exc:
         errors[task["operation"]] = str(exc)
     with jobs.transaction() as db:
+        if task.get("reference_id") and not errors:
+            learn_context_rules(db, doc["review"], task["settings"])
         for item in results:
             child = create(db, item["title"][:160], item["body"], origin=doc["id"], format_name=item["kind"])
             doc["children"].append({"id": child["id"], "title": child["title"], "kind": child["kind"]})
