@@ -1,6 +1,6 @@
 "use strict";
 
-function createLakeEditor() {
+function createLakeEditor(copyText) {
   let iframe = null;
   let source = null;
   let revision = 0;
@@ -265,7 +265,10 @@ function createLakeEditor() {
     const data = event.data;
     if (!iframe || event.source !== iframe.contentWindow || event.origin !== "null" ||
         data?.channel !== "zijing-lake") return;
-    if (data.type === "booting" && phase === "loading") {
+    if (data.type === "copy-selection" && source && data.revision === revision &&
+        typeof data.text === "string" && data.text) {
+      copyText(data.text);
+    } else if (data.type === "booting" && phase === "loading") {
       booted = true;
       logStartup("iframe-booting");
     } else if (data.type === "ready" && phase === "loading") {
@@ -310,6 +313,18 @@ function createLakeEditor() {
     }
     start();
   };
+
+  const markdownField = $("doc-body");
+  function copyMarkdownSelection(event) {
+    if (!event.isTrusted || phase !== "fallback") return;
+    const text = markdownField.value.slice(markdownField.selectionStart, markdownField.selectionEnd);
+    if (text) copyText(text);
+  }
+  markdownField.addEventListener("pointerup", copyMarkdownSelection);
+  markdownField.addEventListener("keyup", (event) => {
+    if (event.shiftKey || event.key === "Shift" ||
+        ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "a")) copyMarkdownSelection(event);
+  });
 
   function warm() {
     if (phase === "empty") start();

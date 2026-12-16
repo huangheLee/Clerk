@@ -69,3 +69,10 @@ body :is(.ne-card-toolbar-arrow-down-icon, .ne-ui-toolbar-arrow-down, .ne-ui-too
   user-select: text;
   caret-color: transparent;
 }
+
+/* Lake sets its own selection colors with !important. Restore the browser highlight. */
+#lake-root .ne-engine::selection,
+#lake-root .ne-engine *::selection {
+  background-color: revert !important;
+  color: revert !important;
+}

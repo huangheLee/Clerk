@@ -59,6 +59,24 @@ function lakePerf(stage, details = {}) {
         editingHosts.clear();
       }
     }
+    function copySelectedText(event) {
+      if (!event.isTrusted || revision === null) return;
+      if (event.type === "keyup" && !event.shiftKey && event.key !== "Shift" &&
+          !((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "a")) return;
+      const selection = window.getSelection();
+      const engine = root.querySelector(".ne-engine");
+      if (!selection || selection.isCollapsed || !engine?.contains(selection.anchorNode) ||
+          !engine.contains(selection.focusNode)) return;
+      const text = selection.toString();
+      if (!text) return;
+      try {
+        if (document.execCommand("copy")) return;
+      } catch { /* Some browsers require the parent page to write the clipboard. */ }
+      send("copy-selection", { revision, text });
+    }
+    window.addEventListener("pointerup", copySelectedText, true);
+    window.addEventListener("keyup", copySelectedText, true);
+
     function guardReadOnly(event) {
       if (!readOnly) return;
       event.stopImmediatePropagation();

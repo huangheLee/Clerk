@@ -22,7 +22,7 @@
   const running = () => current && ["queued", "running"].includes(current.state);
   const locked = () => busy || running();
   const endpoint = () => `/api/documents/${current.id}`;
-  const editor = createLakeEditor();
+  const editor = createLakeEditor(copyText);
   const json = (method, body) => ({ method, body: JSON.stringify(body), headers: { "Content-Type": "application/json" } });
 
   function renderOutline(body = "", html = "") {
@@ -84,6 +84,7 @@
     } catch {
       // Fall back for browsers or pages without clipboard permission.
     }
+    const active = document.activeElement;
     const field = node("textarea", "sr-only");
     field.value = text;
     field.setAttribute("readonly", "");
@@ -93,6 +94,7 @@
     try { copied = document.execCommand("copy"); }
     catch { copied = false; }
     field.remove();
+    active?.focus({ preventScroll: true });
     return copied;
   }
 
