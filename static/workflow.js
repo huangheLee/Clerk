@@ -224,6 +224,11 @@
   const addActions = $("directory-add-actions");
   const addButton = $("directory-add");
   const addMenu = $("directory-add-menu");
+  const moreMenu = $("directory-more-menu");
+  const actionDialog = $("document-action-dialog");
+  let menuTrigger = null;
+  let menuDocument = null;
+  let creationParent = null;
   const dropzone = $("directory-dropzone");
   const newTitle = $("directory-new-title");
   let merging = false;
@@ -355,7 +360,7 @@
     const docs = sortLibrary().sort((a, b) => a.position - b.position);
     if (current && !directoryDocs.has(current.id)) docs.unshift(current);
     const query = $("directory-search").value.trim().toLocaleLowerCase();
-    const key = JSON.stringify([directoryReady, current?.id, query, docs.map(({ id, title, kind, parent }) => [id, title, kind, parent])]);
+    const key = JSON.stringify([directoryReady, current?.id, query, docs.map(({ id, title, kind, parent, version }) => [id, title, kind, parent, version])]);
     if (key === treeKey) return;
     treeKey = key;
     const referenceId = current?.task?.reference_id || referenceSelect.value;
@@ -417,10 +422,26 @@
         row.append(link);
         item.append(row);
       }
+      const controls = node("div", "directory-row-actions");
+      for (const [menu, symbol, label] of [[moreMenu, "⋮", "更多操作"], [addMenu, "＋", "添加子文档"]]) {
+        const button = node("button", "directory-action", symbol);
+        button.type = "button";
+        button.title = label;
+        button.setAttribute("aria-label", label + " " + doc.title);
+        button.setAttribute("aria-expanded", "false");
+        button.setAttribute("aria-controls", menu.id);
+        button.onclick = () => {
+          if (menuTrigger === button) closeMenus();
+          else openMenu(menu, button, doc);
+        };
+        controls.append(button);
+      }
+      row.append(controls);
       return item;
     }
 
     const branches = roots.map(branch).filter(Boolean);
+    if (menuDocument) closeMenus();
     $("directory-list").replaceChildren(...branches);
     if (directoryReady) message("directory-message", branches.length ? "" : query ? "没有匹配的文档" : "暂无文档");
   }
@@ -437,7 +458,7 @@
   function updateDirectory(doc) {
     if (doc.saved) {
       const { id, title, kind, origin, updated } = doc;
-      directoryDocs.set(id, { position: -1, ...directoryDocs.get(id), id, title, kind, origin, updated,
+      directoryDocs.set(id, { position: -1, ...directoryDocs.get(id), id, title, kind, origin, updated, version: doc.version,
         creation_order: directoryDocs.get(id)?.creation_order ?? Number.MAX_SAFE_INTEGER });
     }
     renderDirectory();
@@ -606,48 +627,194 @@
   }
 
   let menuCloseTimer;
-  function showAddMenu(open) {
+  function closeMenus() {
     clearTimeout(menuCloseTimer);
-    addMenu.hidden = !open;
-    addButton.setAttribute("aria-expanded", String(open));
-    if (!open) return;
-    const rect = addButton.getBoundingClientRect();
-    addMenu.style.left = Math.max(4, rect.right - addMenu.offsetWidth) + "px";
-    const above = rect.bottom + addMenu.offsetHeight > innerHeight && rect.top >= addMenu.offsetHeight;
-    addMenu.style.top = (above ? rect.top - addMenu.offsetHeight : rect.bottom) + "px";
+    menuTrigger?.setAttribute("aria-expanded", "false");
+    menuTrigger = null;
+    menuDocument = null;
+    addMenu.hidden = moreMenu.hidden = true;
   }
 
-  addActions.onpointerenter = (event) => {
-    if (event.pointerType === "mouse" && !addButton.disabled) showAddMenu(true);
+  function openMenu(menu, trigger, doc = null) {
+    closeMenus();
+    menuTrigger = trigger;
+    menuDocument = doc;
+    trigger.setAttribute("aria-expanded", "true");
+    menu.hidden = false;
+    const rect = trigger.getBoundingClientRect();
+    menu.style.left = Math.max(4, rect.right - menu.offsetWidth) + "px";
+    const above = rect.bottom + menu.offsetHeight > innerHeight && rect.top >= menu.offsetHeight;
+    menu.style.top = (above ? rect.top - menu.offsetHeight : rect.bottom) + "px";
+  }
+
+  addButton.onpointerenter = (event) => {
+    if (event.pointerType === "mouse" && !addButton.disabled) openMenu(addMenu, addButton);
   };
   addActions.onpointerleave = (event) => {
-    if (event.pointerType === "mouse" && !addMenu.contains(document.activeElement)) {
-      menuCloseTimer = setTimeout(() => showAddMenu(false), 180);
+    if (menuTrigger === addButton && event.pointerType === "mouse" && !addMenu.contains(document.activeElement)) {
+      menuCloseTimer = setTimeout(closeMenus, 180);
     }
   };
-  addButton.onclick = (event) => showAddMenu(event.pointerType === "mouse" || addMenu.hidden);
-  addActions.onkeydown = (event) => {
-    if (event.key === "Escape" && !addMenu.hidden) {
+  addMenu.onpointerenter = () => clearTimeout(menuCloseTimer);
+  addButton.onclick = (event) => {
+    if (event.pointerType !== "mouse" && menuTrigger === addButton) closeMenus();
+    else openMenu(addMenu, addButton);
+  };
+  directory.addEventListener("keydown", (event) => {
+    if (event.key === "Escape" && menuTrigger) {
       event.stopPropagation();
-      showAddMenu(false);
-      addButton.focus();
+      const trigger = menuTrigger;
+      closeMenus();
+      trigger.focus();
     } else if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+      if (event.target === addButton) openMenu(addMenu, addButton);
+      if (!menuTrigger) return;
       event.preventDefault();
-      showAddMenu(true);
+      const menu = addMenu.hidden ? moreMenu : addMenu;
       const next = event.key === "ArrowDown";
       const sibling = next ? event.target.nextElementSibling : event.target.previousElementSibling;
-      const fallback = next ? addMenu.firstElementChild : addMenu.lastElementChild;
-      (event.target === addButton ? fallback : sibling || fallback).focus();
+      const fallback = next ? menu.firstElementChild : menu.lastElementChild;
+      (event.target === menuTrigger ? fallback : sibling || fallback).focus();
     }
-  };
+  });
   for (const type of ["pointerdown", "focusin"]) {
     document.addEventListener(type, (event) => {
-      if (!addMenu.hidden && !addActions.contains(event.target)) showAddMenu(false);
+      if (menuTrigger && !menuTrigger.contains(event.target) && !event.target.closest(".directory-menu")) closeMenus();
     });
   }
-  window.addEventListener("scroll", () => {
-    if (!addMenu.hidden) showAddMenu(false);
-  }, true);
+  window.addEventListener("scroll", closeMenus, true);
+  window.addEventListener("resize", closeMenus);
+
+  async function copyDocumentLink(doc) {
+    const url = new URL(location.href);
+    url.hash = "doc=" + doc.id;
+    try {
+      await navigator.clipboard.writeText(url.href);
+    } catch {
+      const field = node("textarea", "sr-only");
+      field.value = url.href;
+      document.body.append(field);
+      field.select();
+      let copied = false;
+      try {
+        copied = document.execCommand("copy");
+      } catch {
+        // Some browsers deny both clipboard APIs on HTTP pages.
+      } finally {
+        field.remove();
+      }
+      if (!copied) {
+        prompt("复制文档链接", url.href);
+        return;
+      }
+    }
+    message("directory-message", "链接已复制");
+    setTimeout(() => {
+      if ($("directory-message").textContent === "链接已复制") message("directory-message");
+    }, 1800);
+  }
+
+  function updateDocumentTitle(doc, title, version) {
+    const draft = current?.id === doc.id ? drafts : parkedDrafts.get(doc.id);
+    for (const { base, values } of draft?.values() || []) {
+      if (base.id === doc.id && base.version === doc.version) {
+        Object.assign(base, { title, version });
+        values.title = title;
+      }
+    }
+    if (current?.id === doc.id) {
+      Object.assign(current, { title, version });
+      if (isSource()) {
+        $("doc-title").value = title;
+        editorKey = current.id + ":" + selected + ":" + version;
+      }
+      $("export-heading").textContent = "导出文档： " + title;
+    }
+  }
+
+  async function downloadDocument(url, filename, generation = navigation) {
+    const response = await fetch(url);
+    if (!response.ok) {
+      const error = await response.json().catch(() => ({}));
+      throw new Error(error.error || "导出失败。");
+    }
+    const blob = await response.blob();
+    if (generation !== navigation) return;
+    const link = node("a");
+    link.href = URL.createObjectURL(blob);
+    link.download = filename;
+    document.body.append(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(link.href), 10000);
+  }
+
+  const actionSubmit = $("document-action-submit");
+  $("document-action-cancel").onclick = () => actionDialog.close();
+  actionDialog.oncancel = (event) => {
+    if (actionSubmit.disabled) event.preventDefault();
+  };
+  moreMenu.onclick = (event) => {
+    const option = event.target.closest("button");
+    if (!option || !menuDocument || busy || actionSubmit.disabled) return;
+    const doc = menuDocument;
+    const operation = option.dataset.action;
+    closeMenus();
+    if (operation === "copy") return copyDocumentLink(doc);
+    const deleting = operation === "delete";
+    const renaming = operation === "rename";
+    const rename = $("document-rename");
+    rename.hidden = rename.disabled = !renaming;
+    rename.value = doc.title;
+    $("directory-export-format").hidden = operation !== "export";
+    $("document-action-title").textContent = option.textContent.trim();
+    $("document-action-info").textContent = deleting
+      ? "确定删除「" + doc.title + "」及其所有版本吗？此操作无法撤销，子文档将上移一级。"
+      : renaming ? "文档标题" : "导出「" + doc.title + "」已保存的原稿";
+    actionSubmit.textContent = renaming ? "保存" : option.textContent.trim();
+    actionSubmit.classList.toggle("danger", deleting);
+    message("document-action-error");
+    actionDialog.showModal();
+    if (renaming) rename.select();
+    $("document-action-form").onsubmit = async (submit) => {
+      submit.preventDefault();
+      if (actionSubmit.disabled) return;
+      const title = rename.value.trim();
+      if (renaming && !title) return message("document-action-error", "请输入文档标题。");
+      actionSubmit.disabled = $("document-action-cancel").disabled = true;
+      try {
+        if (operation === "export") {
+          const format = $("directory-export-format").value;
+          await downloadDocument("/api/documents/" + doc.id + "/export/" + format, exportName(null, format, doc.title));
+        } else {
+          const result = await api("/api/documents/" + doc.id + "/" + operation,
+            json("POST", { title, version: doc.version }));
+          if (renaming) {
+            updateDocumentTitle(doc, title, result.version);
+          } else {
+            parkedDrafts.delete(doc.id);
+            if (current?.id === doc.id) {
+              drafts.clear();
+              current = null;
+              editor.clear();
+              location.hash = "library";
+            }
+          }
+          if (current?.children.some((child) => child.id === doc.id)) {
+            if (deleting) current.children = current.children.filter((child) => child.id !== doc.id);
+            else current.children.find((child) => child.id === doc.id).title = title;
+            setCurrent(current);
+          }
+          replaceDirectory(result.documents);
+        }
+        actionDialog.close();
+      } catch (error) {
+        message("document-action-error", error.message);
+      } finally {
+        actionSubmit.disabled = $("document-action-cancel").disabled = false;
+      }
+    };
+  };
 
   function updateUploadTitle() {
     const file = fileInput.files[0];
@@ -675,8 +842,9 @@
     updateUploadTitle();
   };
 
-  function openDirectoryDialog(mode) {
-    showAddMenu(false);
+  function openDirectoryDialog(mode, parentId = null) {
+    creationParent = parentId;
+    closeMenus();
     if (busy || addButton.disabled) return;
     merging = mode === "merge";
     directoryForm.reset();
@@ -704,12 +872,25 @@
     directoryDialog.showModal();
   }
 
-  $("directory-blank").onclick = () => {
-    showAddMenu(false);
-    createDocument(json("POST", { title: "未命名文档" }), "blank");
+  addMenu.onclick = async (event) => {
+    const button = event.target.closest("button");
+    if (!button) return;
+    const parent = menuDocument;
+    closeMenus();
+    if (parent && !directoryDocs.has(parent.id)) {
+      if (!record() || locked()) return message("directory-message", "请等待文稿加载完成后再添加子文档。");
+      if (!confirm("添加子文档前需要先将当前文档保存到文档库，是否保存？")) return;
+      await action((generation) => saveChanges(true, generation));
+      if (!directoryDocs.has(parent.id)) return;
+    }
+    creationParent = parent?.id || null;
+    if (button.id === "directory-blank") {
+      createDocument(json("POST", { title: "未命名文档", parent_id: creationParent }), "blank");
+    } else {
+      openDirectoryDialog(button.id === "directory-merge" ? "merge" : "import", creationParent);
+    }
   };
-  $("directory-merge").onclick = $("library-merge").onclick = () => openDirectoryDialog("merge");
-  $("directory-import").onclick = () => openDirectoryDialog("import");
+  $("library-merge").onclick = () => openDirectoryDialog("merge");
   $("directory-source-search").addEventListener("input", renderMergeSources);
   $("directory-cancel").onclick = () => directoryDialog.close();
   directoryDialog.addEventListener("cancel", (event) => {
@@ -727,7 +908,7 @@
         return;
       }
       const source_ids = mergeOrder.map((doc) => doc.id);
-      createDocument(json("POST", { title, source_ids }), "merge");
+      createDocument(json("POST", { title, source_ids, parent_id: creationParent }), "merge");
       return;
     }
     const file = fileInput.files[0];
@@ -737,6 +918,7 @@
     }
     const body = new FormData();
     body.append("file", file);
+    if (creationParent) body.append("parent_id", creationParent);
     body.append("title", title);
     createDocument({ method: "POST", body }, "import");
   };
@@ -755,6 +937,10 @@
       if (current && !await rememberDraft(generation)) return;
       const doc = await api("/api/documents", options);
       if (mode === "merge") librarySelection.clear();
+      if (doc.parent) {
+        collapsed.delete(doc.parent);
+        directoryDocs.set(doc.id, { parent: doc.parent, position: directoryDocs.size });
+      }
       updateDirectory(doc);
       renderLibrary();
       if (generation === navigation) {
@@ -826,8 +1012,7 @@
     renderVersion();
   }
 
-  function exportName(view, format) {
-    const title = record().title;
+  function exportName(view, format, title = record().title) {
     const label = labels[view];
     const safeTitle = Array.from(label ? `${title} · ${label}` : title, (char) =>
       '\\/:*?"<>|'.includes(char) || char.charCodeAt(0) < 32 ? "_" : char
@@ -839,20 +1024,8 @@
     action(async (generation) => {
       await saveChanges(false, generation);
       const query = view === "original" ? "" : `?view=${view}`;
-      const response = await fetch(`${endpoint()}/export/${format}${query}`);
-      if (!response.ok) {
-        const error = await response.json().catch(() => ({}));
-        throw new Error(error.error || "导出失败。");
-      }
-      const blob = await response.blob();
+      await downloadDocument(endpoint() + "/export/" + format + query, exportName(view, format), generation);
       if (generation !== navigation) return;
-      const download = node("a");
-      download.href = URL.createObjectURL(blob);
-      download.download = exportName(view, format);
-      document.body.append(download);
-      download.click();
-      download.remove();
-      setTimeout(() => URL.revokeObjectURL(download.href), 10000);
       message("document-message", "已生成 " + label + " 文件。");
     });
   }
@@ -1041,7 +1214,8 @@
     const previous = current;
     current = null;
     if (directoryDialog.open) directoryDialog.close();
-    showAddMenu(false);
+    if (actionDialog.open) actionDialog.close();
+    closeMenus();
     showDirectory(false);
     busy = false;
     clearTimeout(versionTimer);

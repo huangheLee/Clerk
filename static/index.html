@@ -107,7 +107,7 @@
             <h2 id="directory-title">文档目录</h2>
             <div id="directory-add-actions">
               <button id="directory-add" class="directory-action" type="button" aria-label="添加文档" aria-controls="directory-add-menu" aria-expanded="false">＋</button>
-              <div id="directory-add-menu" role="group" aria-label="添加方式" hidden>
+              <div id="directory-add-menu" class="directory-menu" role="group" aria-label="添加方式" hidden>
                 <button id="directory-blank" type="button">
                   <svg viewBox="0 0 24 24" aria-hidden="true">
                     <path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9zM14 3v6h6M8 13h8M8 17h5"/>
@@ -135,6 +135,24 @@
           </div>
           <p id="directory-message" class="meta" role="status" hidden></p>
           <ul id="directory-list" class="directory-list"></ul>
+          <div id="directory-more-menu" class="directory-menu" role="group" aria-label="文档操作" hidden>
+            <button type="button" data-action="rename">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 16 12-12a2.8 2.8 0 0 1 4 4L8 20l-5 1zM14 6l4 4M13 21h8"/></svg>
+              重命名
+            </button>
+            <button type="button" data-action="export">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/></svg>
+              导出
+            </button>
+            <button type="button" data-action="copy">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 15 6-6M10 7l2-2a5 5 0 0 1 7 7l-2 2M14 17l-2 2a5 5 0 0 1-7-7l2-2"/></svg>
+              复制链接
+            </button>
+            <button type="button" data-action="delete">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7"/></svg>
+              删除
+            </button>
+          </div>
         </nav>
       </div>
       <div class="card library-content">
@@ -243,6 +261,25 @@
         <button id="version-notes" role="tab" type="button" data-version="notes" aria-controls="version-panel" aria-selected="false" tabindex="-1">笔记</button>
       </div>
     </section>
+
+    <dialog id="document-action-dialog" aria-labelledby="document-action-title">
+      <form id="document-action-form" class="form-stack">
+        <h2 id="document-action-title"></h2>
+        <p id="document-action-info" class="meta"></p>
+        <input id="document-rename" aria-label="新标题" type="text" maxlength="160" required>
+        <select id="directory-export-format" aria-label="导出格式">
+          <option value="docx">Word</option>
+          <option value="pdf">PDF</option>
+          <option value="md">Markdown</option>
+          <option value="txt">TXT</option>
+        </select>
+        <p id="document-action-error" class="error" role="alert" hidden></p>
+        <div class="document-actions directory-dialog-actions">
+          <button id="document-action-cancel" type="button" class="button secondary">取消</button>
+          <button id="document-action-submit" type="submit" class="button primary-small">确定</button>
+        </div>
+      </form>
+    </dialog>
 
     <dialog id="directory-dialog" aria-labelledby="directory-dialog-title">
       <form id="directory-form">

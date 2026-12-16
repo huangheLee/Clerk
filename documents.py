@@ -97,9 +97,10 @@ def list_documents(db=None):
         with closing(jobs.connection()) as connection:
             return list_documents(connection)
     rows = db.execute("""SELECT id, json_extract(data, '$.title'), updated,
-        json_extract(data, '$.kind'), json_extract(data, '$.origin'), rowid
+        json_extract(data, '$.kind'), json_extract(data, '$.origin'), rowid, json_extract(data, '$.version')
         FROM documents WHERE json_extract(data, '$.saved') = 1 ORDER BY updated DESC""")
-    docs = [dict(zip(("id", "title", "updated", "kind", "origin", "creation_order"), row)) for row in rows]
+    keys = ("id", "title", "updated", "kind", "origin", "creation_order", "version")
+    docs = [dict(zip(keys, row)) for row in rows]
     row = db.execute("SELECT data FROM workspace_settings WHERE key = 'directory'").fetchone()
     layout = json.loads(row[0]) if row else []
     positions = {key: (index, parent) for index, (key, parent) in enumerate(layout)}
@@ -127,8 +128,28 @@ def move_document(db, source, target, placement):
     docs.remove(moving)
     index = len(docs) if placement == "inside" else docs.index(entries[target]) + int(placement == "after")
     docs.insert(index, moving)
+    save_layout(db, docs)
+
+
+def save_layout(db, docs):
     layout = [(doc["id"], doc["parent"]) for doc in docs]
     db.execute("INSERT OR REPLACE INTO workspace_settings VALUES ('directory', ?)", (json.dumps(layout),))
+
+
+def delete_document(db, doc_id):
+    docs = sorted(list_documents(db), key=lambda doc: doc["position"])
+    target = next((doc for doc in docs if doc["id"] == doc_id), None)
+    if target:
+        children = [doc for doc in docs if doc["parent"] == doc_id]
+        siblings = [doc for doc in docs if doc["parent"] != doc_id]
+        for child in children:
+            child["parent"] = target["parent"]
+        index = siblings.index(target)
+        siblings[index:index + 1] = children
+        save_layout(db, siblings)
+    db.execute("DELETE FROM document_version_edits WHERE id = ?", (doc_id,))
+    db.execute("DELETE FROM document_versions WHERE id = ?", (doc_id,))
+    db.execute("DELETE FROM documents WHERE id = ?", (doc_id,))
 
 
 def claim():

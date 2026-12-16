@@ -128,6 +128,9 @@ def move_document():
 def add_document():
     uploading = request.mimetype == "multipart/form-data"
     data = request.form if uploading else payload()
+    parent_id = data.get("parent_id")
+    if parent_id is not None and (not isinstance(parent_id, str) or not parent_id.isascii()):
+        abort(400, "父文档无效。")
     title = text_value(data.get("title", ""), 600, allow_empty=uploading).strip()
     source_ids = data.get("source_ids", [])
     if (not isinstance(source_ids, list)
@@ -172,7 +175,41 @@ def add_document():
         doc = documents.create(db, title, separator.join(sections), format_name=kind)
         doc["saved"] = True
         documents.save(db, doc)
+        if parent_id is not None:
+            try:
+                documents.move_document(db, doc["id"], parent_id, "inside")
+            except ValueError as exc:
+                abort(400, str(exc))
+            doc["parent"] = parent_id
     return editor_document(doc), 201
+
+
+@bp.post("/documents/<doc_id>/rename")
+@bp.post("/documents/<doc_id>/delete")
+def manage_document(doc_id):
+    data = payload()
+    deleting = request.path.endswith("/delete")
+    with jobs.transaction() as db:
+        doc = required_doc(documents.read(db, doc_id))
+        editable(doc, data)
+        origin = documents.read(db, doc["origin"]) if doc.get("origin") and doc["kind"] != "转录" else None
+        if origin and origin["state"] in documents.WORKING:
+            abort(409, "来源文档正在处理，请稍后再试。")
+        if deleting:
+            documents.delete_document(db, doc_id)
+        else:
+            doc["title"] = text_value(data.get("title"), 600).strip()
+            doc["version"] += 1
+            documents.save(db, doc)
+        if origin:
+            if deleting:
+                origin["children"] = [child for child in origin["children"] if child["id"] != doc_id]
+            else:
+                for child in origin["children"]:
+                    if child["id"] == doc_id:
+                        child["title"] = doc["title"]
+            documents.save(db, origin)
+        return {"documents": documents.list_documents(db), "version": doc["version"]}
 
 
 @bp.get("/documents/<doc_id>")

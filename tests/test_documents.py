@@ -41,6 +41,26 @@ class DocumentWorkflowTest(unittest.TestCase):
         self.assertEqual(response.status_code, status, response.get_data(as_text=True))
         return response.json
 
+    def test_create_rename_and_delete_directory_children(self):
+        path = "/api/documents"
+        parent = self.post(path, {"title": "课程"}, status=201)
+        child = self.post(path, {"title": "讲义", "parent_id": parent["id"]}, status=201)
+        imported = self.client.post(path, headers=self.headers, data={
+            "file": (io.BytesIO(b"lesson"), "notes.md"), "parent_id": child["id"],
+        }).json
+        merged = self.post(path, {"title": "汇总", "parent_id": child["id"],
+                                 "source_ids": [child["id"], imported["id"]]}, status=201)
+        self.post(path, {"title": "无效", "parent_id": "missing"}, status=400)
+        url = path + "/" + child["id"]
+        self.post(url + "/rename", {"version": 0, "title": "新讲义"})
+        self.assertEqual(documents.get(child["id"])["title"], "新讲义")
+        self.post(url + "/delete", {"version": 0}, status=409)
+        rows = self.post(url + "/delete", {"version": 1})["documents"]
+        self.assertIsNone(documents.get(child["id"]))
+        self.assertEqual({doc["id"]: doc["parent"] for doc in rows}, {
+            parent["id"]: None, imported["id"]: parent["id"], merged["id"]: parent["id"],
+        })
+
     def test_directory_moves_keep_subtrees_and_reject_cycles(self):
         with jobs.transaction() as db:
             first = documents.create(db, "课程", "正文")
