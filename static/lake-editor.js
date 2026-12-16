@@ -154,8 +154,18 @@ function createLakeEditor(copyText) {
       let at = -1, from = 0;
       for (let i = 0; i <= occurrence; i++) {
         at = flat.indexOf(text, from);
-        if (at < 0) return;
+        if (at < 0) {
+          at = flat.indexOf(text);
+          break;
+        }
         from = at + text.length;
+      }
+      if (at < 0) {
+        const paragraphIndex = source?.body.slice(0, offset).split(/\n\s*\n/).length - 1 || 0;
+        const paragraphs = reader.querySelectorAll("p,h1,h2,h3,h4,h5,h6,blockquote,li");
+        const target = paragraphs[Math.min(paragraphIndex, paragraphs.length - 1)];
+        if (target) window.scrollTo({ top: Math.max(0, window.scrollY + target.getBoundingClientRect().top - headingOffset()) });
+        return;
       }
       const first = nodes.findLast(item => item.start <= at);
       const last = nodes.findLast(item => item.start < at + text.length);

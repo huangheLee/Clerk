@@ -220,9 +220,13 @@ function lakePerf(stage, details = {}) {
           let at = -1, from = 0;
           for (let i = 0; i <= data.occurrence; i++) {
             at = flat.indexOf(data.text, from);
-            if (at < 0) return;
+            if (at < 0) {
+              at = flat.indexOf(data.text);
+              break;
+            }
             from = at + data.text.length;
           }
+          if (at < 0) return;
           const first = nodes.findLast(item => item.start <= at);
           const last = nodes.findLast(item => item.start < at + data.text.length);
           if (!first || !last) return;
