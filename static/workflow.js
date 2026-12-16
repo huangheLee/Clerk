@@ -1719,22 +1719,33 @@
   
   function startEditingGroup(wrapper, oldName) {
     if (editingTab) return;
-    
+
     const tabBtn = wrapper.querySelector(".group-tab");
-    const textNode = tabBtn.childNodes[0];
+    
+    // Find the text node (skip button elements)
+    let textNode = null;
+    for (const node of tabBtn.childNodes) {
+      if (node.nodeType === Node.TEXT_NODE) {
+        textNode = node;
+        break;
+      }
+    }
+    
+    if (!textNode) return;
+    
     const input = document.createElement("input");
     input.type = "text";
     input.className = "group-tab-input";
     input.value = oldName;
     input.maxLength = 50;
-    
+
     // Replace text with input
     tabBtn.removeChild(textNode);
     tabBtn.insertBefore(input, tabBtn.firstChild);
     input.focus();
     input.select();
     editingTab = {wrapper, oldName, input};
-    
+
     const finishEditing = () => {
       const newName = input.value.trim();
       if (newName && newName !== oldName) {
@@ -1742,14 +1753,14 @@
       } else if (!newName) {
         input.value = oldName;
       }
-      
+
       // Restore text node
       input.remove();
       const newText = document.createTextNode(newName || oldName);
       tabBtn.insertBefore(newText, tabBtn.firstChild);
       editingTab = null;
     };
-    
+
     input.onblur = finishEditing;
     input.onkeydown = (e) => {
       if (e.key === "Enter") {
