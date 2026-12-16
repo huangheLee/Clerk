@@ -1258,7 +1258,7 @@
       refreshVersions(true);
     }
     const pending = current.review.filter((edit) => edit.status === "pending");
-    const applied = current.review.filter((edit) => ["auto", "rule", "accepted"].includes(edit.status));
+    const applied = current.review.filter((edit) => ["auto", "rule", "accepted", "proper_noun"].includes(edit.status));
     $("review-summary").hidden = pending.length > 0;
     $("review-summary").textContent = current.review.length ? "暂无待修正内容。" : current.last_operation === "review" && !Object.keys(current.errors || {}).length
       ? "未发现需要修正的内容。" : "先运行纠错，确认列出的疑似识别错误。";
@@ -1266,7 +1266,8 @@
     $("applied-empty").hidden = applied.length > 0;
     $("applied-entries").replaceChildren(...applied.slice(0, 500).map((edit) => {
       const item = node("li", "audit-row");
-      item.append(node("span", "", `${edit.before} → ${edit.after || "删除"}`));
+      item.append(node("span", "", edit.status === "proper_noun" ? edit.before : `${edit.before} → ${edit.after || "删除"}`));
+      if (edit.status === "proper_noun") item.append(node("span", "meta", "已保存为专有名词"));
       if (edit.learned) item.append(node("span", "meta", "已加入上下文规则"));
       return item;
     }));
@@ -1313,10 +1314,12 @@
       decision: "accept", id: edit.id, replacement: replacement.value, remember,
     });
     const actions = node("div", "review-actions");
+    entry.append(editRow);
     for (const [action, label, path, run] of [
+      ["noun", "保存原词为专有名词", "M5 3h10v14l-5-3-5 3z", () => applyDecision({ decision: "proper_noun", id: edit.id })],
       ["accept", "替换", "M4 10l4 4 8-9", () => accept(false)],
       ["keep", "保留原文", "M5 5l10 10M15 5L5 15", () => applyDecision({ decision: "keep", id: edit.id })],
-      ["save", "替换并保存为固定规则", "M5 3h10v14l-5-3-5 3z", () => accept(true)],
+      ["save", "替换并保存为固定规则", "M3 3h11l3 3v11H3z M6 3v5h7V3 M6 17v-6h8v6", () => accept(true)],
     ]) {
       const button = node("button", `icon-button review-${action}`);
       button.type = "button";
@@ -1324,9 +1327,9 @@
       button.setAttribute("aria-label", label);
       button.innerHTML = `<svg viewBox="0 0 20 20" aria-hidden="true"><path d="${path}"/></svg>`;
       button.onclick = run;
-      actions.append(button);
+      (action === "noun" ? entry : actions).append(button);
     }
-    entry.append(editRow, actions);
+    entry.append(actions);
     return entry;
   }
 

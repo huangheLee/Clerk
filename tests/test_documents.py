@@ -280,6 +280,19 @@ class DocumentWorkflowTest(unittest.TestCase):
         self.assertEqual(self.client.get(f"{url}/versions?view=script").json["state"], "queued")
         self.assertEqual(document_versions.claim()[0]["body"], "新原稿")
 
+    def test_bookmark_original_term_keeps_body_and_deduplicates_dictionary(self):
+        with jobs.transaction() as db:
+            doc = documents.create(db, "课程", "紫荆和紫荆")
+            doc["review"] = [{"id": str(n), "status": "pending", "before": "紫荆",
+                              "after": "紫金", "offset": n} for n in (0, 3)]
+            documents.save(db, doc)
+        for n in (0, 3):
+            doc = self.post("/api/documents/" + doc["id"] + "/decisions", {
+                "version": doc["version"], "decision": "proper_noun", "id": str(n)})
+        self.assertEqual(doc["body"], "紫荆和紫荆")
+        self.assertEqual([edit["status"] for edit in doc["review"]], ["proper_noun"] * 2)
+        self.assertEqual(documents.preferences()["words"].count("紫荆"), 1)
+
     def test_structure_adds_headings_only_before_eligible_paragraphs(self):
         body = "## 已有标题\n\n保留段落。\n\n新话题。\n\n具体例子。"
         headings = [{"id": 3, "level": 2, "title": "重复标题"},

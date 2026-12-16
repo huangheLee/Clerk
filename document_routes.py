@@ -341,7 +341,7 @@ def queue_processing(doc_id):
 def decide(doc_id):
     data = payload()
     decision = data.get("decision")
-    if decision not in ("accept", "keep", "keep_all"):
+    if decision not in ("accept", "keep", "keep_all", "proper_noun"):
         abort(400, "无效的纠错操作。")
     with jobs.transaction() as db:
         doc = required_doc(documents.read(db, doc_id))
@@ -354,7 +354,18 @@ def decide(doc_id):
             edit = next((edit for edit in pending if edit["id"] == data.get("id")), None)
             if edit is None:
                 abort(409, "这条建议已经处理。")
-            if decision == "keep":
+            if decision == "proper_noun":
+                word = text_value(edit["before"], 240).strip()
+                if len(word.splitlines()) != 1:
+                    abort(400, "专有名词不能跨行。")
+                settings = documents.preferences(db)
+                if word not in settings["words"]:
+                    if len(settings["words"]) >= 300:
+                        abort(400, "词汇最多保存 300 条。")
+                    settings["words"].append(word)
+                    documents.save_preferences(db, settings)
+                edit["status"] = "proper_noun"
+            elif decision == "keep":
                 edit["status"] = "kept"
             else:
                 before = edit["before"]
