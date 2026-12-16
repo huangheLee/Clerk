@@ -1444,13 +1444,7 @@
     clearTimeout(versionTimer);
     versionRequest++;
     versionStatus = null;
-    if (!id && (hash === "library" || /^task=[a-f0-9]{32}$/.test(hash))) {
-      const prepare = () => {
-        if (generation === navigation) editor.warm();
-      };
-      if ("requestIdleCallback" in window) window.requestIdleCallback(prepare, { timeout: 1500 });
-      else setTimeout(prepare, 300);
-    }
+    if (!id && (hash === "library" || /^task=[a-f0-9]{32}$/.test(hash))) editor.warm();
     if (id !== previous?.id) {
       referenceSelect.value = "";
       showReferenceHint();
@@ -1465,6 +1459,7 @@
       renderVersion();
     }
     if (id) {
+      editor.warm();
       if (id !== previous?.id) window.scrollTo(0, 0);
       renderDirectory();
       loadDirectory();
