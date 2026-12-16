@@ -45,6 +45,31 @@ function lakePerf(stage, details = {}) {
   }
 
   try {
+    // Keep native selection, scrolling and copy available while editing is locked.
+    let readOnly = true;
+    const editingHosts = new Map();
+    function syncEditingHosts() {
+      if (readOnly) {
+        for (const host of root.querySelectorAll('[contenteditable]:not([contenteditable="false"])')) {
+          editingHosts.set(host, host.getAttribute("contenteditable"));
+          host.contentEditable = "false";
+        }
+      } else {
+        for (const [host, value] of editingHosts) host.setAttribute("contenteditable", value);
+        editingHosts.clear();
+      }
+    }
+    function guardReadOnly(event) {
+      if (!readOnly) return;
+      event.stopImmediatePropagation();
+      if (["beforeinput", "paste", "cut", "drop", "click"].includes(event.type) ||
+          (event.type === "keydown" && (event.ctrlKey || event.metaKey) &&
+           ["z", "y", "b", "i", "u"].includes(event.key.toLowerCase()))) event.preventDefault();
+    }
+    for (const type of ["beforeinput", "keydown", "keyup", "paste", "cut", "drop", "copy",
+      "pointerdown", "pointerup", "mousedown", "mouseup", "dblclick", "click", "contextmenu"]) {
+      window.addEventListener(type, guardReadOnly, true);
+    }
     const toolbar = runtime.toolbarItems || {};
     const items = ["undo", "redo", "style", "bold", "italic", "strikethrough",
       "underline", "unorderedList", "orderedList", "taskList", "link", "quote"]
@@ -264,7 +289,10 @@ function lakePerf(stage, details = {}) {
           });
           await loading;
         } else if (data.type === "lock") {
-          root.inert = Boolean(data.locked);
+          readOnly = Boolean(data.locked);
+          syncEditingHosts();
+          root.classList.toggle("reading", readOnly);
+          for (const toolbar of root.querySelectorAll(".ne-ui")) toolbar.inert = readOnly;
         } else if (data.type === "read") {
           await loading;
           if (revision !== data.revision) return;

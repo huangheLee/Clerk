@@ -63,3 +63,9 @@ body :is(.ne-card-toolbar-arrow-down-icon, .ne-ui-toolbar-arrow-down, .ne-ui-too
   border-inline-start-color: #9cc8b4;
   color: #495e53;
 }
+
+#lake-root.reading .ne-engine, #lake-root.reading .ne-engine * {
+  -webkit-user-select: text;
+  user-select: text;
+  caret-color: transparent;
+}
