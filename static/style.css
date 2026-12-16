@@ -513,7 +513,7 @@ a.task-file-name:hover { text-decoration-thickness: 2px; color: var(--green); }
 .icon-button svg.rightboard-icon { width: 20px; height: 20px; }
 .icon-button:hover { background: var(--pale); }
 .icon-button:focus-visible { outline: 2px solid var(--green); outline-offset: 2px; }
-.document-editor.reading #doc-title { cursor: default; }
+.document-editor.reading #doc-title { cursor: default; pointer-events: none; outline: none; box-shadow: none; }
 .document-sidebar.sidebar-collapsed { padding: 16px 12px; }
 .document-sidebar.sidebar-collapsed > :not(#document-outline) { display: none; }
 #document-outline { display: block; }
@@ -538,6 +538,7 @@ a.task-file-name:hover { text-decoration-thickness: 2px; color: var(--green); }
 .editing-document .document-editor #doc-title { cursor: text; }
 .document-top-actions button[title] { position: relative; }
 .editing-document #save-document { display: none; }
+.document-sidebar #step-review { display: none; }
 .editing-document #step-review, .editing-document #step-export, .editing-document #previous-organized { display: block; }
 .document-editor {
   --writing-gutter: clamp(20px, 6cqi, 72px);

@@ -1039,6 +1039,7 @@
     for (const button of exportButtons) button.disabled = disabled;
     $("save-document").textContent = current?.saved ? "更新平台文档" : "保存到平台";
     $("doc-title").disabled = disabled;
+    $("doc-title").tabIndex = editing ? 0 : -1;
     $("retry-editor").disabled = disabled;
     editor.lock(disabled || !editing);
     $("doc-title").readOnly = !editing;
