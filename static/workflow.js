@@ -1656,28 +1656,161 @@
   function renderGroupTabs(groupNames) {
     const container = $("group-tabs-container");
     container.innerHTML = "";
-    
+
     for (const name of groupNames) {
-      const tab = document.createElement("button");
-      tab.type = "button";
-      tab.className = "group-tab";
-      tab.textContent = name;
-      tab.setAttribute("role", "tab");
-      tab.setAttribute("aria-selected", name === currentGroup ? "true" : "false");
-      tab.dataset.groupName = name;
+      const tab = document.createElement("div");
+      tab.className = "group-tab-wrapper";
+      
+      // Create the tab button
+      const tabBtn = document.createElement("button");
+      tabBtn.type = "button";
+      tabBtn.className = "group-tab";
+      tabBtn.textContent = name;
+      tabBtn.setAttribute("role", "tab");
+      tabBtn.setAttribute("aria-selected", name === currentGroup ? "true" : "false");
+      tabBtn.dataset.groupName = name;
       
       // Add delete button (only show if more than 1 group)
       if (groupNames.length > 1) {
         const deleteBtn = document.createElement("button");
         deleteBtn.type = "button";
         deleteBtn.className = "delete-group-btn";
-        deleteBtn.textContent = "×";
+        deleteBtn.innerHTML = "×";
         deleteBtn.title = `删除分组「${name}」`;
         deleteBtn.onclick = (e) => {
           e.stopPropagation();
           deleteGroup(name);
         };
-        tab.appendChild(deleteBtn);
+        tabBtn.appendChild(deleteBtn);
+      }
+      
+      // Add edit button
+      const editBtn = document.createElement("button");
+      editBtn.type = "button";
+      editBtn.className = "edit-group-btn";
+      editBtn.innerHTML = "✎";
+      editBtn.title = `重命名分组「${name}」`;
+      editBtn.onclick = (e) => {
+        e.stopPropagation();
+        startEditingGroup(tab, name);
+      };
+      tabBtn.appendChild(editBtn);
+      
+      tabBtn.onclick = () => switchGroup(name);
+      tab.appendChild(tabBtn);
+      
+      // Create add button after this tab
+      const addBtn = document.createElement("button");
+      addBtn.type = "button";
+      addBtn.className = "group-tab-add-inline";
+      addBtn.innerHTML = "＋";
+      addBtn.title = "在此分组后添加新分组";
+      addBtn.onclick = (e) => {
+        e.stopPropagation();
+        promptAddGroupAfter(name);
+      };
+      tab.appendChild(addBtn);
+      
+      container.appendChild(tab);
+    }
+  }
+
+  let editingTab = null;
+  
+  function startEditingGroup(wrapper, oldName) {
+    if (editingTab) return;
+    
+    const tabBtn = wrapper.querySelector(".group-tab");
+    const textNode = tabBtn.childNodes[0];
+    const input = document.createElement("input");
+    input.type = "text";
+    input.className = "group-tab-input";
+    input.value = oldName;
+    input.maxLength = 50;
+    
+    // Replace text with input
+    tabBtn.removeChild(textNode);
+    tabBtn.insertBefore(input, tabBtn.firstChild);
+    input.focus();
+    input.select();
+    editingTab = {wrapper, oldName, input};
+    
+    const finishEditing = () => {
+      const newName = input.value.trim();
+      if (newName && newName !== oldName) {
+        renameGroup(oldName, newName);
+      } else if (!newName) {
+        input.value = oldName;
+      }
+      
+      // Restore text node
+      input.remove();
+      const newText = document.createTextNode(newName || oldName);
+      tabBtn.insertBefore(newText, tabBtn.firstChild);
+      editingTab = null;
+    };
+    
+    input.onblur = finishEditing;
+    input.onkeydown = (e) => {
+      if (e.key === "Enter") {
+        input.blur();
+      } else if (e.key === "Escape") {
+        input.value = oldName;
+        input.blur();
+      }
+    };
+  }
+
+  function renameGroup(oldName, newName) {
+    if (allGroupsData[newName]) {
+      alert("该分组已存在。");
+      return;
+    }
+    
+    // Save data with new name
+    allGroupsData[newName] = allGroupsData[oldName];
+    delete allGroupsData[oldName];
+    
+    // Update current group if needed
+    if (currentGroup === oldName) {
+      currentGroup = newName;
+    }
+    
+    // Save to server
+    saveCurrentGroup();
+    api("/api/dictionary", json("PUT", {
+      groups: allGroupsData,
+      context_rules: previousContextRules,
+      previous_context_rules: previousContextRules,
+    })).catch(err => console.error("Failed to save:", err));
+    
+    // Re-render tabs
+    renderGroupTabs(Object.keys(allGroupsData));
+  }
+
+  function promptAddGroupAfter(afterName) {
+    const name = prompt("请输入新分组名称：");
+    if (!name || !name.trim()) return;
+    const trimmed = name.trim();
+
+    if (allGroupsData[trimmed]) {
+      alert("该分组已存在。");
+      return;
+    }
+
+    // Save current group first
+    saveCurrentGroup();
+
+    // Create new empty group
+    allGroupsData[trimmed] = {words: [], rules: {}};
+
+    // Switch to new group
+    currentGroup = trimmed;
+
+    // Re-render tabs
+    renderGroupTabs(Object.keys(allGroupsData));
+    fillGroupFields(allGroupsData[currentGroup]);
+  }
       }
       
       tab.onclick = () => switchGroup(name);
@@ -1751,31 +1884,6 @@
   // Add replacement rule button
   $("add-replacement-rule").onclick = () => {
     addReplacementRule();
-  };
-
-  // Add group button
-  $("add-group").onclick = () => {
-    const name = prompt("请输入新分组名称：");
-    if (!name || !name.trim()) return;
-    const trimmed = name.trim();
-
-    if (allGroupsData[trimmed]) {
-      alert("该分组已存在。");
-      return;
-    }
-
-    // Save current group first
-    saveCurrentGroup();
-
-    // Create new empty group
-    allGroupsData[trimmed] = {words: [], rules: {}};
-
-    // Switch to new group
-    currentGroup = trimmed;
-
-    // Re-render tabs
-    renderGroupTabs(Object.keys(allGroupsData));
-    fillGroupFields(allGroupsData[currentGroup]);
   };
 
   function workflowRoute() {
