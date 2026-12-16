@@ -10,6 +10,7 @@ function createLakeEditor() {
   let loaded = false;
   let locked = false;
   let booted = false;
+  let iframeStartedAt = 0;
   let displayedMarkdown = "";
   let outlineHeadings = [];
   let outlineFrame = 0;
@@ -35,6 +36,13 @@ function createLakeEditor() {
   function scheduleOutlineRefresh() {
     if (outlineFrame) return;
     outlineFrame = requestAnimationFrame(refreshActiveOutline);
+  }
+
+  function logStartup(stage, details = {}) {
+    console.log("[LakePerf][parent] " + stage, {
+      elapsedMs: iframeStartedAt ? Math.round(performance.now() - iframeStartedAt) : null,
+      ...details,
+    });
   }
 
   window.addEventListener("scroll", scheduleOutlineRefresh, { passive: true });
@@ -136,6 +144,7 @@ function createLakeEditor() {
   function start() {
     stop();
     phase = "loading";
+    iframeStartedAt = performance.now();
     booted = false;
     $("doc-editor").hidden = !source;
     $("doc-body").hidden = true;
@@ -146,6 +155,7 @@ function createLakeEditor() {
     iframe.setAttribute("sandbox", "allow-scripts");
     iframe.src = "/editor/lake";
     $("doc-editor").replaceChildren(iframe);
+    logStartup("iframe-start");
     timeout = setTimeout(() => fallback(booted ? "timeout" : "frame"), 40000);
   }
 
@@ -154,6 +164,8 @@ function createLakeEditor() {
     clearTimeout(timeout);
     $("doc-editor").hidden = false;
     message("editor-status", "编辑器已启动，正在载入正文…");
+    logStartup("send-document", { revision, bodyChars: source.body.length, htmlChars: source.html?.length || 0,
+      lakeChars: source.lake.length });
     send("load", { revision, html: source.html, lake: source.lake, bilingual: source.bilingual });
     send("lock", { locked: true });
     timeout = setTimeout(() => fallback("content"), 12000);
@@ -229,9 +241,11 @@ function createLakeEditor() {
         data?.channel !== "zijing-lake") return;
     if (data.type === "booting" && phase === "loading") {
       booted = true;
+      logStartup("iframe-booting");
     } else if (data.type === "ready" && phase === "loading") {
       phase = "ready";
       clearTimeout(timeout);
+      logStartup("iframe-ready");
       if (source) loadSource();
     } else if (data.type === "failed" || (source && data.type === "error" && data.id === undefined && data.revision === revision)) {
       fallback(data.reason, data.missing);
@@ -246,6 +260,7 @@ function createLakeEditor() {
     } else if (source && data.type === "loaded" && data.revision === revision) {
       clearTimeout(timeout);
       loaded = true;
+      logStartup("document-loaded");
       send("lock", { locked });
       message("editor-status");
     } else if (data.revision === revision && pending.has(data.id)) {

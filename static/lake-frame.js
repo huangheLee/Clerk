@@ -1,9 +1,24 @@
 "use strict";
 
+const lakeFrameStartedAt = performance.now();
+function lakePerf(stage, details = {}) {
+  console.log("[LakePerf][iframe] " + stage, {
+    elapsedMs: Math.round(performance.now() - lakeFrameStartedAt),
+    ...details,
+  });
+}
+
 (() => {
   const root = document.getElementById("lake-root");
   const { origin: parentOrigin, send, missing } = window.lakeBridge;
   const runtime = window.Doc;
+  const assetEntries = performance.getEntriesByType("resource")
+    .filter((entry) => entry.name.includes("/editor/lake-assets/"));
+  lakePerf("library-scripts-executed", {
+    assetCount: assetEntries.length,
+    latestAssetEndMs: Math.round(Math.max(0, ...assetEntries.map((entry) => entry.responseEnd))),
+    totalAssetTransferKb: Math.round(assetEntries.reduce((sum, entry) => sum + (entry.transferSize || 0), 0) / 1024),
+  });
   if (typeof runtime?.createOpenEditor !== "function" || typeof window.TurndownService !== "function") {
     send("failed", { reason: "assets", missing });
     return;
@@ -21,7 +36,10 @@
       envAdapter: { openLink() {} },
     };
     if (items.length) options.toolbar = { agentConfig: { default: { items } } };
+    lakePerf("createOpenEditor-start");
+    const createEditorStartedAt = performance.now();
     const editor = runtime.createOpenEditor(root, options);
+    lakePerf("createOpenEditor-done", { durationMs: Math.round(performance.now() - createEditorStartedAt) });
     const markdown = new window.TurndownService({
       headingStyle: "atx", bulletListMarker: "-", codeBlockStyle: "fenced",
     });
@@ -203,14 +221,26 @@
       try {
         if (data.type === "load") {
           loading = loading.catch(() => {}).then(async () => {
+            const loadStartedAt = performance.now();
             originalMarkup = data.lake || data.html || "<p></p>";
             bilingual = data.bilingual;
-            await editor.setDocument("text/lake", formatParagraphs(originalMarkup));
+            lakePerf("document-load-start", { markupChars: originalMarkup.length, bilingual });
+            const formatStartedAt = performance.now();
+            const formattedMarkup = formatParagraphs(originalMarkup);
+            lakePerf("formatParagraphs-done", { durationMs: Math.round(performance.now() - formatStartedAt),
+              formattedChars: formattedMarkup.length });
+            const setStartedAt = performance.now();
+            await editor.setDocument("text/lake", formattedMarkup);
+            lakePerf("setDocument-done", { durationMs: Math.round(performance.now() - setStartedAt) });
+            const serializeStartedAt = performance.now();
             baseline = await getLake();
+            lakePerf("getLake-done", { durationMs: Math.round(performance.now() - serializeStartedAt),
+              serializedChars: baseline.length });
             revision = data.revision;
             reportOutline();
             reportHeight();
             send("loaded", { revision });
+            lakePerf("document-load-done", { durationMs: Math.round(performance.now() - loadStartedAt) });
           });
           await loading;
         } else if (data.type === "lock") {
@@ -238,6 +268,7 @@
       }
     });
     send("ready");
+    lakePerf("ready-sent");
   } catch (error) {
     console.warn("Lake editor initialization failed", error?.name, error?.message);
     send("failed", { reason: "runtime", missing });
