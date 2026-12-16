@@ -190,16 +190,6 @@
     const item = node("li");
     const link = documentLink(doc, "history-row");
     if (showEdit) {
-      const check = node("input");
-      check.type = "checkbox";
-      check.setAttribute("aria-label", "选择合并 " + doc.title);
-      check.checked = librarySelection.has(doc.id);
-      check.onchange = () => {
-        if (check.checked) librarySelection.add(doc.id);
-        else librarySelection.delete(doc.id);
-        updateMergeButton();
-      };
-      item.append(check);
       const title = node("span", "library-document-title");
       title.append(node("strong", "", doc.title), node("span", "meta", doc.kind));
       link.append(title, node("span", "button secondary", "编辑"));
@@ -234,7 +224,6 @@
   let merging = false;
   const fileInput = $("directory-file");
   const mergeOrder = [];
-  const librarySelection = new Set();
   let manualOrder = false;
   let orderBasis = "";
   let customTitle = false;
@@ -464,16 +453,8 @@
     renderDirectory();
   }
 
-  function updateMergeButton() {
-    $("library-merge").textContent = librarySelection.size ? "合并文章（" + librarySelection.size + "）" : "合并文章";
-  }
-
   function renderLibrary() {
     const docs = sortLibrary();
-    for (const id of librarySelection) {
-      if (!directoryDocs.has(id)) librarySelection.delete(id);
-    }
-    updateMergeButton();
     message("library-message", docs.length ? "" : "还没有保存到平台的文档。");
     $("library-list").replaceChildren(...docs.map((doc) => libraryItem(doc, true)));
   }
@@ -862,7 +843,6 @@
     $("directory-submit").textContent = merging ? "合并并创建" : "导入";
     message("directory-form-error");
     if (merging) {
-      mergeOrder.push(...sortLibrary().filter((doc) => librarySelection.has(doc.id)));
       loadDirectory(!directoryReady || Boolean(directoryError));
       renderMergeSources();
     } else {
@@ -890,7 +870,6 @@
       openDirectoryDialog(button.id === "directory-merge" ? "merge" : "import", creationParent);
     }
   };
-  $("library-merge").onclick = () => openDirectoryDialog("merge");
   $("directory-source-search").addEventListener("input", renderMergeSources);
   $("directory-cancel").onclick = () => directoryDialog.close();
   directoryDialog.addEventListener("cancel", (event) => {
@@ -936,7 +915,6 @@
     try {
       if (current && !await rememberDraft(generation)) return;
       const doc = await api("/api/documents", options);
-      if (mode === "merge") librarySelection.clear();
       if (doc.parent) {
         collapsed.delete(doc.parent);
         directoryDocs.set(doc.id, { parent: doc.parent, position: directoryDocs.size });
