@@ -509,11 +509,10 @@ a.task-file-name:hover { text-decoration-thickness: 2px; color: var(--green); }
 .document-top-actions { display: flex; align-items: center; gap: 8px; }
 .icon-button { width: 36px; height: 36px; display: inline-grid; place-items: center; border: 1px solid var(--line); border-radius: 8px; background: white; color: var(--green-dark); }
 .icon-button svg { width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.icon-button svg.lark-icon { fill: currentColor; stroke: none; }
+.icon-button svg.rightboard-icon { width: 20px; height: 20px; }
 .icon-button:hover { background: var(--pale); }
 .icon-button:focus-visible { outline: 2px solid var(--green); outline-offset: 2px; }
-.icon-button .sidebar-arrow-collapsed { display: none; }
-.icon-button.is-collapsed .sidebar-arrow-open { display: none; }
-.icon-button.is-collapsed .sidebar-arrow-collapsed { display: block; }
 .document-editor.reading #doc-title { cursor: default; }
 .document-sidebar.sidebar-collapsed { padding: 18px 10px; }
 .document-sidebar.sidebar-collapsed > :not(#document-outline) { display: none; }
