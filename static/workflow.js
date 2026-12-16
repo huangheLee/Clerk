@@ -1271,7 +1271,11 @@
       $(name + "-empty").hidden = entries.length > 0;
       $(name + "-entries").replaceChildren(...entries.slice(0, 500).map((edit) => {
         const item = node("li", "audit-row");
-        item.append(node("span", "", name === "noun" || name === "ignored" ? edit.before : `${edit.before} → ${edit.after || "删除"}`));
+        const text = node("button", "review-location", name === "noun" || name === "ignored" ? edit.before : `${edit.before} → ${edit.after || "删除"}`);
+        text.type = "button";
+        text.title = "定位到原文";
+        text.onclick = () => editor.jumpToText(edit.before, edit.offset || 0);
+        item.append(text);
         if (edit.learned) item.append(node("span", "meta", "已加入上下文规则"));
         if (name !== "noun") {
           const button = node("button", "icon-button review-history-action");
@@ -1329,8 +1333,10 @@
     replacement.type = "text";
     replacement.value = edit.after;
     replacement.setAttribute("aria-label", `替换「${edit.before}」的文本`);
-    const original = node("span", "review-original", edit.before);
-    original.title = edit.before;
+    const original = node("button", "review-original review-location", edit.before);
+    original.type = "button";
+    original.title = "定位到原文";
+    original.onclick = () => editor.jumpToText(edit.before, edit.offset || 0);
     const editRow = node("div", "review-replacement");
     editRow.append(original, node("span", "review-arrow", "→"), replacement);
 

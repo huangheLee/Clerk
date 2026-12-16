@@ -227,6 +227,8 @@ a.task-file-name:hover { text-decoration-thickness: 2px; color: var(--green); }
 }
 .review-replacement { display: contents; }
 .review-replacement > * { align-self: center; }
+.review-location { border: 0; padding: 0; background: transparent; color: inherit; text-align: start; cursor: pointer; }
+.review-location:hover { color: var(--green-dark); text-decoration: underline; }
 .review-original { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .review-arrow { margin-inline-start: 6px; color: var(--muted); }
 .review-replacement input[type="text"] {

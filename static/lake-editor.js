@@ -143,6 +143,31 @@ function createLakeEditor(copyText) {
     window.scrollTo({ top: Math.ceil(top - headingOffset()) });
     scheduleOutlineRefresh();
   }
+  function jumpToText(text, offset) {
+    const reader = $("doc-reader");
+    if (!reader.hidden) {
+      const occurrence = source?.body.slice(0, offset).split(text).length - 1 || 0;
+      const walker = document.createTreeWalker(reader, NodeFilter.SHOW_TEXT);
+      let node, found = 0;
+      while ((node = walker.nextNode())) {
+        let at = node.data.indexOf(text);
+        while (at >= 0) {
+          if (found++ === occurrence) {
+            const range = document.createRange();
+            range.setStart(node, at);
+            range.setEnd(node, at + text.length);
+            window.scrollTo({ top: Math.max(0, window.scrollY + range.getBoundingClientRect().top - headingOffset()) });
+            return;
+          }
+          at = node.data.indexOf(text, at + text.length);
+        }
+      }
+    } else if (iframe) {
+      const occurrence = source?.body.slice(0, offset).split(text).length - 1 || 0;
+      send("jump-text", { text, occurrence, revision });
+    }
+  }
+
   const pending = new Map();
 
   function refreshActiveOutline() {
@@ -470,5 +495,5 @@ function createLakeEditor(copyText) {
     loadLakeAssets().catch(() => {});
   }
 
-  return { set, clear, read, lock, warm, jumpToHeading, scheduleOutlineRefresh, canRead: () => Boolean(source && (phase === "fallback" || loaded)) };
+  return { set, clear, read, lock, warm, jumpToHeading, jumpToText, scheduleOutlineRefresh, canRead: () => Boolean(source && (phase === "fallback" || loaded)) };
 }
