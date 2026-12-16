@@ -341,13 +341,46 @@ def queue_processing(doc_id):
 def decide(doc_id):
     data = payload()
     decision = data.get("decision")
-    if decision not in ("accept", "keep", "keep_all", "proper_noun"):
+    if decision not in ("accept", "keep", "keep_all", "proper_noun", "remove_record", "rollback"):
         abort(400, "无效的纠错操作。")
     with jobs.transaction() as db:
         doc = required_doc(documents.read(db, doc_id))
         editable(doc, data)
         pending = [edit for edit in doc["review"] if edit["status"] == "pending"]
-        if decision == "keep_all":
+        if decision in ("remove_record", "rollback"):
+            edit = next((item for item in doc["review"] if item["id"] == data.get("id")), None)
+            if edit is None or edit["status"] not in (("proper_noun", "kept") if decision == "remove_record" else ("accepted",)):
+                abort(409, "这条记录已变化，请刷新后重试。")
+            if decision == "rollback":
+                before, after = edit["before"], edit["after"]
+                start = edit.get("offset", -1)
+                if start < 0 or doc["body"][start:start + len(after)] != after:
+                    abort(409, "原文位置已变化，请重新纠错后再回退。")
+                doc["body"] = doc["body"][:start] + before + doc["body"][start + len(after):]
+                for other in doc["review"]:
+                    if other is not edit and other.get("offset", -1) > start:
+                        other["offset"] += len(before) - len(after)
+                edit["status"] = "rolled_back"
+                doc.pop("lake", None)
+            else:
+                if edit["status"] == "proper_noun":
+                    settings = documents.preferences(db)
+                    if edit["before"] in settings["words"]:
+                        settings["words"].remove(edit["before"])
+                        documents.save_preferences(db, settings)
+                term = edit["before"]
+                start = edit.get("offset", 0)
+                context = doc["body"][max(0, start - 80):start + len(term) + 80]
+                settings = documents.preferences(db)
+                _, candidates = documents.review_text(context, settings)
+                for candidate in candidates:
+                    if candidate["before"] != term:
+                        continue
+                    candidate["offset"] += max(0, start - 80)
+                    candidate["status"] = "pending"
+                    doc["review"].append(candidate)
+                edit["status"] = "removed"
+        elif decision == "keep_all":
             for edit in pending:
                 edit["status"] = "kept"
         else:

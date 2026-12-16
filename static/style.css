@@ -909,3 +909,7 @@ a.task-file-name:hover { text-decoration-thickness: 2px; color: var(--green); }
 #doc-reader p { margin: 0 0 0.65em; }
 #doc-reader pre { white-space: pre-wrap; }
 #doc-reader blockquote { border-inline-start: 3px solid var(--line); padding-inline-start: 1em; }
+
+.review-history-action { margin-inline-start: auto; width: 28px; height: 28px; color: #64736a; }
+.review-history-action:hover { color: var(--green-dark); }
+.review-history-action svg { width: 17px; height: 17px; }
