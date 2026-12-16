@@ -186,12 +186,17 @@
     return link;
   }
 
+  const editTime = new Intl.DateTimeFormat("zh-CN", { dateStyle: "medium", timeStyle: "short" });
+
   function libraryItem(doc, showEdit = false) {
     const item = node("li");
     const link = documentLink(doc, "history-row");
     if (showEdit) {
       const title = node("span", "library-document-title");
-      title.append(node("strong", "", doc.title), node("span", "meta", doc.kind));
+      const updated = new Date(doc.updated * 1000);
+      const time = node("time", "meta", editTime.format(updated));
+      time.dateTime = updated.toISOString();
+      title.append(node("strong", "", doc.title), node("span", "meta", doc.kind + " · "), time);
       link.append(title, node("span", "button secondary", "编辑"));
     } else {
       link.append(node("strong", "", doc.title), node("span", "meta", doc.kind));
@@ -245,12 +250,6 @@
     }
   });
   $("document-back").onclick = openInPlace;
-
-  function mountDirectory(id) {
-    const slot = $(id);
-    if (directory.parentElement !== slot) slot.append(directory);
-    renderDirectory();
-  }
 
   function sortLibrary() {
     return [...directoryDocs.values()].sort((a, b) => b.updated - a.updated);
@@ -1073,6 +1072,7 @@
       rememberVersion(view, next);
       versionStatus = next;
       current.saved = next.saved;
+      current.updated = next.updated;
       updateDirectory(current);
       renderVersion();
       refreshVersions();
@@ -1221,7 +1221,7 @@
     }
     if (id) {
       if (id !== previous?.id) window.scrollTo(0, 0);
-      mountDirectory("editor-directory-slot");
+      renderDirectory();
       loadDirectory();
       showControls();
       if (id !== previous?.id) {
@@ -1233,7 +1233,8 @@
       message("document-message", "正在读取文档…");
       loadDocument(id, generation);
     } else if (hash === "library") {
-      mountDirectory("library-directory-slot");
+      window.scrollTo(0, 0);
+      renderDirectory();
       if (directoryReady) renderLibrary();
       loadDirectory(true);
     } else if (hash === "dictionary") {

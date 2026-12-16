@@ -100,8 +100,35 @@
       <h2 class="task-heading">媒体来源</h2>
       <ul id="task-sources" class="task-list"></ul>
     </section>
-    <section id="library" class="library-layout task-view" aria-labelledby="library-title" hidden>
-      <div id="library-directory-slot" class="library-directory-slot">
+    <section id="dictionary" class="card task-view" aria-labelledby="dictionary-title" hidden>
+      <div class="card-heading"><h1 id="dictionary-title">词汇与替换规则</h1><a href="#library" class="button secondary">返回文档库</a></div>
+      <form id="dictionary-form" class="form-stack">
+        <label for="custom-words">常用词汇</label>
+        <textarea id="custom-words" rows="5" placeholder="每行一个词，例如 紫荆"></textarea>
+        <label for="fixed-rules">固定替换</label>
+        <textarea id="fixed-rules" rows="5" placeholder="每行一条，例如 紫金 =&gt; 紫荆"></textarea>
+        <p class="meta">固定替换会在纠错时自动应用。可将右侧留空以删除原词。</p>
+        <label for="context-rules">上下文规则</label>
+        <textarea id="context-rules" rows="5" placeholder="每行一条，例如 哦，身体 =&gt; oh，shangti"></textarea>
+        <p class="meta">参考文章纠错时自动学习。下次纠错会结合语境判断是否替换，删除整行即可移除规则。</p>
+        <div><button class="button secondary" type="submit">保存词表与规则</button></div>
+        <p id="dictionary-message" role="status" hidden></p>
+      </form>
+    </section>
+
+    <section id="document" class="document-layout" aria-label="文档库" hidden>
+      <header class="document-topbar">
+        <a id="library-back" href="#workspace" class="document-back"><span aria-hidden="true">‹</span> 工作台</a>
+        <a id="document-back" href="#library" class="document-back"><span aria-hidden="true">‹</span> 文档库</a>
+        <button id="directory-toggle" class="button secondary" type="button"
+          aria-controls="editor-directory-slot" aria-expanded="false">目录</button>
+        <fieldset id="document-fields" class="document-actions">
+          <legend class="sr-only">文档设置</legend>
+          <button id="save-document" type="button" class="button primary-small">保存到平台</button>
+        </fieldset>
+      </header>
+
+      <aside id="editor-directory-slot" class="editor-directory-slot" aria-label="左侧文档目录">
         <nav id="document-directory" class="document-directory" aria-labelledby="directory-title">
           <div class="directory-heading">
             <h2 id="directory-title">文档目录</h2>
@@ -154,46 +181,16 @@
             </button>
           </div>
         </nav>
-      </div>
-      <div class="card library-content">
+      </aside>
+      <section id="library" class="library-content" aria-labelledby="library-title" hidden>
         <div class="card-heading">
-          <h1 id="library-title">文档库</h1>
+          <h1 id="library-title">最近编辑</h1>
           <a href="#dictionary" class="button secondary">词汇与替换规则</a>
         </div>
         <p id="library-message" class="meta" role="status" hidden></p>
         <ul id="library-list" class="history-list"></ul>
-      </div>
-    </section>
-
-    <section id="dictionary" class="card task-view" aria-labelledby="dictionary-title" hidden>
-      <div class="card-heading"><h1 id="dictionary-title">词汇与替换规则</h1><a href="#library" class="button secondary">返回文档库</a></div>
-      <form id="dictionary-form" class="form-stack">
-        <label for="custom-words">常用词汇</label>
-        <textarea id="custom-words" rows="5" placeholder="每行一个词，例如 紫荆"></textarea>
-        <label for="fixed-rules">固定替换</label>
-        <textarea id="fixed-rules" rows="5" placeholder="每行一条，例如 紫金 =&gt; 紫荆"></textarea>
-        <p class="meta">固定替换会在纠错时自动应用。可将右侧留空以删除原词。</p>
-        <label for="context-rules">上下文规则</label>
-        <textarea id="context-rules" rows="5" placeholder="每行一条，例如 哦，身体 =&gt; oh，shangti"></textarea>
-        <p class="meta">参考文章纠错时自动学习。下次纠错会结合语境判断是否替换，删除整行即可移除规则。</p>
-        <div><button class="button secondary" type="submit">保存词表与规则</button></div>
-        <p id="dictionary-message" role="status" hidden></p>
-      </form>
-    </section>
-
-    <section id="document" class="document-layout" aria-label="文档编辑" hidden>
-      <header class="document-topbar">
-        <a id="document-back" href="#library" class="document-back"><span aria-hidden="true">‹</span> 文档库</a>
-        <button id="directory-toggle" class="button secondary" type="button"
-          aria-controls="editor-directory-slot" aria-expanded="false">目录</button>
-        <fieldset id="document-fields" class="document-actions">
-          <legend class="sr-only">文档设置</legend>
-          <button id="save-document" type="button" class="button primary-small">保存到平台</button>
-        </fieldset>
-      </header>
-
-      <aside id="editor-directory-slot" class="editor-directory-slot" aria-label="左侧文档目录"></aside>
-      <div class="document-editor">
+      </section>
+      <div id="document-editor" class="document-editor">
         <div class="document-title-row">
           <label for="doc-title" class="sr-only">文档标题</label>
           <input id="doc-title" type="text" maxlength="160" placeholder="未命名文档">

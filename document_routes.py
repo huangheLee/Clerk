@@ -245,9 +245,10 @@ def versions(doc_id):
                 lake = result.get("lake", "") if result["body"] == body else ""
             result.update(document_versions.save_edit(db, doc_id, view, body, title, lake, result["revision"]))
             result["titles"][view] = title
-            if data.get("save") is True and not doc["saved"]:
+            if data.get("save") is True:
                 doc["saved"] = True
-                documents.save(db, doc)
+            documents.save(db, doc)
+            result["updated"] = doc["updated"]
             result["saved"] = doc["saved"]
     else:
         with closing(jobs.connection()) as db:
