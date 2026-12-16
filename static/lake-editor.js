@@ -11,7 +11,34 @@ function createLakeEditor() {
   let locked = false;
   let booted = false;
   let displayedMarkdown = "";
+  let outlineHeadings = [];
+  let outlineFrame = 0;
   const pending = new Map();
+
+  function refreshActiveOutline() {
+    outlineFrame = 0;
+    const items = $("outline-list").querySelectorAll("[data-outline-index]");
+    items.forEach((item) => item.removeAttribute("aria-current"));
+    if (!iframe || !outlineHeadings.length) return;
+    const frameTop = iframe.getBoundingClientRect().top + window.scrollY;
+    const topbar = $("document").querySelector(".document-topbar");
+    const marker = window.scrollY + (topbar?.offsetHeight || 56) + 32;
+    let active = -1;
+    for (const heading of outlineHeadings) {
+      if (frameTop + heading.top > marker) break;
+      active = heading.index;
+    }
+    const selected = $("outline-list").querySelector(`[data-outline-index="${active}"]`);
+    selected?.setAttribute("aria-current", "location");
+  }
+
+  function scheduleOutlineRefresh() {
+    if (outlineFrame) return;
+    outlineFrame = requestAnimationFrame(refreshActiveOutline);
+  }
+
+  window.addEventListener("scroll", scheduleOutlineRefresh, { passive: true });
+  window.addEventListener("resize", scheduleOutlineRefresh);
 
   function displayMarkdown() {
     const field = $("doc-body");
@@ -138,6 +165,7 @@ function createLakeEditor() {
     if (source && next.id === source.id && next.body === source.body && next.lake === source.lake && next.html === source.html) return;
     source = next;
     revision++;
+    outlineHeadings = [];
     $("doc-body").value = doc.body;
     if (markdown && phase !== "fallback") fallback("manual");
     else if (phase === "fallback") displayMarkdown();
@@ -210,6 +238,11 @@ function createLakeEditor() {
     } else if (source && data.type === "size" && data.revision === revision &&
         Number.isInteger(data.height) && data.height > 0 && data.height <= 16000000) {
       iframe.style.height = `${data.height}px`;
+      scheduleOutlineRefresh();
+    } else if (source && data.type === "outline" && data.revision === revision && Array.isArray(data.headings)) {
+      outlineHeadings = data.headings.filter((heading) => Number.isInteger(heading.index) &&
+        Number.isFinite(heading.top) && heading.top >= 0 && heading.top <= 16000000).slice(0, 300);
+      scheduleOutlineRefresh();
     } else if (source && data.type === "loaded" && data.revision === revision) {
       clearTimeout(timeout);
       loaded = true;

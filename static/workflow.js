@@ -1117,8 +1117,9 @@
     }
     const pending = current.review.filter((edit) => edit.status === "pending");
     const headings = [...current.body.matchAll(/^\s*(#{1,6})\s+(.+)$/gm)];
-    const outline = headings.map((match) => {
+    const outline = headings.map((match, index) => {
       const item = node("li", "outline-item", match[2].replace(/[*_`]/g, ""));
+      item.dataset.outlineIndex = String(index);
       item.style.setProperty("--outline-depth", match[1].length - 1);
       return item;
     });

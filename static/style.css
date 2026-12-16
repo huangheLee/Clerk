@@ -514,7 +514,17 @@ a.task-file-name:hover { text-decoration-thickness: 2px; color: var(--green); }
 .icon-button:hover { background: var(--pale); }
 .icon-button:focus-visible { outline: 2px solid var(--green); outline-offset: 2px; }
 .document-editor.reading #doc-title { cursor: default; pointer-events: none; outline: none; box-shadow: none; }
-.document-outline-panel { grid-area: 2 / 3; min-width: 0; padding: 18px 18px 28px 14px; }
+.document-outline-panel {
+  grid-area: 2 / 3;
+  position: sticky;
+  top: 64px;
+  align-self: start;
+  min-width: 0;
+  max-height: calc(100dvh - 64px);
+  padding: 18px 18px 28px 14px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
 .document-layout.sidebar-collapsed .document-sidebar { display: none; }
 .document-layout:not(.sidebar-collapsed) .document-outline-panel { display: none; }
 #document-outline { margin: 0; }
@@ -657,14 +667,23 @@ a.task-file-name:hover { text-decoration-thickness: 2px; color: var(--green); }
 #doc-body:focus-visible { outline-offset: -2px; outline-width: 2px; }
 .editor-directory-slot {
   grid-area: 2 / 1;
+  position: sticky;
+  top: 64px;
+  align-self: start;
   min-width: 0;
+  height: calc(100dvh - 64px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
 }
 #directory-resizer {
   grid-area: 2 / 1;
+  position: sticky;
+  top: 56px;
+  align-self: start;
   justify-self: end;
-  position: relative;
   z-index: 2;
   width: 12px;
+  height: calc(100dvh - 56px);
   margin-right: -6px;
   cursor: col-resize;
   touch-action: none;
@@ -700,11 +719,15 @@ a.task-file-name:hover { text-decoration-thickness: 2px; color: var(--green); }
 #directory-toggle { display: none; }
 .document-sidebar {
   grid-area: 2 / 3;
+  position: sticky;
+  top: 64px;
   align-self: start;
   min-width: 0;
-  min-height: 100%;
+  max-height: calc(100dvh - 64px);
   padding: 18px 18px 28px 14px;
   border-inline-start: 1px solid #e5e6eb;
+  overflow-y: auto;
+  overscroll-behavior: contain;
   background: #fff;
 }
 .document-sidebar .panel-heading h2 { color: #1f2329; font-size: 14px; font-weight: 600; }
@@ -730,6 +753,7 @@ a.task-file-name:hover { text-decoration-thickness: 2px; color: var(--green); }
     inset-inline-start: 0;
     width: min(85vw, 18rem);
     max-height: min(62dvh, 26rem);
+    height: auto;
     overflow: auto;
     background: white;
     border-bottom: 1px solid var(--document-line);
@@ -738,9 +762,15 @@ a.task-file-name:hover { text-decoration-thickness: 2px; color: var(--green); }
   .directory-open .editor-directory-slot { display: block; }
   .document-editor { grid-area: 2 / 1; }
   .document-title-row { padding-block: 22px 12px; }
-  .document-sidebar {
+  .document-sidebar, .document-outline-panel {
+    position: static;
     grid-area: 3 / 1;
     min-height: 0;
+    max-height: none;
+    overflow: visible;
+    overscroll-behavior: auto;
+  }
+  .document-sidebar {
     padding: 16px 18px 20px;
     border-inline-start: 0;
     border-top: 1px solid #e5e6eb;

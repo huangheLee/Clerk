@@ -48,6 +48,21 @@
     let layoutWidth = 0;
     let resizeTimer;
 
+    function reportOutline() {
+      if (revision === null) return;
+      const bounds = root.getBoundingClientRect();
+      const headings = Array.from(root.querySelectorAll(
+        "h1,h2,h3,h4,h5,h6,ne-h1,ne-h2,ne-h3,ne-h4,ne-h5,ne-h6,[role=heading]"
+      )).map((heading, index) => {
+        const text = (heading.innerText || heading.textContent || "").trim();
+        const match = heading.tagName.match(/(?:NE-)?H([1-6])/i);
+        const level = Number(heading.getAttribute("aria-level") || heading.dataset.level || match?.[1] || 1);
+        return { index, text: text.slice(0, 500), level: Math.min(6, Math.max(1, level)),
+          top: Math.max(0, Math.round(heading.getBoundingClientRect().top - bounds.top)) };
+      }).filter((heading) => heading.text).slice(0, 300);
+      send("outline", { revision, headings });
+    }
+
     function writingWidth() {
       return root.querySelector(".ne-engine")?.clientWidth || Math.min(768, window.innerWidth * 0.88);
     }
@@ -172,10 +187,16 @@
           if (layoutWidth === writingWidth() || await getLake() !== baseline) return;
           await editor.setDocument("text/lake", formatParagraphs(originalMarkup));
           baseline = await getLake();
+          reportOutline();
           reportHeight();
         }).catch(() => send("error", { revision, reason: "content" }));
       }, 200);
     });
+    let outlineTimer;
+    new MutationObserver(() => {
+      clearTimeout(outlineTimer);
+      outlineTimer = setTimeout(reportOutline, 120);
+    }).observe(root, { childList: true, subtree: true, characterData: true });
     window.addEventListener("message", async (event) => {
       const data = event.data;
       if (event.source !== window.parent || event.origin !== parentOrigin || data?.channel !== "zijing-lake") return;
@@ -187,6 +208,7 @@
             await editor.setDocument("text/lake", formatParagraphs(originalMarkup));
             baseline = await getLake();
             revision = data.revision;
+            reportOutline();
             reportHeight();
             send("loaded", { revision });
           });
