@@ -243,11 +243,14 @@ def review_text(body, settings, reference=""):
         instructions, material = prompt, block
         if passages or hints:
             instructions += (
-                "\n输入为 JSON，只校对 current。reference 为参考文章，rules 为候选转换。"
+                "\n输入为 JSON，只校对 current。reference 来自同系列的另一篇文章，只用于了解术语、专名、外语表达和惯用写法；rules 为候选转换。"
+                "两篇文章可以讨论不同内容。不要对齐句段、补写参考文章里的内容，或因为说法不同就替换。"
+                "先独立阅读 current，定位在本句实际含义下疑似误听的词，再用参考用词核对读音和写法。"
+                "例如参考里有 oh，shangti，当前在讨论身体健康时仍应保留“身体”。"
                 "逐处判断同音、近音及跨语言误识别。仅当原词明显不合前后文、替换后语义吻合且"
                 "读音相近，才可对参考文章中确切出现的词语或候选转换标 certain。"
                 "这是上述专名和术语不确定规则的唯一例外。"
-                "这类修改必须附加 source 字段（reference 或 rules），reason 解释读音和语境依据。"
+                "这类修改必须附加 source 字段（reference 或 rules），reason 解释当前句意为何排除原词、候选词如何符合句意和读音。"
                 "before 和 after 只写最小完整词组，保留参考写法。before 重复时另附 context 字段，"
                 "逐字摘录包含本次 before 的唯一原句。用词合理时保留，存疑标 uncertain。"
                 "禁止照搬参考文章内容或修改参考文章。"
