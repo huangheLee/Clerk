@@ -233,6 +233,7 @@ function createLakeEditor(copyText) {
     const preview = $("doc-loading-preview");
     preview.hidden = !visible;
     preview.textContent = visible ? source.body : "";
+    if (visible) message("editor-status", source.body ? "" : "正在打开编辑器…");
   }
 
   function stop() {
@@ -292,7 +293,6 @@ function createLakeEditor(copyText) {
     $("retry-editor").hidden = true;
     if (source) {
       showPreview(true);
-      message("editor-status", "正在打开编辑器…");
     }
     timeout = setTimeout(() => fallback(booted ? "timeout" : "frame"), 40000);
     loadLakeAssets().then((payload) => {
@@ -318,7 +318,7 @@ function createLakeEditor(copyText) {
     loaded = false;
     clearTimeout(timeout);
     $("doc-editor").hidden = false;
-    message("editor-status", "编辑器已启动，正在载入正文…");
+    message("editor-status", $("doc-loading-preview").hidden || !source.body ? "正在载入正文…" : "");
     logStartup("send-document", { revision, bodyChars: source.body.length, htmlChars: source.html?.length || 0,
       lakeChars: source.lake.length });
     send("load", { revision, html: source.html, lake: source.lake, bilingual: source.bilingual });
@@ -342,7 +342,6 @@ function createLakeEditor(copyText) {
     else if (phase === "loading") {
       showPreview(true);
       $("doc-editor").hidden = false;
-      message("editor-status", "正在打开编辑器…");
     }
   }
 
