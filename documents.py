@@ -439,36 +439,49 @@ def organize(doc, task):
 
 
 def split_paragraphs(body):
-    """Ask for insertion points, then build the result exclusively from the source."""
+    """Give each possible break a stable ID and insert boundaries into the original."""
     output = []
     previous = ""
     for block in blocks(body):
+        starts = [0]
+        # Include clause and word boundaries for transcripts with sparse punctuation.
+        for match in re.finditer(r"""[。！？!?；;，,、]+[”’」』"']*[^\S\n]*|\.(?=\s)\s*|\n+|[ \t]+""", block):
+            if match.end() < len(block) and (not match.group().isspace() or
+                    "\n" in match.group() or match.end() - starts[-1] >= 80):
+                starts.append(match.end())
+        units = [{"id": n, "text": block[start:end]}
+                 for n, (start, end) in enumerate(zip(starts, starts[1:] + [len(block)]), 1)]
         prompt = (
-            '按语义把 current 中连续的转录文字拆成易读的小段，每段围绕一个意思，通常一到三句。'
-            '明显转入另一主题时增加简短小标题，沿用原文语言；普通停顿只分段。'
-            'previous 是上一段结尾，仅作语境。保留已有标题、列表、代码和段落结构。'
-            '返回 JSON {"breaks":[{"anchor":"新段开头的原文","heading":""}]}。'
-            'anchor 必须逐字复制 current 中唯一且足够定位的开头片段，按出现顺序返回。'
-            '只在需要新增分段或小标题的位置返回条目，heading 只写标题文字。无需修改返回空数组。'
+            'current 是依原文顺序编号的片段。按语义将转录文字拆成短段，通常每段一到三句。'
+            '在明显转入另一主题时添加原文语言的小标题。previous 仅供理解上下文。'
+            '保留已有标题、列表、代码和段落结构。只选需要新增段落的位置。'
+            '返回 JSON {"breaks":[{"id":3,"heading":"可选的小标题"}]}。'
+            'id 填新段第一个片段的编号。普通分段省略 heading。无需修改返回空数组。'
         )
-        points = structured(prompt, json.dumps({"previous": previous, "current": block}, ensure_ascii=False), "breaks")
-        cursor = 0
-        last = -1
+        material = json.dumps({"previous": previous, "current": units}, ensure_ascii=False)
+        points = structured(prompt, material, "breaks")
+        selected = {}
         for point in points:
-            anchor = point.get("anchor") if isinstance(point, dict) else None
-            heading = point.get("heading", "") if isinstance(point, dict) else None
-            if (not isinstance(anchor, str) or not anchor.strip() or block.count(anchor) != 1
-                    or not isinstance(heading, str) or len(heading) > 120 or len(heading.splitlines()) > 1):
-                raise asr.ServiceError("分段位置或小标题无效，请重试。")
-            pos = block.index(anchor)
-            if pos <= last:
-                raise asr.ServiceError("分段位置顺序无效，请重试。")
+            if not isinstance(point, dict):
+                continue
+            number = str(point.get("id", "")).strip()
+            if not re.fullmatch(r"[0-9]{1,5}", number) or not 1 <= int(number) <= len(starts):
+                continue
+            heading = point.get("heading")
+            title = " ".join(heading.split())[:120] if isinstance(heading, str) else ""
+            pos = starts[int(number) - 1]
+            selected[pos] = selected.get(pos) or title
+        if points and not selected:
+            raise asr.ServiceError("模型未返回有效的段落编号，原文已保留。")
+        cursor = 0
+        for pos, title in sorted(selected.items()):
             output.append(block[cursor:pos])
-            if pos or previous:
-                output.append("\n\n")
-            if heading.strip():
-                output.append("## " + heading.strip() + "\n\n")
-            cursor = last = pos
+            prefix = (previous + block[:pos]).rstrip(" \t")
+            if prefix and not prefix.endswith("\n\n"):
+                output.append("\n" if prefix.endswith("\n") else "\n\n")
+            if title:
+                output.append("## " + title + "\n\n")
+            cursor = pos
         output.append(block[cursor:])
         previous = block[-400:]
     return "".join(output)

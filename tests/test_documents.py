@@ -280,23 +280,23 @@ class DocumentWorkflowTest(unittest.TestCase):
         self.assertEqual(self.client.get(f"{url}/versions?view=script").json["state"], "queued")
         self.assertEqual(document_versions.claim()[0]["body"], "新原稿")
 
-    def test_split_paragraphs_preserves_words_and_rejects_unknown_anchors(self):
+    def test_split_paragraphs_uses_numbered_positions_and_preserves_repeated_text(self):
         with jobs.transaction() as db:
-            doc = documents.create(db, "课堂", "先读例句。再跟读。下面练习发音。")
+            doc = documents.create(db, "课堂", "再跟读。再跟读。下面练习发音。")
         url = "/api/documents/" + doc["id"]
         options = {"operation": "split", "version": 0, "view": doc["source_view"]}
         self.post(url + "/process", options, status=202)
-        with patch.object(asr, "edit_text", return_value='{"breaks":[{"anchor":"不存在"}]}'):
+        with patch.object(asr, "edit_text", return_value='{"breaks":[{"id":99}]}'):
             documents.process(documents.claim())
         result = self.client.get(url).json
         self.assertIn("split", result["errors"])
         self.assertEqual(result["body"], doc["body"])
         self.post(url + "/process", options, status=202)
-        breaks = [{"anchor": "再跟读"}, {"anchor": "下面练习", "heading": "发音练习"}]
+        breaks = [{"id": "3", "heading": " 发音练习 "}, {"id": 2, "heading": None}, {"id": 999}]
         with patch.object(asr, "edit_text", return_value=json.dumps({"breaks": breaks})):
             documents.process(documents.claim())
         result = self.client.get(url).json
-        self.assertEqual(result["body"], "先读例句。\n\n再跟读。\n\n## 发音练习\n\n下面练习发音。")
+        self.assertEqual(result["body"], "再跟读。\n\n再跟读。\n\n## 发音练习\n\n下面练习发音。")
         self.assertEqual(result["version"], 1)
 
     def test_reference_review_learns_only_supported_corrections_in_context(self):
