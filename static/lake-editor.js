@@ -159,7 +159,7 @@ function createLakeEditor() {
       iframe = node("iframe", "lake-frame");
       iframe.title = "语雀 Lake 正文编辑器";
       iframe.setAttribute("sandbox", "allow-scripts");
-      iframe.src = "/editor/lake";
+      iframe.src = "/editor/lake?v=5";
       $("doc-editor").replaceChildren(iframe);
       logStartup("iframe-start");
     };

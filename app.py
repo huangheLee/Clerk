@@ -84,7 +84,11 @@ def index():
 @app.get("/editor/lake")
 def lake_editor():
     lake_assets.warm()
-    return send_from_directory(app.static_folder, "lake-frame.html", max_age=0)
+    versioned = request.args.get("v") == lake_assets.BROWSER_VERSION
+    response = send_from_directory(app.static_folder, "lake-frame.html", max_age=86400 if versioned else 0)
+    response.cache_control.public = versioned
+    response.cache_control.immutable = versioned
+    return response
 
 
 @app.get("/editor/lake-assets/<name>")
@@ -100,7 +104,9 @@ def lake_asset(name):
     mimetype = "text/css" if name.endswith(".css") else "application/javascript"
     response = send_file(path, mimetype=mimetype, download_name=name, max_age=86400)
     response.cache_control.public = True
+    response.cache_control.immutable = request.args.get("v") == lake_assets.BROWSER_VERSION
     response.vary.add("Accept-Encoding")
+    response.headers["Timing-Allow-Origin"] = "*"
     if accepts_gzip:
         response.headers["Content-Encoding"] = "gzip"
     return response

@@ -450,7 +450,7 @@ class DocumentWorkflowTest(unittest.TestCase):
     def test_editor_frame_has_its_own_content_policy(self):
         with patch.object(lake_assets, "warm") as warm:
             self.check_editor_frame()
-            self.assertEqual(warm.call_count, 2)
+            self.assertEqual(warm.call_count, 3)
 
     def check_editor_frame(self):
         with self.client.get("/") as parent:
@@ -472,6 +472,9 @@ class DocumentWorkflowTest(unittest.TestCase):
             directives = dict(directive.strip().split(maxsplit=1) for directive in policy.split(";"))
             self.assertIn("https://gw.alipayobjects.com/os/bmw-prod/", directives["font-src"].split())
             self.assertNotIn("gw.alipayobjects.com", directives["script-src"])
+        with self.client.get(f"/editor/lake?v={lake_assets.BROWSER_VERSION}") as frame:
+            self.assertEqual(frame.cache_control.max_age, 86400)
+            self.assertTrue(frame.cache_control.immutable)
 
     def test_editor_assets_use_fixed_sources_and_cache_locally(self):
         sources = []
@@ -491,8 +494,9 @@ class DocumentWorkflowTest(unittest.TestCase):
                     self.assertFalse(response.cache_control.immutable)
             for version in (lake_assets.BROWSER_VERSION, "old"):
                 with self.client.get(f"/editor/lake-assets/lake.js?v={version}") as response:
-                    self.assertFalse(response.cache_control.immutable)
+                    self.assertEqual(response.cache_control.immutable, version == lake_assets.BROWSER_VERSION)
                     self.assertEqual(response.cache_control.max_age, 86400)
+                    self.assertEqual(response.headers["Timing-Allow-Origin"], "*")
             with self.client.get("/editor/lake-assets/lake.js", headers={"Accept-Encoding": "gzip"}) as response:
                 self.assertEqual(response.headers["Content-Encoding"], "gzip")
                 self.assertIn("Accept-Encoding", response.vary)
