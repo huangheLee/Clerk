@@ -237,6 +237,71 @@
   let directoryError = "";
   let treeKey = "";
 
+  const layout = $("document");
+  const resizer = $("directory-resizer");
+  const directorySlot = $("editor-directory-slot");
+  const widthKey = "zijing-directory-width";
+  const minWidth = Number(resizer.getAttribute("aria-valuemin"));
+  let preferredWidth;
+  let resizeStart = null;
+  try {
+    preferredWidth = Number(localStorage.getItem(widthKey)) || undefined;
+  } catch { /* Storage may be disabled. */ }
+
+  function applyDirectoryWidth(requested = preferredWidth) {
+    if (!resizer.offsetWidth) return;
+    const maxWidth = Math.min(480, Math.floor(layout.clientWidth * 0.32));
+    const width = Math.round(Math.max(minWidth, Math.min(requested ?? directorySlot.offsetWidth, maxWidth)));
+    if (requested !== undefined) layout.style.setProperty("--preferred-directory-width", width + "px");
+    resizer.setAttribute("aria-valuemax", maxWidth);
+    resizer.setAttribute("aria-valuenow", width);
+    resizer.setAttribute("aria-valuetext", width + " 像素");
+  }
+
+  function rememberWidth() {
+    preferredWidth = directorySlot.offsetWidth;
+    try {
+      localStorage.setItem(widthKey, String(preferredWidth));
+    } catch { /* Keep the width for this page. */ }
+  }
+
+  new ResizeObserver(() => {
+    if (!resizeStart) applyDirectoryWidth();
+  }).observe(resizer);
+  window.addEventListener("resize", () => applyDirectoryWidth());
+
+  function positionGrip(event) {
+    const top = event.clientY - resizer.getBoundingClientRect().top;
+    resizer.style.setProperty("--grip-y", top + "px");
+  }
+
+  resizer.onpointerenter = positionGrip;
+  resizer.onpointerdown = (event) => {
+    if (event.button !== 0 || resizeStart) return;
+    event.preventDefault();
+    resizer.setPointerCapture(event.pointerId);
+    resizeStart = { x: event.clientX, width: directorySlot.offsetWidth };
+    resizer.classList.add("resizing");
+    positionGrip(event);
+  };
+  resizer.onpointermove = (event) => {
+    positionGrip(event);
+    if (resizeStart && resizer.hasPointerCapture(event.pointerId)) {
+      applyDirectoryWidth(resizeStart.width + event.clientX - resizeStart.x);
+    }
+  };
+  resizer.onlostpointercapture = () => {
+    resizer.classList.remove("resizing");
+    if (resizeStart && directorySlot.offsetWidth !== resizeStart.width && resizer.offsetWidth) rememberWidth();
+    resizeStart = null;
+  };
+  resizer.onkeydown = (event) => {
+    if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+    event.preventDefault();
+    applyDirectoryWidth(directorySlot.offsetWidth + (event.key === "ArrowRight" ? 10 : -10));
+    rememberWidth();
+  };
+
   function showDirectory(open) {
     $("document").classList.toggle("directory-open", open);
     directoryToggle.setAttribute("aria-expanded", String(open));

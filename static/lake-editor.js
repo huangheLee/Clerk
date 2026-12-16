@@ -43,12 +43,15 @@ function createLakeEditor() {
   }
 
   let resizeTimer;
-  window.addEventListener("resize", () => {
+  let editorWidth;
+  new ResizeObserver(([entry]) => {
+    if (editorWidth === entry.contentRect.width) return;
+    editorWidth = entry.contentRect.width;
     clearTimeout(resizeTimer);
     resizeTimer = setTimeout(() => {
       if (source && phase === "fallback" && $("doc-body").value === displayedMarkdown) displayMarkdown();
     }, 200);
-  });
+  }).observe($("document-editor"));
 
   function send(type, data = {}) {
     iframe?.contentWindow?.postMessage({ channel: "zijing-lake", type, ...data }, "*");

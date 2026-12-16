@@ -467,7 +467,7 @@ a.task-file-name:hover { text-decoration-thickness: 2px; color: var(--green); }
 .document-layout {
   --document-line: #e9eeeb;
   --writing-width: 48rem;
-  --directory-width: clamp(10rem, 15vw, 14rem);
+  --directory-width: var(--preferred-directory-width, clamp(10rem, 15vw, 14rem));
   --actions-width: clamp(14rem, 23vw, 22rem);
   position: relative;
   display: grid;
@@ -603,8 +603,45 @@ a.task-file-name:hover { text-decoration-thickness: 2px; color: var(--green); }
 .editor-directory-slot {
   grid-area: 2 / 1;
   min-width: 0;
-  border-inline-end: 1px solid var(--document-line);
 }
+#directory-resizer {
+  grid-area: 2 / 1;
+  justify-self: end;
+  position: relative;
+  z-index: 2;
+  width: 12px;
+  margin-right: -6px;
+  cursor: col-resize;
+  touch-action: none;
+  outline: none;
+}
+#directory-resizer::before {
+  content: "";
+  position: absolute;
+  inset: 0 50% 0 auto;
+  width: 1px;
+  background: var(--document-line);
+}
+#directory-resizer::after {
+  content: "";
+  position: absolute;
+  top: clamp(0px, var(--grip-y, 40vh), 100% - 32px);
+  left: 50%;
+  transform: translateX(-50%);
+  width: 16px;
+  height: 30px;
+  border-radius: 9px;
+  border: 1px solid var(--green);
+  background: linear-gradient(90deg, white 1px, transparent 1px 4px, white 4px)
+    center / 5px 12px no-repeat var(--green);
+  box-shadow: 0 2px 6px #17292226;
+  opacity: 0;
+  transition: opacity .12s;
+}
+#directory-resizer:is(:hover, :focus-visible, .resizing)::before { background: var(--green); }
+#directory-resizer:is(:hover, :focus-visible, .resizing)::after { opacity: 1; }
+.document-layout:has(.resizing) { user-select: none; cursor: col-resize; }
+.document-layout:has(.resizing) .lake-frame { pointer-events: none; }
 #directory-toggle { display: none; }
 .document-sidebar {
   grid-area: 2 / 3;
@@ -616,6 +653,7 @@ a.task-file-name:hover { text-decoration-thickness: 2px; color: var(--green); }
 .document-sidebar #step-review { margin-top: 0; padding-top: 0; border-top: 0; }
 .document-sidebar .editor-mode-actions:has(button:not([hidden])) { margin-block: 12px; }
 @media (max-width: 780px) {
+  #directory-resizer { display: none; }
   .library-content { grid-area: 2 / 1; }
   .document-layout {
     --directory-width: 0px;
