@@ -14,6 +14,18 @@ function lakePerf(stage, details = {}) {
   const runtime = window.Doc;
   const assetEntries = performance.getEntriesByType("resource")
     .filter((entry) => entry.name.includes("/editor/lake-assets/"));
+  for (const entry of assetEntries) {
+    console.log("[LakePerf][iframe] asset", new URL(entry.name).pathname.split("/").pop(), {
+      initiatorType: entry.initiatorType,
+      startMs: Math.round(entry.startTime),
+      requestStartMs: Math.round(entry.requestStart),
+      responseStartMs: Math.round(entry.responseStart),
+      responseEndMs: Math.round(entry.responseEnd),
+      durationMs: Math.round(entry.duration),
+      transferBytes: entry.transferSize,
+      decodedBytes: entry.decodedBodySize,
+    });
+  }
   lakePerf("library-scripts-executed", {
     assetCount: assetEntries.length,
     latestAssetEndMs: Math.round(Math.max(0, ...assetEntries.map((entry) => entry.responseEnd))),
