@@ -31,6 +31,27 @@
     return { title: $("doc-title").value, body, lake };
   }
 
+  async function copyText(text) {
+    try {
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(text);
+        return true;
+      }
+    } catch {
+      // Fall back for browsers or pages without clipboard permission.
+    }
+    const field = node("textarea", "sr-only");
+    field.value = text;
+    field.setAttribute("readonly", "");
+    document.body.append(field);
+    field.select();
+    let copied = false;
+    try { copied = document.execCommand("copy"); }
+    catch { copied = false; }
+    field.remove();
+    return copied;
+  }
+
   const dirty = (draft, base) => draft.title !== base.title || draft.body !== base.body || draft.lake !== (base.lake || "");
 
   function renderVersion() {
@@ -1054,9 +1075,9 @@
   $("copy-markdown").onclick = async () => {
     if (!current) return;
     try {
-      await navigator.clipboard.writeText((await fields()).body);
-      message("document-message", "Markdown 已复制");
-    } catch { message("document-message", "复制失败"); }
+      const { body } = await fields();
+      message("document-message", await copyText(body) ? "Markdown 已复制" : "复制失败，请检查浏览器剪贴板权限");
+    } catch { message("document-message", "读取文档内容失败"); }
   };
   $("share-document").onclick = async () => {
     if (!current) return;
