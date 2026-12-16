@@ -415,8 +415,8 @@ def decide(doc_id):
                     settings["rules"][before] = replacement
                     documents.save_preferences(db, settings)
                 edit.update(status="accepted", after=replacement)
-                for other in pending:
-                    if other["offset"] >= end:
+                for other in doc["review"]:
+                    if other is not edit and other.get("offset", -1) >= end:
                         other["offset"] += len(replacement) - len(before)
                 doc.setdefault("source_view", documents.source_view(doc))
                 doc["body"] = doc["body"][:start] + replacement + doc["body"][end:]

@@ -396,6 +396,46 @@ class DocumentWorkflowTest(unittest.TestCase):
         self.assertEqual([edit["offset"] for edit in audit], [2, 7])
         self.assertEqual(corrected, "身体不错。今天身体也好。")
 
+    def test_review_skips_terms_the_user_already_settled(self):
+        body = "身体很好。今天身体也好。"
+        fake = json.dumps({"edits": [
+            {"before": "身体", "after": "身材", "context": "今天身体也好。", "certainty": "certain"},
+        ]})
+        with patch.object(asr, "edit_text", return_value=fake):
+            self.assertEqual(documents.review_text(body, {"words": [], "rules": {}}, decided={"身体"}), (body, []))
+            self.assertEqual(documents.review_text(body, {"words": ["身体"], "rules": {}}), (body, []))
+
+    def test_repeated_review_keeps_settled_terms_out_of_the_pending_list(self):
+        with jobs.transaction() as db:
+            doc = documents.create(db, "现场", "紫金会议。待确认进度。错音词。")
+        url = "/api/documents/" + doc["id"]
+        edits = [{"before": "紫金", "after": "紫荆", "certainty": "uncertain"},
+                 {"before": "待确认", "after": "待讨论", "certainty": "uncertain"},
+                 {"before": "错音词", "after": "正确词", "certainty": "uncertain"}]
+        self.post(url + "/process", {"operation": "review", "version": 0}, status=202)
+        with patch.object(asr, "edit_text", return_value=json.dumps({"edits": edits})):
+            documents.process(documents.claim())
+        doc = self.client.get(url).json
+        pending = [edit for edit in doc["review"] if edit["status"] == "pending"]
+        self.assertEqual([edit["before"] for edit in pending], ["紫金", "待确认", "错音词"])
+        for edit in pending[1:]:
+            doc = self.post(url + "/decisions", {"decision": "keep", "id": edit["id"], "version": doc["version"]})
+        doc = self.post(url + "/decisions", {
+            "decision": "accept", "id": pending[0]["id"], "replacement": "紫荆花", "version": doc["version"],
+        })
+        self.assertEqual(doc["body"], "紫荆花会议。待确认进度。错音词。")
+        positions = [(edit["before"], edit["status"], edit["offset"]) for edit in doc["review"]]
+        self.assertEqual(positions, [("紫金", "accepted", 0), ("待确认", "kept", 6), ("错音词", "kept", 12)])
+        self.post(url + "/process", {"operation": "review", "version": doc["version"]}, status=202)
+        again = edits + [{"before": "会议", "after": "碰头会", "certainty": "certain", "reason": "口语连读"}]
+        with patch.object(asr, "edit_text", return_value=json.dumps({"edits": again})):
+            documents.process(documents.claim())
+        doc = self.client.get(url).json
+        self.assertEqual(doc["body"], "紫荆花碰头会。待确认进度。错音词。")
+        self.assertEqual([(edit["before"], edit["status"], edit["offset"]) for edit in doc["review"]],
+                         [("紫金", "accepted", 0), ("会议", "auto", 3),
+                          ("待确认", "kept", 7), ("错音词", "kept", 13)])
+
     def test_correction_review_organization_and_export(self):
         job = jobs.create([], [{"name": "会议.txt", "state": "done"}], {})
         root = jobs.directory(job["id"])

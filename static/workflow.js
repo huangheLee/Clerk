@@ -1208,6 +1208,7 @@
     if (!current.editing) {
       current.editing = true;
       renderVersion();
+      if (isSource() && current.body.trim()) requestReview(true);
       return;
     }
     action(async (generation) => {
@@ -1384,9 +1385,9 @@
     }
   }
 
-  async function saveChanges(save, generation = navigation) {
+  async function saveChanges(save, generation = navigation, allowUnloaded = false) {
     const base = record();
-    const draft = await fields();
+    const draft = await fields(allowUnloaded);
     if (generation !== navigation) throw new Error("已离开当前文档。");
     if (!save && !dirty(draft, base)) return;
     const view = selected;
@@ -1408,6 +1409,20 @@
       renderVersion();
       refreshVersions();
     }
+  }
+
+  // Entering edit mode starts the Lake frame, which cannot be read yet, so fall back to the displayed body.
+  function requestReview(allowUnloaded = false) {
+    return action(async (generation) => {
+      await saveChanges(false, generation, allowUnloaded);
+      const next = await api(endpoint() + "/process", json("POST", {
+        operation: "review", version: current.version, reference_id: referenceSelect.value || null,
+      }));
+      if (generation !== navigation) return;
+      setCurrent(next);
+      message("document-message", "纠错已排队。");
+      setTimeout(() => loadDocument(current.id, generation), 1000);
+    });
   }
 
   function applyDecision(options) {
@@ -1467,16 +1482,7 @@
   }
   $("split-paragraphs").onclick = () => formatCurrent("split", "拆分段落");
   $("extract-structure").onclick = () => formatCurrent("structure", "提取结构");
-  $("run-review").onclick = () => action(async (generation) => {
-    await saveChanges(false, generation);
-    const next = await api(endpoint() + "/process", json("POST", {
-      operation: "review", version: current.version, reference_id: referenceSelect.value || null,
-    }));
-    if (generation !== navigation) return;
-    setCurrent(next);
-    message("document-message", "纠错已排队。");
-    setTimeout(() => loadDocument(current.id, generation), 1000);
-  });
+  $("run-review").onclick = () => requestReview();
 
   let previousContextRules = {};
   function fillDictionary(data) {

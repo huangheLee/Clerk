@@ -14,6 +14,8 @@ import jobs
 LOGGER = logging.getLogger(__name__)
 FORMATS = {"script": "讲稿", "notes": "笔记", "handout": "讲义"}
 WORKING = {"queued", "running"}
+SETTLED = {"kept", "proper_noun", "accepted", "auto", "rule", "rolled_back"}
+APPLIED = {"accepted", "auto", "rule"}
 TEXT_BLOCK = 6500
 LANGUAGES = {
     "zh": "简体中文", "zh-Hant": "繁体中文", "en": "英语", "ja": "日语",
@@ -227,8 +229,10 @@ def within_phrase_limit(text):
     return len(re.findall(r"[\u4e00-\u9fff]", text)) <= 6 and len(re.findall(r"[A-Za-z]+", text)) <= 4
 
 
-def review_text(body, settings, reference=""):
+def review_text(body, settings, reference="", decided=()):
+    """Proofread one pass; `decided` holds original terms the user already settled, so they stay untouched."""
     body, audit = apply_rules(body, settings["rules"])
+    skip = {*decided, *settings["words"]}
     word_hint = "、".join(settings["words"])[:1600]
     prompt = (
         '逐字校对语音识别稿。返回 JSON 对象 {"edits":[{"before":"稿中待替换的最小词组",'
@@ -268,7 +272,7 @@ def review_text(body, settings, reference=""):
             before, after = edit.get("before"), edit.get("after")
             if (not isinstance(before, str) or not isinstance(after, str) or not before.strip()
                     or before == after or len(before) > 240 or len(after) > 240
-                    or not within_phrase_limit(before)):
+                    or not within_phrase_limit(before) or before in skip):
                 continue
             context = before if block.count(before) == 1 else edit.get("context")
             if not isinstance(context, str) or context.count(before) != 1 or block.count(context) != 1:
@@ -303,6 +307,35 @@ def review_text(body, settings, reference=""):
         offset += len(block) - cursor
         pieces.append("".join(fragments))
     return "".join(pieces), audit
+
+
+def decided_terms(review):
+    """Original terms the user already settled, which a repeated review must leave alone."""
+    return {edit["before"] for edit in review if edit.get("status") in SETTLED}
+
+
+def locate(term, offset, original, body):
+    """Point a settled record at its own occurrence again after the body moved under it."""
+    if not term:
+        return offset
+    occurrence, found = original[:offset].count(term), -1
+    for _ in range(occurrence + 1):
+        found = body.find(term, found + 1)
+        if found < 0:
+            return offset
+    return found
+
+
+def carry_decisions(previous, audit, original, body):
+    """Keep settled corrections on record so a repeated review neither relists nor loses them."""
+    carried = []
+    for edit in previous:
+        if edit.get("status") not in SETTLED:
+            continue
+        term = edit["after"] if edit["status"] in APPLIED else edit["before"]
+        edit["offset"] = locate(term, edit.get("offset", 0), original, body)
+        carried.append(edit)
+    return sorted(carried + audit, key=lambda edit: edit.get("offset", 0))
 
 
 def learn_context_rules(db, audit, original):
@@ -603,10 +636,12 @@ def process(doc):
                 if not source or source["version"] != task["reference_version"]:
                     raise asr.ServiceError("参考文章已有变动，请重新选择后纠错。")
                 reference = source["body"]
-            corrected, audit = review_text(doc["body"], task["settings"], reference)
-            if corrected != doc["body"]:
+            original, previous = doc["body"], doc["review"]
+            corrected, audit = review_text(original, task["settings"], reference, decided_terms(previous))
+            if corrected != original:
                 doc.pop("lake", None)
-            doc.update(body=corrected, version=doc["version"] + 1, review=audit)
+            doc.update(body=corrected, version=doc["version"] + 1,
+                       review=carry_decisions(previous, audit, original, corrected))
         elif task["operation"] in ("split", "structure"):
             import document_versions
             view = task["view"]
@@ -638,7 +673,7 @@ def process(doc):
             else:
                 document_versions.save_edit(db, doc["id"], view, formatted, entry["title"], "", entry["revision"])
         if task.get("reference_id") and not errors:
-            learn_context_rules(db, doc["review"], task["settings"])
+            learn_context_rules(db, audit, task["settings"])
         for item in results:
             child = create(db, item["title"][:160], item["body"], origin=doc["id"], format_name=item["kind"])
             doc["children"].append({"id": child["id"], "title": child["title"], "kind": child["kind"]})
