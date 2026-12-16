@@ -214,8 +214,12 @@ a.task-file-name:hover { text-decoration-thickness: 2px; color: var(--green); }
 .panel-heading { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 10px; }
 .panel-heading h2 { font-size: 17px; }
 #review-summary { margin-top: 10px; }
-.review-reference { margin-block: 8px 12px; grid-template-columns: minmax(0, 1fr); }
-.review-reference select { font-size: 14px; text-overflow: ellipsis; }
+.review-header { display: grid; grid-template-columns: auto auto minmax(0, 1fr); align-items: center; font-size: 14px; }
+.review-header a { margin-inline-end: 12px; }
+.review-header select { min-width: 0; padding: 4px; font-size: inherit; text-overflow: ellipsis; }
+.review-tabs { display: flex; gap: 14px; margin-block: 8px; border-bottom: 1px solid var(--line); }
+.review-tabs button { background: transparent; border: 0; border-bottom: 2px solid transparent; padding: 6px 2px; color: var(--muted); }
+.review-tabs button[aria-selected="true"] { color: var(--green-dark); border-bottom-color: var(--green); }
 .review-entry, .audit-row { display: grid; gap: 6px; padding: 10px 0; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
 .review-entry {
   column-gap: 0;
@@ -250,8 +254,6 @@ a.task-file-name:hover { text-decoration-thickness: 2px; color: var(--green); }
 .review-actions .review-save { color: #2865ac; }
 .merge-method { display: flex; align-items: center; gap: 6px; }
 .merge-method input { accent-color: var(--green); }
-#applied-details { margin-top: 8px; }
-#applied-details summary { cursor: pointer; font-size: 14px; }
 #clip-dialog { color: var(--ink); background: white; border: 1px solid var(--line); border-radius: 14px; width: min(480px, calc(100% - 28px)); padding: 19px; }
 #clip-dialog::backdrop { background: #14292277; }
 @media (max-width: 490px) {

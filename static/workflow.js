@@ -301,10 +301,24 @@
   const directoryToggle = $("directory-toggle");
   const directoryDocs = new Map();
   const referenceSelect = $("review-reference");
-  function showReferenceHint() {
-    $("reference-hint").hidden = !referenceSelect.value;
+  const reviewTabs = [$("pending-tab"), $("applied-tab")];
+  function selectReviewTab(active) {
+    for (const tab of reviewTabs) {
+      tab.setAttribute("aria-selected", String(tab === active));
+      tab.tabIndex = tab === active ? 0 : -1;
+      $(tab.getAttribute("aria-controls")).hidden = tab !== active;
+    }
   }
-  referenceSelect.onchange = showReferenceHint;
+  for (const tab of reviewTabs) {
+    tab.onclick = () => selectReviewTab(tab);
+    tab.onkeydown = event => {
+      if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
+      event.preventDefault();
+      const next = event.key === "Home" ? reviewTabs[0] : event.key === "End" ? reviewTabs[1] : reviewTabs.find(item => item !== tab);
+      selectReviewTab(next);
+      next.focus();
+    };
+  }
   const collapsed = new Set();
   const directoryDialog = $("directory-dialog");
   const directoryForm = $("directory-form");
@@ -572,12 +586,11 @@
     if (key === treeKey) return;
     treeKey = key;
     const referenceId = current?.task?.reference_id || referenceSelect.value;
-    referenceSelect.replaceChildren(new Option("不使用参考文章", ""));
+    referenceSelect.replaceChildren(new Option("无", ""));
     for (const doc of docs) {
       if (doc.id !== current?.id) referenceSelect.add(new Option(doc.title + " · " + doc.kind, doc.id));
     }
     referenceSelect.value = directoryDocs.has(referenceId) && referenceId !== current?.id ? referenceId : "";
-    showReferenceHint();
     const entries = new Map(docs.map((doc) => [doc.id, { doc, children: [] }]));
     const roots = [];
     const ancestors = new Set();
@@ -1246,11 +1259,11 @@
     }
     const pending = current.review.filter((edit) => edit.status === "pending");
     const applied = current.review.filter((edit) => ["auto", "rule", "accepted"].includes(edit.status));
-    $("review-summary").hidden = current.review.length > 0;
-    $("review-summary").textContent = current.last_operation === "review" && !Object.keys(current.errors || {}).length
+    $("review-summary").hidden = pending.length > 0;
+    $("review-summary").textContent = current.review.length ? "暂无待修正内容。" : current.last_operation === "review" && !Object.keys(current.errors || {}).length
       ? "未发现需要修正的内容。" : "先运行纠错，确认列出的疑似识别错误。";
     $("review-entries").replaceChildren(...pending.map(reviewEntry));
-    $("applied-details").hidden = applied.length === 0;
+    $("applied-empty").hidden = applied.length > 0;
     $("applied-entries").replaceChildren(...applied.slice(0, 500).map((edit) => {
       const item = node("li", "audit-row");
       item.append(node("span", "", `${edit.before} → ${edit.after || "删除"}`));
@@ -1500,7 +1513,7 @@
     versionStatus = null;
     if (id !== previous?.id) {
       referenceSelect.value = "";
-      showReferenceHint();
+      selectReviewTab(reviewTabs[0]);
       editor.clear();
       selected = "zh";
       editorKey = null;

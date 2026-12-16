@@ -251,15 +251,23 @@
           <button id="retry-editor" type="button" class="button secondary" hidden>重新加载编辑器</button>
         </div>
         <div id="step-review" class="workflow-panel">
-          <div class="panel-heading"><h2>纠错</h2><a href="#dictionary" class="text-button">编辑词汇与规则</a></div>
-          <div class="form-stack review-reference">
-            <label for="review-reference">同系列用词参考（可选）</label>
-            <select id="review-reference"><option value="">不使用参考文章</option></select>
-            <p id="reference-hint" class="meta" hidden>参考文章提供术语和惯用写法。结合当前文章的句意和读音确认误识别后，自动学习转换规则。</p>
+          <div class="review-header">
+            <a href="#dictionary" class="text-button">替换规则</a>
+            <label for="review-reference">参考：</label>
+            <select id="review-reference"><option value="">无</option></select>
           </div>
-          <p id="review-summary" class="meta"></p>
-          <ul id="review-entries" class="task-list review-list"></ul>
-          <details id="applied-details" hidden><summary>查看已应用的修正</summary><ul id="applied-entries" class="task-list"></ul></details>
+          <div class="review-tabs" role="tablist" aria-label="纠错建议">
+            <button id="pending-tab" role="tab" type="button" aria-controls="pending-panel" aria-selected="true">待修正</button>
+            <button id="applied-tab" role="tab" type="button" aria-controls="applied-panel" aria-selected="false" tabindex="-1">已修正</button>
+          </div>
+          <div id="pending-panel" role="tabpanel" aria-labelledby="pending-tab">
+            <p id="review-summary" class="meta"></p>
+            <ul id="review-entries" class="task-list review-list"></ul>
+          </div>
+          <div id="applied-panel" role="tabpanel" aria-labelledby="applied-tab" hidden>
+            <p id="applied-empty" class="meta">暂无已修正内容。</p>
+            <ul id="applied-entries" class="task-list"></ul>
+          </div>
         </div>
 
         <div id="step-export" class="workflow-panel">
