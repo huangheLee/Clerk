@@ -1010,17 +1010,23 @@
     const operation = option.dataset.action;
     closeMenus();
     if (operation === "copy") return copyDocumentLink(doc);
+    openDocumentOperation(doc, operation, option.textContent.trim());
+  };
+
+  // 重命名/导出/删除共用的确认对话框，目录「更多」菜单与文档设置面板均调用。
+  function openDocumentOperation(doc, operation, label) {
+    if (busy || actionSubmit.disabled) return;
     const deleting = operation === "delete";
     const renaming = operation === "rename";
     const rename = $("document-rename");
     rename.hidden = rename.disabled = !renaming;
     rename.value = doc.title;
     $("directory-export-format").hidden = operation !== "export";
-    $("document-action-title").textContent = option.textContent.trim();
+    $("document-action-title").textContent = label;
     $("document-action-info").textContent = deleting
       ? "确定删除「" + doc.title + "」及其所有版本吗？此操作无法撤销，子文档将上移一级。"
       : renaming ? "文档标题" : "导出「" + doc.title + "」已保存的原稿";
-    actionSubmit.textContent = renaming ? "保存" : option.textContent.trim();
+    actionSubmit.textContent = renaming ? "保存" : label;
     actionSubmit.classList.toggle("danger", deleting);
     message("document-action-error");
     actionDialog.showModal();
@@ -1229,11 +1235,14 @@
     $("document").classList.toggle("editing-document", editing);
     $("edit-document").textContent = editing ? "更新" : "编辑";
     $("document-editor").classList.toggle("reading", !editing);
-    const collapsed = localStorage.getItem("zijing-sidebar-collapsed") === "true";
+    // 右侧栏默认关闭，仅手动展开后保持打开。
+    const collapsed = localStorage.getItem("zijing-sidebar-collapsed") !== "false";
     $("document").classList.toggle("sidebar-collapsed", collapsed);
-    $("toggle-sidebar").setAttribute("aria-expanded", String(!collapsed));
+    syncSidebarToggle(collapsed);
     $("document-fields").disabled = disabled;
     for (const button of exportButtons) button.disabled = disabled;
+    for (const id of ["settings-export", "settings-delete", "settings-move"]) $(id).disabled = disabled;
+    $("settings-copy").disabled = $("settings-versions").disabled = !current;
     $("save-document").textContent = current?.saved ? "更新平台文档" : "保存到平台";
     $("doc-title").disabled = disabled;
     $("doc-title").tabIndex = editing ? 0 : -1;
@@ -1268,14 +1277,158 @@
       }
     });
   };
+  function syncSidebarToggle(collapsed) {
+    $("toggle-sidebar").setAttribute("aria-expanded", String(!collapsed));
+    $("toggle-sidebar").title = collapsed ? "展开右侧边栏" : "收起右侧边栏";
+    $("toggle-sidebar").setAttribute("aria-label", $("toggle-sidebar").title);
+  }
   $("toggle-sidebar").onclick = () => {
     const collapsed = !$("document").classList.contains("sidebar-collapsed");
     $("document").classList.toggle("sidebar-collapsed", collapsed);
     localStorage.setItem("zijing-sidebar-collapsed", String(collapsed));
-    $("toggle-sidebar").setAttribute("aria-expanded", String(!collapsed));
-    $("toggle-sidebar").title = collapsed ? "展开右侧边栏" : "收起右侧边栏";
-    $("toggle-sidebar").setAttribute("aria-label", $("toggle-sidebar").title);
+    syncSidebarToggle(collapsed);
   };
+
+  // 文档设置面板：操作选项。
+  $("settings-export").onclick = () => { if (current && !locked()) openDocumentOperation(current, "export", "导出"); };
+  $("settings-copy").onclick = () => { if (current) copyDocumentLink(current); };
+  $("settings-delete").onclick = () => { if (current && !locked()) openDocumentOperation(current, "delete", "删除"); };
+  $("settings-move").onclick = () => { if (current && !locked()) openMoveDialog(); };
+
+  // 查看历史版本：弹出文稿版本切换菜单，复用底部版本标签的切换逻辑。
+  let versionsMenu = null;
+  function closeVersionsMenu() {
+    versionsMenu?.remove();
+    versionsMenu = null;
+  }
+  $("settings-versions").onclick = () => {
+    if (!current) return;
+    if (versionsMenu) return closeVersionsMenu();
+    closeVersionsMenu();
+    versionsMenu = node("div", "directory-menu settings-versions-menu");
+    versionsMenu.setAttribute("role", "menu");
+    for (const tab of tabs) {
+      const item = node("button", "", labels[tab.dataset.version]);
+      item.type = "button";
+      item.setAttribute("role", "menuitem");
+      if (tab.dataset.version === selected) item.setAttribute("aria-current", "true");
+      item.onclick = () => { closeVersionsMenu(); switchVersion(tab.dataset.version); };
+      versionsMenu.append(item);
+    }
+    $("document").append(versionsMenu);
+    const rect = $("settings-versions").getBoundingClientRect();
+    const left = Math.min(rect.left, innerWidth - versionsMenu.offsetWidth - 8);
+    const below = rect.bottom + 4;
+    const top = below + versionsMenu.offsetHeight > innerHeight - 8 ? rect.top - versionsMenu.offsetHeight - 4 : below;
+    versionsMenu.style.left = Math.max(8, left) + "px";
+    versionsMenu.style.top = Math.max(8, top) + "px";
+  };
+  document.addEventListener("click", (event) => {
+    if (versionsMenu && !versionsMenu.contains(event.target) && event.target !== $("settings-versions")) closeVersionsMenu();
+  });
+  document.addEventListener("keydown", (event) => { if (event.key === "Escape") closeVersionsMenu(); });
+  window.addEventListener("scroll", closeVersionsMenu, { passive: true });
+
+  // 文档设置面板：样式选项（页面尺寸 / 正文大小），全局持久化。
+  const pageWidthKey = "zijing-page-width";
+  const fontSizeKey = "zijing-font-size";
+  const pageWidths = { standard: "48rem", wide: "100%" };
+  let pageWidth = localStorage.getItem(pageWidthKey) === "wide" ? "wide" : "standard";
+  let fontSize = Math.min(22, Math.max(14, Number(localStorage.getItem(fontSizeKey)) || 16));
+  function applyPageStyle() {
+    $("page-width-standard").setAttribute("aria-pressed", String(pageWidth === "standard"));
+    $("page-width-wide").setAttribute("aria-pressed", String(pageWidth === "wide"));
+    $("font-size-range").value = String(fontSize);
+    $("font-size-value").textContent = fontSize + "px";
+    editor.setStyle({ width: pageWidths[pageWidth], fontSize });
+  }
+  function setPageWidth(mode) {
+    pageWidth = mode;
+    try { localStorage.setItem(pageWidthKey, mode); } catch { /* Storage may be disabled. */ }
+    applyPageStyle();
+  }
+  $("page-width-standard").onclick = () => setPageWidth("standard");
+  $("page-width-wide").onclick = () => setPageWidth("wide");
+  $("font-size-range").addEventListener("input", (event) => {
+    fontSize = Number(event.target.value);
+    $("font-size-value").textContent = fontSize + "px";
+    editor.setStyle({ fontSize });
+  });
+  $("font-size-range").addEventListener("change", () => {
+    try { localStorage.setItem(fontSizeKey, String(fontSize)); } catch { /* Storage may be disabled. */ }
+  });
+  applyPageStyle();
+
+  // 移动文档：弹窗选择目标父文档或顶层。
+  const moveDialog = $("document-move-dialog");
+  const moveSubmit = $("document-move-submit");
+  function documentDepth(doc) {
+    let depth = 0;
+    let parent = doc.parent;
+    const guard = new Set([doc.id]);
+    while (parent && directoryDocs.has(parent) && !guard.has(parent)) {
+      guard.add(parent);
+      depth++;
+      parent = directoryDocs.get(parent).parent;
+    }
+    return depth;
+  }
+  function openMoveDialog() {
+    const doc = current;
+    const excluded = new Set([doc.id]);
+    let grew = true;
+    while (grew) {
+      grew = false;
+      for (const entry of directoryDocs.values()) {
+        if (entry.parent && excluded.has(entry.parent) && !excluded.has(entry.id)) { excluded.add(entry.id); grew = true; }
+      }
+    }
+    // directoryDocs 仅包含已保存文档（列表接口已过滤），排除自身及其子文档。
+    const candidates = [...directoryDocs.values()]
+      .filter((entry) => !excluded.has(entry.id))
+      .sort((a, b) => a.position - b.position);
+    $("document-move-info").textContent = "将「" + doc.title + "」移动到：";
+    const list = $("document-move-list");
+    list.replaceChildren();
+    const option = (value, label, depth) => {
+      const row = node("label", "document-move-option");
+      const radio = node("input");
+      radio.type = "radio";
+      radio.name = "move-target";
+      radio.value = value;
+      radio.onchange = () => { moveSubmit.disabled = false; };
+      const text = node("span", "", label);
+      text.style.paddingInlineStart = depth * 14 + "px";
+      row.append(radio, text);
+      list.append(row);
+    };
+    option("", "顶层目录", 0);
+    for (const entry of candidates) option(entry.id, entry.title || "未命名文档", documentDepth(entry) + 1);
+    moveSubmit.disabled = true;
+    message("document-move-error");
+    moveDialog.showModal();
+  }
+  $("document-move-cancel").onclick = () => moveDialog.close();
+  $("document-move-form").onsubmit = async (event) => {
+    event.preventDefault();
+    const chosen = $("document-move-list").querySelector("input:checked");
+    if (!chosen || !current || moveSubmit.disabled) return;
+    const target = chosen.value;
+    const source = current.id;
+    moveSubmit.disabled = $("document-move-cancel").disabled = true;
+    try {
+      const result = await api("/api/documents/move", json("POST", { source, target, placement: "inside" }));
+      current.parent = target || null;
+      replaceDirectory(result.documents);
+      moveDialog.close();
+      message("document-message", "文档已移动");
+    } catch (error) {
+      message("document-move-error", error.message);
+    } finally {
+      moveSubmit.disabled = $("document-move-cancel").disabled = false;
+    }
+  };
+
   $("copy-markdown").onclick = async () => {
     if (!current) return;
     try {

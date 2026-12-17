@@ -234,7 +234,6 @@
         </div>
         <div class="document-notices">
           <p id="editor-status" class="meta" role="status" hidden></p>
-          <p id="document-message" role="status" hidden></p>
         </div>
         <div id="version-panel" class="document-writing-area" role="tabpanel" aria-labelledby="version-zh">
           <div id="source-writing-area">
@@ -269,6 +268,7 @@
       <div id="sidebar-resizer" role="separator" tabindex="0" aria-orientation="vertical"
         aria-label="调整右侧边栏宽度" aria-controls="document-sidebar" aria-valuemin="220"></div>
       <aside id="document-sidebar" class="document-sidebar" aria-label="文档操作">
+        <p id="document-message" role="status" hidden></p>
         <div class="document-actions editor-mode-actions">
           <button id="split-paragraphs" class="button secondary" type="button" hidden>拆分段落</button>
           <button id="extract-structure" class="button secondary" type="button" hidden>提取结构</button>
@@ -315,6 +315,37 @@
           <div class="panel-heading"><h2 id="previous-organized-title">已有整理稿</h2></div>
           <ul id="organized-docs" class="history-list"></ul>
         </section>
+        <section id="document-settings" class="workflow-panel" aria-labelledby="document-settings-title">
+          <div class="panel-heading"><h2 id="document-settings-title">文档设置</h2></div>
+          <div class="settings-group">
+            <h3 class="settings-label">操作</h3>
+            <div class="settings-actions">
+              <button id="settings-versions" class="settings-action" type="button">查看历史版本</button>
+              <button id="settings-export" class="settings-action" type="button">导出</button>
+              <button id="settings-copy" class="settings-action" type="button">复制</button>
+              <button id="settings-move" class="settings-action" type="button">移动</button>
+              <button id="settings-delete" class="settings-action danger" type="button">删除</button>
+            </div>
+          </div>
+          <div class="settings-group">
+            <h3 class="settings-label">样式</h3>
+            <div class="settings-field">
+              <span class="settings-field-label" id="page-width-label">页面尺寸</span>
+              <div class="settings-segment" role="group" aria-labelledby="page-width-label">
+                <button id="page-width-standard" type="button" aria-pressed="true">标宽模式</button>
+                <button id="page-width-wide" type="button" aria-pressed="false">超宽模式</button>
+              </div>
+            </div>
+            <div class="settings-field">
+              <label class="settings-field-label" for="font-size-range">正文大小</label>
+              <div class="settings-range">
+                <input id="font-size-range" type="range" min="14" max="22" step="1" value="16"
+                  aria-describedby="font-size-value">
+                <span id="font-size-value" class="settings-value">16px</span>
+              </div>
+            </div>
+          </div>
+        </section>
       </aside>
       <div id="version-tabs" class="version-tabs" role="tablist" aria-label="文稿版本">
         <button id="version-zh" role="tab" type="button" data-version="zh" aria-controls="version-panel" aria-selected="true">中文<span class="source-mark" hidden>原稿</span></button>
@@ -340,6 +371,19 @@
         <div class="document-actions directory-dialog-actions">
           <button id="document-action-cancel" type="button" class="button secondary">取消</button>
           <button id="document-action-submit" type="submit" class="button primary-small">确定</button>
+        </div>
+      </form>
+    </dialog>
+
+    <dialog id="document-move-dialog" aria-labelledby="document-move-title">
+      <form id="document-move-form" class="form-stack">
+        <h2 id="document-move-title">移动文档</h2>
+        <p id="document-move-info" class="meta"></p>
+        <div id="document-move-list" class="document-move-list" role="radiogroup" aria-label="目标位置"></div>
+        <p id="document-move-error" class="error" role="alert" hidden></p>
+        <div class="document-actions directory-dialog-actions">
+          <button id="document-move-cancel" type="button" class="button secondary">取消</button>
+          <button id="document-move-submit" type="submit" class="button primary-small" disabled>移动</button>
         </div>
       </form>
     </dialog>

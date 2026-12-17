@@ -447,6 +447,58 @@ a.task-file-name:hover { text-decoration-thickness: 2px; color: var(--green); }
   color: var(--muted);
   font-weight: 650;
 }
+/* 文档设置面板：操作选项与样式选项。 */
+.settings-group { margin-top: 14px; }
+.settings-group:first-of-type { margin-top: 0; }
+.settings-label { margin: 0 0 8px; color: var(--muted); font-size: 12px; font-weight: 650; }
+.settings-actions { display: grid; gap: 2px; }
+.settings-action {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--ink);
+  font-size: 14px;
+  text-align: left;
+  cursor: pointer;
+}
+.settings-action:hover { background: var(--pale); color: var(--green-dark); }
+.settings-action.danger { color: var(--error); }
+.settings-action.danger:hover { background: #fdecec; color: var(--error); }
+.settings-field { display: grid; gap: 7px; margin-top: 12px; }
+.settings-field-label { color: var(--ink); font-size: 13px; font-weight: 600; }
+.settings-segment { display: flex; gap: 4px; }
+.settings-segment button {
+  flex: 1;
+  min-height: 32px;
+  padding: 4px 8px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: white;
+  color: var(--muted);
+  font-size: 13px;
+  cursor: pointer;
+}
+.settings-segment button[aria-pressed="true"] {
+  border-color: var(--green);
+  background: var(--pale);
+  color: var(--green-dark);
+  font-weight: 650;
+}
+.settings-range { display: flex; align-items: center; gap: 10px; }
+.settings-range input[type="range"] { flex: 1; min-width: 0; accent-color: var(--green); }
+.settings-value { flex: none; min-width: 42px; color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; text-align: right; }
+.settings-versions-menu { width: 160px; }
+.settings-versions-menu button[aria-current="true"] { background: var(--pale); color: var(--green-dark); font-weight: 650; }
+/* 移动文档目标列表。 */
+.document-move-list { display: grid; gap: 2px; max-height: 18rem; overflow-y: auto; margin: 0; padding: 0; }
+.document-move-option { display: flex; align-items: center; gap: 8px; padding: 7px 9px; border-radius: 6px; cursor: pointer; font-size: 14px; }
+.document-move-option:hover { background: var(--pale); }
+.document-move-option input { margin: 0; accent-color: var(--green); }
+.document-move-option span { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 #review-summary {
   margin-top: 12px;
   color: var(--muted);
@@ -867,7 +919,7 @@ a.task-file-name:hover { text-decoration-thickness: 2px; color: var(--green); }
 }
 .directory-branch[aria-expanded="true"]::after { transform: rotate(45deg); }
 
-#history-group-dialog, #extract-dialog, #directory-dialog, #document-action-dialog, #quick-task-dialog, #words-dialog {
+#history-group-dialog, #extract-dialog, #directory-dialog, #document-action-dialog, #document-move-dialog, #quick-task-dialog, #words-dialog {
   width: min(38rem, calc(100% - 24px));
   max-height: calc(100dvh - 24px);
   padding: clamp(14px, 4vw, 24px);
@@ -876,7 +928,8 @@ a.task-file-name:hover { text-decoration-thickness: 2px; color: var(--green); }
   background: white;
   color: var(--ink);
 }
-#history-group-dialog::backdrop, #extract-dialog::backdrop, #directory-dialog::backdrop, #document-action-dialog::backdrop, #quick-task-dialog::backdrop, #words-dialog::backdrop { background: #14292266; }
+#document-move-dialog { max-width: 26rem; }
+#history-group-dialog::backdrop, #extract-dialog::backdrop, #directory-dialog::backdrop, #document-action-dialog::backdrop, #document-move-dialog::backdrop, #quick-task-dialog::backdrop, #words-dialog::backdrop { background: #14292266; }
 #words-dialog { width: min(56rem, calc(100% - 24px)); }
 .words-dialog-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
 .words-dialog-head h2 { min-width: 0; }
@@ -983,6 +1036,8 @@ a.task-file-name:hover { text-decoration-thickness: 2px; color: var(--green); }
   background: white;
 }
 .document-topbar .primary-small:disabled { background: #698b7d; }
+#edit-document { background: rgb(0, 185, 107); color: white; }
+.editing-document #edit-document { background: white; color: var(--ink); border: 1px solid var(--line); }
 .document-top-info { flex: 1 1 140px; min-width: 0; overflow: hidden; }
 .document-top-title { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; font-weight: 600; }
 .document-top-saved { display: block; color: var(--muted); font-size: 12px; }
@@ -1112,7 +1167,7 @@ a.task-file-name:hover { text-decoration-thickness: 2px; color: var(--green); }
 #doc-title:focus-visible { outline-width: 2px; }
 .document-notices:has([role="status"]:not([hidden])) { padding-bottom: 10px; }
 .document-notices p { overflow-wrap: anywhere; }
-.document-notices #document-message { margin: 0; color: var(--green-dark); font-size: 14px; }
+.document-sidebar #document-message { margin: 0 0 12px; padding: 10px 12px; background: var(--pale); color: var(--green-dark); font-size: 14px; overflow-wrap: anywhere; }
 /* 语雀式布局：标题已在 Lake 编辑器内渲染（工具栏下方），父页标题隐藏避免重复。 */
 .document-editor.lake-layout .document-title-row { display: none; }
 .document-writing-area { flex: 1; min-width: 0; }
@@ -1218,7 +1273,7 @@ a.task-file-name:hover { text-decoration-thickness: 2px; color: var(--green); }
   border-top: 1px solid var(--document-line);
   border-radius: 0;
   resize: none;
-  font-size: 16px;
+  font-size: var(--reader-font-size, 16px);
   line-height: 1.8;
 }
 #doc-body:focus-visible { outline-offset: -2px; outline-width: 2px; }
@@ -1591,6 +1646,7 @@ a.task-file-name:hover { text-decoration-thickness: 2px; color: var(--green); }
   padding: 20px;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
+  font-size: var(--reader-font-size, 16px);
   line-height: 1.8;
 }
 #doc-loading-preview:not([hidden]) + #doc-editor {
@@ -1605,6 +1661,7 @@ a.task-file-name:hover { text-decoration-thickness: 2px; color: var(--green); }
   width: min(var(--writing-width), calc(100% - 2 * var(--writing-gutter)));
   margin: 0 auto;
   padding-block: 20px 48px;
+  font-size: var(--reader-font-size, 16px);
   line-height: 1.8;
   overflow-wrap: anywhere;
   white-space: pre-line;

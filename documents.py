@@ -149,9 +149,10 @@ def list_documents(db=None):
 def move_document(db, source, target, placement):
     docs = sorted(list_documents(db), key=lambda doc: doc["position"])
     entries = {doc["id"]: doc for doc in docs}
-    if source not in entries or target not in entries or source == target:
+    if source not in entries or source == target or (target != "" and target not in entries):
         raise ValueError("请选择不同的已保存文档。")
-    parent = target if placement == "inside" else entries[target]["parent"]
+    # target 为空字符串表示移到顶层（根目录），追加到末尾。
+    parent = None if target == "" else (target if placement == "inside" else entries[target]["parent"])
     ancestor = parent
     while ancestor:
         if ancestor == source:
@@ -160,7 +161,10 @@ def move_document(db, source, target, placement):
     moving = entries[source]
     moving["parent"] = parent
     docs.remove(moving)
-    index = len(docs) if placement == "inside" else docs.index(entries[target]) + int(placement == "after")
+    if target == "":
+        index = len(docs)
+    else:
+        index = len(docs) if placement == "inside" else docs.index(entries[target]) + int(placement == "after")
     docs.insert(index, moving)
     save_layout(db, docs)
 

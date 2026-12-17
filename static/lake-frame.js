@@ -221,6 +221,11 @@ function lakePerf(stage, details = {}) {
         } else if (data.type === "title") {
           if (typeof data.value === "string" && titleInput.value !== data.value) titleInput.value = data.value;
           if (typeof data.readOnly === "boolean") titleInput.readOnly = data.readOnly;
+        } else if (data.type === "style") {
+          // 页面尺寸与正文字号由父页下发，作用于 :root 变量；宽度变化后重测高度。
+          if (typeof data.width === "string") document.documentElement.style.setProperty("--writing-width", data.width);
+          if (Number.isFinite(data.fontSize)) document.documentElement.style.setProperty("--editor-font-size", data.fontSize + "px");
+          reportHeight();
         } else if (data.type === "jump-text") {
           if (revision !== data.revision || typeof data.text !== "string" || !data.text) return;
           const engine = root.querySelector(".ne-engine") || root;

@@ -196,6 +196,21 @@ class DocumentWorkflowTest(unittest.TestCase):
         self.assertTrue(all(doc["parent"] is None for doc in ordered))
         self.assertEqual(documents.get(child["id"]), child)
 
+    def test_move_to_root_with_empty_target(self):
+        with jobs.transaction() as db:
+            parent = documents.create(db, "父文档", "正文")
+            child = documents.create(db, "子文档", "内容", origin=parent["id"])
+            for doc in (parent, child):
+                doc["saved"] = True
+                documents.save(db, doc)
+            documents.move_document(db, child["id"], parent["id"], "inside")
+        rows = {doc["id"]: doc for doc in documents.list_documents()}
+        self.assertEqual(rows[child["id"]]["parent"], parent["id"])
+        self.post("/api/documents/move", {"source": child["id"], "target": "", "placement": "inside"})
+        rows = {doc["id"]: doc for doc in documents.list_documents()}
+        self.assertIsNone(rows[child["id"]]["parent"])
+        self.post("/api/documents/move", {"source": child["id"], "target": child["id"], "placement": "inside"}, status=400)
+
     def test_import_defaults_to_filename_when_title_is_optional(self):
         for title in (None, "  ", "自定义标题"):
             data = {"file": (io.BytesIO(b"notes"), "课程.第一讲.md")}

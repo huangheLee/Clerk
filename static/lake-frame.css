@@ -60,7 +60,7 @@ body :is(.ne-card-toolbar-arrow-down-icon, .ne-ui-toolbar-arrow-down, .ne-ui-too
   min-height: 13rem;
   padding: 0;
   color: var(--editor-ink);
-  font-size: 16px;
+  font-size: var(--editor-font-size, 16px);
   line-height: 1.8;
   --link-color: var(--editor-accent);
 }

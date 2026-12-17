@@ -417,6 +417,19 @@ function createLakeEditor(copyText) {
     send("title", { value: $("doc-title").value, readOnly: locked || !loaded });
   }
 
+  // 页面尺寸与正文字号：父页作用于阅读/降级视图，同时下发给 Lake  iframe。
+  let pageStyle = { width: "48rem", fontSize: 16 };
+  function applyStyle() {
+    const host = $("document-editor");
+    host.style.setProperty("--writing-width", pageStyle.width);
+    host.style.setProperty("--reader-font-size", pageStyle.fontSize + "px");
+    send("style", { width: pageStyle.width, fontSize: pageStyle.fontSize });
+  }
+  function setStyle(next) {
+    pageStyle = { ...pageStyle, ...next };
+    applyStyle();
+  }
+
   function lock(value) {
     locked = value;
     $("doc-body").readOnly = value;
@@ -465,6 +478,7 @@ function createLakeEditor(copyText) {
       $("document-editor").classList.add("lake-layout");
       if (source) loadSource();
       sendTitle();
+      applyStyle();
     } else if (data.type === "title-input" && typeof data.value === "string") {
       $("doc-title").value = data.value;
       $("doc-title").dispatchEvent(new Event("input"));
@@ -524,5 +538,5 @@ function createLakeEditor(copyText) {
     loadLakeAssets().catch(() => {});
   }
 
-  return { set, clear, read, lock, warm, syncTitle: sendTitle, jumpToHeading, jumpToText, scheduleOutlineRefresh, canRead: () => Boolean(source && (phase === "fallback" || loaded)) };
+  return { set, clear, read, lock, warm, syncTitle: sendTitle, setStyle, jumpToHeading, jumpToText, scheduleOutlineRefresh, canRead: () => Boolean(source && (phase === "fallback" || loaded)) };
 }
