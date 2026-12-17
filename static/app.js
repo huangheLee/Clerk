@@ -732,6 +732,7 @@ function route() {
     ["workspace-link", workspace || Boolean(id)],
     ["library-link", isLibrary || isDictionary || isDocument || history],
     ["dictionary-link", isDictionary], ["history-link", history],
+    ["directory-library-link", isLibrary],
   ]) {
     if (current) $(link).setAttribute("aria-current", "page");
     else $(link).removeAttribute("aria-current");

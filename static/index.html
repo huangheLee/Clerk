@@ -125,19 +125,25 @@
         <nav id="document-directory" class="document-directory" aria-labelledby="directory-title">
           <a id="dictionary-link" href="#dictionary" class="directory-rules-link">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 17h16M14 4v6M8 14v6"/></svg>
-            全局规则
+            转录规则
           </a>
           <a id="history-link" href="#history" class="directory-rules-link">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8v4l2.5 2.5M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0"/></svg>
-            任务记录
+            转录任务
           </a>
           <div class="directory-heading">
             <h2 id="directory-title">
-              <svg viewBox="0 0 24 24" aria-hidden="true">
-                <path d="M3 18V6a2 2 0 0 1 2-2h5l3 3h6a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2ZM3 10h18"/>
-              </svg>
-              文档目录
+              <a id="directory-library-link" href="#library">
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M3 18V6a2 2 0 0 1 2-2h5l3 3h6a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2ZM3 10h18"/>
+                </svg>
+                最近编辑
+              </a>
             </h2>
+          </div>
+          <div class="directory-search">
+            <span class="search-icon" aria-hidden="true"></span>
+            <input id="directory-search" type="search" placeholder="搜索文档" aria-label="搜索文档" aria-controls="directory-list">
             <div id="directory-add-actions">
               <button id="directory-add" class="directory-action" type="button" aria-label="添加文档" aria-controls="directory-add-menu" aria-expanded="false">＋</button>
               <div id="directory-add-menu" class="directory-menu" role="group" aria-label="添加方式" hidden>
@@ -161,10 +167,6 @@
                 </button>
               </div>
             </div>
-          </div>
-          <div class="directory-search">
-            <span class="search-icon" aria-hidden="true"></span>
-            <input id="directory-search" type="search" placeholder="搜索文档" aria-label="搜索文档目录" aria-controls="directory-list">
           </div>
           <p id="directory-message" class="meta" role="status" hidden></p>
           <ul id="directory-list" class="directory-list"></ul>
@@ -198,7 +200,7 @@
         <ul id="library-list" class="history-list"></ul>
       </section>
       <section id="dictionary" aria-labelledby="dictionary-title" hidden>
-        <h1 id="dictionary-title">全局规则</h1>
+        <h1 id="dictionary-title">转录规则</h1>
         <form id="dictionary-form" class="form-stack">
           <div class="dictionary-groups-header">
             <h2><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7V5a2 2 0 0 1 2-2h5l3 3h6a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7Zm0 3h18"/></svg>规则分组</h2>
@@ -228,7 +230,7 @@
         </form>
       </section>
       <section id="history" class="task-history" aria-labelledby="history-title" hidden>
-        <div class="card-heading"><h1 id="history-title">任务记录</h1><a href="#workspace" class="button primary-small">新建转录</a></div>
+        <div class="card-heading"><h1 id="history-title">转录任务</h1><a href="#workspace" class="button primary-small">新建转录</a></div>
         <p id="history-group-message" class="meta" role="status" hidden></p>
         <div id="history-groups" class="history-toolbar" role="group" aria-label="任务分组">
           <div id="history-scroll">
