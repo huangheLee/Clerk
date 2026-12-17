@@ -319,7 +319,9 @@ a.task-file-name:hover { text-decoration-thickness: 2px; color: var(--green); }
 }
 .history-file-list a.task-file-name:hover { color: var(--green); text-decoration: underline; }
 .history-file-list .task-file-name svg { flex: none; width: 15px; height: 15px; color: var(--green); }
-@media (max-width: 700px) {
+/* 左边栏占宽后按内容列实际宽度切换卡片布局 */
+@container history-panel (max-width: 700px) {
+  .history-toolbar { position: static; }
   .history-table-wrap { background: none; border: 0; overflow: visible; }
   .history-table, #history-list { display: block; }
   .history-table thead { display: none; }
@@ -1261,7 +1263,8 @@ a.task-file-name:hover { text-decoration-thickness: 2px; color: var(--green); }
   min-width: 0;
   width: min(100%, 64rem);
   margin-inline: auto;
-  padding: clamp(20px, 4vw, 48px) clamp(16px, 5vw, 64px) 48px;
+  padding: clamp(20px, 3vw, 36px) clamp(16px, 3vw, 40px) 48px;
+  container: history-panel / inline-size;
 }
 #history h1 { font-size: clamp(22px, 3vw, 30px); }
 #history .card-heading { align-items: center; }
@@ -1273,7 +1276,8 @@ a.task-file-name:hover { text-decoration-thickness: 2px; color: var(--green); }
   min-width: 0;
   width: min(100%, 60rem);
   margin-inline: auto;
-  padding: clamp(20px, 4vw, 48px) clamp(16px, 5vw, 64px) 48px;
+  padding: clamp(20px, 3vw, 36px) clamp(16px, 3vw, 40px) 48px;
+  container: dictionary-panel / inline-size;
 }
 #dictionary h1 { font-size: clamp(22px, 3vw, 30px); }
 #dictionary-form, .rules-panel {
@@ -1452,6 +1456,9 @@ a.task-file-name:hover { text-decoration-thickness: 2px; color: var(--green); }
   #dictionary-form { margin-top: 20px; }
   .rules-section { padding-top: 18px; }
   .rules-section input[type="text"], .group-tab input.group-tab-input { font-size: 16px; }
+}
+/* 左边栏占宽后按内容列实际宽度堆叠替换规则 */
+@container dictionary-panel (max-width: 560px) {
   .replacement-rule-item { grid-template-columns: minmax(0, 1fr); gap: 6px; }
   .replacement-rule-arrow { display: none; }
   .replacement-rules-list { gap: 18px; }
