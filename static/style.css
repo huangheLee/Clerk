@@ -1023,6 +1023,45 @@ a.task-file-name:hover { text-decoration-thickness: 2px; color: var(--green); }
   margin: 0 auto;
   padding: 20px 0 40px;
 }
+.version-progress {
+  display: grid;
+  gap: 8px;
+  width: min(100%, 24rem);
+  margin: 0 auto 14px;
+}
+.version-progress-track {
+  height: 6px;
+  border-radius: 999px;
+  background: #e5ece8;
+  overflow: hidden;
+}
+.version-progress-fill {
+  height: 100%;
+  width: 0;
+  border-radius: 999px;
+  background: var(--green);
+  transition: width 0.4s ease;
+}
+.version-progress-text {
+  margin: 0;
+  text-align: center;
+  color: var(--muted);
+  font-size: 13px;
+}
+.version-tabs button.version-waiting::after {
+  content: "";
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  margin-left: 6px;
+  border-radius: 50%;
+  background: currentColor;
+  animation: version-pulse 1.2s ease-in-out infinite;
+}
+@keyframes version-pulse {
+  0%, 100% { opacity: 0.25; }
+  50% { opacity: 0.9; }
+}
 .source-mark {
   margin-inline-start: 4px;
   color: inherit;

@@ -2,8 +2,9 @@ import gzip
 import io
 import json
 from email.message import Message
-from threading import Event
+from threading import Event, Thread
 import tempfile
+import time
 import unittest
 from pathlib import Path
 from unittest.mock import patch
@@ -165,6 +166,48 @@ class DocumentWorkflowTest(unittest.TestCase):
         with self.client.get(f"{url}/export/md?view=en") as export:
             self.assertEqual(export.get_data(as_text=True), "First paragraph.\n\nSecond paragraph.")
         self.assertEqual(self.client.get(url).json["body"], doc["body"])
+
+    def test_generation_progress_is_visible_before_all_views_finish(self):
+        with jobs.transaction() as db:
+            doc = documents.create(db, "进度", "第一段。")
+        url = f"/api/documents/{doc['id']}"
+        self.post(f"{url}/versions", {})
+        claimed = document_versions.claim()
+
+        notes_started = Event()
+        release_notes = Event()
+        real_render = documents.render
+
+        def slow_render(body, view):
+            if view == "notes":
+                notes_started.set()
+                self.assertTrue(release_notes.wait(5))
+            return real_render(body, view)
+
+        def text_model(prompt, text, json_output=False):
+            if json_output:
+                return json.dumps({"paragraphs": [{"en": "First paragraph."}]})
+            return "讲稿内容"
+
+        with patch.object(asr, "edit_text", side_effect=text_model), \
+             patch.object(documents, "render", side_effect=slow_render):
+            worker = Thread(target=document_versions.generate, args=claimed)
+            worker.start()
+            try:
+                self.assertTrue(notes_started.wait(5))
+                deadline = time.time() + 5
+                while time.time() < deadline:
+                    status = self.client.get(f"{url}/versions").json
+                    if {"zh", "en", "bilingual"} <= set(status["ready"]):
+                        break
+                    time.sleep(0.05)
+                self.assertEqual(status["state"], "running")
+                self.assertTrue({"zh", "en", "bilingual"} <= set(status["ready"]))
+                self.assertNotIn("notes", status["ready"])
+            finally:
+                release_notes.set()
+                worker.join(5)
+        self.assertEqual(self.client.get(f"{url}/versions").json["state"], "ready")
 
     def test_source_language_and_independent_versions_survive_regeneration(self):
         with jobs.transaction() as db:

@@ -238,6 +238,13 @@
           </div>
           <section id="version-preview" class="version-preview" aria-label="生成的文稿" hidden>
             <div class="version-preview-content">
+              <div id="version-progress" class="version-progress" hidden>
+                <div id="version-progress-track" class="version-progress-track" role="progressbar"
+                  aria-label="文稿生成进度" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+                  <div id="version-progress-fill" class="version-progress-fill"></div>
+                </div>
+                <p id="version-progress-text" class="version-progress-text"></p>
+              </div>
               <p id="version-message" class="meta" role="status" hidden></p>
               <button id="retry-versions" type="button" class="button secondary" hidden>重试生成</button>
             </div>

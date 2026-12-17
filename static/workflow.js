@@ -143,14 +143,22 @@
     $("version-preview").hidden = Boolean(base);
     $("version-panel").setAttribute("aria-labelledby", selected === "original" ? "edit-source" : `version-${selected}`);
     $("edit-source").hidden = current?.source_view !== "original";
+    const generating = ["pending", "queued", "running"].includes(versionStatus?.state);
+    const readyViews = versionStatus?.ready || [];
     for (const tab of tabs) {
       const view = tab.dataset.version;
       const active = view === selected;
       tab.setAttribute("aria-selected", String(active));
       tab.tabIndex = active || (selected === "original" && view === "zh") ? 0 : -1;
+      tab.classList.toggle("version-waiting", generating && !readyViews.includes(view));
       const mark = tab.querySelector(".source-mark");
       if (mark) mark.hidden = view !== current?.source_view;
     }
+    const percent = Math.round(readyViews.length / tabs.length * 100);
+    $("version-progress").hidden = !generating || Boolean(base);
+    $("version-progress-fill").style.width = `${percent}%`;
+    $("version-progress-track").setAttribute("aria-valuenow", String(percent));
+    $("version-progress-text").textContent = `已完成 ${readyViews.length}/${tabs.length}`;
     const errorKey = ["zh", "en", "bilingual"].includes(selected) ? "bilingual" : selected;
     const error = versionStatus?.errors?.[errorKey] || versionStatus?.errors?.worker;
     const statuses = {

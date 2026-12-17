@@ -3,7 +3,7 @@ import hashlib
 import json
 import logging
 import re
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from contextlib import closing
 
 import asr
@@ -193,11 +193,12 @@ def generate(doc, source, completed):
     operations = {}
     with ThreadPoolExecutor(max_workers=3) as pool:
         if not all(view in completed for view in ("zh", "en", "bilingual")):
-            operations["bilingual"] = pool.submit(parallel_text, body, origin)
+            operations[pool.submit(parallel_text, body, origin)] = "bilingual"
         for view in ("script", "notes"):
             if view not in completed:
-                operations[view] = pool.submit(documents.render, body, view)
-        for view, future in operations.items():
+                operations[pool.submit(documents.render, body, view)] = view
+        for future in as_completed(operations):
+            view = operations[future]
             try:
                 result = future.result()
                 completed.update(result if view == "bilingual" else {view: result})
@@ -206,7 +207,16 @@ def generate(doc, source, completed):
             except Exception:
                 LOGGER.exception("Document %s could not generate %s", doc["id"], view)
                 errors[view] = f"{LABELS[view]}生成异常，请重试。"
+            # Persist partial results so polling clients see per-view progress.
+            save_progress(doc["id"], source, completed, errors)
     save_result(doc["id"], source, completed, errors)
+
+
+def save_progress(doc_id, source, completed, errors):
+    with closing(jobs.connection()) as db, db:
+        db.execute("""UPDATE document_versions SET result = ?
+            WHERE id = ? AND source = ? AND state = 'running'""",
+            (json.dumps({"versions": completed, "errors": errors}, ensure_ascii=False), doc_id, source))
 
 
 def save_result(doc_id, source, completed, errors):
