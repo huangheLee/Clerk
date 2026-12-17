@@ -106,16 +106,23 @@
       <form id="dictionary-form" class="form-stack">
         <div class="dictionary-groups-header">
           <label>规则分组</label>
-          <div class="group-tabs" role="tablist" aria-label="规则分组">
-            <div id="group-tabs-container" class="group-tabs-list"></div>
+          <div class="group-tabs">
+            <div id="group-tabs-container" class="group-tabs-list" role="tablist" aria-label="规则分组"></div>
           </div>
         </div>
-        <div class="replacement-rules-section">
-          <label>专有名词</label>
-          <div id="specialized-words-list" class="specialized-words-list"></div>
-          <button type="button" id="add-specialized-word" class="add-word-button" title="添加专有名词">＋</button>
-          <label class="replacement-rules-label">替换规则</label>
-          <div id="replacement-rules-list" class="replacement-rules-list"></div>
+        <div class="rules-panel">
+          <div class="rules-section">
+            <label>专有名词</label>
+            <div class="specialized-words-wrap">
+              <div id="specialized-words-list" class="specialized-words-list"></div>
+              <button type="button" id="add-specialized-word" class="add-word-button">＋ 添加</button>
+            </div>
+          </div>
+          <div class="rules-section">
+            <label>替换规则</label>
+            <div id="replacement-rules-list" class="replacement-rules-list"></div>
+            <button type="button" id="add-replacement-rule" class="add-rule-button">＋ 添加规则</button>
+          </div>
         </div>
         <p id="dictionary-message" role="status" hidden></p>
       </form>
