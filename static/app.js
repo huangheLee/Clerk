@@ -153,7 +153,31 @@ async function moveHistoryTask(id, groupId) {
   showTaskGroups();
 }
 
+// 分组描述悬浮提示：原生 title 延迟且易被忽略，改用即时浮层；挂在 body 上避开 #history-scroll 裁剪。
+let groupTip = null;
+function showGroupTip(button) {
+  const note = button.dataset.note;
+  if (!note) return;
+  if (!groupTip) {
+    groupTip = node("div", "group-tip");
+    groupTip.setAttribute("role", "tooltip");
+    document.body.append(groupTip);
+  }
+  groupTip.textContent = note;
+  groupTip.hidden = false;
+  const rect = button.getBoundingClientRect();
+  const left = Math.min(Math.max(8, rect.left), innerWidth - groupTip.offsetWidth - 8);
+  const above = rect.top - groupTip.offsetHeight - 8 >= 0;
+  groupTip.style.left = left + "px";
+  groupTip.style.top = (above ? rect.top - groupTip.offsetHeight - 8 : rect.bottom + 8) + "px";
+}
+function hideGroupTip() {
+  if (groupTip) groupTip.hidden = true;
+}
+window.addEventListener("scroll", hideGroupTip, { passive: true });
+
 function showTaskGroups() {
+  hideGroupTip();
   const groupIds = historyGroups.map(group => group.id);
   const members = historyMembers;
   if (historyFilter && !groupIds.includes(historyFilter)) historyFilter = null;
@@ -166,7 +190,16 @@ function showTaskGroups() {
     const group = historyGroups.find(g => g.id === groupId);
     const title = groupId === null ? "全部任务" : group?.name || "未分组";
     button.type = "button";
-    button.title = group?.note || title;
+    if (group?.note) {
+      button.dataset.note = group.note;
+      button.setAttribute("aria-label", `${title}：${group.note}`);
+      button.addEventListener("mouseenter", () => showGroupTip(button));
+      button.addEventListener("mouseleave", hideGroupTip);
+      button.addEventListener("focus", () => showGroupTip(button));
+      button.addEventListener("blur", hideGroupTip);
+    } else {
+      button.title = title;
+    }
     button.setAttribute("aria-pressed", String(groupId === historyFilter));
     button.append(node("span", "", title), node("small", "", historyEntries.filter(entry => matches(entry, groupId)).length));
     button.onclick = () => {
