@@ -2110,6 +2110,7 @@
     }
     editor.warm();
     if (id) {
+      $("document").hidden = false;
       if (id !== previous?.id) window.scrollTo(0, 0);
       renderDirectory();
       loadDirectory();
@@ -2124,6 +2125,7 @@
       loadDocument(id, generation);
     } else if (hash === "library") {
       window.scrollTo(0, 0);
+      $("document").hidden = true;
       renderDirectory();
       if (directoryReady) renderLibrary();
       loadDirectory(true);
