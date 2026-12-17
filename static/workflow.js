@@ -1549,6 +1549,7 @@
     savedGroups = data.groups;
     allGroupsData = {...data.groups};
     $("group-rows").replaceChildren(...taskGroups.map(taskGroupRow));
+    refreshWordsDialog();
   }
 
   function attachEntryActions(item, label, hooks = {}) {
@@ -1951,9 +1952,23 @@
     wordsDialog.showModal();
     if (add) addSpecializedWord(wordsDialogList, "", persist);
   }
+  // 弹窗打开期间词表被更新（如从文档提取）时，同步弹窗内容。
+  function refreshWordsDialog() {
+    if (!wordsDialog.open || !wordsDialogGroup) return;
+    const group = taskGroups.find(item => item.id === wordsDialogGroup.id);
+    if (!group) return wordsDialog.close();
+    wordsDialogGroup = group;
+    $("words-dialog-title").textContent = `专有名词 · ${group.name}`;
+    const persist = wordsPersist(group);
+    wordsDialogList.replaceChildren(...allGroupsData[group.name].words.map(word => createWordItem(word, persist)));
+    updateWordsMeta();
+  }
   $("words-dialog-add").onclick = () => {
     if (wordsDialogGroup) addSpecializedWord(wordsDialogList, "", wordsPersist(wordsDialogGroup));
     updateWordsMeta();
+  };
+  $("words-dialog-extract").onclick = () => {
+    if (wordsDialogGroup) openExtraction(wordsDialogGroup);
   };
   $("words-dialog-close").onclick = () => wordsDialog.close();
   wordsDialog.onclose = () => {

@@ -457,7 +457,7 @@ function historyTask(entry, job, groupId) {
   const link = node("a", "history-detail", "查看任务");
   link.href = "#task=" + entry.id;
   actions.append(link);
-  card.append(header, media, text, status, groupCell, actions);
+  card.append(media, text, status, groupCell, actions, header);
   return card;
 }
 
