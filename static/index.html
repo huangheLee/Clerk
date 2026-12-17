@@ -60,17 +60,13 @@
           </a>
           <div class="directory-heading">
             <h2 id="directory-title">
-              <a id="directory-library-link" href="#library">
+              <a id="directory-library-link" href="#library" class="directory-rules-link">
                 <svg viewBox="0 0 24 24" aria-hidden="true">
                   <path d="M3 18V6a2 2 0 0 1 2-2h5l3 3h6a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2ZM3 10h18"/>
                 </svg>
                 我的文档
               </a>
             </h2>
-          </div>
-          <div class="directory-search">
-            <span class="search-icon" aria-hidden="true"></span>
-            <input id="directory-search" type="search" placeholder="搜索文档" aria-label="搜索文档" aria-controls="directory-list">
             <div id="directory-add-actions">
               <button id="directory-add" class="directory-action" type="button" aria-label="添加文档" aria-controls="directory-add-menu" aria-expanded="false">＋</button>
               <div id="directory-add-menu" class="directory-menu" role="group" aria-label="添加方式" hidden>
@@ -94,6 +90,10 @@
                 </button>
               </div>
             </div>
+          </div>
+          <div class="directory-search">
+            <span class="search-icon" aria-hidden="true"></span>
+            <input id="directory-search" type="search" placeholder="搜索文档" aria-label="搜索文档" aria-controls="directory-list">
           </div>
           <p id="directory-message" class="meta" role="status" hidden></p>
           <ul id="directory-list" class="directory-list"></ul>
