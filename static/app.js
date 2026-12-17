@@ -362,7 +362,131 @@ function taskFile(name, path) {
   return file;
 }
 
-function historyTask(entry, job) {
+const historyGroupsKey = "zijing-asr-history-groups";
+let historyFilter = null;
+let draggedTask = null;
+let historyEntries = [];
+let historyJobs = new Map();
+
+function readTaskGroups() {
+  try {
+    const data = JSON.parse(localStorage.getItem(historyGroupsKey));
+    if (Array.isArray(data?.names) && data.members) return data;
+  } catch { /* The history page also works without local storage. */ }
+  return { names: [], members: {} };
+}
+
+function saveTaskGroups(data, filter, notice) {
+  const ids = new Set(readHistory().map(entry => entry.id));
+  for (const id of Object.keys(data.members)) {
+    if (!ids.has(id)) delete data.members[id];
+  }
+  try {
+    localStorage.setItem(historyGroupsKey, JSON.stringify(data));
+  } catch {
+    message("history-group-message", "分组保存失败，请检查浏览器存储设置。");
+    showTaskGroups();
+    return;
+  }
+  historyFilter = filter;
+  showTaskGroups();
+  message("history-group-message", notice);
+}
+
+function moveHistoryTask(id, name) {
+  const data = readTaskGroups();
+  if (name && !data.names.includes(name)) return showTaskGroups();
+  if (name) data.members[id] = name;
+  else delete data.members[id];
+  saveTaskGroups(data, historyFilter, name ? `任务已移至「${name}」。` : "任务已移至未分组。");
+}
+
+function showTaskGroups() {
+  const {names, members} = readTaskGroups();
+  if (historyFilter && !names.includes(historyFilter)) historyFilter = null;
+  const matches = (entry, name) => name === null || (members[entry.id] || "") === name;
+  const buttons = [null, "", ...names].map(name => {
+    const button = node("button", "history-group");
+    const title = name === null ? "全部任务" : name || "未分组";
+    button.type = "button";
+    button.title = title;
+    button.setAttribute("aria-pressed", String(name === historyFilter));
+    button.append(node("span", "", title), node("small", "", historyEntries.filter(entry => matches(entry, name)).length));
+    button.onclick = () => {
+      historyFilter = name;
+      message("history-group-message");
+      showTaskGroups();
+      $("history-groups").querySelector('[aria-pressed="true"]').focus({preventScroll: true});
+    };
+    if (name !== null) {
+      button.ondragover = event => {
+        if (!draggedTask) return;
+        event.preventDefault();
+        event.dataTransfer.dropEffect = "move";
+        button.classList.add("drop-target");
+      };
+      button.ondragleave = event => {
+        if (!button.contains(event.relatedTarget)) button.classList.remove("drop-target");
+      };
+      button.ondrop = event => {
+        if (!draggedTask) return;
+        event.preventDefault();
+        const id = draggedTask;
+        draggedTask = null;
+        moveHistoryTask(id, name);
+      };
+    }
+    return button;
+  });
+  $("history-groups").replaceChildren(...buttons);
+  $("history-edit-group").hidden = !historyFilter;
+  const visible = historyEntries.filter(entry => matches(entry, historyFilter));
+  message("history-empty", visible.length ? "" : historyFilter === null
+    ? "此浏览器还没有转录任务。" : "此分组暂无任务，可从「全部任务」拖入。");
+  $("history-list").replaceChildren(...visible.map(entry =>
+    historyTask(entry, historyJobs.get(entry.id), names, members[entry.id])));
+}
+
+const historyDialog = $("history-group-dialog");
+function editTaskGroup(name = "") {
+  $("history-group-title").textContent = name ? "编辑任务分组" : "新建任务分组";
+  $("history-group-name").value = name;
+  $("history-delete-group").hidden = !name;
+  message("history-group-error");
+  historyDialog.showModal();
+  $("history-group-name").select();
+  $("history-group-form").onsubmit = event => {
+    event.preventDefault();
+    const next = $("history-group-name").value.trim();
+    const data = readTaskGroups();
+    if (!next || ["全部任务", "未分组"].includes(next) || (next !== name && data.names.includes(next))) {
+      return message("history-group-error", "请填写不重复的分组名称。");
+    }
+    if (name) {
+      data.names = data.names.map(value => value === name ? next : value);
+      for (const id of Object.keys(data.members)) {
+        if (data.members[id] === name) data.members[id] = next;
+      }
+    } else data.names.push(next);
+    historyDialog.close();
+    saveTaskGroups(data, name ? next : null, name ? "分组已更新。" : `已创建「${next}」，可将任务拖到分组上。`);
+  };
+  $("history-delete-group").onclick = () => {
+    if (!confirm(`删除分组「${name}」？其中的任务将移至未分组。`)) return;
+    const data = readTaskGroups();
+    data.names = data.names.filter(value => value !== name);
+    for (const id of Object.keys(data.members)) {
+      if (data.members[id] === name) delete data.members[id];
+    }
+    historyDialog.close();
+    saveTaskGroups(data, null, "已删除分组，任务已保留。");
+  };
+}
+$("history-new-group").onclick = () => editTaskGroup();
+$("history-edit-group").onclick = () => editTaskGroup(historyFilter);
+$("history-group-cancel").onclick = () => historyDialog.close();
+
+function historyTask(entry, job, names, groupName) {
   const card = node("li", "history-task-card");
   const header = node("div", "history-task-header");
   const date = new Date(entry.created * 1000);
@@ -373,7 +497,27 @@ function historyTask(entry, job) {
   const groups = job?.groups || [{ name: entry.name }];
   const ready = job?.groups.filter((group) => group.downloadable).length;
   const count = ready === undefined ? entry.count + " 份文本" : ready + " / " + groups.length + " 份文本";
-  header.append(time, node("span", "", count));
+  const handle = node("span", "history-grip", "⠿");
+  handle.title = "拖到上方分组";
+  const select = node("select", "history-move");
+  select.setAttribute("aria-label", "移动任务到分组：" + entry.name);
+  for (const name of ["", ...names]) select.add(new Option(name || "未分组", name));
+  select.value = groupName || "";
+  select.onchange = () => moveHistoryTask(entry.id, select.value);
+  header.append(handle, time, node("span", "", count), select);
+  card.draggable = true;
+  card.ondragstart = event => {
+    if (event.target !== card) return;
+    draggedTask = entry.id;
+    event.dataTransfer.effectAllowed = "move";
+    event.dataTransfer.setData("text/plain", entry.id);
+    card.classList.add("moving");
+  };
+  card.ondragend = () => {
+    draggedTask = null;
+    card.classList.remove("moving");
+    $("history-groups").querySelector(".drop-target")?.classList.remove("drop-target");
+  };
 
   const grid = node("div", "history-task-grid");
   const media = node("div", "history-task-column");
@@ -414,8 +558,10 @@ function historyTask(entry, job) {
 async function renderHistory(generation) {
   const entries = readHistory().filter((entry) => /^[a-f0-9]{32}$/.test(entry.id) && Number.isFinite(entry.created))
     .sort((a, b) => b.created - a.created);
-  $("history-empty").hidden = entries.length > 0;
+  historyEntries = entries;
   if (!entries.length) {
+    historyJobs = new Map();
+    showTaskGroups();
     message("history-feedback");
     return;
   }
@@ -424,21 +570,21 @@ async function renderHistory(generation) {
     const query = new URLSearchParams(entries.map((entry) => ["id", entry.id]));
     const { jobs } = await api("/api/jobs/history?" + query);
     if (generation !== state.poll) return;
-    const byId = new Map(jobs.map((job) => [job.id, job]));
-    const snapshot = JSON.stringify(jobs);
-    if (snapshot !== state.historySnapshot) {
-      $("history-list").replaceChildren(...entries.map((entry) => historyTask(entry, byId.get(entry.id))));
+    const snapshot = JSON.stringify([entries, jobs]);
+    if (snapshot !== state.historySnapshot && !draggedTask) {
+      historyJobs = new Map(jobs.map(job => [job.id, job]));
+      showTaskGroups();
       state.historySnapshot = snapshot;
     }
     message("history-feedback");
-    if (jobs.some((job) => ["queued", "running"].includes(job.state))) {
+    if (draggedTask || jobs.some((job) => ["queued", "running"].includes(job.state))) {
       setTimeout(() => {
         if (generation === state.poll) renderHistory(generation);
       }, 4000);
     }
   } catch (error) {
     if (generation !== state.poll) return;
-    if (state.historySnapshot === null) $("history-list").replaceChildren(...entries.map((entry) => historyTask(entry)));
+    if (state.historySnapshot === null) showTaskGroups();
     message("history-feedback", error.message);
   }
 }
@@ -547,8 +693,13 @@ function route() {
   }
   state.poll++;
   state.visibleJob = null;
+  if (historyDialog.open) historyDialog.close();
+  draggedTask = null;
   if (history) {
     state.historySnapshot = null;
+    historyJobs = new Map();
+    message("history-group-message");
+    $("history-empty").hidden = true;
     $("history-list").replaceChildren();
     renderHistory(state.poll);
   }

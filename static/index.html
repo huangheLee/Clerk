@@ -85,6 +85,24 @@
 
     <section id="history" class="task-history task-view" aria-labelledby="history-title" hidden>
       <div class="card-heading"><h1 id="history-title">任务记录</h1><a href="#workspace" class="button primary-small">新建转录</a></div>
+      <div class="history-toolbar">
+        <div id="history-groups" role="group" aria-label="任务分组"></div>
+        <button type="button" id="history-new-group" class="button secondary">＋ 新建分组</button>
+        <button type="button" id="history-edit-group" class="text-button" hidden>编辑分组</button>
+      </div>
+      <p id="history-group-message" class="meta" role="status" hidden></p>
+      <dialog id="history-group-dialog" aria-labelledby="history-group-title">
+        <form id="history-group-form" class="form-stack">
+          <h2 id="history-group-title">新建任务分组</h2>
+          <input type="text" id="history-group-name" aria-label="分组名称" placeholder="输入分组名称" maxlength="40" required autofocus>
+          <p id="history-group-error" class="error" role="alert" hidden></p>
+          <div class="document-actions directory-dialog-actions">
+            <button type="button" id="history-delete-group" class="text-button" hidden>删除分组</button>
+            <button type="button" id="history-group-cancel" class="button secondary">取消</button>
+            <button type="submit" class="button primary-small">保存</button>
+          </div>
+        </form>
+      </dialog>
       <p id="history-empty" class="card meta">此浏览器还没有转录任务。</p>
       <p id="history-feedback" class="meta" role="status" hidden></p>
       <ul id="history-list" class="task-history-list"></ul>
