@@ -1538,18 +1538,16 @@
   $("extract-structure").onclick = () => formatCurrent("structure", "提取结构");
   $("run-review").onclick = () => requestReview();
 
-  let currentGroup;
+  let extractionGroup;
   let taskGroups = [];
   let allGroupsData = {};
   let savedGroups = {};
-  const activeGroup = () => taskGroups.find(group => group.name === currentGroup);
 
   function fillDictionary(data) {
     taskGroups = data.task_groups;
     savedGroups = data.groups;
     allGroupsData = {...data.groups};
-    renderGroupTabs();
-    selectTaskGroup(activeGroup() || taskGroups[0]);
+    $("group-rows").replaceChildren(...taskGroups.map(taskGroupRow));
   }
 
   function attachEntryActions(item, label) {
@@ -1575,25 +1573,22 @@
       actions.hidden = editing;
       for (const input of inputs) {
         input.readOnly = !editing;
+        input.title = editing ? "" : input.value;
         input.tabIndex = editing ? 0 : -1;
         input.setAttribute("aria-label", input.placeholder);
       }
-    }
-    function discard() {
-      item.remove();
-      if (!$("replacement-rules-list").childElementCount) renderReplacementRules({});
     }
     function finish(cancel) {
       if (inputs[0].readOnly) return;
       const values = inputs.map(input => input.value.trim());
       if (cancel || !values[0]) {
-        if (!saved[0]) return discard();
+        if (!saved[0]) return item.remove();
         inputs.forEach((input, index) => { input.value = saved[index]; });
       } else {
         inputs.forEach((input, index) => { input.value = values[index]; });
         if (values.some((value, index) => value !== saved[index])) {
           saved = values;
-          saveAndReloadRules();
+          saveRow(item.closest("tr"));
         }
       }
       setEditing(false);
@@ -1605,8 +1600,9 @@
       inputs[0].select();
     };
     remove.onclick = () => {
-      discard();
-      saveAndReloadRules();
+      const row = item.closest("tr");
+      item.remove();
+      saveRow(row);
     };
     item.addEventListener("focusout", event => {
       if (!actions.contains(event.target) && !item.contains(event.relatedTarget)) finish(false);
@@ -1650,28 +1646,9 @@
     return item;
   }
 
-  function renderReplacementRules(rules) {
-    const container = $("replacement-rules-list");
-    container.innerHTML = "";
-
-    const entries = Object.entries(rules);
-    if (entries.length === 0) {
-      const emptyMsg = document.createElement("div");
-      emptyMsg.className = "rules-empty";
-      emptyMsg.textContent = "暂无替换规则";
-      container.appendChild(emptyMsg);
-      return;
-    }
-
-    for (const [before, after] of entries) {
-      container.appendChild(createRuleItem(before, after));
-    }
-  }
-
-  function collectReplacementRules() {
-    const rules = {};
-    const items = document.querySelectorAll(".replacement-rule-item");
-
+  function collectReplacementRules(row) {
+    const rules = Object.create(null);
+    const items = row.querySelectorAll(".replacement-rule-item");
     for (const item of items) {
       const before = item.querySelector('input[data-role="before"]').value.trim();
       const after = item.querySelector('input[data-role="after"]').value.trim();
@@ -1684,9 +1661,7 @@
     return rules;
   }
 
-  function addReplacementRule() {
-    const container = $("replacement-rules-list");
-    container.querySelector(".rules-empty")?.remove();
+  function addReplacementRule(container) {
     const item = createRuleItem();
     container.appendChild(item);
     item.querySelector('input[data-role="before"]').focus();
@@ -1694,11 +1669,10 @@
 
   const groupDialog = $("history-group-dialog");
 
-  function saveAndReloadRules() {
-    saveCurrentGroup();
-    const name = currentGroup;
-    const id = activeGroup().id;
-    const contents = allGroupsData[name];
+  function saveRow(row) {
+    const {name, id} = taskGroups.find(group => group.id === row.dataset.groupId);
+    const contents = {words: collectSpecializedWords(row), rules: collectReplacementRules(row)};
+    allGroupsData[name] = contents;
     groupWrite = groupWrite.then(async () => {
       try {
         const result = await api("/api/dictionary", json("PUT", {
@@ -1714,47 +1688,61 @@
     });
   }
 
-  function selectTaskGroup(group) {
-    currentGroup = group.name;
-    const index = taskGroups.indexOf(group);
-    $("group-earlier").disabled = index === 0;
-    $("group-later").disabled = index === taskGroups.length - 1;
-    $("active-group-note").textContent = group.note || "暂无备注";
-    for (const button of $("group-tabs-container").querySelectorAll(".group-tab")) {
-      button.setAttribute("aria-selected", String(button.dataset.groupId === group.id));
-    }
-    message("extract-result");
-    fillGroupFields(allGroupsData[currentGroup]);
-  }
+  function taskGroupRow(group, index) {
+    const row = node("tr");
+    row.dataset.groupId = group.id;
+    const {words, rules} = allGroupsData[group.name];
+    const title = node("th", "", group.name);
+    title.scope = "row";
+    const description = node("td", "group-description", group.note || "—");
+    const terms = node("td", "rules-section");
+    const replacements = node("td", "rules-section");
+    const actions = node("td");
+    row.append(title, description, terms, replacements, actions);
 
-  function renderGroupTabs() {
-    const container = $("group-tabs-container");
-    container.replaceChildren(...taskGroups.map(group => {
-      const tab = node("button", "group-tab");
-      tab.type = "button";
-      tab.dataset.groupId = group.id;
-      tab.setAttribute("role", "tab");
-      tab.title = group.note || group.name;
-      tab.append(node("span", "group-tab-name", group.name));
-      tab.onclick = () => selectTaskGroup(group);
-      return tab;
-    }));
-    const add = node("button", "group-add-button", "＋ 新建分组");
-    add.type = "button";
-    add.onclick = () => openGroupEditor(null);
-    container.append(add);
+    function button(label, run, hint = label) {
+      const control = node("button", "text-button", label);
+      control.type = "button";
+      control.title = hint;
+      control.setAttribute("aria-label", hint + " · " + group.name);
+      control.onclick = run;
+      return control;
+    }
+    const wordList = node("div", "specialized-words-list");
+    const wordActions = node("div", "group-controls");
+    wordActions.append(button("＋ 添加", () => addSpecializedWord(wordList), "添加名词"),
+      button("从文档提取", () => openExtraction(group)));
+    terms.append(wordList, wordActions);
+    for (const word of words) addSpecializedWord(wordList, word);
+
+    const ruleList = node("div", "replacement-rules-list");
+    replacements.append(ruleList, button("＋ 添加规则", () => addReplacementRule(ruleList), "添加规则"));
+    for (const [before, after] of Object.entries(rules)) {
+      ruleList.append(createRuleItem(before, after));
+    }
+
+    const controls = node("div", "group-controls");
+    const move = offset => changeTaskGroup("move", {id: group.id, index: index + offset});
+    const up = button("↑", () => move(-1), "上移");
+    const down = button("↓", () => move(1), "下移");
+    up.classList.add("group-shift");
+    down.classList.add("group-shift");
+    up.disabled = index === 0;
+    down.disabled = index === taskGroups.length - 1;
+    controls.append(button("编辑", () => openGroupEditor(group), "编辑分组"), up, down);
+    actions.append(controls);
+    return row;
   }
 
   function changeTaskGroup(action, fields) {
     const generation = navigation;
     const previous = taskGroups;
-    $("dictionary-form").inert = $("history-group-form").inert = true;
+    $("group-create").disabled = $("dictionary-form").inert = $("history-group-form").inert = true;
     groupWrite = groupWrite.then(async saved => {
       try {
         if (!saved) throw new Error("分组内容未保存，请先修正或刷新页面。");
         const result = await api("/api/task-groups", json("POST", {action, previous, ...fields}));
         if (generation === navigation) {
-          currentGroup = fields.name || currentGroup;
           fillDictionary(result);
           groupDialog.close();
           message("dictionary-message");
@@ -1762,7 +1750,7 @@
       } catch (error) {
         message(groupDialog.open ? "history-group-error" : "dictionary-message", error.message);
       } finally {
-        $("dictionary-form").inert = $("history-group-form").inert = false;
+        $("group-create").disabled = $("dictionary-form").inert = $("history-group-form").inert = false;
       }
       return saved;
     });
@@ -1790,31 +1778,11 @@
     $("history-group-name").select();
   }
 
-  function moveGroup(offset) {
-    const group = activeGroup();
-    changeTaskGroup("move", {id: group.id, index: taskGroups.indexOf(group) + offset});
-  }
   $("history-group-cancel").onclick = () => groupDialog.close();
-  $("group-edit").onclick = () => openGroupEditor(activeGroup());
-  $("group-earlier").onclick = () => moveGroup(-1);
-  $("group-later").onclick = () => moveGroup(1);
+  $("group-create").onclick = () => openGroupEditor(null);
 
-  function fillGroupFields(groupData) {
-    const words = groupData?.words || [];
-    const rules = groupData?.rules || {};
-    renderSpecializedWords(words);
-    renderReplacementRules(rules);
-  }
-
-  function renderSpecializedWords(words) {
-    const container = $("specialized-words-list");
-    container.innerHTML = "";
-
-    for (const word of words) addSpecializedWord(word);
-  }
-
-  function collectSpecializedWords() {
-    const inputs = document.querySelectorAll(".specialized-word-item");
+  function collectSpecializedWords(row) {
+    const inputs = row.querySelectorAll(".specialized-word-item");
     const words = [];
     for (const input of inputs) {
       const value = input.value.trim();
@@ -1825,8 +1793,7 @@
     return words;
   }
 
-  function addSpecializedWord(word = "") {
-    const container = $("specialized-words-list");
+  function addSpecializedWord(container, word = "") {
     const input = document.createElement("input");
     input.type = "text";
     input.className = "specialized-word-item";
@@ -1841,12 +1808,6 @@
     if (!word) {
       input.focus();
     }
-  }
-
-  function saveCurrentGroup() {
-    const words = collectSpecializedWords();
-    const rules = collectReplacementRules();
-    allGroupsData[currentGroup] = {words, rules};
   }
 
   const extractDialog = $("extract-dialog");
@@ -1894,8 +1855,9 @@
     extractList.replaceChildren();
   };
 
-  $("extract-open").onclick = async () => {
-    message("extract-target", `将使用文本模型提取名称，去重后自动加入「${currentGroup}」。每组最多 300 个词。`);
+  async function openExtraction(target) {
+    extractionGroup = target;
+    message("extract-target", `将使用文本模型提取名称，去重后自动加入「${target.name}」。每组最多 300 个词。`);
     message("extract-empty", "正在读取文档库…");
     message("extract-errors");
     updateExtractionCount();
@@ -1919,13 +1881,13 @@
     } catch (error) {
       message("extract-empty", "文档库读取失败：" + error.message);
     }
-  };
+  }
 
   $("extract-form").onsubmit = async event => {
     event.preventDefault();
     const sources = extractionSources();
     if (!sources.length || extractFields.disabled || extractSubmit.hidden) return;
-    const group = currentGroup;
+    const group = extractionGroup.name;
     const generation = navigation;
     const errors = [];
     let added = 0;
@@ -1939,7 +1901,7 @@
         message("extract-progress", `正在提取 ${index + 1}/${sources.length} · ${source.name}`);
         const body = new FormData();
         body.set("group", group);
-        body.set("group_id", activeGroup().id);
+        body.set("group_id", extractionGroup.id);
         if (source.file) body.set("file", source.file);
         else body.set("source_id", source.id);
         try {
@@ -1976,32 +1938,22 @@
   async function dictionary(generation) {
     window.scrollTo(0, 0);
     $("dictionary-form").inert = true;
-    $("extract-open").disabled = true;
+    $("group-create").disabled = true;
     message("extract-result");
     message("dictionary-message", "正在读取词表…");
     try {
       await ensureTaskGroups();
       const data = await api("/api/dictionary");
       if (generation !== navigation) return;
-      const selected = data.task_groups.find(group => group.id === historyFilter);
-      if (selected) currentGroup = selected.name;
       fillDictionary(data);
       groupWrite = Promise.resolve(true);
       $("dictionary-form").inert = false;
-      $("extract-open").disabled = false;
+      $("group-create").disabled = false;
       message("dictionary-message");
     } catch (error) {
       if (generation === navigation) message("dictionary-message", error.message);
     }
   }
-
-  // Add specialized word / replacement rule buttons
-  $("add-specialized-word").onclick = () => {
-    addSpecializedWord();
-  };
-  $("add-replacement-rule").onclick = () => {
-    addReplacementRule();
-  };
 
   function workflowRoute() {
     const generation = ++navigation;

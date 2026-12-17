@@ -127,13 +127,16 @@
         <ul id="library-list" class="history-list"></ul>
       </section>
       <section id="dictionary" aria-labelledby="dictionary-title" hidden>
-        <h1 id="dictionary-title">转录规则</h1>
+        <div class="card-heading">
+          <h1 id="dictionary-title">转录规则</h1>
+          <button type="button" id="group-create" class="button primary-small" disabled>＋ 新建分组</button>
+        </div>
         <dialog id="history-group-dialog" aria-labelledby="history-group-title">
           <form id="history-group-form" class="form-stack">
             <h2 id="history-group-title">新建任务分组</h2>
             <label for="history-group-name">分组名称</label>
             <input type="text" id="history-group-name" placeholder="输入分组名称" maxlength="40" required autofocus>
-            <label for="task-group-note">备注</label>
+            <label for="task-group-note">描述</label>
             <textarea id="task-group-note" rows="3" maxlength="500" placeholder="选填，说明该组适用的任务或词汇"></textarea>
             <p id="history-group-error" class="error" role="alert" hidden></p>
             <div class="document-actions directory-dialog-actions">
@@ -143,39 +146,22 @@
             </div>
           </form>
         </dialog>
-        <form id="dictionary-form" class="form-stack">
-          <div class="dictionary-groups-header">
-            <h2><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7V5a2 2 0 0 1 2-2h5l3 3h6a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7Zm0 3h18"/></svg>任务分组</h2>
-            <div class="group-tabs">
-              <div id="group-tabs-container" class="group-tabs-list" role="tablist" aria-label="任务分组"></div>
-            </div>
-            <div class="task-group-details">
-              <p class="meta" id="active-group-note"></p>
-              <button type="button" id="group-earlier" class="button secondary">← 前移</button>
-              <button type="button" id="group-later" class="button secondary">后移 →</button>
-              <button type="button" id="group-edit" class="button secondary">编辑分组</button>
-            </div>
-          </div>
-          <div class="rules-panel">
-            <div class="rules-section">
-              <div class="names-heading">
-                <h2><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14"/></svg>专有名词</h2>
-                <button type="button" class="button secondary" id="extract-open" aria-haspopup="dialog" disabled>从文档提取</button>
-              </div>
-              <p id="extract-result" class="meta" role="status" hidden></p>
-              <div class="specialized-words-wrap">
-                <div id="specialized-words-list" class="specialized-words-list"></div>
-                <button type="button" id="add-specialized-word" class="add-word-button">＋ 添加名词</button>
-              </div>
-            </div>
-            <div class="rules-section">
-              <h2><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h18l-4-4M21 17H3l4 4"/></svg>替换规则</h2>
-              <div id="replacement-rules-list" class="replacement-rules-list"></div>
-              <button type="button" id="add-replacement-rule" class="add-rule-button">＋ 添加规则</button>
-            </div>
-          </div>
-          <p id="dictionary-message" role="status" hidden></p>
-        </form>
+        <p id="dictionary-message" role="status" hidden></p>
+        <p id="extract-result" class="meta" role="status" hidden></p>
+        <div id="dictionary-form">
+          <table class="group-table" aria-label="任务分组">
+            <thead>
+              <tr>
+                <th scope="col">名称</th>
+                <th scope="col">描述</th>
+                <th scope="col">专有名词</th>
+                <th scope="col">替换规则</th>
+                <th scope="col">编辑操作</th>
+              </tr>
+            </thead>
+            <tbody id="group-rows"></tbody>
+          </table>
+        </div>
       </section>
       <section id="task" class="task-details" aria-labelledby="task-title" hidden>
         <div class="card-heading"><h1 id="task-title">转录任务</h1><a href="#history" class="button secondary">返回记录</a></div>
