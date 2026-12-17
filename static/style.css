@@ -519,29 +519,7 @@ a.task-file-name:hover { text-decoration-thickness: 2px; color: var(--green); }
   color: var(--muted);
   font-size: 13px;
 }
-.review-groups { display: grid; gap: 7px; margin-bottom: 12px; }
-.review-groups-label { font-size: 13px; color: var(--muted); }
-.review-group-chips { display: flex; flex-wrap: wrap; gap: 6px; }
-.review-group-chip {
-  padding: 4px 11px;
-  border: 1px solid var(--line);
-  border-radius: 999px;
-  background: white;
-  color: var(--muted);
-  font-size: 12px;
-  line-height: 1.5;
-  cursor: pointer;
-  transition: background .15s ease, border-color .15s ease, color .15s ease;
-}
-.review-group-chip:hover:not(:disabled) { border-color: #94b8a8; color: var(--green-dark); }
-.review-group-chip[aria-pressed="true"] {
-  background: var(--pale);
-  border-color: var(--green);
-  color: var(--green-dark);
-  font-weight: 600;
-}
-.review-group-chip:disabled { opacity: .55; cursor: default; }
-.review-run { width: 100%; margin-bottom: 12px; }
+.review-run { min-height: 28px; padding: 3px 14px; font-size: 13px; }
 .review-progress { display: grid; gap: 6px; margin-bottom: 12px; }
 .review-progress-track { height: 6px; border-radius: 999px; background: #e5ece8; overflow: hidden; }
 .review-progress-fill {
@@ -894,8 +872,10 @@ a.task-file-name:hover { text-decoration-thickness: 2px; color: var(--green); }
   font-size: 14px;
   white-space: normal;
 }
-.directory-link:hover, .directory-link[aria-current="page"] { background: var(--pale); color: var(--green-dark); }
-.directory-link[aria-current="page"] { font-weight: 700; }
+/* 悬浮整行高亮：底色通栏覆盖标题与「更多」「加号」按钮，而非绕过它们。 */
+.directory-row:not([data-drop]):hover { background: var(--pale); border-radius: 6px; }
+.directory-link:hover { color: var(--green-dark); }
+.directory-link[aria-current="page"] { background: var(--pale); color: var(--green-dark); font-weight: 700; }
 .directory-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .directory-icon {
   position: relative;

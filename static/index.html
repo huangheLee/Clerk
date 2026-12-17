@@ -275,12 +275,10 @@
           <button id="retry-editor" type="button" class="button secondary" hidden>重新加载编辑器</button>
         </div>
         <div id="step-review" class="workflow-panel">
-          <div class="panel-heading"><h2>文本纠错</h2></div>
-          <div class="review-groups">
-            <span id="review-groups-label" class="review-groups-label">任务分组</span>
-            <div id="review-groups" class="review-group-chips" role="group" aria-labelledby="review-groups-label"></div>
+          <div class="panel-heading">
+            <h2>文本纠错</h2>
+            <button id="run-review" class="button secondary review-run" type="button" hidden>开始</button>
           </div>
-          <button id="run-review" class="button secondary review-run" type="button" hidden>文本纠错</button>
           <div id="review-progress" class="review-progress" hidden>
             <div id="review-progress-track" class="review-progress-track" role="progressbar"
               aria-label="纠错进度" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">

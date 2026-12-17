@@ -1255,7 +1255,6 @@
     editor.lock(disabled || !editing);
     $("doc-title").readOnly = !editing;
     const reviewDisabled = disabled || !isSource();
-    for (const chip of $("review-groups").querySelectorAll("button")) chip.disabled = reviewDisabled;
     $("run-review").disabled = reviewDisabled;
     for (const button of $("review-entries").querySelectorAll("button")) button.disabled = reviewDisabled;
     for (const field of $("review-entries").querySelectorAll("input")) field.disabled = reviewDisabled;
@@ -1626,10 +1625,10 @@
     }
   }
 
+  // 纠错默认覆盖所属分组（无所属分组时覆盖全部），不再提供分组选择 UI。
   async function loadReviewGroups(id, generation) {
     reviewGroupNames = [];
     reviewGroupSelection.clear();
-    renderReviewGroups();
     try {
       await ensureTaskGroups();
       const job = /^([a-f0-9]{32})-\d+$/.exec(id)?.[1];
@@ -1638,28 +1637,9 @@
       reviewGroupNames = data.task_groups.map(group => group.name);
       const assigned = data.task_groups.find(group => group.id === data.assigned_group);
       for (const name of assigned ? [assigned.name] : reviewGroupNames) reviewGroupSelection.add(name);
-      renderReviewGroups();
     } catch (error) {
       if (generation === navigation) message("document-message", error.message);
     }
-  }
-
-  function renderReviewGroups() {
-    $("review-groups-label").hidden = !reviewGroupNames.length;
-    const box = $("review-groups");
-    box.hidden = !reviewGroupNames.length;
-    box.replaceChildren(...reviewGroupNames.map(name => {
-      const chip = node("button", "review-group-chip", name);
-      chip.type = "button";
-      chip.setAttribute("aria-pressed", String(reviewGroupSelection.has(name)));
-      chip.onclick = () => {
-        if (reviewGroupSelection.has(name)) reviewGroupSelection.delete(name);
-        else reviewGroupSelection.add(name);
-        chip.setAttribute("aria-pressed", String(reviewGroupSelection.has(name)));
-      };
-      chip.disabled = locked() || !isSource();
-      return chip;
-    }));
   }
 
   function renderReviewProgress() {
