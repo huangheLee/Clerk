@@ -533,7 +533,7 @@ function route() {
   $("dictionary").hidden = !isDictionary;
   $("document").hidden = !(isLibrary || isDocument);
   $("library").hidden = $("library-back").hidden = !isLibrary;
-  for (const panel of ["document-back", "document-fields", "document-editor", "document-sidebar", "version-tabs"]) {
+  for (const panel of ["document-back", "document-fields", "document-top-actions", "document-editor", "document-sidebar", "version-tabs"]) {
     $(panel).hidden = !isDocument;
   }
   document.body.classList.toggle("document-open", isLibrary || isDocument);

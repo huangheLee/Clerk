@@ -2125,7 +2125,7 @@
       loadDocument(id, generation);
     } else if (hash === "library") {
       window.scrollTo(0, 0);
-      $("document").hidden = true;
+      $("document-editor").hidden = true;
       renderDirectory();
       if (directoryReady) renderLibrary();
       loadDirectory(true);
