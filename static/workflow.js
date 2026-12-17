@@ -307,8 +307,10 @@
   const directory = $("document-directory");
   const directoryToggle = $("directory-toggle");
   const directoryDocs = new Map();
-  const referenceSelect = $("review-reference");
   const reviewTabs = [$("pending-tab"), $("noun-tab"), $("accepted-tab"), $("ignored-tab")];
+  let reviewGroupNames = [];
+  let reviewGroupsReady = false;
+  const reviewGroupSelection = new Set();
   function selectReviewTab(active) {
     for (const tab of reviewTabs) {
       tab.setAttribute("aria-selected", String(tab === active));
@@ -594,12 +596,6 @@
     const key = JSON.stringify([directoryReady, current?.id, query, docs.map(({ id, title, kind, parent, version }) => [id, title, kind, parent, version])]);
     if (key === treeKey) return;
     treeKey = key;
-    const referenceId = current?.task?.reference_id || referenceSelect.value;
-    referenceSelect.replaceChildren(new Option("无", ""));
-    for (const doc of docs) {
-      if (doc.id !== current?.id) referenceSelect.add(new Option(doc.title + " · " + doc.kind, doc.id));
-    }
-    referenceSelect.value = directoryDocs.has(referenceId) && referenceId !== current?.id ? referenceId : "";
     const entries = new Map(docs.map((doc) => [doc.id, { doc, children: [] }]));
     const roots = [];
     const ancestors = new Set();
@@ -1203,7 +1199,7 @@
     editor.lock(disabled || !editing);
     $("doc-title").readOnly = !editing;
     const reviewDisabled = disabled || !isSource();
-    referenceSelect.disabled = reviewDisabled;
+    for (const chip of $("review-groups").querySelectorAll("button")) chip.disabled = reviewDisabled;
     $("run-review").disabled = reviewDisabled;
     for (const button of $("review-entries").querySelectorAll("button")) button.disabled = reviewDisabled;
     for (const field of $("review-entries").querySelectorAll("input")) field.disabled = reviewDisabled;
@@ -1260,6 +1256,7 @@
     current = doc;
     current.editing = opened ? editOnOpen.delete(doc.id) : keepEditing;
     if (opened) selected = current.source_view;
+    renderReviewProgress();
     if (sourceChanged || titleChanged) versionEntries.clear();
     if (sourceChanged) {
       versionStatus = null;
@@ -1421,12 +1418,57 @@
     }
   }
 
+  async function loadReviewGroups() {
+    try {
+      const data = await api("/api/dictionary");
+      reviewGroupNames = Object.keys(data.groups || {});
+      for (const name of [...reviewGroupSelection]) {
+        if (!reviewGroupNames.includes(name)) reviewGroupSelection.delete(name);
+      }
+      if (!reviewGroupsReady) {
+        reviewGroupNames.forEach(name => reviewGroupSelection.add(name));
+        reviewGroupsReady = true;
+      }
+      renderReviewGroups();
+    } catch { /* 词表读取失败时保留现有选项 */ }
+  }
+
+  function renderReviewGroups() {
+    $("review-groups-label").hidden = !reviewGroupNames.length;
+    const box = $("review-groups");
+    box.hidden = !reviewGroupNames.length;
+    box.replaceChildren(...reviewGroupNames.map(name => {
+      const chip = node("button", "review-group-chip", name);
+      chip.type = "button";
+      chip.setAttribute("aria-pressed", String(reviewGroupSelection.has(name)));
+      chip.onclick = () => {
+        if (reviewGroupSelection.has(name)) reviewGroupSelection.delete(name);
+        else reviewGroupSelection.add(name);
+        chip.setAttribute("aria-pressed", String(reviewGroupSelection.has(name)));
+      };
+      chip.disabled = locked() || !isSource();
+      return chip;
+    }));
+  }
+
+  function renderReviewProgress() {
+    const active = current && ["queued", "running"].includes(current.state) && current.task?.operation === "review";
+    $("review-progress").hidden = !active;
+    if (!active) return;
+    const { done = 0, total = 0 } = current.progress || {};
+    const percent = total ? Math.round((done / total) * 100) : 0;
+    $("review-progress-fill").style.width = `${percent}%`;
+    $("review-progress-track").setAttribute("aria-valuenow", String(percent));
+    $("review-progress-text").textContent = current.state === "queued" ? "纠错等待处理…"
+      : total ? `正在扫描校对：${done} / ${total} 段` : "正在扫描正文…";
+  }
+
   // Entering edit mode starts the Lake frame, which cannot be read yet, so fall back to the displayed body.
   function requestReview(allowUnloaded = false) {
     return action(async (generation) => {
       await saveChanges(false, generation, allowUnloaded);
       const next = await api(endpoint() + "/process", json("POST", {
-        operation: "review", version: current.version, reference_id: referenceSelect.value || null,
+        operation: "review", version: current.version, groups: [...reviewGroupSelection],
       }));
       if (generation !== navigation) return;
       setCurrent(next);
@@ -2114,7 +2156,6 @@
     versionRequest++;
     versionStatus = null;
     if (id !== previous?.id) {
-      referenceSelect.value = "";
       selectReviewTab(reviewTabs[0]);
       editor.clear();
       selected = "zh";
@@ -2132,6 +2173,7 @@
       if (id !== previous?.id) window.scrollTo(0, 0);
       renderDirectory();
       loadDirectory();
+      loadReviewGroups();
       showControls();
       if (id !== previous?.id) {
         $("doc-title").value = "";

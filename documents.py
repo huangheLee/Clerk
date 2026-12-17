@@ -267,9 +267,10 @@ def within_phrase_limit(text):
     return len(re.findall(r"[\u4e00-\u9fff]", text)) <= 6 and len(re.findall(r"[A-Za-z]+", text)) <= 4
 
 
-def review_text(body, settings, reference="", decided=()):
+def review_text(body, settings, reference="", decided=(), progress=None):
     """Proofread one pass; findings stay pending for a human decision, only fixed rules rewrite the body.
-    `decided` holds original terms the user already settled, so they stay untouched."""
+    `decided` holds original terms the user already settled, so they stay untouched.
+    `progress(done, total)` reports scanned blocks so the UI can show a progress bar."""
     # Merge all groups' words and rules
     all_words = []
     all_rules = {}
@@ -293,7 +294,10 @@ def review_text(body, settings, reference="", decided=()):
     )
     offset = 0
     context_rules = settings.get("context_rules", {})
-    for block in blocks(body):
+    block_list = list(blocks(body))
+    if progress:
+        progress(0, len(block_list))
+    for done, block in enumerate(block_list, 1):
         changes = []
         hints = {term: value for term, value in context_rules.items() if term in block}
         passages = reference_passages(reference, block)
@@ -348,6 +352,8 @@ def review_text(body, settings, reference="", decided=()):
             offset += len(before)
             cursor = start + len(before)
         offset += len(block) - cursor
+        if progress:
+            progress(done, len(block_list))
     return body, audit
 
 
@@ -688,7 +694,14 @@ def process(doc):
                     raise asr.ServiceError("参考文章已有变动，请重新选择后纠错。")
                 reference = source["body"]
             original, previous = doc["body"], doc["review"]
-            corrected, audit = review_text(original, task["settings"], reference, decided_terms(previous))
+
+            def report(done, total):
+                doc["progress"] = {"done": done, "total": total}
+                with jobs.transaction() as db:
+                    save(db, doc)
+
+            corrected, audit = review_text(original, task["settings"], reference,
+                                           decided_terms(previous), progress=report)
             if corrected != original:
                 doc.pop("lake", None)
             doc.update(body=corrected, version=doc["version"] + 1,
@@ -726,6 +739,7 @@ def process(doc):
         for item in results:
             child = create(db, item["title"][:160], item["body"], origin=doc["id"], format_name=item["kind"])
             doc["children"].append({"id": child["id"], "title": child["title"], "kind": child["kind"]})
+        doc.pop("progress", None)
         doc["state"] = "idle"
         doc["errors"] = errors
         doc["last_operation"] = task["operation"]

@@ -217,6 +217,7 @@ def main():
                             "worker": f"后台处理异常。请查看 worker 日志，文档 ID {doc['id']}。",
                         })
                         doc.pop("task", None)
+                        doc.pop("progress", None)
                         documents.save(db, doc)
                 continue
             job = jobs.claim()

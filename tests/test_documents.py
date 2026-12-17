@@ -489,6 +489,45 @@ class DocumentWorkflowTest(unittest.TestCase):
         self.assertEqual([edit["status"] for edit in audit], ["pending"] * 3)
         self.assertEqual(corrected, body)
 
+    def test_review_uses_only_selected_groups_and_reports_progress(self):
+        self.put("/api/dictionary", {"groups": {
+            "默认": {"words": ["紫荆"], "rules": {}},
+            "课程": {"words": ["身体"], "rules": {"身休": "身体"}},
+        }})
+        with jobs.transaction() as db:
+            doc = documents.create(db, "现场", "身休很好。")
+        url = "/api/documents/" + doc["id"]
+        self.post(url + "/process", {"operation": "review", "version": 0, "groups": "默认"}, status=400)
+        self.post(url + "/process", {"operation": "review", "version": 0, "groups": ["不存在"]}, status=400)
+        self.post(url + "/process", {"operation": "review", "version": 0, "groups": []}, status=202)
+        self.assertEqual(documents.get(doc["id"])["task"]["settings"]["groups"], {})
+        with patch.object(asr, "edit_text", return_value='{"edits":[]}'):
+            documents.process(documents.claim())
+        version = documents.get(doc["id"])["version"]
+        self.post(url + "/process", {"operation": "review", "version": version, "groups": ["课程"]}, status=202)
+        self.assertEqual(list(documents.get(doc["id"])["task"]["settings"]["groups"]), ["课程"])
+        seen = []
+
+        def model(prompt, text, json_output=False):
+            seen.append(prompt)
+            self.assertEqual(documents.get(doc["id"])["progress"], {"done": 0, "total": 1})
+            return '{"edits":[]}'
+
+        with patch.object(asr, "edit_text", side_effect=model):
+            documents.process(documents.claim())
+        self.assertIn("身体", seen[0])
+        self.assertNotIn("紫荆", seen[0])
+        finished = documents.get(doc["id"])
+        self.assertNotIn("progress", finished)
+        self.assertEqual(finished["state"], "idle")
+
+    def test_review_progress_counts_blocks(self):
+        steps = []
+        with patch.object(asr, "edit_text", return_value='{"edits":[]}'):
+            documents.review_text("第一段。" * 1500, documents.preferences(),
+                                  progress=lambda done, total: steps.append((done, total)))
+        self.assertEqual(steps, [(0, 2), (1, 2), (2, 2)])
+
     def test_review_locates_repeated_phrase_by_context(self):
         body = "身体很好。今天身体也好。"
         edits = [

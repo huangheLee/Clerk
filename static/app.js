@@ -405,8 +405,9 @@ function showTaskGroups() {
   const {names, members} = readTaskGroups();
   if (historyFilter && !names.includes(historyFilter)) historyFilter = null;
   const matches = (entry, name) => name === null || (members[entry.id] || "") === name;
-  const buttons = [null, "", ...names].map(name => {
+  const buttons = ["", ...names, null].map(name => {
     const button = node("button", "history-group");
+    if (name === null) button.classList.add("history-all");
     const title = name === null ? "全部任务" : name || "未分组";
     button.type = "button";
     button.title = title;

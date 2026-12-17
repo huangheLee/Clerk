@@ -287,15 +287,23 @@
         aria-label="调整右侧边栏宽度" aria-controls="document-sidebar" aria-valuemin="220"></div>
       <aside id="document-sidebar" class="document-sidebar" aria-label="文档操作">
         <div class="document-actions editor-mode-actions">
-          <button id="run-review" class="button secondary" type="button" hidden>文本纠错</button>
           <button id="split-paragraphs" class="button secondary" type="button" hidden>拆分段落</button>
           <button id="extract-structure" class="button secondary" type="button" hidden>提取结构</button>
           <button id="retry-editor" type="button" class="button secondary" hidden>重新加载编辑器</button>
         </div>
         <div id="step-review" class="workflow-panel">
-          <div class="review-header">
-            <label for="review-reference">参考：</label>
-            <select id="review-reference"><option value="">无</option></select>
+          <div class="panel-heading"><h2>文本纠错</h2></div>
+          <div class="review-groups">
+            <span id="review-groups-label" class="review-groups-label">参考分组</span>
+            <div id="review-groups" class="review-group-chips" role="group" aria-labelledby="review-groups-label"></div>
+          </div>
+          <button id="run-review" class="button secondary review-run" type="button" hidden>文本纠错</button>
+          <div id="review-progress" class="review-progress" hidden>
+            <div id="review-progress-track" class="review-progress-track" role="progressbar"
+              aria-label="纠错进度" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+              <div id="review-progress-fill" class="review-progress-fill"></div>
+            </div>
+            <p id="review-progress-text" class="review-progress-text"></p>
           </div>
           <div class="review-tabs" role="tablist" aria-label="纠错建议">
             <button id="pending-tab" role="tab" type="button" aria-controls="pending-panel" aria-selected="true">待修正</button>

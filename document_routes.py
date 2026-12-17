@@ -361,7 +361,15 @@ def queue_processing(doc_id):
         if not doc["body"].strip():
             abort(400, "文档为空。")
         if operation == "review":
-            task = {"operation": operation, "settings": documents.preferences(db)}
+            settings = documents.preferences(db)
+            names = data.get("groups")
+            if names is not None:
+                if not isinstance(names, list) or not all(isinstance(name, str) for name in names):
+                    abort(400, "参考分组格式无效。")
+                if any(name not in settings.get("groups", {}) for name in names):
+                    abort(400, "未知的规则分组，请刷新后重试。")
+                settings = {**settings, "groups": {name: settings["groups"][name] for name in names}}
+            task = {"operation": operation, "settings": settings}
             reference_id = data.get("reference_id")
             if reference_id is not None:
                 if not isinstance(reference_id, str) or not reference_id.isascii() or reference_id == doc_id:
