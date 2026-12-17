@@ -859,7 +859,9 @@
     trigger.setAttribute("aria-expanded", "true");
     menu.hidden = false;
     const rect = trigger.getBoundingClientRect();
-    menu.style.left = Math.max(4, rect.right - menu.offsetWidth) + "px";
+    // 加号菜单与按钮左对齐，更多菜单保持右对齐；并避免超出视口右缘。
+    const left = menu === addMenu ? rect.left : rect.right - menu.offsetWidth;
+    menu.style.left = Math.min(Math.max(4, left), innerWidth - menu.offsetWidth - 4) + "px";
     const above = rect.bottom + menu.offsetHeight > innerHeight && rect.top >= menu.offsetHeight;
     menu.style.top = (above ? rect.top - menu.offsetHeight : rect.bottom) + "px";
   }
