@@ -950,6 +950,9 @@ a.task-file-name:hover { text-decoration-thickness: 2px; color: var(--green); }
 @media (min-width: 781px) {
   body:not(.document-page) .document-topbar { display: none; }
   body:not(.document-page) #history .history-toolbar { top: 0; }
+  /* 顶栏隐藏后侧栏若仍按 64px 吸顶，内容较长时顶部会被压出空白，改为贴顶满高 */
+  body:not(.document-page) .editor-directory-slot { top: 0; height: 100dvh; }
+  body:not(.document-page) #directory-resizer { top: 0; height: 100dvh; }
 }
 .document-top-actions {
   display: flex;
