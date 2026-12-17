@@ -478,10 +478,6 @@ a.task-file-name:hover { text-decoration-thickness: 2px; color: var(--green); }
 .settings-action:hover { background: white; color: var(--green-dark); }
 .settings-action.danger { color: var(--error); }
 .settings-action.danger:hover { background: #fdecec; color: var(--error); }
-/* 导出格式平铺选项，窄栏时自动换行避免裁切。 */
-.settings-export-options { display: flex; flex-wrap: wrap; gap: 5px; padding: 4px 6px 6px; }
-.settings-export-options .button { flex: 1 1 auto; min-height: 30px; padding: 4px 8px; font-size: 12px; white-space: nowrap; }
-.settings-export-options[hidden] { display: none; }
 .settings-field { display: grid; gap: 7px; margin-top: 12px; }
 .settings-field:first-child { margin-top: 0; }
 .settings-field-label { color: var(--ink); font-size: 13px; font-weight: 600; }
@@ -508,6 +504,31 @@ a.task-file-name:hover { text-decoration-thickness: 2px; color: var(--green); }
 .settings-value { flex: none; min-width: 42px; color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; text-align: right; }
 .settings-versions-menu { width: 160px; }
 .settings-versions-menu button[aria-current="true"] { background: var(--pale); color: var(--green-dark); font-weight: 650; }
+/* 导出格式浮层：2×2 大图标选项。 */
+.export-menu { width: 224px; display: grid; grid-template-columns: 1fr 1fr; gap: 6px; padding: 8px; }
+.export-menu .export-tile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  width: 100%;
+  padding: 16px 8px 13px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: white;
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 600;
+  text-align: center;
+  cursor: pointer;
+}
+.export-menu .export-tile svg { width: 40px; height: 40px; stroke-width: 1.5; }
+.export-menu .export-tile:hover, .export-menu .export-tile:focus-visible {
+  background: var(--pale);
+  border-color: var(--green);
+  color: var(--green-dark);
+}
 /* 移动文档目标列表。 */
 .document-move-list { display: grid; gap: 2px; max-height: 18rem; overflow-y: auto; margin: 0; padding: 0; }
 .document-move-option { display: flex; align-items: center; gap: 8px; padding: 7px 9px; border-radius: 6px; cursor: pointer; font-size: 14px; }

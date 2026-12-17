@@ -6,7 +6,6 @@
   let busy = false;
   const tabs = Array.from($("version-tabs").querySelectorAll("[role=tab]"));
   const labels = Object.fromEntries(tabs.map((tab) => [tab.dataset.version, tab.firstChild.textContent.trim()]));
-  const exportButtons = $("document-exports").querySelectorAll("button[data-format]");
   const versionEntries = new Map();
   const drafts = new Map();
   const parkedDrafts = new Map();
@@ -1240,7 +1239,6 @@
     $("document").classList.toggle("sidebar-collapsed", collapsed);
     syncSidebarToggle(collapsed);
     $("document-fields").disabled = disabled;
-    for (const button of exportButtons) button.disabled = disabled;
     for (const id of ["settings-export", "settings-delete", "settings-move"]) $(id).disabled = disabled;
     $("settings-copy").disabled = $("settings-versions").disabled = !current;
     $("save-document").textContent = current?.saved ? "更新平台文档" : "保存到平台";
@@ -1291,12 +1289,50 @@
     syncSidebarToggle(collapsed);
   };
 
-  // 文档设置面板：操作选项。导出平铺三个格式选项，不使用下拉框。
+  // 导出：点击弹出格式选择浮层，每个格式带大图标；点击外部、Escape 或滚动时关闭。
+  const exportFormats = [
+    { format: "md", label: "Markdown", icon: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="5" width="19" height="14" rx="2"/><path d="M6 16V8.5l3 3.5 3-3.5V16"/><path d="M16.5 8.5v5.5m0 0l-2-2m2 2l2-2"/></svg>' },
+    { format: "pdf", label: "PDF", icon: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 2.5h8l4 4V21.5H6z"/><path d="M14 2.5v4h4"/><path d="M9 12h6M9 15h6M9 9h2"/></svg>' },
+    { format: "docx", label: "Word", icon: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 2.5h8l4 4V21.5H6z"/><path d="M14 2.5v4h4"/><path d="M8.5 10l1.3 6 1.7-4.5 1.7 4.5 1.3-6"/></svg>' },
+    { format: "jpg", label: "JPG", icon: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4.5" width="18" height="15" rx="2"/><circle cx="8.5" cy="9.5" r="1.6"/><path d="M21 16l-5-5-7 7"/></svg>' },
+  ];
+  let exportMenu = null;
+  function closeExportMenu() {
+    exportMenu?.remove();
+    exportMenu = null;
+    $("settings-export").setAttribute("aria-expanded", "false");
+  }
   $("settings-export").onclick = () => {
-    const options = $("document-exports");
-    options.hidden = !options.hidden;
-    $("settings-export").setAttribute("aria-expanded", String(!options.hidden));
+    if (!current || locked()) return;
+    if (exportMenu) return closeExportMenu();
+    closeExportMenu();
+    exportMenu = node("div", "directory-menu export-menu");
+    exportMenu.id = "export-menu";
+    exportMenu.setAttribute("role", "menu");
+    for (const { format, label, icon } of exportFormats) {
+      const tile = node("button", "export-tile");
+      tile.type = "button";
+      tile.dataset.format = format;
+      tile.setAttribute("role", "menuitem");
+      tile.innerHTML = icon;
+      tile.append(node("span", "", label));
+      tile.onclick = () => { closeExportMenu(); exportVersion(selected, format, label); };
+      exportMenu.append(tile);
+    }
+    $("document").append(exportMenu);
+    const rect = $("settings-export").getBoundingClientRect();
+    const left = Math.min(rect.left, innerWidth - exportMenu.offsetWidth - 8);
+    const below = rect.bottom + 4;
+    const top = below + exportMenu.offsetHeight > innerHeight - 8 ? rect.top - exportMenu.offsetHeight - 4 : below;
+    exportMenu.style.left = Math.max(8, left) + "px";
+    exportMenu.style.top = Math.max(8, top) + "px";
+    $("settings-export").setAttribute("aria-expanded", "true");
   };
+  document.addEventListener("click", (event) => {
+    if (exportMenu && !exportMenu.contains(event.target) && !event.target.closest("#settings-export")) closeExportMenu();
+  });
+  document.addEventListener("keydown", (event) => { if (event.key === "Escape") closeExportMenu(); });
+  window.addEventListener("scroll", closeExportMenu, { passive: true });
   $("settings-copy").onclick = () => { if (current) copyDocumentLink(current); };
   $("settings-delete").onclick = () => { if (current && !locked()) openDocumentOperation(current, "delete", "删除"); };
   $("settings-move").onclick = () => { if (current && !locked()) openMoveDialog(); };
@@ -1330,7 +1366,7 @@
     versionsMenu.style.top = Math.max(8, top) + "px";
   };
   document.addEventListener("click", (event) => {
-    if (versionsMenu && !versionsMenu.contains(event.target) && event.target !== $("settings-versions")) closeVersionsMenu();
+    if (versionsMenu && !versionsMenu.contains(event.target) && !event.target.closest("#settings-versions")) closeVersionsMenu();
   });
   document.addEventListener("keydown", (event) => { if (event.key === "Escape") closeVersionsMenu(); });
   window.addEventListener("scroll", closeVersionsMenu, { passive: true });
@@ -1534,10 +1570,6 @@
       if (generation !== navigation) return;
       message("document-message", "已生成 " + label + " 文件。");
     });
-  }
-
-  for (const button of exportButtons) {
-    button.onclick = () => exportVersion(selected, button.dataset.format, button.textContent);
   }
 
   function reviewEntry(edit) {
@@ -2356,8 +2388,7 @@
         $("review-entries").replaceChildren();
         $("previous-organized").hidden = true;
         $("organized-docs").replaceChildren();
-        $("document-exports").hidden = true;
-        $("settings-export").setAttribute("aria-expanded", "false");
+        closeExportMenu();
       }
       message("document-message", "正在读取文档…");
       loadDocument(id, generation);

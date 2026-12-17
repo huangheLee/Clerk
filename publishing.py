@@ -19,6 +19,7 @@ EXPORTS = {
     "md": "text/markdown; charset=utf-8",
     "docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
     "pdf": "application/pdf",
+    "jpg": "image/jpeg",
 }
 
 ENGLISH_PARAGRAPH_LENGTH = 72
@@ -144,6 +145,31 @@ def import_body(filename, data):
             raise ServiceError("无法识别文件编码，请另存为 UTF-8 后上传。") from None
 
 
+def pdf_to_jpg(pdf_bytes):
+    """Rasterize a PDF and stitch its pages vertically into a single JPEG."""
+    import pymupdf
+    from PIL import Image
+
+    with pymupdf.open(stream=pdf_bytes, filetype="pdf") as pdf:
+        pages = [
+            Image.frombytes("RGB", (pix.width, pix.height), pix.samples)
+            for page in pdf
+            if (pix := page.get_pixmap(matrix=pymupdf.Matrix(2, 2), alpha=False))
+        ]
+    if not pages:
+        raise ServiceError("文档没有可导出的页面。")
+    width = max(page.width for page in pages)
+    height = sum(page.height for page in pages)
+    canvas = Image.new("RGB", (width, height), "white")
+    offset = 0
+    for page in pages:
+        canvas.paste(page, ((width - page.width) // 2, offset))
+        offset += page.height
+    output = io.BytesIO()
+    canvas.save(output, format="JPEG", quality=90)
+    return output.getvalue()
+
+
 def export(title, body, fmt):
     if fmt == "md":
         return io.BytesIO(body.encode("utf-8"))
@@ -162,6 +188,9 @@ def export(title, body, fmt):
             '</style></head><body>'
             f'<h1>{escape(title)}</h1>{html}</body></html>', encoding="utf-8",
         )
+        if fmt == "jpg":
+            pdf = convert_office(source, "pdf:writer_pdf_Export", root / "document.pdf")
+            return io.BytesIO(pdf_to_jpg(pdf))
         filter_name = "docx:Office Open XML Text" if fmt == "docx" else "pdf:writer_pdf_Export"
         output = root / f"document.{fmt}"
         return io.BytesIO(convert_office(source, filter_name, output))

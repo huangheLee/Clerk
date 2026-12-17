@@ -717,6 +717,36 @@ class DocumentWorkflowTest(unittest.TestCase):
                 self.assertIn("紫荆", response.get_data(as_text=True))
                 response.close()
 
+    def test_jpg_export_rasterizes_and_stitches_pages(self):
+        import shutil
+        import pymupdf
+        import publishing
+        from PIL import Image
+        # 直接验证 PDF->JPG 光栅化与多页纵向拼接（不依赖 LibreOffice）。
+        pdf = pymupdf.open()
+        for index in range(2):
+            page = pdf.new_page(width=300, height=200)
+            page.insert_text((30, 100), f"Page {index + 1}", fontsize=20)
+        jpg = publishing.pdf_to_jpg(pdf.tobytes())
+        self.assertEqual(jpg[:3], b"\xff\xd8\xff")
+        image = Image.open(io.BytesIO(jpg))
+        self.assertEqual(image.format, "JPEG")
+        self.assertEqual(image.size, (600, 800))  # 2x 缩放后两页纵向拼接
+        # 完整导出路由（HTML->PDF->JPG，需要 LibreOffice）。
+        if not (shutil.which("soffice") or shutil.which("libreoffice")):
+            self.skipTest("LibreOffice 不可用，跳过完整 JPG 导出。")
+        with jobs.transaction() as db:
+            doc = documents.create(db, "图片导出", "第一段中文。\n\n第二段内容。")
+            doc["saved"] = True
+            documents.save(db, doc)
+        with self.client.get(f"/api/documents/{doc['id']}/export/jpg") as response:
+            self.assertEqual(response.status_code, 200)
+            self.assertEqual(response.mimetype, "image/jpeg")
+            data = response.get_data()
+            self.assertEqual(data[:3], b"\xff\xd8\xff")
+            self.assertIn(".jpg", response.headers["Content-Disposition"])
+            response.close()
+
     def test_translation_requires_its_own_key_but_raw_transcripts_do_not(self):
         with jobs.transaction() as db:
             doc = documents.create(db, "会议", "正文")
