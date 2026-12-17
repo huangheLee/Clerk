@@ -942,9 +942,6 @@ a.task-file-name:hover { text-decoration-thickness: 2px; color: var(--green); }
 @media (min-width: 781px) {
   body:not(.document-page) .document-topbar { display: none; }
   body:not(.document-page) #history .history-toolbar { top: 0; }
-  /* 顶栏隐藏后侧栏若仍按 64px 吸顶，内容较长时顶部会被压出空白，改为贴顶满高 */
-  body:not(.document-page) .editor-directory-slot { top: 0; height: 100dvh; }
-  body:not(.document-page) #directory-resizer { top: 0; height: 100dvh; }
 }
 .document-top-actions {
   display: flex;
@@ -1177,24 +1174,40 @@ a.task-file-name:hover { text-decoration-thickness: 2px; color: var(--green); }
 #doc-body:focus-visible { outline-offset: -2px; outline-width: 2px; }
 .editor-directory-slot {
   grid-area: 2 / 1;
-  position: sticky;
-  top: 64px;
-  align-self: start;
   min-width: 0;
-  height: calc(100dvh - 64px);
   overflow-y: auto;
   overscroll-behavior: contain;
 }
+@media (min-width: 781px) {
+  .editor-directory-slot, #directory-resizer {
+    position: fixed;
+    top: 0;
+    bottom: 0;
+  }
+  .document-page .editor-directory-slot, .document-page #directory-resizer { top: 56px; }
+  .editor-directory-slot { left: 0; width: var(--directory-width); }
+  .document-directory { height: 100%; }
+  #directory-list {
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior-y: contain;
+    scrollbar-gutter: stable;
+  }
+  #directory-list::-webkit-scrollbar { width: 8px; }
+  #directory-list::-webkit-scrollbar-thumb {
+    background: #bdcdc5;
+    border: 1px solid white;
+    border-radius: 8px;
+  }
+  #directory-list::-webkit-scrollbar-thumb:hover { background: #819e91; }
+  @supports not selector(::-webkit-scrollbar) {
+    #directory-list { scrollbar-width: thin; scrollbar-color: #bdcdc5 transparent; }
+  }
+}
 #directory-resizer {
-  grid-area: 2 / 1;
-  position: sticky;
-  top: 56px;
-  align-self: start;
-  justify-self: end;
+  left: calc(var(--directory-width) - 6px);
   z-index: 2;
   width: 12px;
-  height: calc(100dvh - 56px);
-  margin-right: -6px;
   cursor: col-resize;
   touch-action: none;
   outline: none;
