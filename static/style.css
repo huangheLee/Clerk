@@ -691,6 +691,7 @@ a.task-file-name:hover { text-decoration-thickness: 2px; color: var(--green); }
   text-decoration: none;
 }
 .directory-rules-link:hover { background: var(--pale); color: var(--green-dark); }
+.directory-rules-link[aria-current="page"] { background: var(--pale); color: var(--green-dark); font-weight: 700; }
 .directory-rules-link svg {
   width: 16px;
   height: 16px;
