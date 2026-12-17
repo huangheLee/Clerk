@@ -496,12 +496,15 @@ $("history-edit-group").onclick = () => editTaskGroup(historyFilter);
 $("history-group-cancel").onclick = () => historyDialog.close();
 
 function historyTask(entry, job, names, groupName) {
-  const card = node("li", "history-task-card");
-  const header = node("div", "history-task-header");
+  const card = node("tr", "history-task-card");
+  const header = node("td", "history-task-header");
   const date = new Date(entry.created * 1000);
-  const time = node("time", "", date.toLocaleString("zh-CN", {
-    year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hour12: false,
+  const time = node("time", "", date.toLocaleDateString("zh-CN", {
+    year: "numeric", month: "2-digit", day: "2-digit",
   }));
+  time.append(node("span", "history-clock", date.toLocaleTimeString("zh-CN", {
+    hour: "2-digit", minute: "2-digit", hour12: false,
+  })));
   time.dateTime = date.toISOString();
   const groups = job?.groups || [{ name: entry.name }];
   const ready = job?.groups.filter((group) => group.downloadable).length;
@@ -513,7 +516,9 @@ function historyTask(entry, job, names, groupName) {
   for (const name of ["", ...names]) select.add(new Option(name || "未分组", name));
   select.value = groupName || "";
   select.onchange = () => moveHistoryTask(entry.id, select.value);
-  header.append(handle, time, node("span", "", count), select);
+  header.append(handle, time);
+  const groupCell = node("td", "history-group-cell");
+  groupCell.append(select);
   card.draggable = true;
   card.ondragstart = event => {
     if (event.target !== card) return;
@@ -528,8 +533,7 @@ function historyTask(entry, job, names, groupName) {
     $("history-groups").querySelector(".drop-target")?.classList.remove("drop-target");
   };
 
-  const grid = node("div", "history-task-grid");
-  const media = node("div", "history-task-column");
+  const media = node("td", "history-media");
   const mediaList = node("ul", "history-file-list");
   const items = job?.items || [];
   const endpoint = "/api/jobs/" + entry.id;
@@ -539,28 +543,27 @@ function historyTask(entry, job, names, groupName) {
     if (!item.downloadable && job.state === "done") line.append(node("span", "history-file-note", "源文件不可下载"));
     mediaList.append(line);
   });
-  media.append(node("h2", "history-task-label", "媒体"), items.length ? mediaList : node("p", "meta", "暂无媒体"));
+  media.append(items.length ? mediaList : node("p", "meta", "暂无媒体"));
 
-  const text = node("div", "history-task-column");
+  const text = node("td", "history-text");
   const outputs = node("ul", "history-file-list");
   groups.forEach((group, index) => {
     const line = node("li");
     line.append(taskFile(group.name, group.downloadable ? endpoint + "/outputs/" + index : ""));
     outputs.append(line);
   });
-  text.append(node("h2", "history-task-label", "文本"), outputs);
+  text.append(outputs, node("span", "history-file-note", count));
 
-  const status = node("div", "history-task-column");
+  const status = node("td", "history-status");
   const badge = node("span", "history-task-status", job ? states[job.state] : "记录不可用");
   badge.dataset.state = job?.state || "unknown";
-  status.append(node("h2", "history-task-label", "状态"), badge);
+  status.append(badge);
 
-  const actions = node("div", "history-task-column");
-  const link = node("a", "button secondary", "查看任务");
+  const actions = node("td", "history-actions");
+  const link = node("a", "history-detail", "查看任务");
   link.href = "#task=" + entry.id;
-  actions.append(node("h2", "history-task-label", "操作"), link);
-  grid.append(media, text, status, actions);
-  card.append(header, grid);
+  actions.append(link);
+  card.append(header, media, text, status, groupCell, actions);
   return card;
 }
 

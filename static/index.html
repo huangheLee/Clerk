@@ -108,7 +108,21 @@
       </dialog>
       <p id="history-empty" class="card meta">此浏览器还没有转录任务。</p>
       <p id="history-feedback" class="meta" role="status" hidden></p>
-      <ul id="history-list" class="task-history-list"></ul>
+      <div class="history-table-wrap">
+        <table class="history-table" aria-labelledby="history-title">
+          <thead>
+            <tr>
+              <th scope="col">创建时间</th>
+              <th scope="col">媒体文件</th>
+              <th scope="col">转录文本</th>
+              <th scope="col">状态</th>
+              <th scope="col">任务分组</th>
+              <th scope="col">操作</th>
+            </tr>
+          </thead>
+          <tbody id="history-list"></tbody>
+        </table>
+      </div>
     </section>
 
     <section id="task" class="card task-view" aria-labelledby="task-title" hidden>
