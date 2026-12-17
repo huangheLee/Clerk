@@ -85,7 +85,7 @@
     const snapshot = !current.editing || (allowUnloaded && !editor.canRead()) ? {} : await editor.read();
     const body = snapshot.body ?? displayed.body;
     const lake = snapshot.lake ?? (body === displayed.body ? displayed.lake || "" : "");
-    return { title: $("doc-title").value, body, lake };
+    return { title: snapshot.title ?? $("doc-title").value, body, lake };
   }
 
   async function copyText(text) {
@@ -135,6 +135,7 @@
     } else if (!base && current) {
       $("doc-title").value = current.title;
     }
+    editor.syncTitle();
     renderOutline(values?.body || "", values?.editor_html || values?.html || "");
     editor.scheduleOutlineRefresh();
     editorKey = key;
@@ -950,6 +951,7 @@
       Object.assign(current, { title, version });
       if (isSource()) {
         $("doc-title").value = title;
+        editor.syncTitle();
         editorKey = current.id + ":" + selected + ":" + version;
       }
     }
@@ -2169,6 +2171,7 @@
       showControls();
       if (id !== previous?.id) {
         $("doc-title").value = "";
+        editor.syncTitle();
         $("review-entries").replaceChildren();
         $("previous-organized").hidden = true;
         $("organized-docs").replaceChildren();

@@ -290,6 +290,7 @@ function createLakeEditor(copyText) {
 
   function stop() {
     showPreview(false);
+    $("document-editor").classList.remove("lake-layout");
     frameStartToken++;
     clearTimeout(timeout);
     iframe?.remove();
@@ -412,10 +413,17 @@ function createLakeEditor(copyText) {
     message("editor-status");
   }
 
+  function sendTitle() {
+    send("title", { value: $("doc-title").value, readOnly: locked || !loaded });
+  }
+
   function lock(value) {
     locked = value;
     $("doc-body").readOnly = value;
-    if (phase === "ready") send("lock", { locked: locked || !loaded });
+    if (phase === "ready") {
+      send("lock", { locked: locked || !loaded });
+      sendTitle();
+    }
   }
 
   async function read() {
@@ -454,7 +462,11 @@ function createLakeEditor(copyText) {
       phase = "ready";
       clearTimeout(timeout);
       logStartup("iframe-ready");
+      $("document-editor").classList.add("lake-layout");
       if (source) loadSource();
+      sendTitle();
+    } else if (data.type === "title-input" && typeof data.value === "string") {
+      $("doc-title").value = data.value;
     } else if (data.type === "failed" || (source && data.type === "error" && data.id === undefined && data.revision === revision)) {
       fallback(data.reason, data.missing);
     } else if (source && data.type === "size" && data.revision === revision &&
@@ -472,14 +484,15 @@ function createLakeEditor(copyText) {
       showPreview(false);
       logStartup("document-loaded");
       send("lock", { locked });
+      sendTitle();
       message("editor-status");
     } else if (data.revision === revision && pending.has(data.id)) {
       const { resolve, reject, timer } = pending.get(data.id);
       clearTimeout(timer);
       pending.delete(data.id);
-      if (data.type === "snapshot" && !data.changed) resolve({ body: source.body });
+      if (data.type === "snapshot" && !data.changed) resolve({ body: source.body, title: data.title });
       else if (data.type === "snapshot" && typeof data.body === "string" && typeof data.lake === "string") {
-        resolve({ body: data.body, lake: data.lake });
+        resolve({ body: data.body, lake: data.lake, title: data.title });
       } else {
         reject(new Error("无法读取语雀编辑器的正文。"));
       }
@@ -510,5 +523,5 @@ function createLakeEditor(copyText) {
     loadLakeAssets().catch(() => {});
   }
 
-  return { set, clear, read, lock, warm, jumpToHeading, jumpToText, scheduleOutlineRefresh, canRead: () => Boolean(source && (phase === "fallback" || loaded)) };
+  return { set, clear, read, lock, warm, syncTitle: sendTitle, jumpToHeading, jumpToText, scheduleOutlineRefresh, canRead: () => Boolean(source && (phase === "fallback" || loaded)) };
 }

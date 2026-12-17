@@ -1080,6 +1080,8 @@ a.task-file-name:hover { text-decoration-thickness: 2px; color: var(--green); }
 .document-notices:has([role="status"]:not([hidden])) { padding-bottom: 10px; }
 .document-notices p { overflow-wrap: anywhere; }
 .document-notices #document-message { margin: 0; color: var(--green-dark); font-size: 14px; }
+/* 语雀式布局：标题已在 Lake 编辑器内渲染（工具栏下方），父页标题隐藏避免重复。 */
+.document-editor.lake-layout .document-title-row { display: none; }
 .document-writing-area { flex: 1; min-width: 0; }
 .waiting-version :is(#editor-status, .editor-mode-actions) { display: none; }
 .version-source-button {

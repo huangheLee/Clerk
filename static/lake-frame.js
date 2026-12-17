@@ -96,6 +96,16 @@ function lakePerf(stage, details = {}) {
     const createEditorStartedAt = performance.now();
     const editor = runtime.createOpenEditor(root, options);
     lakePerf("createOpenEditor-done", { durationMs: Math.round(performance.now() - createEditorStartedAt) });
+    // 标题复刻语雀：置于工具栏下方、正文上方。挂在 body 上，避免被 Lake 重渲染移除。
+    const titleInput = document.createElement("input");
+    titleInput.type = "text";
+    titleInput.className = "lake-title";
+    titleInput.maxLength = 160;
+    titleInput.placeholder = "未命名文档";
+    titleInput.setAttribute("aria-label", "文档标题");
+    titleInput.readOnly = true;
+    titleInput.addEventListener("input", () => send("title-input", { value: titleInput.value }));
+    document.body.append(titleInput);
     const markdown = new window.TurndownService({
       headingStyle: "atx", bulletListMarker: "-", codeBlockStyle: "fenced",
     });
@@ -206,7 +216,11 @@ function lakePerf(stage, details = {}) {
           readOnly = Boolean(data.locked);
           syncEditingHosts();
           root.classList.toggle("reading", readOnly);
+          titleInput.readOnly = readOnly;
           for (const toolbar of root.querySelectorAll(".ne-ui")) toolbar.inert = readOnly;
+        } else if (data.type === "title") {
+          if (typeof data.value === "string" && titleInput.value !== data.value) titleInput.value = data.value;
+          if (typeof data.readOnly === "boolean") titleInput.readOnly = data.readOnly;
         } else if (data.type === "jump-text") {
           if (revision !== data.revision || typeof data.text !== "string" || !data.text) return;
           const engine = root.querySelector(".ne-engine") || root;
@@ -250,7 +264,7 @@ function lakePerf(stage, details = {}) {
           if (revision !== data.revision) return;
           const lake = await getLake();
           if (lake === baseline) {
-            send("snapshot", { id: data.id, revision, changed: false });
+            send("snapshot", { id: data.id, revision, changed: false, title: titleInput.value });
           } else {
             let markup;
             try {
@@ -258,7 +272,7 @@ function lakePerf(stage, details = {}) {
             } catch {
               markup = lake;
             }
-            send("snapshot", { id: data.id, revision, changed: true,
+            send("snapshot", { id: data.id, revision, changed: true, title: titleInput.value,
               body: markdown.turndown(typeof markup === "string" && markup ? markup : lake), lake });
           }
         }

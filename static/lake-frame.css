@@ -12,16 +12,26 @@ body { background: white; color: var(--editor-ink); }
 #lake-root { display: flow-root; overflow-wrap: anywhere; }
 #lake-root .ne-editor { background: white; }
 #lake-root :is(.ne-editor-body, .ne-editor-wrap) { height: auto; overflow: visible; }
+/* 工具栏复刻语雀：纯白无边框，置于标题上方，图标浅灰、悬浮浅底。 */
+#lake-root .ne-editor-header { display: none; }
 #lake-root .ne-ui {
-  padding: 3px clamp(8px, 2vw, 24px);
-  border-block: 1px solid var(--editor-line);
+  padding: 6px clamp(8px, 2vw, 24px);
+  border: 0;
   background: white;
 }
 #lake-root .ne-ui-toolbar {
   width: min(var(--writing-width), 100%);
-  height: 42px;
+  height: 36px;
   margin-inline: auto;
 }
+#lake-root .ne-ui-inner-toolbar { gap: 2px; }
+#lake-root .ne-ui-toolbar button,
+#lake-root .ne-ui-toolbar [role="button"] {
+  border-radius: 5px;
+  color: #595f6b;
+}
+#lake-root .ne-ui-toolbar button:hover,
+#lake-root .ne-ui-toolbar [role="button"]:hover { background: #f2f3f5; }
 body :is(.ne-card-toolbar-arrow-down-icon, .ne-ui-toolbar-arrow-down, .ne-ui-toolbar-color-dropdown-arrow) {
   display: inline-grid;
   place-items: center;
@@ -42,7 +52,8 @@ body :is(.ne-card-toolbar-arrow-down-icon, .ne-ui-toolbar-arrow-down, .ne-ui-too
   box-sizing: border-box;
   width: min(var(--writing-width), calc(100% - 2 * var(--writing-gutter)));
   margin-inline: auto;
-  padding-block: 20px 48px;
+  /* 顶部预留标题位：标题悬浮于工具栏下方、正文上方，标题与正文间无分割线。 */
+  padding-block: 76px 48px;
 }
 #lake-root .ne-editor-outer-wrap-box { min-width: 0; }
 #lake-root .ne-engine {
@@ -63,6 +74,30 @@ body :is(.ne-card-toolbar-arrow-down-icon, .ne-ui-toolbar-arrow-down, .ne-ui-too
   border-inline-start-color: #9cc8b4;
   color: #495e53;
 }
+
+/* 标题置于工具栏下方、正文上方，与正文同栏宽；层级低于工具栏浮层以免遮挡下拉菜单。 */
+.lake-title {
+  position: absolute;
+  top: 64px;
+  left: 0;
+  right: 0;
+  z-index: 1;
+  box-sizing: border-box;
+  width: min(var(--writing-width), calc(100% - 2 * var(--writing-gutter)));
+  margin-inline: auto;
+  padding: 1px 0;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--editor-ink);
+  font-family: inherit;
+  font-size: 32px;
+  line-height: 1.3;
+  font-weight: 750;
+}
+.lake-title::placeholder { color: #687970; }
+.lake-title:focus-visible { outline: 2px solid var(--editor-accent); outline-offset: 2px; }
+.lake-title[readonly] { cursor: text; outline: none; }
 
 #lake-root.reading .ne-engine, #lake-root.reading .ne-engine * {
   -webkit-user-select: text;
