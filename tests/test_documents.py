@@ -334,7 +334,12 @@ class DocumentWorkflowTest(unittest.TestCase):
                 "version": doc["version"], "decision": "proper_noun", "id": str(n)})
         self.assertEqual(doc["body"], "紫荆和紫荆")
         self.assertEqual([edit["status"] for edit in doc["review"]], ["proper_noun"] * 2)
-        self.assertEqual(documents.preferences()["words"].count("紫荆"), 1)
+        self.assertEqual(documents.preferences()["groups"]["默认"]["words"].count("紫荆"), 1)
+        with patch.object(asr, "edit_text", return_value='{"edits":[]}'):
+            doc = self.post("/api/documents/" + doc["id"] + "/decisions", {
+                "version": doc["version"], "decision": "remove_record", "id": "0"})
+        self.assertEqual(doc["review"][0]["status"], "removed")
+        self.assertEqual(documents.preferences()["groups"]["默认"]["words"], [])
 
     def test_structure_adds_headings_only_before_eligible_paragraphs(self):
         body = "## 已有标题\n\n保留段落。\n\n新话题。\n\n具体例子。"
@@ -398,7 +403,7 @@ class DocumentWorkflowTest(unittest.TestCase):
         self.assertEqual(documents.get(ref["id"]), ref)
         settings = self.client.get("/api/dictionary").json
         self.assertEqual(settings["context_rules"], {"哦，身体": "oh，shangti"})
-        self.assertEqual(settings["rules"], {})
+        self.assertEqual(settings["groups"]["默认"]["rules"], {})
         with patch.object(asr, "edit_text", return_value='{"edits":[]}') as model:
             self.assertEqual(documents.review_text("哦，身体好多了。", settings), ("哦，身体好多了。", []))
         self.assertEqual(json.loads(model.call_args.args[1])["rules"], settings["context_rules"])
@@ -445,8 +450,10 @@ class DocumentWorkflowTest(unittest.TestCase):
             {"before": "身体", "after": "身材", "context": "今天身体也好。", "certainty": "certain"},
         ]})
         with patch.object(asr, "edit_text", return_value=fake):
-            self.assertEqual(documents.review_text(body, {"words": [], "rules": {}}, decided={"身体"}), (body, []))
-            self.assertEqual(documents.review_text(body, {"words": ["身体"], "rules": {}}), (body, []))
+            empty = {"groups": {"默认": {"words": [], "rules": {}}}}
+            booked = {"groups": {"默认": {"words": ["身体"], "rules": {}}}}
+            self.assertEqual(documents.review_text(body, empty, decided={"身体"}), (body, []))
+            self.assertEqual(documents.review_text(body, booked), (body, []))
 
     def test_repeated_review_keeps_settled_terms_out_of_the_pending_list(self):
         with jobs.transaction() as db:
@@ -485,7 +492,7 @@ class DocumentWorkflowTest(unittest.TestCase):
         (root / "raw-0.txt").write_text("紫金会议，重重要讨论。\n费用20元。\n进度待确认。", encoding="utf-8")
         doc = self.post(f"/api/jobs/{job['id']}/outputs/0/document")
         url = "/api/documents/" + doc["id"]
-        self.put("/api/dictionary", {"words": ["紫荆"], "rules": {"紫金": "紫荆"}})
+        self.put("/api/dictionary", {"groups": {"默认": {"words": ["紫荆"], "rules": {"紫金": "紫荆"}}}})
         self.post(url + "/process", {"operation": "review", "version": 0}, status=202)
         fake = json.dumps({"edits": [
             {"before": "重重要", "after": "重要", "certainty": "certain", "reason": "连续重复"},
@@ -506,7 +513,7 @@ class DocumentWorkflowTest(unittest.TestCase):
         })
         self.assertIn("费用20元", doc["body"])
         self.assertIn("进度待讨论", doc["body"])
-        self.assertEqual(self.client.get("/api/dictionary").json["rules"]["待确认"], "待讨论")
+        self.assertEqual(self.client.get("/api/dictionary").json["groups"]["默认"]["rules"]["待确认"], "待讨论")
         doc = self.put(url, {"title": "会议成稿", "body": doc["body"], "version": doc["version"], "save": True})
 
         def text_model(prompt, source, json_output=False):

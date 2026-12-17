@@ -59,6 +59,11 @@ def save_preferences(db, data):
                (json.dumps(data, ensure_ascii=False),))
 
 
+def default_group(settings):
+    """The group that review decisions write to when the user picks no group."""
+    return settings.setdefault("groups", {}).setdefault("默认", {"words": [], "rules": {}})
+
+
 def read(db, doc_id):
     row = db.execute("SELECT data FROM documents WHERE id = ?", (doc_id,)).fetchone()
     return json.loads(row[0]) if row else None
@@ -304,7 +309,7 @@ def review_text(body, settings, reference="", decided=()):
             certain = (edit.get("certainty") == "certain" and len(before) <= 40 and bool(after.strip())
                        and (not source or (supported and bool(reason)))
                        and not re.search(r"\d", before + after)
-                       and not any(word in before and word not in after for word in settings["words"]))
+                       and not any(word in before and word not in after for word in all_words))
             changes.append((start, before, after, reason, certain, source == "reference"))
         cursor = 0
         fragments = []

@@ -387,8 +387,12 @@ def decide(doc_id):
             else:
                 if edit["status"] == "proper_noun":
                     settings = documents.preferences(db)
-                    if edit["before"] in settings["words"]:
-                        settings["words"].remove(edit["before"])
+                    removed = False
+                    for group in settings.get("groups", {}).values():
+                        if edit["before"] in group.get("words", []):
+                            group["words"].remove(edit["before"])
+                            removed = True
+                    if removed:
                         documents.save_preferences(db, settings)
                 term = edit["before"]
                 start = edit.get("offset", 0)
@@ -414,10 +418,11 @@ def decide(doc_id):
                 if len(word.splitlines()) != 1:
                     abort(400, "专有名词不能跨行。")
                 settings = documents.preferences(db)
-                if word not in settings["words"]:
-                    if len(settings["words"]) >= 300:
+                words = documents.default_group(settings)["words"]
+                if word not in words:
+                    if len(words) >= 300:
                         abort(400, "词汇最多保存 300 条。")
-                    settings["words"].append(word)
+                    words.append(word)
                     documents.save_preferences(db, settings)
                 edit["status"] = "proper_noun"
             elif decision == "keep":
@@ -432,9 +437,10 @@ def decide(doc_id):
                     if any(char in before + replacement for char in "\r\n") or "=>" in before:
                         abort(400, "跨行或包含规则分隔符的文本可直接替换，请另行设置词级固定规则。")
                     settings = documents.preferences(db)
-                    if before not in settings["rules"] and len(settings["rules"]) >= 300:
+                    rules = documents.default_group(settings)["rules"]
+                    if before not in rules and len(rules) >= 300:
                         abort(400, "固定替换规则已达 300 条。")
-                    settings["rules"][before] = replacement
+                    rules[before] = replacement
                     documents.save_preferences(db, settings)
                 edit.update(status="accepted", after=replacement)
                 for other in doc["review"]:
