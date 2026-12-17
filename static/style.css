@@ -377,7 +377,6 @@ a.task-file-name:hover { text-decoration-thickness: 2px; color: var(--green); }
 .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .document-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .task-row > .document-actions { flex: 0 0 auto; }
-#step-export .document-actions .button { font-size: 13px; padding: 6px 12px; }
 .primary-small { color: #fff; background: var(--green); }
 .primary-small:hover { background: var(--green-dark); }
 .form-stack { 
@@ -430,10 +429,13 @@ a.task-file-name:hover { text-decoration-thickness: 2px; color: var(--green); }
   color: #2d5a45;
   border-left: 3px solid var(--green);
 }
+/* 区块以底色区分，不使用分割线。 */
 .workflow-panel {
-  border-top: 1px solid var(--line);
-  margin-top: 20px;
-  padding: 18px 0 0;
+  margin-top: 12px;
+  padding: 14px;
+  border: 0;
+  border-radius: 10px;
+  background: var(--background);
 }
 .panel-heading {
   display: flex;
@@ -455,6 +457,7 @@ a.task-file-name:hover { text-decoration-thickness: 2px; color: var(--green); }
 .settings-action {
   display: flex;
   align-items: center;
+  gap: 10px;
   width: 100%;
   padding: 8px 10px;
   border: 0;
@@ -465,9 +468,23 @@ a.task-file-name:hover { text-decoration-thickness: 2px; color: var(--green); }
   text-align: left;
   cursor: pointer;
 }
-.settings-action:hover { background: var(--pale); color: var(--green-dark); }
+.settings-action svg {
+  width: 18px;
+  height: 18px;
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.settings-action:hover { background: white; color: var(--green-dark); }
 .settings-action.danger { color: var(--error); }
 .settings-action.danger:hover { background: #fdecec; color: var(--error); }
+/* 导出格式平铺选项，窄栏时自动换行避免裁切。 */
+.settings-export-options { display: flex; flex-wrap: wrap; gap: 5px; padding: 4px 6px 6px; }
+.settings-export-options .button { flex: 1 1 auto; min-height: 30px; padding: 4px 8px; font-size: 12px; white-space: nowrap; }
+.settings-export-options[hidden] { display: none; }
 .settings-field { display: grid; gap: 7px; margin-top: 12px; }
 .settings-field-label { color: var(--ink); font-size: 13px; font-weight: 600; }
 .settings-segment { display: flex; gap: 4px; }
@@ -1141,7 +1158,7 @@ a.task-file-name:hover { text-decoration-thickness: 2px; color: var(--green); }
 @keyframes toast-in { from { opacity: 0; transform: translate(-50%, 6px); } to { opacity: 1; transform: translate(-50%, 0); } }
 .editing-document #save-document { display: none; }
 .document-sidebar #step-review { display: none; }
-.editing-document #step-review, .editing-document #step-export, .editing-document #previous-organized { display: block; }
+.editing-document #step-review, .editing-document #previous-organized { display: block; }
 .document-editor {
   --writing-gutter: clamp(20px, 6cqi, 72px);
   grid-area: 2 / 2;

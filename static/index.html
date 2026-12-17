@@ -303,14 +303,6 @@
           <div id="ignored-panel" role="tabpanel" aria-labelledby="ignored-tab" hidden><p id="ignored-empty" class="meta">暂无已忽略内容。</p><ul id="ignored-entries" class="task-list"></ul></div>
           </div>
 
-        <div id="step-export" class="workflow-panel">
-          <div class="panel-heading"><h2>导出</h2></div>
-          <div id="document-exports" class="document-actions">
-            <button type="button" class="button secondary" data-format="docx" aria-label="下载 Word" disabled>Word</button>
-            <button type="button" class="button secondary" data-format="pdf" aria-label="下载 PDF" disabled>PDF</button>
-            <button type="button" class="button secondary" data-format="md" aria-label="下载 Markdown" disabled>Markdown</button>
-          </div>
-        </div>
         <section id="previous-organized" class="workflow-panel" aria-labelledby="previous-organized-title" hidden>
           <div class="panel-heading"><h2 id="previous-organized-title">已有整理稿</h2></div>
           <ul id="organized-docs" class="history-list"></ul>
@@ -318,13 +310,32 @@
         <section id="document-settings" class="workflow-panel" aria-labelledby="document-settings-title">
           <div class="panel-heading"><h2 id="document-settings-title">文档设置</h2></div>
           <div class="settings-group">
-            <h3 class="settings-label">操作</h3>
             <div class="settings-actions">
-              <button id="settings-versions" class="settings-action" type="button">查看历史版本</button>
-              <button id="settings-export" class="settings-action" type="button">导出</button>
-              <button id="settings-copy" class="settings-action" type="button">复制</button>
-              <button id="settings-move" class="settings-action" type="button">移动</button>
-              <button id="settings-delete" class="settings-action danger" type="button">删除</button>
+              <button id="settings-versions" class="settings-action" type="button">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8v4l2.5 2.5M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0"/></svg>
+                查看历史版本
+              </button>
+              <button id="settings-export" class="settings-action" type="button" aria-expanded="false" aria-controls="document-exports">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/></svg>
+                导出
+              </button>
+              <div id="document-exports" class="settings-export-options" hidden>
+                <button type="button" class="button secondary" data-format="docx" aria-label="下载 Word" disabled>Word</button>
+                <button type="button" class="button secondary" data-format="pdf" aria-label="下载 PDF" disabled>PDF</button>
+                <button type="button" class="button secondary" data-format="md" aria-label="下载 Markdown" disabled>Markdown</button>
+              </div>
+              <button id="settings-copy" class="settings-action" type="button">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 8h12v12H8zM4 16V4h12"/></svg>
+                复制
+              </button>
+              <button id="settings-move" class="settings-action" type="button">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 9l-3 3 3 3M9 5l3-3 3 3M15 19l-3 3-3-3M19 9l3 3-3 3M2 12h20M12 2v20"/></svg>
+                移动
+              </button>
+              <button id="settings-delete" class="settings-action danger" type="button">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7"/></svg>
+                删除
+              </button>
             </div>
           </div>
           <div class="settings-group">

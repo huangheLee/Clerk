@@ -1289,8 +1289,12 @@
     syncSidebarToggle(collapsed);
   };
 
-  // 文档设置面板：操作选项。
-  $("settings-export").onclick = () => { if (current && !locked()) openDocumentOperation(current, "export", "导出"); };
+  // 文档设置面板：操作选项。导出平铺三个格式选项，不使用下拉框。
+  $("settings-export").onclick = () => {
+    const options = $("document-exports");
+    options.hidden = !options.hidden;
+    $("settings-export").setAttribute("aria-expanded", String(!options.hidden));
+  };
   $("settings-copy").onclick = () => { if (current) copyDocumentLink(current); };
   $("settings-delete").onclick = () => { if (current && !locked()) openDocumentOperation(current, "delete", "删除"); };
   $("settings-move").onclick = () => { if (current && !locked()) openMoveDialog(); };
@@ -2368,6 +2372,8 @@
         $("review-entries").replaceChildren();
         $("previous-organized").hidden = true;
         $("organized-docs").replaceChildren();
+        $("document-exports").hidden = true;
+        $("settings-export").setAttribute("aria-expanded", "false");
       }
       message("document-message", "正在读取文档…");
       loadDocument(id, generation);
