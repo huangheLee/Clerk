@@ -126,7 +126,7 @@ fieldset { margin: 0; padding: 0; border: 0; }
 .history-toolbar button { flex: none; }
 @media (max-width: 480px) {
   #history-default-filters, .history-toolbar { gap: 4px; }
-  .history-toolbar .history-group, #history-new-group { padding-inline: 7px; gap: 4px; font-size: 13px; }
+  .history-toolbar .history-group { padding-inline: 7px; gap: 4px; font-size: 13px; }
   #history-custom .history-group span { max-width: 20vw; }
 }
 .history-group {
@@ -185,8 +185,6 @@ fieldset { margin: 0; padding: 0; border: 0; }
   overflow: hidden;
   text-overflow: ellipsis;
 }
-#history-new-group { background: transparent; border: none; font-size: 13px; }
-#history-new-group:hover { background: var(--pale); }
 #history-empty { border-radius: 0 0 14px 14px; border-top: none; }
 #history-delete-group { margin-right: auto; color: var(--error); }
 #history-group-dialog { max-width: 26rem; }
