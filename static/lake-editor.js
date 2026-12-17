@@ -467,6 +467,7 @@ function createLakeEditor(copyText) {
       sendTitle();
     } else if (data.type === "title-input" && typeof data.value === "string") {
       $("doc-title").value = data.value;
+      $("doc-title").dispatchEvent(new Event("input"));
     } else if (data.type === "failed" || (source && data.type === "error" && data.id === undefined && data.revision === revision)) {
       fallback(data.reason, data.missing);
     } else if (source && data.type === "size" && data.revision === revision &&

@@ -1208,7 +1208,22 @@
     }
   }
 
+  function renderTopInfo() {
+    $("document-top-info").hidden = !current;
+    const title = current ? $("doc-title").value || current.title : "";
+    $("document-top-title").textContent = title;
+    $("document-top-title").title = title;
+    const time = $("document-top-saved");
+    const updated = current?.updated ? new Date(current.updated * 1000) : null;
+    time.textContent = updated ? `最近保存：${editTime.format(updated)}` : "";
+    if (updated) time.dateTime = updated.toISOString();
+    else time.removeAttribute("datetime");
+  }
+
+  $("doc-title").addEventListener("input", renderTopInfo);
+
   function showControls() {
+    renderTopInfo();
     const disabled = Boolean(locked() || !record());
     const editing = current?.editing === true;
     $("document").classList.toggle("editing-document", editing);
@@ -2163,6 +2178,7 @@
     for (const key of [...editOnOpen]) if (key !== id) editOnOpen.delete(key);
     $("document-outline-panel").hidden = !id;
     current = null;
+    renderTopInfo();
     if (groupDialog.open) groupDialog.close();
     if (extractDialog.open) extractDialog.close();
     if (directoryDialog.open) directoryDialog.close();
