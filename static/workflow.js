@@ -2193,7 +2193,7 @@
       renderDirectory();
       loadDirectory();
       dictionary(generation);
-    } else if (hash === "history") {
+    } else if (hash === "history" || /^task=[a-f0-9]{32}$/.test(hash)) {
       window.scrollTo(0, 0);
       renderDirectory();
       loadDirectory();

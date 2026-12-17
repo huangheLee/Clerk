@@ -716,22 +716,23 @@ function route() {
   const isLibrary = destination === "library";
   const isDictionary = destination === "dictionary";
   const isDocument = /^doc=[a-f0-9]{32}(?:-\d+)?$/.test(destination);
-  const workspace = !history && !id && !isLibrary && !isDictionary && !isDocument;
+  const taskSection = history || Boolean(id);
+  const workspace = !taskSection && !isLibrary && !isDictionary && !isDocument;
   $("workspace").hidden = !workspace;
   $("history").hidden = !history;
   $("task").hidden = !id;
   $("dictionary").hidden = !isDictionary;
-  $("document").hidden = !(isLibrary || isDictionary || isDocument || history);
+  $("document").hidden = workspace;
   $("library").hidden = $("library-back").hidden = !isLibrary;
-  $("document-back").hidden = !(isDictionary || isDocument || history);
+  $("document-back").hidden = workspace || isLibrary;
   for (const panel of ["document-fields", "document-top-actions", "document-editor", "document-sidebar", "sidebar-resizer", "version-tabs"]) {
     $(panel).hidden = !isDocument;
   }
-  document.body.classList.toggle("document-open", isLibrary || isDictionary || isDocument || history);
+  document.body.classList.toggle("document-open", !workspace);
   for (const [link, current] of [
-    ["workspace-link", workspace || Boolean(id)],
-    ["library-link", isLibrary || isDictionary || isDocument || history],
-    ["dictionary-link", isDictionary], ["history-link", history],
+    ["workspace-link", workspace],
+    ["library-link", !workspace],
+    ["dictionary-link", isDictionary], ["history-link", taskSection],
     ["directory-library-link", isLibrary],
   ]) {
     if (current) $(link).setAttribute("aria-current", "page");
