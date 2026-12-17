@@ -957,6 +957,11 @@ a.task-file-name:hover { text-decoration-thickness: 2px; color: var(--green); }
 .document-back span { font-size: 23px; line-height: 1; }
 .document-back:hover { background: var(--pale); }
 .document-topbar .primary-small:disabled { background: #698b7d; }
+/* 非文档页桌面端顶栏无可见控件，整体隐藏；移动端保留以承载「目录」抽屉开关 */
+@media (min-width: 781px) {
+  body:not(.document-page) .document-topbar { display: none; }
+  body:not(.document-page) #history .history-toolbar { top: 0; }
+}
 .document-top-actions {
   display: flex;
   align-items: center;

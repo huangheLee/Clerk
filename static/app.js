@@ -582,6 +582,7 @@ function route() {
   for (const panel of ["document-fields", "document-top-actions", "document-editor", "document-sidebar", "sidebar-resizer", "version-tabs"]) {
     $(panel).hidden = !isDocument;
   }
+  document.body.classList.toggle("document-page", isDocument);
   for (const [link, current] of [
     ["dictionary-link", isDictionary], ["history-link", taskSection],
     ["directory-library-link", isLibrary],
