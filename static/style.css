@@ -694,7 +694,7 @@ a.task-file-name:hover { text-decoration-thickness: 2px; color: var(--green); }
 }
 .directory-rules-link:hover { background: var(--pale); color: var(--green-dark); }
 .directory-rules-link[aria-current="page"] { background: var(--pale); color: var(--green-dark); font-weight: 700; }
-.directory-rules-link svg {
+.directory-rules-link svg, #directory-title svg {
   width: 16px;
   height: 16px;
   flex: none;
@@ -704,9 +704,16 @@ a.task-file-name:hover { text-decoration-thickness: 2px; color: var(--green); }
   stroke-linecap: round;
   stroke-linejoin: round;
 }
-.directory-heading { display: flex; align-items: center; justify-content: space-between; gap: 4px; padding-inline: 8px 2px; }
+.directory-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  padding: 10px 2px 0 8px;
+  border-top: 1px solid var(--line);
+}
 .document-directory > p { padding-inline: 8px; }
-.document-directory h2 { font-size: 15px; }
+.document-directory h2 { display: flex; align-items: center; gap: 8px; font-size: 15px; }
 .directory-action {
   display: grid;
   place-items: center;
