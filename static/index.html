@@ -162,6 +162,10 @@
 
       <aside id="editor-directory-slot" class="editor-directory-slot" aria-label="左侧文档目录">
         <nav id="document-directory" class="document-directory" aria-labelledby="directory-title">
+          <a href="#dictionary" class="directory-rules-link">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 17h16M14 4v6M8 14v6"/></svg>
+            全局规则
+          </a>
           <div class="directory-heading">
             <h2 id="directory-title">文档目录</h2>
             <div id="directory-add-actions">
@@ -219,7 +223,6 @@
       <section id="library" class="library-content" aria-labelledby="library-title" hidden>
         <div class="card-heading">
           <h1 id="library-title">最近编辑</h1>
-          <a href="#dictionary" class="button secondary">全局规则</a>
         </div>
         <p id="library-message" class="meta" role="status" hidden></p>
         <ul id="library-list" class="history-list"></ul>
@@ -274,7 +277,6 @@
         </div>
         <div id="step-review" class="workflow-panel">
           <div class="review-header">
-            <a href="#dictionary" class="text-button">替换规则</a>
             <label for="review-reference">参考：</label>
             <select id="review-reference"><option value="">无</option></select>
           </div>

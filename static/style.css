@@ -280,14 +280,11 @@ a.task-file-name:hover { text-decoration-thickness: 2px; color: var(--green); }
 }
 .review-header {
   display: grid;
-  grid-template-columns: auto auto minmax(0, 1fr);
+  grid-template-columns: auto minmax(0, 1fr);
   align-items: center;
+  gap: 6px;
   font-size: 13px;
   color: var(--muted);
-}
-.review-header a {
-  margin-inline-end: 12px;
-  font-size: 13px;
 }
 .review-header select {
   min-width: 0;
@@ -492,6 +489,28 @@ a.task-file-name:hover { text-decoration-thickness: 2px; color: var(--green); }
   flex-direction: column;
   gap: 10px;
   padding: 15px 10px;
+}
+.directory-rules-link {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px;
+  border-radius: 6px;
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 600;
+  text-decoration: none;
+}
+.directory-rules-link:hover { background: var(--pale); color: var(--green-dark); }
+.directory-rules-link svg {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 .directory-heading { display: flex; align-items: center; justify-content: space-between; gap: 4px; padding-inline: 8px 2px; }
 .document-directory > p { padding-inline: 8px; }
