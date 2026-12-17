@@ -494,7 +494,6 @@
       directoryToggle.focus();
     }
   });
-  $("document-back").onclick = openInPlace;
 
   function sortLibrary() {
     return [...directoryDocs.values()].sort((a, b) => b.updated - a.updated);

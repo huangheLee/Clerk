@@ -670,6 +670,31 @@ a.task-file-name:hover { text-decoration-thickness: 2px; color: var(--green); }
   gap: 10px;
   padding: 15px 10px;
 }
+/* 左侧栏顶栏：左为知识库名，右为用户头像。 */
+.directory-brand {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 34px;
+  padding: 0 8px;
+}
+.directory-brand-name { color: var(--ink); font-size: 15px; font-weight: 700; }
+.directory-avatar {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  flex: none;
+  border: 0;
+  border-radius: 50%;
+  background: var(--pale);
+  color: var(--green-dark);
+  cursor: pointer;
+}
+.directory-avatar svg { width: 18px; height: 18px; fill: currentColor; }
+.directory-avatar:hover { background: #d7eee3; }
+.directory-avatar:focus-visible { outline: 2px solid var(--green); outline-offset: 2px; }
 .directory-rules-link {
   display: flex;
   align-items: center;
@@ -943,7 +968,8 @@ a.task-file-name:hover { text-decoration-thickness: 2px; color: var(--green); }
   background: white;
 }
 .document-topbar {
-  grid-column: 1 / -1;
+  /* 顶栏只属于内容区，不延伸到左侧栏；左侧栏分割线由此直通到顶。 */
+  grid-column: 2 / -1;
   position: sticky;
   top: 0;
   z-index: 4;
@@ -956,19 +982,6 @@ a.task-file-name:hover { text-decoration-thickness: 2px; color: var(--green); }
   border-bottom: 1px solid var(--document-line);
   background: white;
 }
-.document-back {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  margin-right: auto;
-  padding: 4px 8px;
-  border-radius: 6px;
-  color: var(--green-dark);
-  font-size: 14px;
-  font-weight: 650;
-}
-.document-back span { font-size: 23px; line-height: 1; }
-.document-back:hover { background: var(--pale); }
 .document-topbar .primary-small:disabled { background: #698b7d; }
 /* 非文档页桌面端顶栏无可见控件，整体隐藏；移动端保留以承载「目录」抽屉开关 */
 @media (min-width: 781px) {
@@ -1218,7 +1231,6 @@ a.task-file-name:hover { text-decoration-thickness: 2px; color: var(--green); }
     top: 0;
     bottom: 0;
   }
-  .document-page .editor-directory-slot, .document-page #directory-resizer { top: 56px; }
   .editor-directory-slot { left: 0; width: var(--directory-width); }
   .document-directory { height: 100%; }
   #directory-list {
@@ -1535,7 +1547,7 @@ a.task-file-name:hover { text-decoration-thickness: 2px; color: var(--green); }
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: auto 1fr auto;
   }
-  .document-topbar { padding-inline: 12px; }
+  .document-topbar { grid-column: 1 / -1; padding-inline: 12px; }
   #directory-toggle { display: inline-flex; }
   .editor-directory-slot {
     display: none;

@@ -614,7 +614,6 @@ function route() {
   $("task").hidden = !id;
   $("dictionary").hidden = !isDictionary;
   $("library").hidden = !isLibrary;
-  $("document-back").hidden = isLibrary;
   for (const panel of ["document-fields", "document-top-actions", "document-editor", "document-sidebar", "sidebar-resizer", "version-tabs"]) {
     $(panel).hidden = !isDocument;
   }
