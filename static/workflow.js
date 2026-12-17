@@ -308,7 +308,7 @@
   const directoryToggle = $("directory-toggle");
   const directoryDocs = new Map();
   const reviewTabs = [$("pending-tab"), $("noun-tab"), $("accepted-tab"), $("ignored-tab")];
-  let reviewGroupNames = [];
+  let reviewGroups = [];
   const reviewGroupSelection = new Set();
   function selectReviewTab(active) {
     for (const tab of reviewTabs) {
@@ -1254,6 +1254,7 @@
     $("doc-title").readOnly = !editing;
     const reviewDisabled = disabled || !isSource();
     $("run-review").disabled = reviewDisabled;
+    $("group-select").disabled = disabled;
     for (const button of $("review-entries").querySelectorAll("button")) button.disabled = reviewDisabled;
     for (const field of $("review-entries").querySelectorAll("input")) field.disabled = reviewDisabled;
   }
@@ -1552,6 +1553,7 @@
     $("organized-docs").replaceChildren(...current.children.map((doc) => libraryItem(doc)));
     updateDirectory(current);
     renderVersion();
+    renderGroupPicker();
   }
 
   function exportName(view, format, title = record().title) {
@@ -1657,22 +1659,46 @@
     }
   }
 
-  // 纠错默认覆盖所属分组（无所属分组时覆盖全部），不再提供分组选择 UI。
+  // 分组区块：显示当前文档分组（后端 decision_group 解析），可更换；更换后自动按该分组纠错。
   async function loadReviewGroups(id, generation) {
-    reviewGroupNames = [];
-    reviewGroupSelection.clear();
     try {
       await ensureTaskGroups();
-      const job = /^([a-f0-9]{32})-\d+$/.exec(id)?.[1];
-      const data = await api("/api/task-groups" + (job ? "?job_id=" + job : ""));
+      const data = await api("/api/task-groups");
       if (generation !== navigation) return;
-      reviewGroupNames = data.task_groups.map(group => group.name);
-      const assigned = data.task_groups.find(group => group.id === data.assigned_group);
-      for (const name of assigned ? [assigned.name] : reviewGroupNames) reviewGroupSelection.add(name);
+      reviewGroups = data.task_groups;
+      renderGroupPicker();
     } catch (error) {
       if (generation === navigation) message("document-message", error.message);
     }
   }
+
+  function renderGroupPicker() {
+    const select = $("group-select");
+    const active = current?.group_id;
+    select.replaceChildren(...reviewGroups.map(group => {
+      const option = document.createElement("option");
+      option.value = group.id;
+      option.textContent = group.name;
+      option.selected = group.id === active;
+      return option;
+    }));
+    const currentGroup = reviewGroups.find(group => group.id === active);
+    reviewGroupSelection.clear();
+    if (currentGroup) reviewGroupSelection.add(currentGroup.name);
+    select.disabled = locked() || !current;
+  }
+
+  $("group-select").onchange = () => {
+    if (!current || locked()) return;
+    const groupId = $("group-select").value;
+    action(async (generation) => {
+      const next = await api(endpoint() + "/task-group", json("PUT", { group_id: groupId, version: current.version }));
+      if (generation !== navigation) return;
+      setCurrent(next);
+      // 切换分组后自动按新分组的专有名词与替换规则纠错（仅原稿版本）。
+      if (isSource()) await runReview(generation, true);
+    });
+  };
 
   function renderReviewProgress() {
     const active = current && ["queued", "running"].includes(current.state) && current.task?.operation === "review";
@@ -1687,17 +1713,19 @@
   }
 
   // Entering edit mode starts the Lake frame, which cannot be read yet, so fall back to the displayed body.
+  async function runReview(generation, allowUnloaded = false) {
+    await saveChanges(false, generation, allowUnloaded);
+    const next = await api(endpoint() + "/process", json("POST", {
+      operation: "review", version: current.version, groups: [...reviewGroupSelection],
+    }));
+    if (generation !== navigation) return;
+    setCurrent(next);
+    message("document-message", "纠错已排队。");
+    setTimeout(() => loadDocument(current.id, generation), 1000);
+  }
+
   function requestReview(allowUnloaded = false) {
-    return action(async (generation) => {
-      await saveChanges(false, generation, allowUnloaded);
-      const next = await api(endpoint() + "/process", json("POST", {
-        operation: "review", version: current.version, groups: [...reviewGroupSelection],
-      }));
-      if (generation !== navigation) return;
-      setCurrent(next);
-      message("document-message", "纠错已排队。");
-      setTimeout(() => loadDocument(current.id, generation), 1000);
-    });
+    return action(generation => runReview(generation, allowUnloaded));
   }
 
   function applyDecision(options) {

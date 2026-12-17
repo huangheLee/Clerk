@@ -48,6 +48,8 @@ def editor_document(doc):
     visible = {key: value for key, value in doc.items() if key != "yuque"}
     visible["source_view"] = documents.source_view(doc)
     visible["editor_html"] = publishing.render_markup(document_versions.source_body(doc))
+    with closing(jobs.connection()) as db:
+        visible["group_id"] = documents.decision_group(db, doc, documents.preferences(db))["id"]
     return visible
 
 
@@ -163,6 +165,25 @@ def assign_task_group(job_id):
         # Keep explicit ungrouping so a later legacy import cannot undo it.
         db.execute("INSERT OR REPLACE INTO task_group_members VALUES (?, ?)", (job_id, group_id))
     return {"group_id": group_id}
+
+
+@bp.put("/documents/<doc_id>/task-group")
+def assign_document_group(doc_id):
+    data = payload()
+    group_id = data.get("group_id")
+    with jobs.transaction() as db:
+        doc = required_doc(documents.read(db, doc_id))
+        editable(doc, data)
+        settings = documents.preferences(db)
+        if group_id != "" and not any(g["id"] == group_id for g in settings["task_groups"]):
+            abort(409, "任务分组已变更，请刷新后重试。")
+        # 空值清除文档级覆盖，回退到来源任务分组或默认分组。
+        if group_id:
+            doc["group_id"] = group_id
+        else:
+            doc.pop("group_id", None)
+        documents.save(db, doc)
+    return editor_document(doc)
 
 
 @bp.put("/dictionary")

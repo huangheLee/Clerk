@@ -75,8 +75,11 @@ def task_members(db, ids):
 
 
 def decision_group(db, doc, settings):
-    origin = doc.get("origin")
-    group_id = task_members(db, [origin]).get(origin) if origin else None
+    # 文档显式选择的分组优先，其次沿用来源任务的分组，最后回退到默认分组。
+    group_id = doc.get("group_id")
+    if not group_id:
+        origin = doc.get("origin")
+        group_id = task_members(db, [origin]).get(origin) if origin else None
     groups = settings["task_groups"]
     fallback = next((g for g in groups if g["name"] == "默认"), groups[0])
     return next((g for g in groups if g["id"] == group_id), fallback)

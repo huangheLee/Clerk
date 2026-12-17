@@ -481,6 +481,19 @@ a.task-file-name:hover { text-decoration-thickness: 2px; color: var(--green); }
 .settings-field { display: grid; gap: 7px; margin-top: 12px; }
 .settings-field:first-child { margin-top: 0; }
 .settings-field-label { color: var(--ink); font-size: 13px; font-weight: 600; }
+.group-select {
+  width: 100%;
+  min-height: 32px;
+  padding: 4px 8px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: white;
+  color: var(--ink);
+  font-size: 13px;
+  cursor: pointer;
+}
+.group-select:focus-visible { outline: 2px solid var(--green); outline-offset: 1px; }
+.group-select:disabled { color: var(--muted); cursor: default; }
 .settings-segment { display: flex; gap: 4px; }
 .settings-segment button {
   flex: 1;
@@ -1159,8 +1172,8 @@ a.task-file-name:hover { text-decoration-thickness: 2px; color: var(--green); }
 }
 @keyframes toast-in { from { opacity: 0; transform: translate(-50%, 6px); } to { opacity: 1; transform: translate(-50%, 0); } }
 .editing-document #save-document { display: none; }
-.document-sidebar #step-review { display: none; }
-.editing-document #step-review, .editing-document #previous-organized { display: block; }
+.document-sidebar #step-review, .document-sidebar #step-group { display: none; }
+.editing-document #step-review, .editing-document #step-group, .editing-document #previous-organized { display: block; }
 .document-editor {
   --writing-gutter: clamp(20px, 6cqi, 72px);
   grid-area: 2 / 2;

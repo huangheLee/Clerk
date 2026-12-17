@@ -98,6 +98,45 @@ class DocumentWorkflowTest(unittest.TestCase):
         self.assertEqual(updated["task_groups"], settings["task_groups"])
         self.assertEqual(updated["groups"]["课程"]["rules"], {"甲": "乙"})
 
+    def test_document_group_override_drives_decisions_and_falls_back(self):
+        job = jobs.create([], [], {})
+        previous = documents.preferences()["task_groups"]
+        course = self.post("/api/task-groups", {"action": "create", "name": "课程", "previous": previous})["task_groups"][-1]
+        meeting = self.post("/api/task-groups", {"action": "create", "name": "会议",
+                              "previous": documents.preferences()["task_groups"]})["task_groups"][-1]
+        self.put("/api/jobs/" + job["id"] + "/task-group", {"group_id": course["id"]})
+        with jobs.transaction() as db:
+            doc = documents.create(db, "文档", "紫荆开会", origin=job["id"])
+            doc["review"] = [
+                {"id": "1", "status": "pending", "before": "紫荆", "after": "紫金", "offset": 0},
+                {"id": "2", "status": "pending", "before": "开会", "after": "会议", "offset": 2},
+            ]
+            documents.save(db, doc)
+        path = "/api/documents/" + doc["id"]
+        # 无文档级覆盖时沿用来源任务分组。
+        self.assertEqual(self.client.get(path).json["group_id"], course["id"])
+        version = self.client.get(path).json["version"]
+        overridden = self.put(path + "/task-group", {"group_id": meeting["id"], "version": version})
+        self.assertEqual(overridden["group_id"], meeting["id"])
+        # 采纳的专有名词与固定替换都写入当前（覆盖后的）分组。
+        self.post(path + "/decisions", {"version": overridden["version"], "decision": "proper_noun", "id": "1"})
+        version = self.client.get(path).json["version"]
+        self.post(path + "/decisions", {"version": version, "decision": "accept", "id": "2",
+                                        "replacement": "会议", "remember": True})
+        groups = self.client.get("/api/dictionary").json["groups"]
+        self.assertEqual(groups["会议"]["words"], ["紫荆"])
+        self.assertEqual(groups["会议"]["rules"], {"开会": "会议"})
+        self.assertEqual(groups["课程"]["words"], [])
+        self.assertEqual(groups["课程"]["rules"], {})
+        # 清除覆盖后回退到来源任务分组。
+        version = self.client.get(path).json["version"]
+        cleared = self.put(path + "/task-group", {"group_id": "", "version": version})
+        self.assertEqual(cleared["group_id"], course["id"])
+        # 未知分组被拒绝。
+        response = self.client.put(path + "/task-group", json={"group_id": "missing", "version": cleared["version"]},
+                                   headers=self.headers)
+        self.assertEqual(response.status_code, 409)
+
     def test_extract_names_from_upload_and_library(self):
         path = "/api/dictionary/extract"
         groups = {"默认": {"words": [], "rules": {}}, "课程": {"words": ["紫荆"], "rules": {"紫金": "紫荆"}}}
