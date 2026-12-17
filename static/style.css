@@ -1228,6 +1228,18 @@ a.task-file-name:hover { text-decoration-thickness: 2px; color: var(--green); }
   background: #e5e6eb;
 }
 
+/* 任务记录（文档库布局） */
+#history {
+  grid-area: 2 / 2 / 3 / -1;
+  min-width: 0;
+  width: min(100%, 64rem);
+  margin-inline: auto;
+  padding: clamp(20px, 4vw, 48px) clamp(16px, 5vw, 64px) 48px;
+}
+#history h1 { font-size: clamp(22px, 3vw, 30px); }
+#history .card-heading { align-items: center; }
+#history .history-toolbar { top: 56px; }
+
 /* 全局规则 */
 #dictionary {
   grid-area: 2 / 2 / 3 / -1;
@@ -1460,7 +1472,7 @@ a.task-file-name:hover { text-decoration-thickness: 2px; color: var(--green); }
 .editor-mode-actions .button { flex: 1 0 auto; padding-inline: 3px; font-size: 13px; }
 @media (max-width: 780px) {
   #directory-resizer, #sidebar-resizer { display: none; }
-  .library-content, #dictionary { grid-area: 2 / 1; }
+  .library-content, #dictionary, #history { grid-area: 2 / 1; }
   .document-layout {
     --directory-width: 0px;
     --actions-width: 0px;

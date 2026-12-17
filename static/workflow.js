@@ -2193,6 +2193,10 @@
       renderDirectory();
       loadDirectory();
       dictionary(generation);
+    } else if (hash === "history") {
+      window.scrollTo(0, 0);
+      renderDirectory();
+      loadDirectory();
     }
   }
 

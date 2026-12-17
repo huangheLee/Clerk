@@ -707,16 +707,16 @@ function route() {
   $("history").hidden = !history;
   $("task").hidden = !id;
   $("dictionary").hidden = !isDictionary;
-  $("document").hidden = !(isLibrary || isDictionary || isDocument);
+  $("document").hidden = !(isLibrary || isDictionary || isDocument || history);
   $("library").hidden = $("library-back").hidden = !isLibrary;
-  $("document-back").hidden = !(isDictionary || isDocument);
+  $("document-back").hidden = !(isDictionary || isDocument || history);
   for (const panel of ["document-fields", "document-top-actions", "document-editor", "document-sidebar", "sidebar-resizer", "version-tabs"]) {
     $(panel).hidden = !isDocument;
   }
-  document.body.classList.toggle("document-open", isLibrary || isDictionary || isDocument);
+  document.body.classList.toggle("document-open", isLibrary || isDictionary || isDocument || history);
   for (const [link, current] of [
-    ["workspace-link", workspace], ["history-link", history || Boolean(id)],
-    ["library-link", isLibrary || isDictionary || isDocument],
+    ["workspace-link", workspace || Boolean(id)],
+    ["library-link", isLibrary || isDictionary || isDocument || history],
   ]) {
     if (current) $(link).setAttribute("aria-current", "page");
     else $(link).removeAttribute("aria-current");
