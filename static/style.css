@@ -256,95 +256,6 @@ a.task-file-name:hover { text-decoration-thickness: 2px; color: var(--green); }
   color: #2d5a45;
   border-left: 3px solid #4caf7a;
 }
-.dictionary-groups-header { display: grid; gap: 8px; }
-.dictionary-groups-header label { font-size: 13px; font-weight: 650; color: var(--muted); }
-.group-tabs { display: flex; align-items: flex-end; }
-.group-tabs-list {
-  display: flex;
-  gap: 2px;
-  flex-wrap: wrap;
-  align-items: flex-end;
-}
-.group-tab-wrapper { display: inline-flex; align-items: center; }
-.group-tab {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 8px 16px;
-  border: none;
-  border-radius: 10px 10px 0 0;
-  background: transparent;
-  color: var(--muted);
-  font-size: 14px;
-  font-weight: 550;
-  cursor: pointer;
-  transition: background 0.15s ease, color 0.15s ease;
-}
-.group-tab:hover { background: #eef3f0; color: var(--green-dark); }
-/* Selected tab shares the panel tint and sits flush on it: content reads as part of the group */
-.group-tab[aria-selected="true"] {
-  background: #f5f8f6;
-  color: var(--green-dark);
-  font-weight: 650;
-}
-.group-tab-actions {
-  display: inline-flex;
-  align-items: center;
-  gap: 2px;
-  opacity: 0;
-  transition: opacity 0.15s ease;
-}
-.group-tab:hover .group-tab-actions,
-.group-tab[aria-selected="true"] .group-tab-actions,
-.group-tab:focus-within .group-tab-actions {
-  opacity: 1;
-}
-@media (hover: none) {
-  .group-tab-actions { opacity: 1; }
-}
-.group-tab-name { display: inline-block; }
-.group-tab-input {
-  padding: 2px 6px;
-  border: 1px solid var(--green);
-  border-radius: 6px;
-  font-size: 14px;
-  font-family: inherit;
-  background: white;
-  outline: none;
-  width: 110px;
-}
-.edit-group-btn,
-.delete-group-btn {
-  width: 20px;
-  height: 20px;
-  border-radius: 5px;
-  background: transparent;
-  color: #7d948a;
-  font-size: 12px;
-  line-height: 1;
-  cursor: pointer;
-  transition: background 0.15s ease, color 0.15s ease;
-  padding: 0;
-  border: none;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-}
-.edit-group-btn:hover { background: #dcefe5; color: var(--green); }
-.delete-group-btn:hover { background: #fbe9e7; color: var(--error); }
-.group-add-button {
-  align-self: center;
-  margin: 0 0 4px 8px;
-  padding: 5px 12px;
-  border: none;
-  border-radius: 999px;
-  background: transparent;
-  color: var(--muted);
-  font-size: 13px;
-  cursor: pointer;
-  transition: background 0.15s ease, color 0.15s ease;
-}
-.group-add-button:hover { background: var(--pale); color: var(--green); }
 .workflow-panel {
   border-top: 1px solid var(--line);
   margin-top: 20px;
@@ -560,24 +471,6 @@ a.task-file-name:hover { text-decoration-thickness: 2px; color: var(--green); }
   .review-entry .review-noun {
     justify-self: start;
   }
-  
-  /* Responsive replacement rules: stack the two inputs, keep delete beside them */
-  .replacement-rule-item {
-    grid-template-columns: 1fr auto;
-    gap: 6px 8px;
-  }
-  .replacement-rule-item input[data-role="before"] { grid-column: 1; }
-  .replacement-rule-item input[data-role="after"] { grid-column: 1; }
-  .replacement-rule-arrow { display: none; }
-  .replacement-rule-delete {
-    grid-column: 2;
-    grid-row: 1 / span 2;
-    align-self: center;
-  }
-
-  /* Responsive specialized words */
-  .specialized-word-item { width: 100%; }
-  .rules-panel { padding: 16px; }
 }
 
 .library-content {
@@ -1153,129 +1046,126 @@ a.task-file-name:hover { text-decoration-thickness: 2px; color: var(--green); }
   background: #e5e6eb;
 }
 
-#dictionary .card-heading {
-  margin-bottom: 18px;
-}
-#dictionary .form-stack {
-  max-width: 800px;
-  margin: 0 auto;
-  gap: 0;
-}
-
-.rules-panel {
-  border: none;
-  border-radius: 0 12px 12px 12px;
-  background: #f5f8f6;
-  padding: 20px;
+/* 全局规则 */
+#dictionary { max-width: 960px; margin-inline: auto; padding-bottom: 48px; }
+#dictionary-form, .rules-panel {
   display: grid;
-  gap: 26px;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 28px;
 }
-.rules-section > label {
-  display: block;
-  font-size: 13px;
-  font-weight: 650;
-  color: var(--muted);
-  margin-bottom: 10px;
-}
-.specialized-words-wrap {
+#dictionary-form { margin-top: 28px; }
+#dictionary h2 {
   display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
   align-items: center;
+  gap: 9px;
+  margin-bottom: 14px;
+  font-size: 17px;
 }
-.specialized-words-list { display: contents; }
-.specialized-word-item {
-  width: 12rem;
-  max-width: 100%;
-  padding: 7px 12px;
-  border: 1px solid transparent;
-  border-radius: 8px;
-  font-size: 14px;
-  font-family: inherit;
-  background: white;
-  transition: border-color 0.15s ease;
+#dictionary h2 svg {
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: var(--green);
+  stroke-width: 1.8;
+  stroke-linejoin: round;
+  stroke-linecap: round;
 }
-.specialized-word-item:hover { border-color: var(--line); }
-.specialized-word-item:focus {
-  border-color: var(--green);
-  outline: none;
-}
-.add-word-button {
-  padding: 7px 10px;
-  border: none;
-  border-radius: 8px;
-  background: transparent;
-  color: var(--green);
-  font-size: 13px;
-  font-weight: 550;
-  cursor: pointer;
-  transition: background 0.15s ease;
-}
-.add-word-button:hover { background: white; }
-.replacement-rules-list {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-.rules-empty {
-  padding: 14px 4px;
-  color: #8a9b92;
-  font-size: 14px;
-}
-.replacement-rule-item {
-  display: grid;
-  grid-template-columns: 1fr auto 1.6fr auto;
+.rules-section { border-top: 1px solid var(--line); padding-top: 24px; }
+.group-tabs-list { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.group-tab-wrapper { display: flex; max-width: 100%; }
+.group-tab {
+  display: inline-flex;
+  align-items: center;
   gap: 10px;
-  align-items: center;
-}
-.replacement-rule-item input[type="text"] {
-  padding: 7px 10px;
-  border: 1px solid transparent;
-  border-radius: 8px;
-  font-size: 14px;
-  font-family: inherit;
+  min-width: 0;
+  padding: 6px 8px 6px 15px;
+  min-height: 42px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
   background: white;
-  width: 100%;
-  transition: border-color 0.15s ease;
+  color: var(--muted);
+  font-size: 14px;
+  font-weight: 600;
 }
-.replacement-rule-item input[type="text"]:hover { border-color: #c3d5cb; }
-.replacement-rule-item input[type="text"]:focus {
-  border-color: var(--green);
-  outline: none;
-}
-.replacement-rule-arrow {
-  color: #9db3a8;
-  font-size: 15px;
-  user-select: none;
-}
-.replacement-rule-delete {
+.group-tab-name { overflow-wrap: anywhere; }
+.group-tab:hover { border-color: #91b9a8; color: var(--green); }
+.group-tab[aria-selected="true"] { color: white; background: var(--green); border-color: var(--green); }
+.group-tab-actions { display: inline-flex; border-left: 1px solid #839e9155; padding-left: 5px; }
+.group-tab[aria-selected="true"] .group-tab-actions { border-color: #ffffff55; }
+.edit-group-btn, .delete-group-btn, .replacement-rule-delete {
+  display: inline-grid;
+  place-items: center;
   width: 28px;
   height: 28px;
+  padding: 0;
   border: none;
+  border-radius: 7px;
   background: transparent;
-  color: #9db3a8;
-  font-size: 17px;
-  cursor: pointer;
-  border-radius: 6px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  transition: background 0.15s ease, color 0.15s ease;
+  color: inherit;
+  font-size: 18px;
+  line-height: 1;
 }
-.replacement-rule-delete:hover { background: #fbe9e7; color: var(--error); }
-.add-rule-button {
-  margin-top: 10px;
-  padding: 7px 10px;
-  border: none;
-  border-radius: 8px;
+.edit-group-btn { font-size: 16px; }
+.edit-group-btn:hover { background: #dcefe5; color: var(--green); }
+.group-tab-actions button:focus-visible { outline: 2px solid currentColor; outline-offset: 0; }
+.group-tab input.group-tab-input { width: 9em; padding: 3px 7px; }
+.group-add-button, .add-word-button, .add-rule-button {
+  min-height: 42px;
+  padding: 8px 14px;
+  border: 1px dashed #94b8a8;
+  border-radius: 10px;
   background: transparent;
   color: var(--green);
-  font-size: 13px;
-  font-weight: 550;
-  cursor: pointer;
-  transition: background 0.15s ease;
+  font-weight: 600;
+  font-size: 14px;
 }
-.add-rule-button:hover { background: white; }
+.group-add-button:hover, .add-word-button:hover, .add-rule-button:hover {
+  border-color: var(--green);
+  background: #e3f2ea;
+}
+.specialized-words-wrap {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 175px), 1fr));
+  gap: 10px;
+}
+.specialized-words-list { display: contents; }
+.rules-section input[type="text"] {
+  min-height: 42px;
+  border-color: #d6e2db;
+  border-radius: 10px;
+  padding-inline: 13px;
+  font-size: 14px;
+}
+.rules-section input[type="text"]:hover { border-color: #94b8a8; }
+.rules-section input[type="text"]:focus {
+  outline: none;
+  border-color: var(--green);
+  box-shadow: 0 0 0 3px #14624f1a;
+}
+.replacement-rules-list { display: grid; gap: 10px; }
+.rules-empty { color: var(--muted); font-size: 14px; }
+.replacement-rule-item {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1.4fr) auto;
+  gap: 12px;
+  align-items: center;
+}
+.replacement-rule-arrow { color: var(--green); font-size: 18px; user-select: none; }
+.replacement-rule-delete { color: var(--muted); width: 36px; height: 36px; font-size: 21px; }
+.delete-group-btn:hover, .replacement-rule-delete:hover { background: #fbe9e7; color: var(--error); }
+.add-rule-button { margin-top: 12px; }
+@media (max-width: 600px) {
+  #dictionary-form, .rules-panel { gap: 20px; }
+  #dictionary-form { margin-top: 20px; }
+  .rules-section { padding-top: 18px; }
+  .rules-section input[type="text"], .group-tab input.group-tab-input { font-size: 16px; }
+  .replacement-rule-item { grid-template-columns: minmax(0, 1fr) auto; gap: 6px; }
+  .replacement-rule-arrow { display: none; }
+  .replacement-rule-delete { grid-column: 2; grid-row: 1 / span 2; }
+  .replacement-rules-list { gap: 18px; }
+  .add-rule-button { width: 100%; }
+}
+
 #sidebar-resizer::after {
   content: "";
   position: absolute;

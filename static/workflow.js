@@ -1507,14 +1507,12 @@
     allGroupsData = {...groups}; // Store in memory
     const groupNames = Object.keys(groups);
 
-    // Render group tabs
-    renderGroupTabs(groupNames);
-
     // Select current group or first one
     if (!groupNames.includes(currentGroup)) {
       currentGroup = groupNames[0] || "默认";
     }
 
+    renderGroupTabs(groupNames);
     fillGroupFields(allGroupsData[currentGroup]);
     previousContextRules = data.context_rules || {};
   }
