@@ -397,9 +397,16 @@ class DocumentWorkflowTest(unittest.TestCase):
             documents.process(documents.claim())
         self.assertEqual(json.loads(model.call_args.args[1])["reference"], ref["body"])
         result = self.client.get(url).json
-        self.assertEqual(result["body"], "大家一起唱oh，shangti。哦，身体好多了。待定。错音。")
-        self.assertEqual([item["status"] for item in result["review"]], ["auto", "pending", "pending"])
-        self.assertTrue(result["review"][0]["learned"])
+        self.assertEqual(result["body"], "大家一起唱哦，身体。哦，身体好多了。待定。错音。")
+        self.assertEqual([item["status"] for item in result["review"]], ["pending"] * 3)
+        self.assertEqual([item["certainty"] for item in result["review"]], ["certain", "uncertain", "uncertain"])
+        self.assertEqual(self.client.get("/api/dictionary").json["context_rules"], {})
+        accepted = self.post(url + "/decisions", {
+            "decision": "accept", "id": result["review"][0]["id"], "version": result["version"]})
+        self.assertEqual(accepted["body"], "大家一起唱oh，shangti。哦，身体好多了。待定。错音。")
+        self.assertTrue(next(item for item in accepted["review"] if item["id"] == result["review"][0]["id"])["learned"])
+        self.post(url + "/decisions", {
+            "decision": "accept", "id": result["review"][2]["id"], "version": accepted["version"]})
         self.assertEqual(documents.get(ref["id"]), ref)
         settings = self.client.get("/api/dictionary").json
         self.assertEqual(settings["context_rules"], {"哦，身体": "oh，shangti"})
@@ -440,9 +447,10 @@ class DocumentWorkflowTest(unittest.TestCase):
         with patch.object(asr, "edit_text", return_value=json.dumps({"edits": edits})):
             corrected, audit = documents.review_text(body, documents.preferences())
         self.assertEqual([edit["before"] for edit in audit], ["很好", "身体"])
-        self.assertEqual([edit["status"] for edit in audit], ["auto", "pending"])
+        self.assertEqual([edit["status"] for edit in audit], ["pending", "pending"])
+        self.assertEqual([edit["certainty"] for edit in audit], ["certain", "uncertain"])
         self.assertEqual([edit["offset"] for edit in audit], [2, 7])
-        self.assertEqual(corrected, "身体不错。今天身体也好。")
+        self.assertEqual(corrected, body)
 
     def test_review_skips_terms_the_user_already_settled(self):
         body = "身体很好。今天身体也好。"
@@ -481,10 +489,10 @@ class DocumentWorkflowTest(unittest.TestCase):
         with patch.object(asr, "edit_text", return_value=json.dumps({"edits": again})):
             documents.process(documents.claim())
         doc = self.client.get(url).json
-        self.assertEqual(doc["body"], "紫荆花碰头会。待确认进度。错音词。")
+        self.assertEqual(doc["body"], "紫荆花会议。待确认进度。错音词。")
         self.assertEqual([(edit["before"], edit["status"], edit["offset"]) for edit in doc["review"]],
-                         [("紫金", "accepted", 0), ("会议", "auto", 3),
-                          ("待确认", "kept", 7), ("错音词", "kept", 13)])
+                         [("紫金", "accepted", 0), ("会议", "pending", 3),
+                          ("待确认", "kept", 6), ("错音词", "kept", 12)])
 
     def test_correction_review_organization_and_export(self):
         job = jobs.create([], [{"name": "会议.txt", "state": "done"}], {})
@@ -502,13 +510,16 @@ class DocumentWorkflowTest(unittest.TestCase):
         with patch.object(asr, "edit_text", return_value=fake):
             documents.process(documents.claim())
         doc = self.client.get(url).json
-        self.assertIn("紫荆会议，重要讨论", doc["body"])
+        self.assertIn("紫荆会议，重重要讨论", doc["body"])
         pending = [edit for edit in doc["review"] if edit["status"] == "pending"]
-        self.assertEqual([edit["before"] for edit in pending], ["费用20元", "待确认"])
+        self.assertEqual([edit["before"] for edit in pending], ["重重要", "费用20元", "待确认"])
+        self.assertEqual([edit["certainty"] for edit in pending], ["certain", "uncertain", "uncertain"])
         self.post(url + "/process", {"operation": "organize", "modes": ["script"], "version": doc["version"]}, status=409)
-        doc = self.post(url + "/decisions", {"decision": "keep", "id": pending[0]["id"], "version": doc["version"]})
+        doc = self.post(url + "/decisions", {"decision": "accept", "id": pending[0]["id"], "version": doc["version"]})
+        self.assertIn("紫荆会议，重要讨论", doc["body"])
+        doc = self.post(url + "/decisions", {"decision": "keep", "id": pending[1]["id"], "version": doc["version"]})
         doc = self.post(url + "/decisions", {
-            "decision": "accept", "id": pending[1]["id"], "version": doc["version"],
+            "decision": "accept", "id": pending[2]["id"], "version": doc["version"],
             "replacement": "待讨论", "remember": True,
         })
         self.assertIn("费用20元", doc["body"])

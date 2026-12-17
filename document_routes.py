@@ -443,6 +443,8 @@ def decide(doc_id):
                     rules[before] = replacement
                     documents.save_preferences(db, settings)
                 edit.update(status="accepted", after=replacement)
+                if edit.get("source") == "reference":
+                    documents.learn_context_rules(db, [edit], documents.preferences(db))
                 for other in doc["review"]:
                     if other is not edit and other.get("offset", -1) >= end:
                         other["offset"] += len(replacement) - len(before)

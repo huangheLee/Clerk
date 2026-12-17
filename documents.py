@@ -244,7 +244,8 @@ def within_phrase_limit(text):
 
 
 def review_text(body, settings, reference="", decided=()):
-    """Proofread one pass; `decided` holds original terms the user already settled, so they stay untouched."""
+    """Proofread one pass; findings stay pending for a human decision, only fixed rules rewrite the body.
+    `decided` holds original terms the user already settled, so they stay untouched."""
     # Merge all groups' words and rules
     all_words = []
     all_rules = {}
@@ -266,7 +267,6 @@ def review_text(body, settings, reference="", decided=()):
         "涉及数字、姓名、机构、术语及其他语义判断，一律标 uncertain。无建议时返回空数组。"
         f"常用词参考（这些词本身不要改动）\n{word_hint}"
     )
-    pieces = []
     offset = 0
     context_rules = settings.get("context_rules", {})
     for block in blocks(body):
@@ -310,26 +310,21 @@ def review_text(body, settings, reference="", decided=()):
                        and (not source or (supported and bool(reason)))
                        and not re.search(r"\d", before + after)
                        and not any(word in before and word not in after for word in all_words))
-            changes.append((start, before, after, reason, certain, source == "reference"))
+            changes.append((start, before, after, reason, certain, source == "reference" and supported))
         cursor = 0
-        fragments = []
         for start, before, after, reason, certain, from_reference in sorted(changes):
             if start < cursor:
                 continue
-            prefix = block[cursor:start]
-            fragments.extend([prefix, after if certain else before])
-            offset += len(prefix)
+            offset += start - cursor
             audit.append({"before": before, "after": after, "reason": reason,
-                          "id": uuid.uuid4().hex, "offset": offset,
-                          "status": "auto" if certain else "pending"})
-            if certain and from_reference:
+                          "id": uuid.uuid4().hex, "offset": offset, "status": "pending",
+                          "certainty": "certain" if certain else "uncertain"})
+            if from_reference:
                 audit[-1]["source"] = "reference"
-            offset += len(after if certain else before)
+            offset += len(before)
             cursor = start + len(before)
-        fragments.append(block[cursor:])
         offset += len(block) - cursor
-        pieces.append("".join(fragments))
-    return "".join(pieces), audit
+    return body, audit
 
 
 def decided_terms(review):
@@ -704,8 +699,6 @@ def process(doc):
                 document_versions.enqueue(db, doc)
             else:
                 document_versions.save_edit(db, doc["id"], view, formatted, entry["title"], "", entry["revision"])
-        if task.get("reference_id") and not errors:
-            learn_context_rules(db, audit, task["settings"])
         for item in results:
             child = create(db, item["title"][:160], item["body"], origin=doc["id"], format_name=item["kind"])
             doc["children"].append({"id": child["id"], "title": child["title"], "kind": child["kind"]})

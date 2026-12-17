@@ -1353,6 +1353,10 @@
       decision: "accept", id: edit.id, replacement: replacement.value, remember,
     });
     const actions = node("div", "review-actions");
+    const origin = node("div", "review-origin");
+    const certain = edit.certainty === "certain";
+    const certainty = node("span", `review-certainty ${certain ? "certain" : "unsure"}`, certain ? "确定" : "疑似");
+    certainty.title = certain ? "上下文明确，判定为转录错误" : "疑似转录错误，请人工判断";
     entry.append(editRow);
     for (const [action, label, path, run] of [
       ["noun", "保存为专有名词", "M5 3h10v14l-5-3-5 3z", () => applyDecision({ decision: "proper_noun", id: edit.id })],
@@ -1366,9 +1370,10 @@
       button.setAttribute("aria-label", label);
       button.innerHTML = `<svg viewBox="0 0 20 20" aria-hidden="true"><path d="${path}"/></svg>`;
       button.onclick = run;
-      (action === "noun" ? entry : actions).append(button);
+      (action === "noun" ? origin : actions).append(button);
     }
-    entry.append(actions);
+    origin.append(certainty);
+    entry.append(origin, actions);
     return entry;
   }
 
