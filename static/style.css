@@ -1092,7 +1092,7 @@ a.task-file-name:hover { text-decoration-thickness: 2px; color: var(--green); }
 .group-tab[aria-selected="true"] { color: white; background: var(--green); border-color: var(--green); }
 .group-tab-actions { display: inline-flex; border-left: 1px solid #839e9155; padding-left: 5px; }
 .group-tab[aria-selected="true"] .group-tab-actions { border-color: #ffffff55; }
-.edit-group-btn, .delete-group-btn, .replacement-rule-delete {
+.edit-group-btn, .delete-group-btn {
   display: inline-grid;
   place-items: center;
   width: 28px;
@@ -1152,8 +1152,53 @@ a.task-file-name:hover { text-decoration-thickness: 2px; color: var(--green); }
   padding-inline: 13px;
   font-size: 14px;
 }
+.dictionary-entry { position: relative; min-width: 0; border-radius: 10px; }
+.dictionary-entry input[readonly] { cursor: default; }
+.dictionary-entry input[readonly]:focus { outline: none; }
+.dictionary-entry:hover input[readonly] { border-color: #94b8a8; }
+.entry-actions {
+  position: absolute;
+  top: -12px;
+  right: 5px;
+  z-index: 1;
+  display: flex;
+  opacity: 0;
+  pointer-events: none;
+  padding: 2px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: white;
+  box-shadow: 0 2px 8px #1729221a;
+}
+.dictionary-entry:hover .entry-actions,
+.entry-actions:focus-within { opacity: 1; pointer-events: auto; }
+.entry-actions button {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--green);
+}
+.entry-actions svg {
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.entry-actions button:hover { background: var(--pale); }
+.entry-actions .entry-delete { color: var(--error); }
+@media (any-pointer: coarse) {
+  .dictionary-entry:focus-within .entry-actions { opacity: 1; pointer-events: auto; }
+  .entry-actions button { width: 34px; height: 34px; }
+}
 .rules-section input[type="text"]:hover { border-color: #94b8a8; }
-.rules-section input[type="text"]:focus {
+.rules-section input[type="text"]:not([readonly]):focus {
   outline: none;
   border-color: var(--green);
   box-shadow: 0 0 0 3px #14624f1a;
@@ -1162,22 +1207,20 @@ a.task-file-name:hover { text-decoration-thickness: 2px; color: var(--green); }
 .rules-empty { color: var(--muted); font-size: 14px; }
 .replacement-rule-item {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1.4fr) auto;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1.4fr);
   gap: 12px;
   align-items: center;
 }
 .replacement-rule-arrow { color: var(--green); font-size: 18px; user-select: none; }
-.replacement-rule-delete { color: var(--muted); width: 36px; height: 36px; font-size: 21px; }
-.delete-group-btn:hover, .replacement-rule-delete:hover { background: #fbe9e7; color: var(--error); }
+.delete-group-btn:hover, .entry-actions .entry-delete:hover { background: #fbe9e7; color: var(--error); }
 .add-rule-button { margin-top: 12px; }
 @media (max-width: 600px) {
   #dictionary-form, .rules-panel { gap: 20px; }
   #dictionary-form { margin-top: 20px; }
   .rules-section { padding-top: 18px; }
   .rules-section input[type="text"], .group-tab input.group-tab-input { font-size: 16px; }
-  .replacement-rule-item { grid-template-columns: minmax(0, 1fr) auto; gap: 6px; }
+  .replacement-rule-item { grid-template-columns: minmax(0, 1fr); gap: 6px; }
   .replacement-rule-arrow { display: none; }
-  .replacement-rule-delete { grid-column: 2; grid-row: 1 / span 2; }
   .replacement-rules-list { gap: 18px; }
   .add-rule-button { width: 100%; }
 }

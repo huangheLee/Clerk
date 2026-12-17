@@ -1517,6 +1517,78 @@
     previousContextRules = data.context_rules || {};
   }
 
+  function attachEntryActions(item, label) {
+    const inputs = Array.from(item.querySelectorAll("input"));
+    const actions = node("div", "entry-actions");
+    const action = (name, path) => {
+      const button = node("button");
+      button.type = "button";
+      button.title = name + label;
+      button.setAttribute("aria-label", button.title);
+      button.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${path}"/></svg>`;
+      actions.append(button);
+      return button;
+    };
+    const edit = action("编辑", "M4 16 16 4a2.8 2.8 0 0 1 4 4L8 20l-5 1zM14 6l4 4");
+    const remove = action("删除", "M3 6h18M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7");
+    remove.className = "entry-delete";
+    item.append(actions);
+    item.classList.add("dictionary-entry");
+
+    let saved = inputs.map(input => input.value);
+    function setEditing(editing) {
+      actions.hidden = editing;
+      for (const input of inputs) {
+        input.readOnly = !editing;
+        input.tabIndex = editing ? 0 : -1;
+        input.setAttribute("aria-label", input.placeholder);
+      }
+    }
+    function discard() {
+      item.remove();
+      if (!$("replacement-rules-list").childElementCount) renderReplacementRules({});
+    }
+    function finish(cancel) {
+      if (inputs[0].readOnly) return;
+      const values = inputs.map(input => input.value.trim());
+      if (cancel || !values[0]) {
+        if (!saved[0]) return discard();
+        inputs.forEach((input, index) => { input.value = saved[index]; });
+      } else {
+        inputs.forEach((input, index) => { input.value = values[index]; });
+        if (values.some((value, index) => value !== saved[index])) {
+          saved = values;
+          saveAndReloadRules();
+        }
+      }
+      setEditing(false);
+    }
+
+    edit.onclick = () => {
+      setEditing(true);
+      inputs[0].focus();
+      inputs[0].select();
+    };
+    remove.onclick = () => {
+      discard();
+      saveAndReloadRules();
+    };
+    item.addEventListener("focusout", event => {
+      if (!actions.contains(event.target) && !item.contains(event.relatedTarget)) finish(false);
+    });
+    item.onkeydown = event => {
+      if (event.isComposing || inputs[0].readOnly || !["Enter", "Escape"].includes(event.key)) return;
+      event.preventDefault();
+      if (event.key === "Enter" && event.target === inputs[0] && inputs.length > 1) {
+        inputs[1].focus();
+        return;
+      }
+      finish(event.key === "Escape");
+      event.target.blur();
+    };
+    setEditing(!saved[0]);
+  }
+
   function createRuleItem(before = "", after = "") {
     const item = document.createElement("div");
     item.className = "replacement-rule-item";
@@ -1538,34 +1610,8 @@
     inputAfter.value = after;
     inputAfter.dataset.role = "after";
 
-    const deleteBtn = document.createElement("button");
-    deleteBtn.type = "button";
-    deleteBtn.className = "replacement-rule-delete";
-    deleteBtn.innerHTML = "×";
-    deleteBtn.title = "删除此规则";
-    deleteBtn.setAttribute("aria-label", "删除此规则");
-    deleteBtn.onclick = () => {
-      item.remove();
-      saveAndReloadRules();
-    };
-
-    // Auto-save on input change
-    let saveTimer;
-    const autoSave = () => {
-      clearTimeout(saveTimer);
-      saveTimer = setTimeout(() => {
-        saveAndReloadRules();
-      }, 500);
-    };
-    for (const input of [inputBefore, inputAfter]) {
-      input.oninput = autoSave;
-      input.onblur = () => {
-        clearTimeout(saveTimer);
-        saveAndReloadRules();
-      };
-    }
-
-    item.append(inputBefore, arrow, inputAfter, deleteBtn);
+    item.append(inputBefore, arrow, inputAfter);
+    attachEntryActions(item, "替换规则");
     return item;
   }
 
@@ -1865,29 +1911,7 @@
     const container = $("specialized-words-list");
     container.innerHTML = "";
 
-    for (const word of words) {
-      const input = document.createElement("input");
-      input.type = "text";
-      input.className = "specialized-word-item";
-      input.placeholder = "专有名词";
-      input.value = word;
-      input.maxLength = 100;
-
-      let saveTimer;
-      const autoSave = () => {
-        clearTimeout(saveTimer);
-        saveTimer = setTimeout(() => {
-          saveAndReloadRules();
-        }, 500);
-      };
-      input.oninput = autoSave;
-      input.onblur = () => {
-        clearTimeout(saveTimer);
-        saveAndReloadRules();
-      };
-
-      container.appendChild(input);
-    }
+    for (const word of words) addSpecializedWord(word);
   }
 
   function collectSpecializedWords() {
@@ -1911,20 +1935,10 @@
     input.value = word;
     input.maxLength = 100;
 
-    let saveTimer;
-    const autoSave = () => {
-      clearTimeout(saveTimer);
-      saveTimer = setTimeout(() => {
-        saveAndReloadRules();
-      }, 500);
-    };
-    input.oninput = autoSave;
-    input.onblur = () => {
-      clearTimeout(saveTimer);
-      saveAndReloadRules();
-    };
-
-    container.appendChild(input);
+    const item = node("div");
+    item.append(input);
+    attachEntryActions(item, "专有名词");
+    container.appendChild(item);
     if (!word) {
       input.focus();
     }
