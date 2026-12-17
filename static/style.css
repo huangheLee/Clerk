@@ -1276,7 +1276,7 @@ a.task-file-name:hover { text-decoration-thickness: 2px; color: var(--green); }
   font-weight: 650;
 }
 .version-tabs button:hover { background: var(--pale); color: var(--green-dark); }
-.version-tabs button[aria-selected="true"] { background: var(--green); color: white; }
+.version-tabs button[aria-selected="true"] { background: rgb(0, 185, 107); color: white; }
 .version-tabs button:focus-visible { outline-offset: 1px; outline-width: 2px; }
 .doc-editor, .lake-frame { display: block; width: 100%; border: 0; }
 .lake-frame { height: 18rem; }
