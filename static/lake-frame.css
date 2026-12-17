@@ -52,8 +52,8 @@ body :is(.ne-card-toolbar-arrow-down-icon, .ne-ui-toolbar-arrow-down, .ne-ui-too
   box-sizing: border-box;
   width: min(var(--writing-width), calc(100% - 2 * var(--writing-gutter)));
   margin-inline: auto;
-  /* 顶部预留标题位：标题悬浮于工具栏下方、正文上方，标题与正文间无分割线。 */
-  padding-block: 76px 48px;
+  /* 顶部预留标题位：标题悬浮于工具栏下方、正文上方，上下均留白，标题与正文间无分割线。 */
+  padding-block: 112px 48px;
 }
 #lake-root .ne-editor-outer-wrap-box { min-width: 0; }
 #lake-root .ne-engine {
@@ -78,7 +78,7 @@ body :is(.ne-card-toolbar-arrow-down-icon, .ne-ui-toolbar-arrow-down, .ne-ui-too
 /* 标题置于工具栏下方、正文上方，与正文同栏宽；层级低于工具栏浮层以免遮挡下拉菜单。 */
 .lake-title {
   position: absolute;
-  top: 64px;
+  top: 84px;
   left: 0;
   right: 0;
   z-index: 1;
