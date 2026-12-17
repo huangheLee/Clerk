@@ -112,7 +112,11 @@
         </div>
         <div class="rules-panel">
           <div class="rules-section">
-            <h2><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14"/></svg>专有名词</h2>
+            <div class="names-heading">
+              <h2><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14"/></svg>专有名词</h2>
+              <button type="button" class="button secondary" id="extract-open" aria-haspopup="dialog" disabled>从文档提取</button>
+            </div>
+            <p id="extract-result" class="meta" role="status" hidden></p>
             <div class="specialized-words-wrap">
               <div id="specialized-words-list" class="specialized-words-list"></div>
               <button type="button" id="add-specialized-word" class="add-word-button">＋ 添加名词</button>
@@ -326,6 +330,33 @@
         <div class="document-actions directory-dialog-actions">
           <button id="document-action-cancel" type="button" class="button secondary">取消</button>
           <button id="document-action-submit" type="submit" class="button primary-small">确定</button>
+        </div>
+      </form>
+    </dialog>
+
+    <dialog id="extract-dialog" aria-labelledby="extract-title">
+      <form id="extract-form" class="form-stack">
+        <h2 id="extract-title">从文档提取专有名词</h2>
+        <p id="extract-target" class="meta"></p>
+        <fieldset id="extract-fields" class="form-stack">
+          <legend class="sr-only">选择文档来源</legend>
+          <div>
+            <label for="extract-files" class="field-label">本地文档</label>
+            <input type="file" id="extract-files" multiple accept=".doc,.docx,.md,.markdown,.txt">
+            <p class="meta">可多选 Word、Markdown 或 TXT，每份不超过 8 MB。本地文件不会加入文档库。</p>
+          </div>
+          <div>
+            <label for="extract-search" class="field-label">文档库</label>
+            <input type="text" id="extract-search" placeholder="搜索文档标题" autocomplete="off">
+          </div>
+          <ul id="extract-list" class="directory-source-list"></ul>
+          <p id="extract-empty" class="meta" hidden></p>
+        </fieldset>
+        <p id="extract-progress" class="meta" role="status"></p>
+        <p id="extract-errors" class="error" role="alert" hidden></p>
+        <div class="document-actions directory-dialog-actions">
+          <button id="extract-close" type="button" class="button secondary">取消</button>
+          <button id="extract-submit" type="submit" class="button primary-small" disabled>提取并添加</button>
         </div>
       </form>
     </dialog>

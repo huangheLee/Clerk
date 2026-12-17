@@ -107,6 +107,58 @@ def update_dictionary():
     return result
 
 
+def upload_body(upload):
+    content = upload.read(TEXT_LIMIT + 1)
+    if len(content) > TEXT_LIMIT:
+        abort(413, "上传文件不能超过 8 MB。")
+    try:
+        body = publishing.import_body(upload.filename, content)
+    except asr.ServiceError as exc:
+        abort(400, str(exc))
+    if not body.strip():
+        abort(400, "文件中没有可导入的正文。")
+    return text_value(body, TEXT_LIMIT)
+
+
+@bp.post("/dictionary/extract")
+def extract_dictionary():
+    group = text_value(request.form.get("group"), 120).strip()
+    uploads = request.files.getlist("file")
+    ids = request.form.getlist("source_id")
+    if len(uploads) + len(ids) != 1:
+        abort(400, "每次请求请选择一个来源文档。")
+    settings = documents.preferences()
+    if group not in settings["groups"]:
+        abort(409, "分组已变更，请刷新后重试。")
+    if len(settings["groups"][group]["words"]) >= 300:
+        return {"settings": settings, "added": 0, "skipped": 0}
+    if uploads:
+        body = upload_body(uploads[0])
+    else:
+        doc = required_doc(documents.get(text_value(ids[0], 64)))
+        if not doc.get("saved"):
+            abort(404, "来源文档尚未保存到文档库。")
+        body = text_value(doc["body"], TEXT_LIMIT)
+    try:
+        names = documents.extract_names(body)
+    except asr.ServiceError as exc:
+        abort(502, str(exc))
+
+    # Read again after model inference so concurrent edits survive the merge.
+    with jobs.transaction() as db:
+        settings = documents.preferences(db)
+        if group not in settings["groups"]:
+            abort(409, "分组已变更，请刷新后重试。")
+        words = settings["groups"][group]["words"]
+        existing = set(words)
+        new = [word for word in names if word not in existing]
+        added = new[:max(0, 300 - len(words))]
+        if added:
+            words.extend(added)
+            documents.save_preferences(db, settings)
+    return {"settings": settings, "added": len(added), "skipped": len(new) - len(added)}
+
+
 @bp.post("/jobs/<job_id>/outputs/<int:index>/document")
 def open_output(job_id, index):
     job = jobs.get(job_id)
@@ -170,16 +222,7 @@ def add_document():
         if not title:
             stem = Path(upload.filename.replace("\\", "/")).stem.strip()
             title = text_value(stem[:150] or "未命名文档", 600)
-        content = upload.read(TEXT_LIMIT + 1)
-        if len(content) > TEXT_LIMIT:
-            abort(413, "上传文件不能超过 8 MB。")
-        try:
-            body = publishing.import_body(upload.filename, content)
-        except asr.ServiceError as exc:
-            abort(400, str(exc))
-        if not body.strip():
-            abort(400, "文件中没有可导入的正文。")
-        sections.append(text_value(body, TEXT_LIMIT))
+        sections.append(upload_body(upload))
         kind = "导入文档"
     separator = "\n\n---\n\n"
     size = 0

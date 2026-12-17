@@ -42,6 +42,58 @@ class DocumentWorkflowTest(unittest.TestCase):
         self.assertEqual(response.status_code, status, response.get_data(as_text=True))
         return response.json
 
+    def test_extract_names_from_upload_and_library(self):
+        path = "/api/dictionary/extract"
+        groups = {"默认": {"words": [], "rules": {}}, "课程": {"words": ["紫荆"], "rules": {"紫金": "紫荆"}}}
+        self.put("/api/dictionary", {"groups": groups})
+        with patch.object(asr, "edit_text", return_value=json.dumps({
+                "words": ["紫荆", " OpenAI ", "OpenAI", "未出现", "123", None, "甲\n乙"]})):
+            response = self.client.post(path, headers=self.headers, data={
+                "group": "课程", "file": (io.BytesIO("紫荆 OpenAI 123 甲\n乙".encode()), "课程.md")})
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json["added"], 1)
+        self.assertEqual(documents.list_documents(), [])
+        doc = self.client.post("/api/documents", headers=self.headers, data={
+            "file": (io.BytesIO("OpenAI 北京大学".encode()), "笔记.txt")}).json
+
+        def infer(prompt, text, json_output):
+            self.assertTrue(json_output)
+            self.assertEqual(text, "OpenAI 北京大学")
+            with jobs.transaction() as db:
+                settings = documents.preferences(db)
+                settings["groups"]["课程"]["words"].append("并发新增")
+                documents.save_preferences(db, settings)
+            return json.dumps({"words": ["OpenAI", "北京大学"]})
+
+        with patch.object(asr, "edit_text", side_effect=infer):
+            result = self.client.post(path, headers=self.headers, data={"group": "课程", "source_id": doc["id"]})
+        self.assertEqual(result.json["added"], 1)
+        groups["课程"]["words"].extend(["OpenAI", "并发新增", "北京大学"])
+        self.assertEqual(documents.preferences()["groups"], groups)
+        self.assertEqual(documents.get(doc["id"])["body"], "OpenAI 北京大学")
+
+    def test_extract_names_limits_and_failures(self):
+        def extract(content, filename="来源.txt"):
+            return self.client.post("/api/dictionary/extract", headers=self.headers, data={
+                "group": "默认", "file": (io.BytesIO(content.encode()), filename)})
+
+        self.assertEqual(extract("").status_code, 400)
+        self.assertEqual(extract("bad", "bad.pdf").status_code, 400)
+        with jobs.transaction() as db:
+            draft = documents.create(db, "草稿", "未保存")
+        response = self.client.post("/api/dictionary/extract", headers=self.headers,
+                                    data={"group": "默认", "source_id": draft["id"]})
+        self.assertEqual(response.status_code, 404)
+        with patch.object(asr, "edit_text", side_effect=['{"words":["北京"]}', 'invalid']):
+            self.assertEqual(extract("北京" + "甲" * documents.TEXT_BLOCK).status_code, 502)
+        self.assertEqual(documents.preferences()["groups"]["默认"]["words"], [])
+        words = [str(i) for i in range(299)]
+        self.put("/api/dictionary", {"groups": {"默认": {"words": words}}})
+        with patch.object(asr, "edit_text", return_value='{"words":["北京","上海"]}'):
+            response = extract("北京 上海")
+        self.assertEqual((response.json["added"], response.json["skipped"]), (1, 1))
+        self.assertEqual(documents.preferences()["groups"]["默认"]["words"], words + ["北京"])
+
     def test_create_rename_and_delete_directory_children(self):
         path = "/api/documents"
         parent = self.post(path, {"title": "课程"}, status=201)

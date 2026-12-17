@@ -1611,19 +1611,25 @@
     item.querySelector('input[data-role="before"]').focus();
   }
 
-  async function saveAndReloadRules() {
-    saveCurrentGroup();
+  let dictionarySave = Promise.resolve(true);
 
-    try {
-      await api("/api/dictionary", json("PUT", {
-        groups: allGroupsData,
-        context_rules: previousContextRules,
-        previous_context_rules: previousContextRules,
-      }));
-    } catch (error) {
-      console.error("Failed to save rules:", error);
-      message("dictionary-message", "保存失败：" + error.message);
-    }
+  function saveAndReloadRules() {
+    saveCurrentGroup();
+    const options = json("PUT", {
+      groups: allGroupsData,
+      context_rules: previousContextRules,
+      previous_context_rules: previousContextRules,
+    });
+    dictionarySave = dictionarySave.then(async () => {
+      try {
+        await api("/api/dictionary", options);
+        message("dictionary-message");
+        return true;
+      } catch (error) {
+        message("dictionary-message", "保存失败：" + error.message);
+        return false;
+      }
+    });
   }
 
   function renderGroupTabs(groupNames) {
@@ -1757,14 +1763,8 @@
       currentGroup = newName;
     }
     
-    // Save to server
-    saveCurrentGroup();
-    api("/api/dictionary", json("PUT", {
-      groups: allGroupsData,
-      context_rules: previousContextRules,
-      previous_context_rules: previousContextRules,
-    })).catch(err => console.error("Failed to save:", err));
-    
+    saveAndReloadRules();
+
     // Re-render tabs
     renderGroupTabs(Object.keys(allGroupsData));
   }
@@ -1818,6 +1818,7 @@
   function switchGroup(newGroup) {
     saveCurrentGroup(); // Save current group before switching
     currentGroup = newGroup;
+    message("extract-result");
     
     // Update tab selection
     const tabs = document.querySelectorAll(".group-tab");
@@ -1935,12 +1936,138 @@
     allGroupsData[currentGroup] = {words, rules};
   }
 
+  const extractDialog = $("extract-dialog");
+  const extractFields = $("extract-fields");
+  const extractList = $("extract-list");
+  const extractFiles = $("extract-files");
+  const extractSubmit = $("extract-submit");
+
+  function extractionSources() {
+    const sources = Array.from(extractFiles.files, file => ({name: file.name, file}));
+    for (const input of extractList.querySelectorAll("input:checked")) {
+      sources.push({name: input.dataset.title, id: input.value});
+    }
+    return sources;
+  }
+
+  function updateExtractionCount() {
+    const count = extractionSources().length;
+    message("extract-progress", `已选 ${count} 份文档`);
+    extractSubmit.disabled = !count;
+  }
+
+  $("extract-search").oninput = () => {
+    const query = $("extract-search").value.trim().toLocaleLowerCase();
+    for (const row of extractList.children) {
+      row.hidden = !matchesTitle(row.querySelector("input").dataset, query);
+    }
+    if (extractList.children.length) {
+      message("extract-empty", extractList.querySelector("li:not([hidden])") ? "" : "没有匹配的文档");
+    }
+  };
+  $("extract-search").onkeydown = event => {
+    if (event.key === "Enter") event.preventDefault();
+  };
+  extractFields.onchange = updateExtractionCount;
+  $("extract-close").onclick = () => extractDialog.close();
+  extractDialog.oncancel = event => {
+    if ($("extract-close").disabled) event.preventDefault();
+  };
+  extractDialog.onclose = () => {
+    $("extract-form").reset();
+    extractFields.disabled = false;
+    $("extract-close").textContent = "取消";
+    extractSubmit.hidden = false;
+    extractList.replaceChildren();
+  };
+
+  $("extract-open").onclick = async () => {
+    message("extract-target", `将使用文本模型提取名称，去重后自动加入「${currentGroup}」。每组最多 300 个词。`);
+    message("extract-empty", "正在读取文档库…");
+    message("extract-errors");
+    updateExtractionCount();
+    extractDialog.showModal();
+    try {
+      const {documents} = await api("/api/documents");
+      if (!extractDialog.open) return;
+      extractList.replaceChildren(...documents.map(doc => {
+        const row = node("li");
+        const label = node("label", "directory-source-option");
+        const input = node("input");
+        input.type = "checkbox";
+        input.value = doc.id;
+        input.dataset.title = doc.title;
+        label.append(input, node("span", "directory-source-name", doc.title), node("span", "directory-source-kind", doc.kind));
+        row.append(label);
+        return row;
+      }));
+      message("extract-empty", documents.length ? "" : "暂无已保存的文档");
+      $("extract-search").oninput();
+    } catch (error) {
+      message("extract-empty", "文档库读取失败：" + error.message);
+    }
+  };
+
+  $("extract-form").onsubmit = async event => {
+    event.preventDefault();
+    const sources = extractionSources();
+    if (!sources.length || extractFields.disabled || extractSubmit.hidden) return;
+    const group = currentGroup;
+    const generation = navigation;
+    const errors = [];
+    let added = 0;
+    let skipped = 0;
+    extractFields.disabled = extractSubmit.disabled = $("extract-close").disabled = true;
+    message("extract-errors");
+    try {
+      if (!await dictionarySave) throw new Error("词表保存失败，请修正后重试。");
+      for (const [index, source] of sources.entries()) {
+        if (generation !== navigation) return;
+        message("extract-progress", `正在提取 ${index + 1}/${sources.length} · ${source.name}`);
+        const body = new FormData();
+        body.set("group", group);
+        if (source.file) body.set("file", source.file);
+        else body.set("source_id", source.id);
+        try {
+          const result = await api("/api/dictionary/extract", {method: "POST", body});
+          if (generation !== navigation) return;
+          fillDictionary(result.settings);
+          added += result.added;
+          skipped += result.skipped;
+          if (allGroupsData[group].words.length >= 300) break;
+        } catch (error) {
+          errors.push(`${source.name}：${error.message}`);
+        }
+      }
+      const full = allGroupsData[group].words.length >= 300;
+      const summary = `已向「${group}」添加 ${added} 个专有名词。` +
+        (full ? "分组已满，已停止提取。" : "") + (skipped ? `另有 ${skipped} 个新词未添加。` : "");
+      message("extract-result", summary);
+      message("extract-progress", summary);
+      if (errors.length) {
+        message("extract-errors", errors.join("\n"));
+        $("extract-close").textContent = "关闭";
+        extractSubmit.hidden = true;
+      } else {
+        extractDialog.close();
+      }
+    } catch (error) {
+      message("extract-errors", error.message);
+    } finally {
+      extractFields.disabled = extractSubmit.hidden;
+      extractSubmit.disabled = $("extract-close").disabled = false;
+    }
+  };
+
   async function dictionary(generation) {
+    $("extract-open").disabled = true;
+    message("extract-result");
     message("dictionary-message", "正在读取词表…");
     try {
       const data = await api("/api/dictionary");
       if (generation !== navigation) return;
       fillDictionary(data);
+      $("extract-open").disabled = false;
       message("dictionary-message");
     } catch (error) {
       if (generation === navigation) message("dictionary-message", error.message);
@@ -1963,6 +2090,7 @@
     editOnOpen.clear();
     $("document-outline-panel").hidden = !id;
     current = null;
+    if (extractDialog.open) extractDialog.close();
     if (directoryDialog.open) directoryDialog.close();
     if (actionDialog.open) actionDialog.close();
     closeMenus();

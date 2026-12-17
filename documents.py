@@ -208,6 +208,30 @@ def structured(prompt, text, field):
         raise asr.ServiceError("模型未返回可用的结构化结果，请重试。") from None
 
 
+def extract_names(body):
+    prompt = (
+        '提取原文中值得加入语音转录词表的专有名词，包括人名、机构、地名、品牌、产品、'
+        '项目和特定技术名称。优先重要、易误识别的名称，保留原文完整拼写和大小写，'
+        '排除普通名词、泛称、整句和网址。不翻译、不推测。返回 {"words":["名称"]}，没有则返回空数组。'
+    )
+    names = {}
+    previous = ""
+    for block in text_blocks(body):
+        # Include context for names spanning a block boundary.
+        passage = previous + block
+        previous = block[-100:]
+        if not block.strip():
+            continue
+        for value in structured(prompt, passage, "words"):
+            if not isinstance(value, str):
+                continue
+            word = value.strip()
+            if (0 < len(word) <= 100 and word.isprintable() and word in passage
+                    and len(word.encode()) <= 240 and any(c.isalpha() for c in word)):
+                names.setdefault(word, None)
+    return list(names)
+
+
 def apply_rules(text, rules):
     if not rules:
         return text, []
