@@ -483,7 +483,7 @@ a.task-file-name:hover { text-decoration-thickness: 2px; color: var(--green); }
 .settings-export-options .button { flex: 1 1 auto; min-height: 30px; padding: 4px 8px; font-size: 12px; white-space: nowrap; }
 .settings-export-options[hidden] { display: none; }
 .settings-field { display: grid; gap: 7px; margin-top: 12px; }
-.panel-heading + .settings-field { margin-top: 0; }
+.settings-field:first-child { margin-top: 0; }
 .settings-field-label { color: var(--ink); font-size: 13px; font-weight: 600; }
 .settings-segment { display: flex; gap: 4px; }
 .settings-segment button {
