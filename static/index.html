@@ -69,26 +69,6 @@
             </h2>
             <div id="directory-add-actions">
               <button id="directory-add" class="directory-action" type="button" aria-label="添加文档" aria-controls="directory-add-menu" aria-expanded="false">＋</button>
-              <div id="directory-add-menu" class="directory-menu" role="group" aria-label="添加方式" hidden>
-                <button id="directory-blank" type="button">
-                  <svg viewBox="0 0 24 24" aria-hidden="true">
-                    <path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9zM14 3v6h6M8 13h8M8 17h5"/>
-                  </svg>
-                  文档
-                </button>
-                <button id="directory-merge" type="button" aria-haspopup="dialog">
-                  <svg viewBox="0 0 24 24" aria-hidden="true">
-                    <path d="M4 5h2c5 0 4 7 9 7h6M4 19h2c5 0 4-7 9-7M17 8l4 4-4 4"/>
-                  </svg>
-                  合并
-                </button>
-                <button id="directory-import" type="button" aria-haspopup="dialog">
-                  <svg viewBox="0 0 24 24" aria-hidden="true">
-                    <path d="M12 15V3M7 8l5-5 5 5M4 14v5a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-5"/>
-                  </svg>
-                  导入
-                </button>
-              </div>
             </div>
           </div>
           <div class="directory-search">
@@ -97,28 +77,49 @@
           </div>
           <p id="directory-message" class="meta" role="status" hidden></p>
           <ul id="directory-list" class="directory-list"></ul>
-          <div id="directory-more-menu" class="directory-menu" role="group" aria-label="文档操作" hidden>
-            <button type="button" data-action="rename">
-              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 16 12-12a2.8 2.8 0 0 1 4 4L8 20l-5 1zM14 6l4 4M13 21h8"/></svg>
-              重命名
-            </button>
-            <button type="button" data-action="export">
-              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/></svg>
-              导出
-            </button>
-            <button type="button" data-action="copy">
-              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 15 6-6M10 7l2-2a5 5 0 0 1 7 7l-2 2M14 17l-2 2a5 5 0 0 1-7-7l2-2"/></svg>
-              复制链接
-            </button>
-            <button type="button" data-action="delete">
-              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7"/></svg>
-              删除
-            </button>
-          </div>
         </nav>
       </aside>
       <div id="directory-resizer" role="separator" tabindex="0" aria-orientation="vertical"
         aria-label="调整文档目录宽度" aria-controls="editor-directory-slot" aria-valuemin="160"></div>
+      <!-- 浮层菜单挂在 #document 下而非 fixed 侧栏内，使其层级高于分隔线，光标优先落在菜单上。 -->
+      <div id="directory-add-menu" class="directory-menu" role="group" aria-label="添加方式" hidden>
+        <button id="directory-blank" type="button">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9zM14 3v6h6M8 13h8M8 17h5"/>
+          </svg>
+          文档
+        </button>
+        <button id="directory-merge" type="button" aria-haspopup="dialog">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M4 5h2c5 0 4 7 9 7h6M4 19h2c5 0 4-7 9-7M17 8l4 4-4 4"/>
+          </svg>
+          合并
+        </button>
+        <button id="directory-import" type="button" aria-haspopup="dialog">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M12 15V3M7 8l5-5 5 5M4 14v5a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-5"/>
+          </svg>
+          导入
+        </button>
+      </div>
+      <div id="directory-more-menu" class="directory-menu" role="group" aria-label="文档操作" hidden>
+        <button type="button" data-action="rename">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 16 12-12a2.8 2.8 0 0 1 4 4L8 20l-5 1zM14 6l4 4M13 21h8"/></svg>
+          重命名
+        </button>
+        <button type="button" data-action="export">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/></svg>
+          导出
+        </button>
+        <button type="button" data-action="copy">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 15 6-6M10 7l2-2a5 5 0 0 1 7 7l-2 2M14 17l-2 2a5 5 0 0 1-7-7l2-2"/></svg>
+          复制链接
+        </button>
+        <button type="button" data-action="delete">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7"/></svg>
+          删除
+        </button>
+      </div>
       <section id="library" class="library-content" aria-labelledby="library-title" hidden>
         <div class="card-heading">
           <h1 id="library-title">我的文档</h1>

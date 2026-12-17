@@ -859,15 +859,12 @@
     trigger.setAttribute("aria-expanded", "true");
     menu.hidden = false;
     const rect = trigger.getBoundingClientRect();
-    let left = rect.right - menu.offsetWidth;
-    if (menu === addMenu) {
-      // 加号图标与菜单选项 icon 左对齐：按加号字形左缘减去 icon 在菜单内的偏移定位。
-      const icon = menu.querySelector("svg");
-      const iconOffset = icon ? icon.getBoundingClientRect().left - menu.getBoundingClientRect().left : 0;
-      const range = document.createRange();
-      range.selectNodeContents(trigger);
-      left = range.getBoundingClientRect().left - iconOffset;
-    }
+    // 菜单选项 icon 与触发按钮图标左对齐：按按钮字形左缘减去 icon 在菜单内的偏移定位。
+    const icon = menu.querySelector("svg");
+    const iconOffset = icon ? icon.getBoundingClientRect().left - menu.getBoundingClientRect().left : 0;
+    const range = document.createRange();
+    range.selectNodeContents(trigger);
+    const left = range.getBoundingClientRect().left - iconOffset;
     menu.style.left = Math.min(Math.max(4, left), innerWidth - menu.offsetWidth - 4) + "px";
     const above = rect.bottom + menu.offsetHeight > innerHeight && rect.top >= menu.offsetHeight;
     menu.style.top = (above ? rect.top - menu.offsetHeight : rect.bottom) + "px";
@@ -886,7 +883,8 @@
     if (event.pointerType !== "mouse" && menuTrigger === addButton) closeMenus();
     else openMenu(addMenu, addButton);
   };
-  directory.addEventListener("keydown", (event) => {
+  // 菜单已移出侧栏导航，键盘事件挂到共同祖先 #document 才能同时覆盖触发按钮与菜单项。
+  $("document").addEventListener("keydown", (event) => {
     if (event.key === "Escape" && menuTrigger) {
       event.stopPropagation();
       const trigger = menuTrigger;
@@ -2135,7 +2133,8 @@
     const hash = location.hash.slice(1);
     const id = /^doc=([a-f0-9]{32}(?:-\d+)?)$/.exec(hash)?.[1];
     const previous = current;
-    editOnOpen.clear();
+    // 仅保留本次打开文档的「打开即编辑」标记，清除其余陈旧标记。
+    for (const key of [...editOnOpen]) if (key !== id) editOnOpen.delete(key);
     $("document-outline-panel").hidden = !id;
     current = null;
     if (groupDialog.open) groupDialog.close();
