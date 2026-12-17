@@ -4,8 +4,7 @@
   --writing-gutter: clamp(20px, 6vw, 72px);
   --editor-ink: #22312a;
   --editor-line: #e3e8e5;
-  --editor-accent: rgb(0, 185, 107);
-  --editor-accent-soft: rgb(0 185 107 / 10%);
+  --editor-accent: #14624f;
 }
 html, body { margin: 0; }
 html { overflow-y: hidden; }
@@ -13,7 +12,7 @@ body { background: white; color: var(--editor-ink); }
 #lake-root { display: flow-root; overflow-wrap: anywhere; }
 #lake-root .ne-editor { background: white; }
 #lake-root :is(.ne-editor-body, .ne-editor-wrap) { height: auto; overflow: visible; }
-/* 工具栏复刻语雀：纯白无边框，置于标题上方，图标使用主题色、悬浮浅底。 */
+/* 工具栏复刻语雀：纯白无边框，置于标题上方，图标浅灰、悬浮浅底。 */
 #lake-root .ne-editor-header { display: none; }
 #lake-root .ne-ui {
   padding: 6px clamp(8px, 2vw, 24px);
@@ -29,10 +28,10 @@ body { background: white; color: var(--editor-ink); }
 #lake-root .ne-ui-toolbar button,
 #lake-root .ne-ui-toolbar [role="button"] {
   border-radius: 5px;
-  color: var(--editor-accent);
+  color: #595f6b;
 }
 #lake-root .ne-ui-toolbar button:hover,
-#lake-root .ne-ui-toolbar [role="button"]:hover { background: var(--editor-accent-soft); }
+#lake-root .ne-ui-toolbar [role="button"]:hover { background: #f2f3f5; }
 body :is(.ne-card-toolbar-arrow-down-icon, .ne-ui-toolbar-arrow-down, .ne-ui-toolbar-color-dropdown-arrow) {
   display: inline-grid;
   place-items: center;
@@ -106,10 +105,10 @@ body :is(.ne-card-toolbar-arrow-down-icon, .ne-ui-toolbar-arrow-down, .ne-ui-too
   caret-color: transparent;
 }
 
-/* Lake 的选区使用主题色，与父页面保持一致。 */
+/* Lake sets its own selection colors with !important. Restore the browser highlight. */
 #lake-root .ne-engine::selection,
 #lake-root .ne-engine *::selection {
-  background-color: rgb(0 185 107 / 25%) !important;
+  background-color: revert !important;
   color: revert !important;
 }
 
@@ -118,30 +117,10 @@ body :is(.ne-card-toolbar-arrow-down-icon, .ne-ui-toolbar-arrow-down, .ne-ui-too
   z-index: 10000;
   pointer-events: none;
   border-radius: 3px;
-  background: rgb(0 185 107 / 25%);
+  background: rgb(255 214 64 / 65%);
   animation: review-jump-flash 420ms ease-in-out 2;
 }
 @keyframes review-jump-flash {
   0%, 100% { opacity: 0; }
   45% { opacity: 1; }
-}
-
-/* Lake 工具栏和浮层共用主题色，不覆盖正文中的字体颜色和调色板色块。 */
-body, #lake-root .ne-editor {
-  --lakex-editor-color-theme: var(--editor-accent) !important;
-  --lakex-editor-card-border-selected: var(--editor-accent) !important;
-  --lakex-editor-background-focus: var(--editor-accent-soft) !important;
-  --lakex-editor-selection: rgb(0 185 107 / 25%) !important;
-  --lakex-editor-table-bar-active: var(--editor-accent) !important;
-}
-body :is(.ne-ui, .ne-card-toolbar, .ne-container-toolbar, .ne-ui-search-card-menu, .ant-dropdown) .ne-icon {
-  color: var(--editor-accent) !important;
-}
-#lake-root .ne-ui-toolbar :is(.checked, [aria-pressed="true"], [aria-selected="true"], .ne-ui-dropdown-open) {
-  color: var(--editor-accent);
-  background-color: var(--editor-accent-soft);
-}
-body :is(.ant-select-item-option-selected, .ant-dropdown-menu-item-selected, .ant-menu-item-selected) {
-  color: var(--editor-accent);
-  background-color: var(--editor-accent-soft);
 }
