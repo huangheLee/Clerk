@@ -405,9 +405,8 @@ function showTaskGroups() {
   const {names, members} = readTaskGroups();
   if (historyFilter && !names.includes(historyFilter)) historyFilter = null;
   const matches = (entry, name) => name === null || (members[entry.id] || "") === name;
-  const buttons = ["", ...names, null].map(name => {
+  function groupButton(name) {
     const button = node("button", "history-group");
-    if (name === null) button.classList.add("history-all");
     const title = name === null ? "全部任务" : name || "未分组";
     button.type = "button";
     button.title = title;
@@ -438,8 +437,9 @@ function showTaskGroups() {
       };
     }
     return button;
-  });
-  $("history-groups").replaceChildren(...buttons);
+  }
+  $("history-custom").replaceChildren(...names.map(groupButton));
+  $("history-default-filters").replaceChildren(groupButton(""), groupButton(null));
   $("history-edit-group").hidden = !historyFilter;
   const visible = historyEntries.filter(entry => matches(entry, historyFilter));
   message("history-empty", visible.length ? "" : historyFilter === null
@@ -447,6 +447,14 @@ function showTaskGroups() {
   $("history-list").replaceChildren(...visible.map(entry =>
     historyTask(entry, historyJobs.get(entry.id), names, members[entry.id])));
 }
+
+$("history-scroll").addEventListener("wheel", event => {
+  if (event.deltaX || event.ctrlKey || event.shiftKey) return;
+  const strip = event.currentTarget;
+  const before = strip.scrollLeft;
+  strip.scrollLeft += event.deltaY;
+  if (strip.scrollLeft !== before) event.preventDefault();
+}, {passive: false});
 
 const historyDialog = $("history-group-dialog");
 function editTaskGroup(name = "") {

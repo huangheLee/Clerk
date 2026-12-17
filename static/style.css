@@ -107,18 +107,32 @@ fieldset { margin: 0; padding: 0; border: 0; }
 #history-feedback, #history-group-message { margin-bottom: 12px; overflow-wrap: anywhere; }
 .history-toolbar {
   display: flex;
-  flex-wrap: wrap;
+  white-space: nowrap;
   align-items: center;
   gap: 8px;
   position: sticky;
   top: 0;
   z-index: 2;
-  padding-block: 10px;
+  padding-block: 4px;
   margin-bottom: 10px;
   background: var(--background);
 }
-#history-groups { display: contents; }
-.history-all { order: 1; margin-inline-start: auto; }
+#history-scroll, #history-default-filters { display: flex; align-items: center; gap: 8px; }
+#history-scroll {
+  min-width: 0;
+  padding: 6px;
+  margin-left: -6px;
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+#history-custom { display: contents; }
+#history-default-filters { flex: none; margin-left: auto; }
+.history-toolbar button { flex: none; }
+@media (max-width: 480px) {
+  #history-default-filters, .history-toolbar { gap: 4px; }
+  .history-toolbar .history-group, #history-new-group { padding-inline: 7px; gap: 4px; font-size: 13px; }
+  #history-custom .history-group span { max-width: 20vw; }
+}
 .history-group {
   display: inline-flex;
   align-items: center;

@@ -85,10 +85,13 @@
 
     <section id="history" class="task-history task-view" aria-labelledby="history-title" hidden>
       <div class="card-heading"><h1 id="history-title">任务记录</h1><a href="#workspace" class="button primary-small">新建转录</a></div>
-      <div class="history-toolbar">
-        <div id="history-groups" role="group" aria-label="任务分组"></div>
-        <button type="button" id="history-new-group" class="button secondary">＋ 新建分组</button>
-        <button type="button" id="history-edit-group" class="text-button" hidden>编辑分组</button>
+      <div id="history-groups" class="history-toolbar" role="group" aria-label="任务分组">
+        <div id="history-scroll">
+          <div id="history-custom"></div>
+          <button type="button" id="history-new-group" class="button secondary">＋ 新建分组</button>
+          <button type="button" id="history-edit-group" class="text-button" hidden>编辑分组</button>
+        </div>
+        <div id="history-default-filters"></div>
       </div>
       <p id="history-group-message" class="meta" role="status" hidden></p>
       <dialog id="history-group-dialog" aria-labelledby="history-group-title">
