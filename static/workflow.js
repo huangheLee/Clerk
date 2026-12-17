@@ -309,7 +309,6 @@
   const directoryDocs = new Map();
   const reviewTabs = [$("pending-tab"), $("noun-tab"), $("accepted-tab"), $("ignored-tab")];
   let reviewGroupNames = [];
-  let reviewGroupsReady = false;
   const reviewGroupSelection = new Set();
   function selectReviewTab(active) {
     for (const tab of reviewTabs) {
@@ -1418,19 +1417,22 @@
     }
   }
 
-  async function loadReviewGroups() {
+  async function loadReviewGroups(id, generation) {
+    reviewGroupNames = [];
+    reviewGroupSelection.clear();
+    renderReviewGroups();
     try {
-      const data = await api("/api/dictionary");
-      reviewGroupNames = Object.keys(data.groups || {});
-      for (const name of [...reviewGroupSelection]) {
-        if (!reviewGroupNames.includes(name)) reviewGroupSelection.delete(name);
-      }
-      if (!reviewGroupsReady) {
-        reviewGroupNames.forEach(name => reviewGroupSelection.add(name));
-        reviewGroupsReady = true;
-      }
+      await ensureTaskGroups();
+      const job = /^([a-f0-9]{32})-\d+$/.exec(id)?.[1];
+      const data = await api("/api/dictionary" + (job ? "?job_id=" + job : ""));
+      if (generation !== navigation) return;
+      reviewGroupNames = data.task_groups.map(group => group.name);
+      const assigned = data.task_groups.find(group => group.id === data.assigned_group);
+      for (const name of assigned ? [assigned.name] : reviewGroupNames) reviewGroupSelection.add(name);
       renderReviewGroups();
-    } catch { /* 词表读取失败时保留现有选项 */ }
+    } catch (error) {
+      if (generation === navigation) message("document-message", error.message);
+    }
   }
 
   function renderReviewGroups() {
@@ -1536,27 +1538,18 @@
   $("extract-structure").onclick = () => formatCurrent("structure", "提取结构");
   $("run-review").onclick = () => requestReview();
 
-  let previousContextRules = {};
-  let currentGroup = "默认";
-  let allGroupsData = {}; // Store all groups data in memory
+  let currentGroup;
+  let taskGroups = [];
+  let allGroupsData = {};
+  let savedGroups = {};
+  const activeGroup = () => taskGroups.find(group => group.name === currentGroup);
 
   function fillDictionary(data) {
-    const groups = data.groups || {"默认": {words: [], rules: {}}};
-    // Ensure at least one group exists
-    if (Object.keys(groups).length === 0) {
-      groups["默认"] = {words: [], rules: {}};
-    }
-    allGroupsData = {...groups}; // Store in memory
-    const groupNames = Object.keys(groups);
-
-    // Select current group or first one
-    if (!groupNames.includes(currentGroup)) {
-      currentGroup = groupNames[0] || "默认";
-    }
-
-    renderGroupTabs(groupNames);
-    fillGroupFields(allGroupsData[currentGroup]);
-    previousContextRules = data.context_rules || {};
+    taskGroups = data.task_groups;
+    savedGroups = data.groups;
+    allGroupsData = {...data.groups};
+    renderGroupTabs();
+    selectTaskGroup(activeGroup() || taskGroups[0]);
   }
 
   function attachEntryActions(item, label) {
@@ -1699,18 +1692,19 @@
     item.querySelector('input[data-role="before"]').focus();
   }
 
-  let dictionarySave = Promise.resolve(true);
+  const groupDialog = $("history-group-dialog");
 
   function saveAndReloadRules() {
     saveCurrentGroup();
-    const options = json("PUT", {
-      groups: allGroupsData,
-      context_rules: previousContextRules,
-      previous_context_rules: previousContextRules,
-    });
-    dictionarySave = dictionarySave.then(async () => {
+    const name = currentGroup;
+    const id = activeGroup().id;
+    const contents = allGroupsData[name];
+    groupWrite = groupWrite.then(async () => {
       try {
-        await api("/api/dictionary", options);
+        const result = await api("/api/dictionary", json("PUT", {
+          group_id: id, groups: {[name]: contents}, previous: savedGroups[name],
+        }));
+        savedGroups[name] = result.groups[name];
         message("dictionary-message");
         return true;
       } catch (error) {
@@ -1720,228 +1714,91 @@
     });
   }
 
-  function renderGroupTabs(groupNames) {
-    const container = $("group-tabs-container");
-    container.innerHTML = "";
-
-    for (const name of groupNames) {
-      const tab = document.createElement("div");
-      tab.className = "group-tab-wrapper";
-
-      // Create the tab button
-      const tabBtn = document.createElement("button");
-      tabBtn.type = "button";
-      tabBtn.className = "group-tab";
-      
-      // Create text span for group name
-      const nameSpan = document.createElement("span");
-      nameSpan.className = "group-tab-name";
-      nameSpan.textContent = name;
-      tabBtn.appendChild(nameSpan);
-
-      // Create actions container
-      const actions = document.createElement("span");
-      actions.className = "group-tab-actions";
-
-      // Add edit button
-      const editBtn = document.createElement("button");
-      editBtn.type = "button";
-      editBtn.className = "edit-group-btn";
-      editBtn.innerHTML = "✎";
-      editBtn.title = `重命名分组「${name}」`;
-      editBtn.onclick = (e) => {
-        e.stopPropagation();
-        startEditingGroup(tab, name);
-      };
-      actions.appendChild(editBtn);
-
-      // Add delete button (only show if more than 1 group)
-      if (groupNames.length > 1) {
-        const deleteBtn = document.createElement("button");
-        deleteBtn.type = "button";
-        deleteBtn.className = "delete-group-btn";
-        deleteBtn.innerHTML = "×";
-        deleteBtn.title = `删除分组「${name}」`;
-        deleteBtn.onclick = (e) => {
-          e.stopPropagation();
-          deleteGroup(name);
-        };
-        actions.appendChild(deleteBtn);
-      }
-
-      tabBtn.appendChild(actions);
-      tabBtn.setAttribute("role", "tab");
-      tabBtn.setAttribute("aria-selected", name === currentGroup ? "true" : "false");
-      tabBtn.dataset.groupName = name;
-
-      tabBtn.onclick = () => switchGroup(name);
-      tab.appendChild(tabBtn);
-      container.appendChild(tab);
+  function selectTaskGroup(group) {
+    currentGroup = group.name;
+    const index = taskGroups.indexOf(group);
+    $("group-earlier").disabled = index === 0;
+    $("group-later").disabled = index === taskGroups.length - 1;
+    $("active-group-note").textContent = group.note || "暂无备注";
+    for (const button of $("group-tabs-container").querySelectorAll(".group-tab")) {
+      button.setAttribute("aria-selected", String(button.dataset.groupId === group.id));
     }
-
-    const addBtn = document.createElement("button");
-    addBtn.type = "button";
-    addBtn.className = "group-add-button";
-    addBtn.textContent = "＋ 新建分组";
-    addBtn.onclick = () => addGroupInline();
-    container.appendChild(addBtn);
-  }
-
-  let editingTab = null;
-
-  function startEditingGroup(wrapper, oldName) {
-    if (editingTab) return;
-
-    const tabBtn = wrapper.querySelector(".group-tab");
-    const nameSpan = tabBtn.querySelector(".group-tab-name");
-
-    if (!nameSpan) return;
-
-    const input = document.createElement("input");
-    input.type = "text";
-    input.className = "group-tab-input";
-    input.value = oldName;
-    input.maxLength = 50;
-
-    // Replace span with input
-    tabBtn.replaceChild(input, nameSpan);
-    input.focus();
-    input.select();
-    editingTab = {wrapper, oldName, input};
-
-    const finishEditing = () => {
-      const newName = input.value.trim();
-      if (newName && newName !== oldName) {
-        renameGroup(oldName, newName);
-      } else if (!newName) {
-        input.value = oldName;
-      }
-
-      // Restore span
-      const newNameSpan = document.createElement("span");
-      newNameSpan.className = "group-tab-name";
-      newNameSpan.textContent = newName || oldName;
-      tabBtn.replaceChild(newNameSpan, input);
-      editingTab = null;
-    };
-
-    input.onblur = finishEditing;
-    input.onkeydown = (e) => {
-      if (e.key === "Enter") {
-        input.blur();
-      } else if (e.key === "Escape") {
-        input.value = oldName;
-        input.blur();
-      }
-    };
-  }
-
-  function renameGroup(oldName, newName) {
-    if (allGroupsData[newName]) {
-      alert("该分组已存在。");
-      return;
-    }
-    
-    // Save data with new name
-    allGroupsData[newName] = allGroupsData[oldName];
-    delete allGroupsData[oldName];
-    
-    // Update current group if needed
-    if (currentGroup === oldName) {
-      currentGroup = newName;
-    }
-    
-    saveAndReloadRules();
-
-    // Re-render tabs
-    renderGroupTabs(Object.keys(allGroupsData));
-  }
-
-  function addGroupInline() {
-    if (editingTab) return;
-    const container = $("group-tabs-container");
-
-    const wrapper = document.createElement("div");
-    wrapper.className = "group-tab-wrapper";
-    const tabBtn = document.createElement("button");
-    tabBtn.type = "button";
-    tabBtn.className = "group-tab";
-    const input = document.createElement("input");
-    input.type = "text";
-    input.className = "group-tab-input";
-    input.placeholder = "分组名称";
-    input.maxLength = 50;
-    tabBtn.appendChild(input);
-    wrapper.appendChild(tabBtn);
-    container.insertBefore(wrapper, container.lastElementChild);
-    input.focus();
-    editingTab = {wrapper, oldName: "", input};
-
-    const finishEditing = () => {
-      const name = input.value.trim();
-      editingTab = null;
-      if (name && !allGroupsData[name]) {
-        saveCurrentGroup();
-        allGroupsData[name] = {words: [], rules: {}};
-        currentGroup = name;
-        renderGroupTabs(Object.keys(allGroupsData));
-        fillGroupFields(allGroupsData[currentGroup]);
-        saveAndReloadRules();
-      } else {
-        if (name) message("dictionary-message", "该分组已存在");
-        wrapper.remove();
-      }
-    };
-    input.onblur = finishEditing;
-    input.onkeydown = (e) => {
-      if (e.key === "Enter") {
-        input.blur();
-      } else if (e.key === "Escape") {
-        input.value = "";
-        input.blur();
-      }
-    };
-  }
-
-  function switchGroup(newGroup) {
-    saveCurrentGroup(); // Save current group before switching
-    currentGroup = newGroup;
     message("extract-result");
-    
-    // Update tab selection
-    const tabs = document.querySelectorAll(".group-tab");
-    tabs.forEach(tab => {
-      const isSelected = tab.dataset.groupName === newGroup;
-      tab.setAttribute("aria-selected", isSelected ? "true" : "false");
+    fillGroupFields(allGroupsData[currentGroup]);
+  }
+
+  function renderGroupTabs() {
+    const container = $("group-tabs-container");
+    container.replaceChildren(...taskGroups.map(group => {
+      const tab = node("button", "group-tab");
+      tab.type = "button";
+      tab.dataset.groupId = group.id;
+      tab.setAttribute("role", "tab");
+      tab.title = group.note || group.name;
+      tab.append(node("span", "group-tab-name", group.name));
+      tab.onclick = () => selectTaskGroup(group);
+      return tab;
+    }));
+    const add = node("button", "group-add-button", "＋ 新建分组");
+    add.type = "button";
+    add.onclick = () => openGroupEditor(null);
+    container.append(add);
+  }
+
+  function changeTaskGroup(action, fields) {
+    const generation = navigation;
+    const previous = taskGroups;
+    $("dictionary-form").inert = $("history-group-form").inert = true;
+    groupWrite = groupWrite.then(async saved => {
+      try {
+        if (!saved) throw new Error("分组内容未保存，请先修正或刷新页面。");
+        const result = await api("/api/task-groups", json("POST", {action, previous, ...fields}));
+        if (generation === navigation) {
+          currentGroup = fields.name || currentGroup;
+          fillDictionary(result);
+          groupDialog.close();
+          message("dictionary-message");
+        }
+      } catch (error) {
+        message(groupDialog.open ? "history-group-error" : "dictionary-message", error.message);
+      } finally {
+        $("dictionary-form").inert = $("history-group-form").inert = false;
+      }
+      return saved;
     });
-    
-    fillGroupFields(allGroupsData[currentGroup]);
   }
 
-  function deleteGroup(groupName) {
-    if (Object.keys(allGroupsData).length <= 1) {
-      alert("至少需要保留一个分组。");
-      return;
-    }
-    if (!confirm(`确定要删除分组「${groupName}」吗？`)) return;
-
-    // Save current group first
-    saveCurrentGroup();
-
-    // Delete from memory
-    delete allGroupsData[groupName];
-
-    // If deleting current group, switch to another
-    if (currentGroup === groupName) {
-      const remaining = Object.keys(allGroupsData);
-      currentGroup = remaining[0] || "默认";
-    }
-
-    // Re-render tabs
-    renderGroupTabs(Object.keys(allGroupsData));
-    fillGroupFields(allGroupsData[currentGroup]);
+  function openGroupEditor(group) {
+    $("history-group-title").textContent = group ? "编辑任务分组" : "新建任务分组";
+    $("history-group-name").value = group?.name || "";
+    $("task-group-note").value = group?.note || "";
+    $("history-delete-group").hidden = !group || taskGroups.length === 1;
+    message("history-group-error");
+    $("history-group-form").onsubmit = event => {
+      event.preventDefault();
+      changeTaskGroup(group ? "edit" : "create", {
+        id: group?.id, name: $("history-group-name").value.trim(), note: $("task-group-note").value.trim(),
+      });
+    };
+    $("history-delete-group").onclick = () => {
+      const contents = allGroupsData[group.name];
+      if (confirm(`删除「${group.name}」及其 ${contents.words.length} 个专有名词、${Object.keys(contents.rules).length} 条替换规则？该组任务会移至未分组。`)) {
+        changeTaskGroup("delete", {id: group.id, contents});
+      }
+    };
+    groupDialog.showModal();
+    $("history-group-name").select();
   }
-  
+
+  function moveGroup(offset) {
+    const group = activeGroup();
+    changeTaskGroup("move", {id: group.id, index: taskGroups.indexOf(group) + offset});
+  }
+  $("history-group-cancel").onclick = () => groupDialog.close();
+  $("group-edit").onclick = () => openGroupEditor(activeGroup());
+  $("group-earlier").onclick = () => moveGroup(-1);
+  $("group-later").onclick = () => moveGroup(1);
+
   function fillGroupFields(groupData) {
     const words = groupData?.words || [];
     const rules = groupData?.rules || {};
@@ -2076,12 +1933,13 @@
     extractFields.disabled = extractSubmit.disabled = $("extract-close").disabled = true;
     message("extract-errors");
     try {
-      if (!await dictionarySave) throw new Error("词表保存失败，请修正后重试。");
+      if (!await groupWrite) throw new Error("词表保存失败，请修正后重试。");
       for (const [index, source] of sources.entries()) {
         if (generation !== navigation) return;
         message("extract-progress", `正在提取 ${index + 1}/${sources.length} · ${source.name}`);
         const body = new FormData();
         body.set("group", group);
+        body.set("group_id", activeGroup().id);
         if (source.file) body.set("file", source.file);
         else body.set("source_id", source.id);
         try {
@@ -2116,13 +1974,17 @@
   };
 
   async function dictionary(generation) {
+    $("dictionary-form").inert = true;
     $("extract-open").disabled = true;
     message("extract-result");
     message("dictionary-message", "正在读取词表…");
     try {
+      await ensureTaskGroups();
       const data = await api("/api/dictionary");
       if (generation !== navigation) return;
       fillDictionary(data);
+      groupWrite = Promise.resolve(true);
+      $("dictionary-form").inert = false;
       $("extract-open").disabled = false;
       message("dictionary-message");
     } catch (error) {
@@ -2146,6 +2008,7 @@
     editOnOpen.clear();
     $("document-outline-panel").hidden = !id;
     current = null;
+    if (groupDialog.open) groupDialog.close();
     if (extractDialog.open) extractDialog.close();
     if (directoryDialog.open) directoryDialog.close();
     if (actionDialog.open) actionDialog.close();
@@ -2173,7 +2036,7 @@
       if (id !== previous?.id) window.scrollTo(0, 0);
       renderDirectory();
       loadDirectory();
-      loadReviewGroups();
+      loadReviewGroups(id, generation);
       showControls();
       if (id !== previous?.id) {
         $("doc-title").value = "";

@@ -34,6 +34,10 @@ def initialize():
         db.execute("CREATE INDEX IF NOT EXISTS document_versions_state ON document_versions(state)")
         db.execute("""CREATE TABLE IF NOT EXISTS document_version_edits (
             id TEXT NOT NULL, view TEXT NOT NULL, data TEXT NOT NULL, PRIMARY KEY (id, view))""")
+        db.execute("""CREATE TABLE IF NOT EXISTS legacy_task_groups (
+            name TEXT PRIMARY KEY, group_id TEXT NOT NULL)""")
+        db.execute("""CREATE TABLE IF NOT EXISTS task_group_members (
+            job_id TEXT PRIMARY KEY, group_id TEXT NOT NULL)""")
         db.execute("CREATE TABLE IF NOT EXISTS workspace_settings (key TEXT PRIMARY KEY, data TEXT NOT NULL)")
 
 
@@ -42,15 +46,18 @@ def preferences(db=None):
         with closing(jobs.connection()) as owned:
             return preferences(owned)
     row = db.execute("SELECT data FROM workspace_settings WHERE key = 'dictionary'").fetchone()
-    if not row:
-        return {"groups": {"默认": {"words": [], "rules": {}}}, "context_rules": {}}
-    data = json.loads(row[0])
-    # Migrate old format to new grouped format
+    data = json.loads(row[0]) if row else {}
     if "groups" not in data:
         data = {
             "groups": {"默认": {"words": data.get("words", []), "rules": data.get("rules", {})}},
             "context_rules": data.get("context_rules", {})
         }
+    if "task_groups" not in data:
+        # Legacy dictionaries need stable IDs even before the first write.
+        data["task_groups"] = [
+            {"id": uuid.uuid5(uuid.NAMESPACE_URL, "zijing-group:" + name).hex, "name": name, "note": ""}
+            for name in data["groups"]
+        ]
     return data
 
 
@@ -59,9 +66,19 @@ def save_preferences(db, data):
                (json.dumps(data, ensure_ascii=False),))
 
 
-def default_group(settings):
-    """The group that review decisions write to when the user picks no group."""
-    return settings.setdefault("groups", {}).setdefault("默认", {"words": [], "rules": {}})
+def task_members(db, ids):
+    if not ids:
+        return {}
+    marks = ",".join("?" for _ in ids)
+    return dict(db.execute(f"SELECT job_id, group_id FROM task_group_members WHERE job_id IN ({marks})", ids))
+
+
+def decision_group(db, doc, settings):
+    origin = doc.get("origin")
+    group_id = task_members(db, [origin]).get(origin) if origin else None
+    groups = settings["task_groups"]
+    fallback = next((g for g in groups if g["name"] == "默认"), groups[0])
+    return next((g for g in groups if g["id"] == group_id), fallback)
 
 
 def read(db, doc_id):

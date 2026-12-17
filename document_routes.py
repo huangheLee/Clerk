@@ -1,4 +1,5 @@
 """HTTP routes for the transcription document workflow."""
+import uuid
 from contextlib import closing
 from pathlib import Path
 
@@ -58,7 +59,107 @@ def invalidate_review(doc):
 
 @bp.get("/dictionary")
 def dictionary():
-    return documents.preferences()
+    with closing(jobs.connection()) as db:
+        settings = documents.preferences(db)
+        job_id = request.args.get("job_id")
+        if job_id:
+            settings["assigned_group"] = documents.task_members(db, [job_id]).get(job_id)
+        return settings
+
+
+def new_group(name):
+    return {"id": uuid.uuid4().hex, "name": name, "note": ""}
+
+
+@bp.post("/task-groups")
+def manage_task_groups():
+    data = payload()
+    action = data.get("action")
+    with jobs.transaction() as db:
+        settings = documents.preferences(db)
+        groups = settings["task_groups"]
+        contents = settings["groups"]
+        if action == "import":
+            names, members = data.get("names"), data.get("members")
+            if not isinstance(names, list) or not isinstance(members, dict):
+                abort(400, "旧任务分组格式无效。")
+            legacy = dict(db.execute("SELECT name, group_id FROM legacy_task_groups"))
+            by_name = {g["name"]: g["id"] for g in groups}
+            active_ids = set(by_name.values())
+            for raw in names:
+                name = text_value(raw, 160).strip()
+                if name in legacy:
+                    if legacy[name] in active_ids:
+                        by_name[name] = legacy[name]
+                    else:
+                        by_name.pop(name, None)
+                    continue
+                if name not in by_name:
+                    group = new_group(name)
+                    groups.append(group)
+                    contents[name] = {"words": [], "rules": {}}
+                    by_name[name] = group["id"]
+                db.execute("INSERT INTO legacy_task_groups VALUES (?, ?)", (name, by_name[name]))
+                legacy[name] = by_name[name]
+                active_ids.add(by_name[name])
+            for job_id, name in members.items():
+                if isinstance(name, str) and name in by_name:
+                    db.execute("""INSERT OR IGNORE INTO task_group_members (job_id, group_id)
+                                  SELECT id, ? FROM jobs WHERE id = ?""", (by_name[name], job_id))
+        else:
+            if data.get("previous") != groups:
+                abort(409, "任务分组已更新，请刷新后重试。")
+            group = next((g for g in groups if g["id"] == data.get("id")), None)
+            if action == "create":
+                if len(groups) >= 50:
+                    abort(400, "最多只能创建 50 个任务分组。")
+                group = new_group("")
+                groups.append(group)
+            elif not group:
+                abort(404, "任务分组不存在。")
+            if action in ("edit", "delete"):
+                db.execute("INSERT OR IGNORE INTO legacy_task_groups VALUES (?, ?)", (group["name"], group["id"]))
+            if action in ("create", "edit"):
+                name = text_value(data.get("name"), 160).strip()
+                if name in ("未分组", "全部任务") or (name != group["name"] and name in contents):
+                    abort(400, "分组名已使用，请更换名称。")
+                note = text_value(data.get("note", ""), 2000, allow_empty=True).strip()
+                contents[name] = contents.pop(group["name"], {"words": [], "rules": {}})
+                group.update(name=name, note=note)
+            elif action == "move":
+                index = data.get("index")
+                if type(index) is not int or not 0 <= index < len(groups):
+                    abort(400, "分组位置无效。")
+                groups.remove(group)
+                groups.insert(index, group)
+            elif action == "delete":
+                if len(groups) == 1:
+                    abort(400, "请至少保留一个任务分组。")
+                if data.get("contents") != contents[group["name"]]:
+                    abort(409, "分组内容已更新，请刷新后确认。")
+                groups.remove(group)
+                del contents[group["name"]]
+                db.execute("DELETE FROM task_group_members WHERE group_id = ?", (group["id"],))
+            else:
+                abort(400, "无效的分组操作。")
+        settings["groups"] = {g["name"]: contents[g["name"]] for g in groups}
+        documents.save_preferences(db, settings)
+    return settings
+
+
+@bp.put("/jobs/<job_id>/task-group")
+def assign_task_group(job_id):
+    group_id = payload().get("group_id")
+    with jobs.transaction() as db:
+        if not db.execute("SELECT 1 FROM jobs WHERE id = ?", (job_id,)).fetchone():
+            abort(404, "任务不存在。")
+        if group_id == "":
+            db.execute("DELETE FROM task_group_members WHERE job_id = ?", (job_id,))
+        else:
+            if not any(g["id"] == group_id for g in documents.preferences(db)["task_groups"]):
+                abort(409, "任务分组已变更，请刷新后重试。")
+            db.execute("INSERT OR REPLACE INTO task_group_members VALUES (?, ?)", (job_id, group_id))
+    return {"group_id": group_id}
 
 
 @bp.put("/dictionary")
@@ -66,13 +167,13 @@ def update_dictionary():
     data = payload()
     groups_data = data.get("groups")
     if not isinstance(groups_data, dict) or len(groups_data) == 0:
-        abort(400, "至少需要一个规则分组。")
+        abort(400, "至少需要一个任务分组。")
     if len(groups_data) > 50:
         abort(400, "最多只能创建 50 个分组。")
     
     validated_groups = {}
     for group_name, group_data in groups_data.items():
-        name = text_value(group_name, 120).strip()
+        name = text_value(group_name, 160).strip()
         if not name:
             abort(400, "分组名称不能为空。")
         if not isinstance(group_data, dict):
@@ -92,7 +193,17 @@ def update_dictionary():
         validated_groups[name] = {"words": unique_words, "rules": validated_rules}
     
     with jobs.transaction() as db:
-        context_rules = documents.preferences(db).get("context_rules", {})
+        settings = documents.preferences(db)
+        if "group_id" in data:
+            group = next((g for g in settings["task_groups"] if g["id"] == data["group_id"]), None)
+            if not group or list(validated_groups) != [group["name"]]:
+                abort(409, "任务分组已变更，请刷新后重试。")
+            if settings["groups"][group["name"]] != data.get("previous"):
+                abort(409, "分组内容已更新，请刷新后重试。")
+            settings["groups"].update(validated_groups)
+            documents.save_preferences(db, settings)
+            return settings
+        context_rules = settings.get("context_rules", {})
         if "context_rules" in data:
             if data.get("previous_context_rules") != context_rules:
                 abort(409, "上下文规则已有更新，请重新打开词表后再保存。")
@@ -102,7 +213,12 @@ def update_dictionary():
             context_rules = {text_value(term, 720).strip(): text_value(value, 720).strip()
                              for term, value in entries.items()}
         
-        result = {"groups": validated_groups, "context_rules": context_rules}
+        metadata = [g for g in settings["task_groups"] if g["name"] in validated_groups]
+        for group in settings["task_groups"]:
+            if group["name"] not in validated_groups:
+                db.execute("DELETE FROM task_group_members WHERE group_id = ?", (group["id"],))
+        metadata.extend(new_group(name) for name in validated_groups if name not in settings["groups"])
+        result = {"groups": validated_groups, "context_rules": context_rules, "task_groups": metadata}
         documents.save_preferences(db, result)
     return result
 
@@ -122,13 +238,19 @@ def upload_body(upload):
 
 @bp.post("/dictionary/extract")
 def extract_dictionary():
-    group = text_value(request.form.get("group"), 120).strip()
+    group = text_value(request.form.get("group"), 160).strip()
     uploads = request.files.getlist("file")
     ids = request.form.getlist("source_id")
     if len(uploads) + len(ids) != 1:
         abort(400, "每次请求请选择一个来源文档。")
+    group_id = request.form.get("group_id")
+
+    def matches(settings):
+        return any(g["name"] == group and (group_id is None or g["id"] == group_id)
+                   for g in settings["task_groups"])
+
     settings = documents.preferences()
-    if group not in settings["groups"]:
+    if not matches(settings):
         abort(409, "分组已变更，请刷新后重试。")
     if len(settings["groups"][group]["words"]) >= 300:
         return {"settings": settings, "added": 0, "skipped": 0}
@@ -147,7 +269,7 @@ def extract_dictionary():
     # Read again after model inference so concurrent edits survive the merge.
     with jobs.transaction() as db:
         settings = documents.preferences(db)
-        if group not in settings["groups"]:
+        if not matches(settings):
             abort(409, "分组已变更，请刷新后重试。")
         words = settings["groups"][group]["words"]
         existing = set(words)
@@ -365,9 +487,9 @@ def queue_processing(doc_id):
             names = data.get("groups")
             if names is not None:
                 if not isinstance(names, list) or not all(isinstance(name, str) for name in names):
-                    abort(400, "参考分组格式无效。")
+                    abort(400, "任务分组格式无效。")
                 if any(name not in settings.get("groups", {}) for name in names):
-                    abort(400, "未知的规则分组，请刷新后重试。")
+                    abort(400, "未知的任务分组，请刷新后重试。")
                 settings = {**settings, "groups": {name: settings["groups"][name] for name in names}}
             task = {"operation": operation, "settings": settings}
             reference_id = data.get("reference_id")
@@ -438,13 +560,15 @@ def decide(doc_id):
             else:
                 if edit["status"] == "proper_noun":
                     settings = documents.preferences(db)
-                    removed = False
-                    for group in settings.get("groups", {}).values():
-                        if edit["before"] in group.get("words", []):
-                            group["words"].remove(edit["before"])
-                            removed = True
-                    if removed:
-                        documents.save_preferences(db, settings)
+                    group_id = edit.get("word_group_id")
+                    group = next((g for g in settings["task_groups"] if g["id"] == group_id), None)
+                    if not group_id:
+                        group = documents.decision_group(db, doc, settings)
+                    if group and edit.get("word_added", True):
+                        words = settings["groups"][group["name"]]["words"]
+                        if edit["before"] in words:
+                            words.remove(edit["before"])
+                            documents.save_preferences(db, settings)
                 term = edit["before"]
                 start = edit.get("offset", 0)
                 context = doc["body"][max(0, start - 80):start + len(term) + 80]
@@ -469,7 +593,10 @@ def decide(doc_id):
                 if len(word.splitlines()) != 1:
                     abort(400, "专有名词不能跨行。")
                 settings = documents.preferences(db)
-                words = documents.default_group(settings)["words"]
+                group = documents.decision_group(db, doc, settings)
+                words = settings["groups"][group["name"]]["words"]
+                edit["word_group_id"] = group["id"]
+                edit["word_added"] = word not in words
                 if word not in words:
                     if len(words) >= 300:
                         abort(400, "词汇最多保存 300 条。")
@@ -488,7 +615,8 @@ def decide(doc_id):
                     if any(char in before + replacement for char in "\r\n") or "=>" in before:
                         abort(400, "跨行或包含规则分隔符的文本可直接替换，请另行设置词级固定规则。")
                     settings = documents.preferences(db)
-                    rules = documents.default_group(settings)["rules"]
+                    group = documents.decision_group(db, doc, settings)
+                    rules = settings["groups"][group["name"]]["rules"]
                     if before not in rules and len(rules) >= 300:
                         abort(400, "固定替换规则已达 300 条。")
                     rules[before] = replacement

@@ -3,6 +3,7 @@ import hmac
 import os
 import re
 import unicodedata
+from contextlib import closing
 from pathlib import Path
 from urllib.parse import unquote
 
@@ -270,7 +271,10 @@ def job_history():
     ids = request.args.getlist("id")
     if len(ids) > 100 or any(not re.fullmatch(r"[a-f0-9]{32}", job_id) for job_id in ids):
         abort(400, "任务记录无效。")
-    return {"jobs": [public_job(job) for job in jobs.get_many(ids)]}
+    with closing(jobs.connection()) as db:
+        return {"jobs": [public_job(job) for job in jobs.get_many(ids)],
+                "task_groups": documents.preferences(db)["task_groups"],
+                "members": documents.task_members(db, ids)}
 
 
 @app.get("/api/jobs/<job_id>")

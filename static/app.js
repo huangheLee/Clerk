@@ -2,7 +2,7 @@
 
 const $ = (id) => document.getElementById(id);
 const state = {
-  items: [], nextId: 1, uploading: false, draft: null, poll: 0, visibleJob: null, historySnapshot: null,
+  poll: 0, visibleJob: null, historySnapshot: null,
   limits: { file_limit: 8 * 1024 ** 3, job_limit: 16 * 1024 ** 3, file_count: 100, upload_chunk: 16 * 1024 ** 2 },
 };
 const states = {
@@ -43,164 +43,6 @@ function displaySize(size) {
   return `${Math.max(1, Math.round(size / 1024))} KB`;
 }
 
-function chooseTab(isFile) {
-  $("file-tab").setAttribute("aria-pressed", isFile);
-  $("url-tab").setAttribute("aria-pressed", !isFile);
-  $("file-panel").hidden = !isFile;
-  $("url-panel").hidden = isFile;
-  message("source-error");
-}
-
-function autoName(name) {
-  const dot = name.lastIndexOf(".");
-  return (dot > 0 ? name.slice(0, dot) : name) || "转录";
-}
-
-function groups() {
-  const output = new Map();
-  state.items.forEach((item, index) => {
-    const key = item.group || item;
-    if (!output.has(key)) output.set(key, { key, members: [], indices: [] });
-    output.get(key).members.push(item);
-    output.get(key).indices.push(index);
-  });
-  return [...output.values()];
-}
-
-function refreshActions() {
-  const count = state.items.filter((item) => item.selected).length;
-  const locked = state.uploading || Boolean(state.draft);
-  $("select-all").textContent = count === state.items.length ? "取消全选" : "全选";
-  $("select-all").disabled = locked;
-  $("group-selected").disabled = locked || count < 2;
-  $("group-all").disabled = locked || state.items.length < 2 || groups().length === 1;
-}
-
-function renderWorkspace() {
-  const locked = state.uploading || Boolean(state.draft);
-  $("source-count").textContent = `${state.items.length} 个来源`;
-  $("queue").hidden = state.items.length === 0;
-  for (const id of ["dropzone", "url-input"]) $(id).disabled = locked;
-  $("url-panel").querySelector("button").disabled = locked;
-  refreshActions();
-
-  $("sources-list").replaceChildren(...state.items.map((item) => {
-    const row = node("li", "source-row");
-    const label = node("label");
-    const check = node("input");
-    check.type = "checkbox";
-    check.checked = item.selected;
-    check.disabled = locked;
-    check.addEventListener("change", () => { item.selected = check.checked; refreshActions(); });
-    const info = node("div");
-    const descriptor = item.start || item.end != null
-      ? `截取 ${item.start || 0} 秒至 ${item.end == null ? "结尾" : item.end + " 秒"}`
-      : item.file ? displaySize(item.file.size) : "下载链接";
-    info.append(node("strong", "", item.name), node("span", "meta", descriptor));
-    label.append(check, info);
-    const remove = node("button", "text-button", "移除");
-    remove.type = "button";
-    remove.disabled = locked;
-    remove.setAttribute("aria-label", `移除 ${item.name}`);
-    remove.onclick = () => {
-      state.items = state.items.filter((candidate) => candidate.id !== item.id);
-      normalizeGroups();
-      renderWorkspace();
-    };
-    const edit = node("button", "text-button", "截取");
-    edit.type = "button";
-    edit.disabled = locked;
-    edit.setAttribute("aria-label", `截取或拆分 ${item.name}`);
-    edit.onclick = () => openClip(item);
-    row.append(label, edit, remove);
-    return row;
-  }));
-
-  const outputs = groups();
-  $("empty-outputs").hidden = outputs.length > 0;
-  $("output-count").textContent = outputs.length ? `${outputs.length} 份` : "";
-  $("output-list").replaceChildren(...outputs.map(({ key, members }, index) => {
-    const row = node("div", "output-row");
-    const field = node("label", "file-name");
-    const input = node("input");
-    input.type = "text";
-    input.maxLength = 120;
-    input.placeholder = autoName(members[0].name);
-    input.value = key.outputName || "";
-    input.disabled = locked;
-    input.setAttribute("aria-label", `第 ${index + 1} 个输出文件名`);
-    input.addEventListener("input", () => { key.outputName = input.value; });
-    field.append(input, node("span", "meta", ".txt"));
-    row.append(field);
-    if (members.length > 1) {
-      const membership = node("div", "output-members");
-      const split = node("button", "text-button", "拆分");
-      split.type = "button";
-      split.disabled = locked;
-      split.onclick = () => {
-        members.forEach((member) => { member.group = null; });
-        renderWorkspace();
-      };
-      membership.append(node("span", "meta", members.map((member) => member.name).join("、")), split);
-      row.append(membership);
-      const method = node("label", "merge-method");
-      const toggle = node("input");
-      toggle.type = "checkbox";
-      toggle.checked = key.mergeMedia !== false;
-      toggle.disabled = locked;
-      toggle.onchange = () => { key.mergeMedia = toggle.checked; };
-      method.append(toggle, node("span", "meta", "先合并音轨再转录"));
-      row.append(method);
-    }
-    return row;
-  }));
-  $("start").disabled = state.uploading || !state.items.length;
-  $("start").textContent = state.uploading ? "正在提交…" : state.draft ? "继续上传并提交" : "开始转录";
-}
-
-function normalizeGroups() {
-  for (const { key, members } of groups()) {
-    if (members.length === 1 && members[0].group === key) members[0].group = null;
-  }
-}
-
-function merge(items) {
-  if (items.length < 2 || state.draft || state.uploading) return;
-  const first = items[0];
-  const group = { outputName: first.group?.outputName || first.outputName, mergeMedia: true };
-  items.forEach((item) => { item.group = group; item.selected = false; });
-  normalizeGroups();
-  renderWorkspace();
-}
-
-function addItems(items) {
-  if (state.draft || state.uploading) return false;
-  if (state.items.length + items.length > state.limits.file_count) {
-    message("source-error", `每批最多添加 ${state.limits.file_count} 个来源。`);
-    return false;
-  }
-  const uniqueFiles = new Set([...state.items, ...items].map((item) => item.file).filter(Boolean));
-  const size = [...uniqueFiles].reduce((sum, file) => sum + file.size, 0);
-  if (size > state.limits.job_limit) {
-    message("source-error", `每批媒体总大小上限为 ${displaySize(state.limits.job_limit)}。`);
-    return false;
-  }
-  state.items.push(...items.map((item) => ({ ...item, id: state.nextId++, selected: false, group: null, sourceKey: {} })));
-  message("source-error");
-  message("submit-error");
-  renderWorkspace();
-  return true;
-}
-
-function addFiles(files) {
-  const selected = [...files];
-  if (selected.some((file) => !file.size || file.size > state.limits.file_limit)) {
-    message("source-error", `请选择非空文件，单文件上限为 ${displaySize(state.limits.file_limit)}。`);
-    return;
-  }
-  addItems(selected.map((file) => ({ name: file.name, file })));
-}
-
 function parseMediaLinks(value, baseCount) {
   const urls = value.split(/\r?\n/).map((url) => url.trim()).filter(Boolean);
   if (!urls.length) throw new Error("请输入音视频下载直链。");
@@ -221,15 +63,6 @@ function parseMediaLinks(value, baseCount) {
   return items;
 }
 
-function addLinks(event) {
-  event.preventDefault();
-  try {
-    if (addItems(parseMediaLinks($("url-input").value, state.items.length))) $("url-input").value = "";
-  } catch (error) {
-    message("source-error", error.message);
-  }
-}
-
 function readHistory() {
   try { return JSON.parse(localStorage.getItem(historyKey)) || []; } catch { return []; }
 }
@@ -243,7 +76,7 @@ function remember(job) {
   try { localStorage.setItem(historyKey, JSON.stringify([entry, ...previous].slice(0, 100))); } catch { /* Optional local history. */ }
 }
 
-async function uploadPiece(path, file, offset, completed, total, statusId = "upload-status") {
+async function uploadPiece(path, file, offset, completed, total, statusId) {
   try {
     return await api(path, {
       method: "PUT", headers: { "Upload-Offset": offset, "Content-Type": "application/octet-stream" },
@@ -254,105 +87,6 @@ async function uploadPiece(path, file, offset, completed, total, statusId = "upl
         error.offset !== offset) return { offset: error.offset };
     message(statusId, `已上传 ${Math.floor((completed + offset) / total * 100)}%`);
     throw error;
-  }
-}
-
-let selectedClip = null;
-
-function openClip(item) {
-  selectedClip = item;
-  $("clip-title").textContent = `截取与拆分 · ${item.name}`;
-  $("clip-start").value = item.start || 0;
-  $("clip-end").value = item.end ?? "";
-  $("clip-points").value = "";
-  message("clip-error");
-  $("clip-dialog").showModal();
-}
-
-function editClip(event) {
-  event.preventDefault();
-  if (!selectedClip) return;
-  const start = Number($("clip-start").value || 0);
-  const end = $("clip-end").value ? Number($("clip-end").value) : null;
-  const raw = $("clip-points").value.trim();
-  const cuts = raw ? raw.split(/[，,、\s]+/).filter(Boolean).map(Number) : [];
-  const points = [start, ...cuts, ...(end === null ? [] : [end])];
-  if (points.some((point, index) => !Number.isInteger(point) || point < 0 || (index && point <= points[index - 1]))) {
-    message("clip-error", "请输入递增的整秒时间点，拆分点须位于截取范围内。");
-    return;
-  }
-  if (state.items.length + cuts.length > state.limits.file_count) {
-    message("clip-error", `每批最多包含 ${state.limits.file_count} 个来源及片段。`);
-    return;
-  }
-  if (!cuts.length) {
-    Object.assign(selectedClip, { start, end });
-  } else {
-    const index = state.items.indexOf(selectedClip);
-    const bounds = [start, ...cuts, end];
-    const title = selectedClip.outputName || autoName(selectedClip.name);
-    const clips = bounds.slice(0, -1).map((value, i) => ({
-      ...selectedClip, id: state.nextId++, start: value, end: bounds[i + 1], group: null, selected: false,
-      outputName: `${title}（片段 ${i + 1}）`,
-    }));
-    state.items.splice(index, 1, ...clips);
-    normalizeGroups();
-  }
-  $("clip-dialog").close();
-  renderWorkspace();
-}
-
-async function submit() {
-  if (state.uploading || !state.items.length) return;
-  state.uploading = true;
-  renderWorkspace();
-  message("submit-error");
-  try {
-    const firstUses = new Map();
-    const items = state.items.map(({ name, file, url, sourceKey, start, end }, index) => {
-      const source = file ? { kind: "file", name, size: file.size } : { kind: "link", url };
-      if (firstUses.has(sourceKey)) source.copy_of = firstUses.get(sourceKey);
-      else firstUses.set(sourceKey, index);
-      return { ...source, start: start || 0, end: end ?? null };
-    });
-    const definition = {
-      items,
-      groups: groups().map(({ key, indices }) => ({
-        indices, name: key.outputName || "", merge_media: indices.length > 1 && key.mergeMedia !== false,
-      })),
-    };
-    const draft = state.draft
-      ? await api(`/api/jobs/${state.draft}`)
-      : await api("/api/jobs", {
-        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(definition),
-      });
-    state.draft = draft.id;
-    const url = `/api/jobs/${draft.id}`;
-    if (draft.state === "draft") {
-      const total = draft.items.reduce((sum, item) => sum + (item.kind === "file" && item.copy_of === undefined ? item.size : 0), 0);
-      let completed = 0;
-      for (const [index, { file, name }] of state.items.entries()) {
-        if (!file || draft.items[index].copy_of !== undefined) continue;
-        let offset = draft.items[index].uploaded || 0;
-        while (offset < file.size) {
-          const percent = Math.floor((completed + offset) / total * 100);
-          message("upload-status", `上传中 ${percent}% · ${name}`);
-          ({ offset } = await uploadPiece(`${url}/files/${index}`, file, offset, completed, total));
-        }
-        completed += file.size;
-      }
-    }
-    const job = await api(`${url}/start`, { method: "POST" });
-    remember(job);
-    state.items = [];
-    state.draft = null;
-    message("upload-status");
-    location.hash = `task=${job.id}`;
-  } catch (error) {
-    message("submit-error", error.message || "提交失败，请重试。");
-  } finally {
-    state.uploading = false;
-    renderWorkspace();
   }
 }
 
@@ -372,72 +106,78 @@ let draggedTask = null;
 let historyEntries = [];
 let historyJobs = new Map();
 
-function readTaskGroups() {
-  try {
-    const data = JSON.parse(localStorage.getItem(historyGroupsKey));
-    if (Array.isArray(data?.names) && data.members) return data;
-  } catch { /* The history page also works without local storage. */ }
-  return { names: [], members: {} };
+let historyGroups = [];
+let historyMembers = {};
+let groupMigration;
+let groupWrite = Promise.resolve(true);
+
+async function ensureTaskGroups() {
+  await groupWrite;
+  if (!groupMigration) {
+    groupMigration = (async () => {
+      let legacy;
+      try { legacy = JSON.parse(localStorage.getItem(historyGroupsKey)); } catch { return; }
+      if (!Array.isArray(legacy?.names) || !legacy.members) return;
+      await api("/api/task-groups", {
+        method: "POST", headers: {"Content-Type": "application/json"},
+        body: JSON.stringify({action: "import", names: legacy.names, members: legacy.members}),
+      });
+      localStorage.removeItem(historyGroupsKey);
+    })().catch(error => {
+      groupMigration = null;
+      throw error;
+    });
+  }
+  await groupMigration;
 }
 
-function saveTaskGroups(data, filter, notice) {
-  const ids = new Set(readHistory().map(entry => entry.id));
-  for (const id of Object.keys(data.members)) {
-    if (!ids.has(id)) delete data.members[id];
-  }
+function assignTask(id, groupId) {
+  return api(`/api/jobs/${id}/task-group`, {
+    method: "PUT", headers: {"Content-Type": "application/json"},
+    body: JSON.stringify({group_id: groupId}),
+  });
+}
+
+async function moveHistoryTask(id, groupId) {
+  const generation = state.poll;
   try {
-    localStorage.setItem(historyGroupsKey, JSON.stringify(data));
-  } catch {
-    message("history-group-message", "分组保存失败，请检查浏览器存储设置。");
-    showTaskGroups();
-    return;
+    await assignTask(id, groupId);
+    if (generation !== state.poll) return;
+    historyMembers[id] = groupId;
+    const group = historyGroups.find(g => g.id === groupId);
+    message("history-group-message", group ? `任务已移至「${group.name}」。` : "任务已移至未分组。");
+  } catch (error) {
+    if (generation !== state.poll) return;
+    message("history-group-message", error.message);
   }
-  historyFilter = filter;
   showTaskGroups();
-  message("history-group-message", notice);
-}
-
-function moveHistoryTask(id, name) {
-  const data = readTaskGroups();
-  if (name && !data.names.includes(name)) return showTaskGroups();
-  if (name) data.members[id] = name;
-  else delete data.members[id];
-  saveTaskGroups(data, historyFilter, name ? `任务已移至「${name}」。` : "任务已移至未分组。");
 }
 
 function showTaskGroups() {
-  const {names, members} = readTaskGroups();
+  const names = historyGroups.map(group => group.id);
+  const members = historyMembers;
   if (historyFilter && !names.includes(historyFilter)) historyFilter = null;
   const matches = (entry, name) => name === null || (members[entry.id] || "") === name;
   const hasUngrouped = historyEntries.some(entry => matches(entry, ""));
   if (historyFilter === "" && !hasUngrouped) historyFilter = null;
 
-  function groupButton(name) {
+  function groupButton(groupId) {
     const button = node("button", "history-group");
-    const title = name === null ? "全部任务" : name || "未分组";
+    const group = historyGroups.find(g => g.id === groupId);
+    const title = groupId === null ? "全部任务" : group?.name || "未分组";
     button.type = "button";
-    button.title = title;
-    button.setAttribute("aria-pressed", String(name === historyFilter));
-    button.append(node("span", "", title), node("small", "", historyEntries.filter(entry => matches(entry, name)).length));
+    button.title = group?.note || title;
+    button.setAttribute("aria-pressed", String(groupId === historyFilter));
+    button.append(node("span", "", title), node("small", "", historyEntries.filter(entry => matches(entry, groupId)).length));
     button.onclick = () => {
-      historyFilter = name;
+      historyFilter = groupId;
       message("history-group-message");
       showTaskGroups();
       $("history-groups").querySelector('[aria-pressed="true"]').focus({preventScroll: true});
     };
-    if (name === null) return button;
+    if (groupId === null) return button;
     const target = node("div", "history-tab");
     target.append(button);
-    if (name) {
-      const edit = node("button", "history-edit-group");
-      edit.type = "button";
-      edit.title = `编辑分组「${name}」`;
-      edit.setAttribute("aria-label", edit.title);
-      edit.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor"
-        stroke-width="2" stroke-linejoin="round"><path d="M4 16 16 4a2.8 2.8 0 0 1 4 4L8 20l-5 1zM14 6l4 4"/></svg>`;
-      edit.onclick = () => editTaskGroup(name);
-      target.append(edit);
-    }
     target.ondragover = event => {
       if (!draggedTask) return;
       event.preventDefault();
@@ -452,7 +192,7 @@ function showTaskGroups() {
       event.preventDefault();
       const id = draggedTask;
       draggedTask = null;
-      moveHistoryTask(id, name);
+      moveHistoryTask(id, groupId);
     };
     return target;
   }
@@ -464,7 +204,7 @@ function showTaskGroups() {
   message("history-empty", visible.length ? "" : historyFilter === null
     ? "此浏览器还没有转录任务。" : "此分组暂无任务，可从「全部任务」拖入。");
   $("history-list").replaceChildren(...visible.map(entry =>
-    historyTask(entry, historyJobs.get(entry.id), names, members[entry.id])));
+    historyTask(entry, historyJobs.get(entry.id), members[entry.id])));
 }
 
 $("history-scroll").addEventListener("wheel", event => {
@@ -474,44 +214,6 @@ $("history-scroll").addEventListener("wheel", event => {
   strip.scrollLeft += event.deltaY;
   if (strip.scrollLeft !== before) event.preventDefault();
 }, {passive: false});
-
-const historyDialog = $("history-group-dialog");
-function editTaskGroup(name = "") {
-  $("history-group-title").textContent = name ? "编辑任务分组" : "新建任务分组";
-  $("history-group-name").value = name;
-  $("history-delete-group").hidden = !name;
-  message("history-group-error");
-  historyDialog.showModal();
-  $("history-group-name").select();
-  $("history-group-form").onsubmit = event => {
-    event.preventDefault();
-    const next = $("history-group-name").value.trim();
-    const data = readTaskGroups();
-    if (!next || ["全部任务", "未分组"].includes(next) || (next !== name && data.names.includes(next))) {
-      return message("history-group-error", "请填写不重复的分组名称。");
-    }
-    if (name) {
-      data.names = data.names.map(value => value === name ? next : value);
-      for (const id of Object.keys(data.members)) {
-        if (data.members[id] === name) data.members[id] = next;
-      }
-    } else data.names.push(next);
-    historyDialog.close();
-    saveTaskGroups(data, name && historyFilter === name ? next : historyFilter, name ? "分组已更新。" : `已创建「${next}」，可将任务拖到分组上。`);
-  };
-  $("history-delete-group").onclick = () => {
-    if (!confirm(`删除分组「${name}」？其中的任务将移至未分组。`)) return;
-    const data = readTaskGroups();
-    data.names = data.names.filter(value => value !== name);
-    for (const id of Object.keys(data.members)) {
-      if (data.members[id] === name) delete data.members[id];
-    }
-    historyDialog.close();
-    saveTaskGroups(data, historyFilter, "已删除分组，任务已保留。");
-  };
-}
-$("history-new-group").onclick = () => editTaskGroup();
-$("history-group-cancel").onclick = () => historyDialog.close();
 
 // 左边栏「转录任务」加号：不离开当前页即可上传或按链接新建转录。
 const quickDialog = $("quick-task-dialog");
@@ -569,17 +271,24 @@ function addQuickFiles(files) {
   renderQuickList();
 }
 
-function openQuickTask() {
+async function openQuickTask() {
   quickItems = [];
   quickDraft = null;
   $("quick-file").value = "";
   $("quick-urls").value = "";
-  $("quick-group").replaceChildren(new Option("未分组", ""),
-    ...readTaskGroups().names.map((name) => new Option(name, name)));
+  $("quick-group").replaceChildren(new Option("未分组", ""));
   message("quick-error");
   message("quick-status");
   quickLocked(false);
   quickDialog.showModal();
+  try {
+    await ensureTaskGroups();
+    const data = await api("/api/dictionary");
+    $("quick-group").replaceChildren(new Option("未分组", ""),
+      ...data.task_groups.map(group => new Option(group.name, group.id)));
+  } catch (error) {
+    message("quick-error", "任务分组读取失败：" + error.message);
+  }
 }
 
 async function submitQuick(event) {
@@ -634,10 +343,9 @@ async function submitQuick(event) {
       }
       completed += item.file.size;
     }
+    await assignTask(draft.id, $("quick-group").value);
     const job = await api(`${url}/start`, { method: "POST" });
     remember(job);
-    const group = $("quick-group").value;
-    if (group) moveHistoryTask(job.id, group);
     quickDialog.close();
     quickItems = [];
     quickDraft = null;
@@ -670,7 +378,7 @@ function historyFile(name, path) {
   return file;
 }
 
-function historyTask(entry, job, names, groupName) {
+function historyTask(entry, job, groupId) {
   const card = node("tr", "history-task-card");
   const header = node("td", "history-task-header");
   const date = new Date(entry.created * 1000);
@@ -689,9 +397,10 @@ function historyTask(entry, job, names, groupName) {
   handle.setAttribute("aria-hidden", "true");
   const select = node("select", "history-move");
   select.setAttribute("aria-label", "移动任务到分组：" + entry.name);
-  for (const name of ["", ...names]) select.add(new Option(name || "未分组", name));
-  select.value = groupName || "";
-  select.title = groupName || "未分组";
+  select.add(new Option("未分组", ""));
+  for (const group of historyGroups) select.add(new Option(group.name, group.id));
+  select.value = groupId || "";
+  select.title = select.selectedOptions[0]?.text || "未分组";
   select.onchange = () => moveHistoryTask(entry.id, select.value);
   header.append(handle, time);
   const groupCell = node("td", "history-group-cell");
@@ -753,19 +462,16 @@ async function renderHistory(generation) {
   const entries = readHistory().filter((entry) => /^[a-f0-9]{32}$/.test(entry.id) && Number.isFinite(entry.created))
     .sort((a, b) => b.created - a.created);
   historyEntries = entries;
-  if (!entries.length) {
-    historyJobs = new Map();
-    showTaskGroups();
-    message("history-feedback");
-    return;
-  }
   if (state.historySnapshot === null) message("history-feedback", "正在读取任务…");
   try {
     const query = new URLSearchParams(entries.map((entry) => ["id", entry.id]));
-    const { jobs } = await api("/api/jobs/history?" + query);
+    await ensureTaskGroups();
+    const { jobs, task_groups, members } = await api("/api/jobs/history?" + query);
     if (generation !== state.poll) return;
-    const snapshot = JSON.stringify([entries, jobs]);
+    const snapshot = JSON.stringify([entries, jobs, task_groups, members]);
     if (snapshot !== state.historySnapshot && !draggedTask) {
+      historyGroups = task_groups;
+      historyMembers = members;
       historyJobs = new Map(jobs.map(job => [job.id, job]));
       showTaskGroups();
       state.historySnapshot = snapshot;
@@ -863,25 +569,20 @@ function route() {
   const destination = location.hash.slice(1);
   const id = /^task=([a-f0-9]{32})$/.exec(destination)?.[1];
   const history = destination === "history";
-  const isLibrary = destination === "library";
   const isDictionary = destination === "dictionary";
   const isDocument = /^doc=[a-f0-9]{32}(?:-\d+)?$/.test(destination);
   const taskSection = history || Boolean(id);
-  const workspace = !taskSection && !isLibrary && !isDictionary && !isDocument;
-  $("workspace").hidden = !workspace;
+  // 工作台已移除：未匹配的地址一律落到文档库首页。
+  const isLibrary = !taskSection && !isDictionary && !isDocument;
   $("history").hidden = !history;
   $("task").hidden = !id;
   $("dictionary").hidden = !isDictionary;
-  $("document").hidden = workspace;
-  $("library").hidden = $("library-back").hidden = !isLibrary;
-  $("document-back").hidden = workspace || isLibrary;
+  $("library").hidden = !isLibrary;
+  $("document-back").hidden = isLibrary;
   for (const panel of ["document-fields", "document-top-actions", "document-editor", "document-sidebar", "sidebar-resizer", "version-tabs"]) {
     $(panel).hidden = !isDocument;
   }
-  document.body.classList.toggle("document-open", !workspace);
   for (const [link, current] of [
-    ["workspace-link", workspace],
-    ["library-link", !workspace],
     ["dictionary-link", isDictionary], ["history-link", taskSection],
     ["directory-library-link", isLibrary],
   ]) {
@@ -890,7 +591,6 @@ function route() {
   }
   state.poll++;
   state.visibleJob = null;
-  if (historyDialog.open) historyDialog.close();
   if (quickDialog.open && !quickBusy) quickDialog.close();
   draggedTask = null;
   if (history) {
@@ -912,28 +612,7 @@ function route() {
   }
 }
 
-$("file-tab").onclick = () => chooseTab(true);
-$("url-tab").onclick = () => { chooseTab(false); $("url-input").focus(); };
-$("url-panel").onsubmit = addLinks;
-$("dropzone").onclick = () => $("file-input").click();
-$("file-input").onchange = (event) => { addFiles(event.target.files); event.target.value = ""; };
-for (const event of ["dragenter", "dragover", "dragleave", "drop"]) {
-  $("dropzone").addEventListener(event, (drag) => {
-    drag.preventDefault();
-    $("dropzone").classList.toggle("dragging", ["dragenter", "dragover"].includes(drag.type));
-    if (drag.type === "drop") addFiles(drag.dataTransfer.files);
-  });
-}
-$("select-all").onclick = () => {
-  const all = state.items.every((item) => item.selected);
-  state.items.forEach((item) => { item.selected = !all; });
-  renderWorkspace();
-};
-$("group-selected").onclick = () => merge(state.items.filter((item) => item.selected));
-$("group-all").onclick = () => merge(state.items);
-$("clip-form").onsubmit = editClip;
-$("clip-cancel").onclick = () => $("clip-dialog").close();
-$("start").onclick = submit;
+$("history-new-task").onclick = openQuickTask;
 $("retry").onclick = async () => {
   const id = location.hash.slice(6);
   $("retry").disabled = true;
@@ -948,11 +627,7 @@ $("retry").onclick = async () => {
 };
 window.addEventListener("hashchange", route);
 
-const wave = "001012301234352314564232010203454642323653223012343243210101233452321020100100";
-$("waveform").append(...Array.from(wave, (height) => node("i", `h${height}`)));
-renderWorkspace();
+document.body.classList.add("document-open");
 route();
-api("/api/config").then((result) => {
-  state.limits = result;
-  $("file-limit").textContent = `支持 MP3、WAV、MP4 等 · 单文件 ${displaySize(result.file_limit)}`;
-}).catch(() => { /* The initial upload defaults remain available. */ });
+api("/api/config").then((result) => { state.limits = result; })
+  .catch(() => { /* The initial upload defaults remain available. */ });

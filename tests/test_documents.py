@@ -42,6 +42,58 @@ class DocumentWorkflowTest(unittest.TestCase):
         self.assertEqual(response.status_code, status, response.get_data(as_text=True))
         return response.json
 
+    def test_task_group_migration_order_and_members(self):
+        job = jobs.create([], [], {})
+        content = {"words": ["紫荆"], "rules": {"紫金": "紫荆"}}
+        self.put("/api/dictionary", {"groups": {"课程": content}})
+        endpoint = "/api/task-groups"
+        legacy = {"action": "import", "names": ["课程", "会议"], "members": {job["id"]: "课程"}}
+        settings = self.post(endpoint, legacy)
+        self.assertEqual(settings, self.post(endpoint, legacy))
+        course, meeting = settings["task_groups"]
+        history = "/api/jobs/history?id=" + job["id"]
+        self.assertEqual(self.client.get(history).json["members"], {job["id"]: course["id"]})
+        renamed = self.post(endpoint, {"action": "edit", "id": course["id"], "name": "培训", "note": "第 1 期",
+                                       "previous": settings["task_groups"]})
+        self.assertEqual(renamed["groups"]["培训"], content)
+        move = {"action": "move", "id": course["id"], "index": 1, "previous": renamed["task_groups"]}
+        ordered = self.post(endpoint, move)
+        self.assertEqual(ordered["task_groups"], [meeting, {**course, "name": "培训", "note": "第 1 期"}])
+        self.post(endpoint, move, status=409)
+        self.assertEqual(self.client.get(history).json["task_groups"], ordered["task_groups"])
+        self.assertEqual(self.client.get(history).json["members"][job["id"]], course["id"])
+        self.post(endpoint, {"action": "create", "name": "培训", "previous": ordered["task_groups"]}, status=400)
+        self.put("/api/jobs/" + job["id"] + "/task-group", {"group_id": meeting["id"]})
+        self.post(endpoint, legacy)
+        self.assertEqual(self.client.get(history).json["members"][job["id"]], meeting["id"])
+        self.post(endpoint, {"action": "delete", "id": meeting["id"], "previous": ordered["task_groups"],
+                             "contents": ordered["groups"]["会议"]})
+        self.assertEqual(self.client.get(history).json["members"], {})
+        self.assertEqual(documents.preferences()["groups"], {"培训": content})
+
+    def test_group_scoped_edits_and_review_decisions(self):
+        job = jobs.create([], [], {})
+        settings = self.post("/api/task-groups", {"action": "create", "name": "课程", "note": "术语",
+                             "previous": documents.preferences()["task_groups"]})
+        course = settings["task_groups"][-1]
+        self.put("/api/jobs/" + job["id"] + "/task-group", {"group_id": course["id"]})
+        with jobs.transaction() as db:
+            doc = documents.create(db, "课程", "紫荆", origin=job["id"])
+            doc["review"] = [{"id": "1", "status": "pending", "before": "紫荆", "after": "紫金", "offset": 0}]
+            documents.save(db, doc)
+        self.post("/api/documents/" + doc["id"] + "/decisions", {
+            "version": doc["version"], "decision": "proper_noun", "id": "1"})
+        data = self.client.get("/api/dictionary?job_id=" + job["id"]).json
+        self.assertEqual(data["assigned_group"], course["id"])
+        self.assertEqual(data["groups"]["课程"]["words"], ["紫荆"])
+        self.assertEqual(data["groups"]["默认"]["words"], [])
+        update = {"group_id": course["id"], "groups": {"课程": {"words": ["紫荆"], "rules": {"甲": "乙"}}},
+                  "previous": settings["groups"]["课程"]}
+        self.assertEqual(self.client.put("/api/dictionary", json=update, headers=self.headers).status_code, 409)
+        updated = self.put("/api/dictionary", {**update, "previous": data["groups"]["课程"]})
+        self.assertEqual(updated["task_groups"], settings["task_groups"])
+        self.assertEqual(updated["groups"]["课程"]["rules"], {"甲": "乙"})
+
     def test_extract_names_from_upload_and_library(self):
         path = "/api/dictionary/extract"
         groups = {"默认": {"words": [], "rules": {}}, "课程": {"words": ["紫荆"], "rules": {"紫金": "紫荆"}}}
