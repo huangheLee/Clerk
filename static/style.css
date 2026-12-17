@@ -108,7 +108,7 @@ fieldset { margin: 0; padding: 0; border: 0; }
 .task-history-list { display: grid; gap: 14px; margin: 0; padding: 0; list-style: none; }
 .history-task-card {
   overflow: hidden;
-  border: 1px solid var(--line);
+  border-block: 1px solid var(--line);
   border-radius: 14px;
   background: var(--white);
   box-shadow: 0 2px 8px #132d2608;
