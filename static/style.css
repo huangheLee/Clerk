@@ -388,31 +388,34 @@ a.task-file-name:hover { text-decoration-thickness: 2px; color: var(--green); }
   border-radius: 6px;
   background: white;
 }
-.review-tabs { 
-  display: flex; 
-  gap: 16px; 
-  margin-block: 12px; 
-  border-bottom: 2px solid #e8f0ec;
-  padding-bottom: 2px;
+.review-tabs {
+  display: flex;
+  justify-content: space-between;
+  gap: 4px;
+  margin-block: 12px;
+  border-bottom: 1px solid var(--line);
 }
-.review-tabs button { 
-  background: transparent; 
-  border: 0; 
-  border-bottom: 3px solid transparent; 
-  padding: 8px 4px; 
-  color: #8a9b92;
-  font-size: 14px;
-  font-weight: 500;
+.review-tabs button {
+  flex: 0 0 auto;
+  background: transparent;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  margin-bottom: -1px;
+  padding: 8px 0;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 550;
+  white-space: nowrap;
   cursor: pointer;
-  transition: all 0.2s ease;
+  transition: color 0.15s ease, border-color 0.15s ease;
 }
 .review-tabs button:hover {
-  color: #4a6b5e;
+  color: var(--green-dark);
 }
-.review-tabs button[aria-selected="true"] { 
-  color: #2d5a45; 
-  border-bottom-color: #4caf7a;
-  font-weight: 600;
+.review-tabs button[aria-selected="true"] {
+  color: var(--green-dark);
+  border-bottom-color: var(--green);
+  font-weight: 650;
 }
 .review-entry, .audit-row { 
   display: grid; 
@@ -1303,7 +1306,7 @@ a.task-file-name:hover { text-decoration-thickness: 2px; color: var(--green); }
   background: #fff;
 }
 .document-sidebar .panel-heading h2 { color: #1f2329; font-size: 14px; font-weight: 600; }
-.document-sidebar .workflow-panel { margin-top: 18px; padding-top: 16px; border-top-color: #e5e6eb; }
+.document-sidebar .workflow-panel { margin-top: 18px; padding-top: 16px; padding-inline: 0; border-top-color: #e5e6eb; }
 .document-sidebar #step-review { margin-top: 18px; }
 .document-sidebar .editor-mode-actions:has(button:not([hidden])) { margin-block: 12px; gap: 4px; }
 .editor-mode-actions .button { flex: 1 0 auto; padding-inline: 3px; font-size: 13px; }
