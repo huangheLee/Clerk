@@ -112,13 +112,16 @@
 
       <aside id="editor-directory-slot" class="editor-directory-slot" aria-label="左侧文档目录">
         <nav id="document-directory" class="document-directory" aria-labelledby="directory-title">
+          <div class="directory-shortcut">
+            <a id="history-link" href="#history" class="directory-rules-link">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8v4l2.5 2.5M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0"/></svg>
+              转录任务
+            </a>
+            <button id="quick-task-add" class="directory-action" type="button" aria-label="新建转录任务" title="新建转录任务" aria-haspopup="dialog">＋</button>
+          </div>
           <a id="dictionary-link" href="#dictionary" class="directory-rules-link">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 17h16M14 4v6M8 14v6"/></svg>
             转录规则
-          </a>
-          <a id="history-link" href="#history" class="directory-rules-link">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8v4l2.5 2.5M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0"/></svg>
-            转录任务
           </a>
           <div class="directory-heading">
             <h2 id="directory-title">
@@ -126,7 +129,7 @@
                 <svg viewBox="0 0 24 24" aria-hidden="true">
                   <path d="M3 18V6a2 2 0 0 1 2-2h5l3 3h6a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2ZM3 10h18"/>
                 </svg>
-                最近编辑
+                我的文档
               </a>
             </h2>
           </div>
@@ -183,7 +186,7 @@
         aria-label="调整文档目录宽度" aria-controls="editor-directory-slot" aria-valuemin="160"></div>
       <section id="library" class="library-content" aria-labelledby="library-title" hidden>
         <div class="card-heading">
-          <h1 id="library-title">最近编辑</h1>
+          <h1 id="library-title">我的文档</h1>
         </div>
         <p id="library-message" class="meta" role="status" hidden></p>
         <ul id="library-list" class="history-list"></ul>
@@ -453,6 +456,33 @@
             <button id="directory-submit" type="submit" class="button primary-small">创建文档</button>
           </div>
         </fieldset>
+      </form>
+    </dialog>
+
+    <dialog id="quick-task-dialog" aria-labelledby="quick-task-title">
+      <form id="quick-task-form" class="form-stack">
+        <h2 id="quick-task-title">新建转录任务</h2>
+        <label id="quick-dropzone" class="dropzone" for="quick-file">
+          <span class="upload-symbol" aria-hidden="true"><i></i></span>
+          <strong>拖拽音视频到这里，或点击选择</strong>
+          <span class="meta">可多选 MP3、WAV、M4A、MP4、MOV 等</span>
+          <input id="quick-file" type="file" accept="audio/*,video/*,.mkv,.m4a,.flac,.wmv,.wma,.avi,.ts,.opus,.amr" multiple>
+        </label>
+        <ul id="quick-list" class="sources-list" hidden></ul>
+        <div>
+          <label class="field-label" for="quick-urls">下载直链（可选，每行一条）</label>
+          <textarea id="quick-urls" rows="2" placeholder="https://example.com/audio.mp3"></textarea>
+        </div>
+        <div>
+          <label class="field-label" for="quick-group">任务分组（可选）</label>
+          <select id="quick-group"></select>
+        </div>
+        <p id="quick-status" class="meta" role="status" hidden></p>
+        <p id="quick-error" class="error" role="alert" hidden></p>
+        <div class="document-actions directory-dialog-actions">
+          <button type="button" id="quick-cancel" class="button secondary">取消</button>
+          <button type="submit" id="quick-submit" class="button primary-small">开始转录</button>
+        </div>
       </form>
     </dialog>
 

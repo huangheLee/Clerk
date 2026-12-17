@@ -201,29 +201,33 @@ function addFiles(files) {
   addItems(selected.map((file) => ({ name: file.name, file })));
 }
 
-function addLinks(event) {
-  event.preventDefault();
-  const urls = $("url-input").value.split(/\r?\n/).map((url) => url.trim()).filter(Boolean);
-  if (!urls.length) {
-    message("source-error", "请输入音视频下载直链。");
-    return;
-  }
+function parseMediaLinks(value, baseCount) {
+  const urls = value.split(/\r?\n/).map((url) => url.trim()).filter(Boolean);
+  if (!urls.length) throw new Error("请输入音视频下载直链。");
   const items = [];
-  for (const value of urls) {
+  for (const url of urls) {
     try {
-      const parsed = new URL(value);
+      const parsed = new URL(url);
       if (!["http:", "https:"].includes(parsed.protocol) || parsed.username || parsed.password || parsed.port === "0" ||
-          value.length > 8192 || /\s/.test(value)) throw new Error();
+          url.length > 8192 || /\s/.test(url)) throw new Error();
       const lastPart = parsed.pathname.split("/").pop();
-      let name = lastPart || `媒体 ${state.items.length + items.length + 1}`;
+      let name = lastPart || `媒体 ${baseCount + items.length + 1}`;
       try { name = decodeURIComponent(name); } catch { /* Keep the URL-encoded name. */ }
       items.push({ url: parsed.href, name });
     } catch {
-      message("source-error", "链接格式无效，请输入公网 HTTP(S) 下载地址，每行一条。");
-      return;
+      throw new Error("链接格式无效，请输入公网 HTTP(S) 下载地址，每行一条。");
     }
   }
-  if (addItems(items)) $("url-input").value = "";
+  return items;
+}
+
+function addLinks(event) {
+  event.preventDefault();
+  try {
+    if (addItems(parseMediaLinks($("url-input").value, state.items.length))) $("url-input").value = "";
+  } catch (error) {
+    message("source-error", error.message);
+  }
 }
 
 function readHistory() {
@@ -239,7 +243,7 @@ function remember(job) {
   try { localStorage.setItem(historyKey, JSON.stringify([entry, ...previous].slice(0, 100))); } catch { /* Optional local history. */ }
 }
 
-async function uploadPiece(path, file, offset, completed, total) {
+async function uploadPiece(path, file, offset, completed, total, statusId = "upload-status") {
   try {
     return await api(path, {
       method: "PUT", headers: { "Upload-Offset": offset, "Content-Type": "application/octet-stream" },
@@ -248,7 +252,7 @@ async function uploadPiece(path, file, offset, completed, total) {
   } catch (error) {
     if (Number.isSafeInteger(error.offset) && error.offset >= 0 && error.offset <= file.size &&
         error.offset !== offset) return { offset: error.offset };
-    message("upload-status", `已上传 ${Math.floor((completed + offset) / total * 100)}%`);
+    message(statusId, `已上传 ${Math.floor((completed + offset) / total * 100)}%`);
     throw error;
   }
 }
@@ -509,6 +513,152 @@ function editTaskGroup(name = "") {
 $("history-new-group").onclick = () => editTaskGroup();
 $("history-group-cancel").onclick = () => historyDialog.close();
 
+// 左边栏「转录任务」加号：不离开当前页即可上传或按链接新建转录。
+const quickDialog = $("quick-task-dialog");
+let quickItems = [];
+let quickBusy = false;
+let quickDraft = null;
+
+function renderQuickList() {
+  $("quick-list").hidden = !quickItems.length;
+  $("quick-list").replaceChildren(...quickItems.map((item) => {
+    const row = node("li", "source-row");
+    const info = node("div");
+    info.append(node("strong", "", item.name), node("span", "meta", displaySize(item.file.size)));
+    const remove = node("button", "text-button", "移除");
+    remove.type = "button";
+    remove.disabled = quickBusy;
+    remove.setAttribute("aria-label", `移除 ${item.name}`);
+    remove.onclick = () => {
+      quickItems = quickItems.filter((candidate) => candidate !== item);
+      quickDraft = null;
+      renderQuickList();
+    };
+    row.append(info, remove);
+    return row;
+  }));
+}
+
+function quickLocked(locked) {
+  quickBusy = locked;
+  for (const id of ["quick-file", "quick-urls", "quick-group", "quick-cancel"]) $(id).disabled = locked;
+  $("quick-submit").disabled = locked;
+  $("quick-submit").textContent = locked ? "正在提交…" : "开始转录";
+  renderQuickList();
+}
+
+function addQuickFiles(files) {
+  if (quickBusy) return;
+  const picked = [...files];
+  if (picked.some((file) => !file.size || file.size > state.limits.file_limit)) {
+    message("quick-error", `请选择非空文件，单文件上限为 ${displaySize(state.limits.file_limit)}。`);
+    return;
+  }
+  const all = [...quickItems, ...picked.map((file) => ({ name: file.name, file }))];
+  if (all.length > state.limits.file_count) {
+    message("quick-error", `每批最多添加 ${state.limits.file_count} 个来源。`);
+    return;
+  }
+  if (all.reduce((sum, item) => sum + item.file.size, 0) > state.limits.job_limit) {
+    message("quick-error", `每批媒体总大小上限为 ${displaySize(state.limits.job_limit)}。`);
+    return;
+  }
+  quickItems = all;
+  quickDraft = null;
+  message("quick-error");
+  renderQuickList();
+}
+
+function openQuickTask() {
+  quickItems = [];
+  quickDraft = null;
+  $("quick-file").value = "";
+  $("quick-urls").value = "";
+  $("quick-group").replaceChildren(new Option("未分组", ""),
+    ...readTaskGroups().names.map((name) => new Option(name, name)));
+  message("quick-error");
+  message("quick-status");
+  quickLocked(false);
+  quickDialog.showModal();
+}
+
+async function submitQuick(event) {
+  event.preventDefault();
+  if (quickBusy) return;
+  let links = [];
+  try {
+    const text = $("quick-urls").value.trim();
+    if (text) links = parseMediaLinks(text, quickItems.length);
+  } catch (error) {
+    message("quick-error", error.message);
+    return;
+  }
+  const items = [...quickItems, ...links];
+  if (!items.length) {
+    message("quick-error", "请添加音视频文件或下载链接。");
+    return;
+  }
+  if (items.length > state.limits.file_count) {
+    message("quick-error", `每批最多添加 ${state.limits.file_count} 个来源。`);
+    return;
+  }
+  message("quick-error");
+  quickLocked(true);
+  try {
+    let draft = null;
+    if (quickDraft) {
+      draft = await api(`/api/jobs/${quickDraft}`).catch(() => null);
+      if (draft && (draft.state !== "draft" || draft.items.length !== items.length)) draft = null;
+    }
+    if (!draft) {
+      const definition = {
+        items: items.map((item) => ({
+          ...(item.file ? { kind: "file", name: item.name, size: item.file.size } : { kind: "link", url: item.url }),
+          start: 0, end: null,
+        })),
+        groups: items.map((item, index) => ({ indices: [index], name: "", merge_media: false })),
+      };
+      draft = await api("/api/jobs", {
+        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(definition),
+      });
+      quickDraft = draft.id;
+    }
+    const url = `/api/jobs/${draft.id}`;
+    const total = quickItems.reduce((sum, item) => sum + item.file.size, 0);
+    let completed = 0;
+    for (const [index, item] of quickItems.entries()) {
+      let offset = draft.items[index].uploaded || 0;
+      while (offset < item.file.size) {
+        message("quick-status", `上传中 ${Math.floor((completed + offset) / total * 100)}% · ${item.name}`);
+        ({ offset } = await uploadPiece(`${url}/files/${index}`, item.file, offset, completed, total, "quick-status"));
+      }
+      completed += item.file.size;
+    }
+    const job = await api(`${url}/start`, { method: "POST" });
+    remember(job);
+    const group = $("quick-group").value;
+    if (group) moveHistoryTask(job.id, group);
+    quickDialog.close();
+    quickItems = [];
+    quickDraft = null;
+    message("quick-status");
+    const target = `task=${job.id}`;
+    if (location.hash === `#${target}`) route();
+    else location.hash = target;
+  } catch (error) {
+    message("quick-error", error.message || "提交失败，请重试。");
+  } finally {
+    quickLocked(false);
+  }
+}
+
+$("quick-task-add").onclick = openQuickTask;
+$("quick-task-form").onsubmit = submitQuick;
+$("quick-cancel").onclick = () => quickDialog.close();
+$("quick-file").onchange = (event) => { addQuickFiles(event.target.files); event.target.value = ""; };
+$("quick-urls").addEventListener("input", () => { quickDraft = null; });
+quickDialog.addEventListener("cancel", (event) => { if (quickBusy) event.preventDefault(); });
+
 function historyFile(name, path) {
   const file = taskFile(name, path);
   if (path) {
@@ -741,6 +891,7 @@ function route() {
   state.poll++;
   state.visibleJob = null;
   if (historyDialog.open) historyDialog.close();
+  if (quickDialog.open && !quickBusy) quickDialog.close();
   draggedTask = null;
   if (history) {
     state.historySnapshot = null;

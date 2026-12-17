@@ -689,6 +689,8 @@ a.task-file-name:hover { text-decoration-thickness: 2px; color: var(--green); }
   font-weight: 600;
   text-decoration: none;
 }
+.directory-shortcut { display: flex; align-items: center; gap: 2px; }
+.directory-shortcut .directory-rules-link { flex: 1; min-width: 0; }
 .directory-rules-link:hover { background: var(--pale); color: var(--green-dark); }
 .directory-rules-link[aria-current="page"] { background: var(--pale); color: var(--green-dark); font-weight: 700; }
 .directory-rules-link svg, #directory-title svg {
@@ -706,8 +708,7 @@ a.task-file-name:hover { text-decoration-thickness: 2px; color: var(--green); }
   align-items: center;
   justify-content: space-between;
   gap: 4px;
-  padding: 10px 2px 0 8px;
-  border-top: 1px solid var(--line);
+  padding: 0 2px 0 8px;
 }
 .document-directory > p { padding-inline: 8px; }
 .document-directory h2 { display: flex; align-items: center; gap: 8px; font-size: 15px; }
@@ -850,7 +851,7 @@ a.task-file-name:hover { text-decoration-thickness: 2px; color: var(--green); }
 }
 .directory-branch[aria-expanded="true"]::after { transform: rotate(45deg); }
 
-#history-group-dialog, #extract-dialog, #directory-dialog, #document-action-dialog {
+#history-group-dialog, #extract-dialog, #directory-dialog, #document-action-dialog, #quick-task-dialog {
   width: min(38rem, calc(100% - 24px));
   max-height: calc(100dvh - 24px);
   padding: clamp(14px, 4vw, 24px);
@@ -859,7 +860,7 @@ a.task-file-name:hover { text-decoration-thickness: 2px; color: var(--green); }
   background: white;
   color: var(--ink);
 }
-#history-group-dialog::backdrop, #extract-dialog::backdrop, #directory-dialog::backdrop, #document-action-dialog::backdrop { background: #14292266; }
+#history-group-dialog::backdrop, #extract-dialog::backdrop, #directory-dialog::backdrop, #document-action-dialog::backdrop, #quick-task-dialog::backdrop { background: #14292266; }
 #directory-form-fields { min-width: 0; }
 #directory-upload-fields { min-width: 0; }
 .directory-menu {
@@ -897,9 +898,12 @@ a.task-file-name:hover { text-decoration-thickness: 2px; color: var(--green); }
 }
 #directory-add[aria-expanded="true"], .directory-menu button:hover,
 .directory-menu button:focus-visible { background: var(--pale); color: var(--green-dark); }
-#directory-dropzone { position: relative; min-width: 0; text-align: center; overflow-wrap: anywhere; }
-#directory-dropzone:focus-within { outline: 2px solid var(--green); }
-#directory-file { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+#directory-dropzone, #quick-dropzone { position: relative; min-width: 0; text-align: center; overflow-wrap: anywhere; }
+#directory-dropzone:focus-within, #quick-dropzone:focus-within { outline: 2px solid var(--green); }
+#directory-file, #quick-file { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+#quick-dropzone { min-height: 128px; }
+#quick-task-dialog textarea { width: 100%; }
+#quick-task-dialog select { width: 100%; }
 .directory-source-option { display: flex; align-items: center; gap: 7px; cursor: pointer; }
 #extract-dialog input[type="checkbox"], #directory-dialog input[type="checkbox"] { margin: 0; accent-color: var(--green); }
 .directory-merge-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-block: 7px; }
