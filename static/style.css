@@ -113,15 +113,15 @@ fieldset { margin: 0; padding: 0; border: 0; }
   position: sticky;
   top: 0;
   z-index: 2;
-  padding-block: 4px;
-  margin-bottom: 10px;
-  background: var(--background);
+  background: #e7efeb;
+  border: 1px solid #dce6e0;
+  border-bottom: 0;
+  border-radius: 14px 14px 0 0;
+  padding: 8px 10px 0;
 }
-#history-scroll, #history-default-filters { display: flex; align-items: center; gap: 8px; }
+#history-scroll, #history-default-filters { display: flex; align-items: center; gap: 4px; }
 #history-scroll {
   min-width: 0;
-  padding: 6px;
-  margin-left: -6px;
   overflow-x: auto;
   scrollbar-width: thin;
 }
@@ -137,20 +137,53 @@ fieldset { margin: 0; padding: 0; border: 0; }
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  padding: 7px 12px;
-  border: 1px solid var(--line);
-  border-radius: 10px;
-  background: white;
+  min-height: 46px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 10px 10px 0 0;
+  background: transparent;
   color: var(--muted);
   font-size: 14px;
   font-weight: 600;
 }
 .history-group span { max-width: 12em; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.history-group small { font-size: 12px; opacity: .85; }
-.history-group:hover { border-color: var(--green); }
-.history-group[aria-pressed="true"] { background: var(--green); color: white; border-color: var(--green); }
-.history-group.drop-target { background: var(--mint); color: var(--green-dark); outline: 2px dashed var(--green); outline-offset: 2px; }
-#history-new-group { border-style: dashed; background: transparent; }
+.history-group small {
+  min-width: 22px;
+  padding: 1px 6px;
+  border-radius: 10px;
+  background: #dbe6e0;
+  font-size: 12px;
+}
+.history-group:hover { background: #ffffff80; color: var(--green-dark); }
+.history-group[aria-pressed="true"] {
+  background: white;
+  color: var(--green-dark);
+  box-shadow: inset 0 3px var(--green);
+}
+.history-group[aria-pressed="true"] small { background: var(--green); color: white; }
+.history-group.drop-target {
+  background: var(--mint);
+  color: var(--green-dark);
+  box-shadow: inset 0 0 0 2px var(--green);
+}
+.history-drag-preview {
+  position: fixed;
+  inset: 0 auto auto 0;
+  pointer-events: none;
+  max-width: 184px;
+  padding: 7px 12px;
+  border-radius: 8px;
+  color: white;
+  background: var(--green-dark);
+  font-size: 13px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#history-new-group { background: transparent; border: none; font-size: 13px; }
+#history-new-group:hover { background: #ffffff90; }
+#history-edit-group { margin-inline: 6px; font-size: 13px; }
+#history-empty { border-radius: 0 0 14px 14px; border-top: none; }
 #history-delete-group { margin-right: auto; color: var(--error); }
 #history-group-dialog { max-width: 26rem; }
 @media (max-height: 520px), (max-width: 600px) {
@@ -160,7 +193,8 @@ fieldset { margin: 0; padding: 0; border: 0; }
 .history-table-wrap {
   overflow: hidden;
   border: 1px solid var(--line);
-  border-radius: 14px;
+  border-top: 0;
+  border-radius: 0 0 14px 14px;
   background: white;
 }
 .history-table {
@@ -173,7 +207,7 @@ fieldset { margin: 0; padding: 0; border: 0; }
 .history-table th {
   padding: 12px;
   color: var(--muted);
-  background: #eaf1ed;
+  background: white;
   font-size: 13px;
   font-weight: 600;
 }
@@ -182,9 +216,9 @@ fieldset { margin: 0; padding: 0; border: 0; }
 .history-table th:nth-child(5) { width: 15%; }
 .history-table th:last-child { width: 112px; }
 .history-task-card { cursor: grab; }
-.history-task-card:hover { background: #f7fbf9; }
+.history-task-card:hover { background: #f1f8f5; box-shadow: inset 3px 0 #47927e; }
 .history-task-card.moving { opacity: .55; }
-.history-task-card td { border-top: 1px solid var(--line); padding: 16px 12px; vertical-align: middle; }
+.history-task-card td { border-top: 1px solid #eaf0ed; padding: 12px; vertical-align: middle; }
 .history-task-header { font-size: 13px; font-variant-numeric: tabular-nums; }
 .history-task-header time { display: inline-block; vertical-align: middle; }
 .history-clock { display: block; margin-top: 2px; color: var(--muted); }
@@ -199,13 +233,16 @@ fieldset { margin: 0; padding: 0; border: 0; }
 .history-task-card:hover .history-grip { color: var(--green); }
 .history-move {
   padding: 6px 8px;
-  color: var(--green-dark);
+  margin-left: -9px;
+  color: var(--ink);
   font-size: 13px;
-  border-color: var(--line);
+  background: transparent;
+  border-color: transparent;
   cursor: pointer;
   text-overflow: ellipsis;
 }
-.history-move:hover { border-color: #94b8a8; }
+.history-move:has(option:first-child:checked) { color: var(--muted); }
+.history-move:hover, .history-move:focus { background: white; border-color: #bdd2c7; }
 .history-detail { display: inline-flex; align-items: center; gap: 8px; padding-block: 8px; color: var(--green); font-weight: 600; }
 .history-detail::after { content: ""; width: 6px; height: 6px; border: solid currentColor; border-width: 1.5px 1.5px 0 0; transform: rotate(45deg); }
 .history-detail:hover { text-decoration: underline; text-underline-offset: 4px; }
@@ -246,17 +283,17 @@ a.task-file-name:hover { text-decoration-thickness: 2px; color: var(--green); }
 .history-task-status:is([data-state="queued"], [data-state="running"]) { background: #e9f1f7; color: #245b7a; }
 .history-task-status[data-state="partial"] { background: #fff3dc; color: #825515; }
 .history-task-status[data-state="failed"] { background: #fbecea; color: #96332c; }
-.history-file-list .task-file-name { font-weight: 550; }
+.history-file-list .task-file-name { font-weight: 500; }
 .history-file-list a.task-file-name {
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  color: var(--green);
+  color: var(--ink);
   text-decoration: none;
 }
-.history-file-list a.task-file-name:hover { text-decoration: underline; }
-.history-file-list a.task-file-name::after { content: "↓"; flex: none; font-weight: 700; }
-@media (max-width: 880px) {
+.history-file-list a.task-file-name:hover { color: var(--green); text-decoration: underline; }
+.history-file-list .task-file-name svg { flex: none; width: 15px; height: 15px; color: var(--green); }
+@media (max-width: 700px) {
   .history-table-wrap { background: none; border: 0; overflow: visible; }
   .history-table, #history-list { display: block; }
   .history-table thead { display: none; }

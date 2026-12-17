@@ -495,6 +495,17 @@ $("history-new-group").onclick = () => editTaskGroup();
 $("history-edit-group").onclick = () => editTaskGroup(historyFilter);
 $("history-group-cancel").onclick = () => historyDialog.close();
 
+function historyFile(name, path) {
+  const file = taskFile(name, path);
+  if (path) {
+    file.insertAdjacentHTML("beforeend", `<svg viewBox="0 0 24 24" aria-hidden="true" fill="none"
+      stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/>
+    </svg>`);
+  }
+  return file;
+}
+
 function historyTask(entry, job, names, groupName) {
   const card = node("tr", "history-task-card");
   const header = node("td", "history-task-header");
@@ -511,10 +522,12 @@ function historyTask(entry, job, names, groupName) {
   const count = ready === undefined ? entry.count + " 份文本" : ready + " / " + groups.length + " 份文本";
   const handle = node("span", "history-grip", "⠿");
   handle.title = "拖到上方分组";
+  handle.setAttribute("aria-hidden", "true");
   const select = node("select", "history-move");
   select.setAttribute("aria-label", "移动任务到分组：" + entry.name);
   for (const name of ["", ...names]) select.add(new Option(name || "未分组", name));
   select.value = groupName || "";
+  select.title = groupName || "未分组";
   select.onchange = () => moveHistoryTask(entry.id, select.value);
   header.append(handle, time);
   const groupCell = node("td", "history-group-cell");
@@ -525,6 +538,10 @@ function historyTask(entry, job, names, groupName) {
     draggedTask = entry.id;
     event.dataTransfer.effectAllowed = "move";
     event.dataTransfer.setData("text/plain", entry.id);
+    const preview = node("div", "history-drag-preview", job?.items[0]?.name || entry.name);
+    document.body.append(preview);
+    event.dataTransfer.setDragImage(preview, -14, -28);
+    requestAnimationFrame(() => preview.remove());
     card.classList.add("moving");
   };
   card.ondragend = () => {
@@ -539,7 +556,7 @@ function historyTask(entry, job, names, groupName) {
   const endpoint = "/api/jobs/" + entry.id;
   items.forEach((item, index) => {
     const line = node("li");
-    line.append(taskFile(item.name, item.downloadable ? endpoint + "/files/" + index : ""));
+    line.append(historyFile(item.name, item.downloadable ? endpoint + "/files/" + index : ""));
     if (!item.downloadable && job.state === "done") line.append(node("span", "history-file-note", "源文件不可下载"));
     mediaList.append(line);
   });
@@ -549,10 +566,11 @@ function historyTask(entry, job, names, groupName) {
   const outputs = node("ul", "history-file-list");
   groups.forEach((group, index) => {
     const line = node("li");
-    line.append(taskFile(group.name, group.downloadable ? endpoint + "/outputs/" + index : ""));
+    line.append(historyFile(group.name, group.downloadable ? endpoint + "/outputs/" + index : ""));
     outputs.append(line);
   });
-  text.append(outputs, node("span", "history-file-note", count));
+  text.append(outputs);
+  if (groups.length > 1 || entry.count > 1) text.append(node("span", "history-file-note", count));
 
   const status = node("td", "history-status");
   const badge = node("span", "history-task-status", job ? states[job.state] : "记录不可用");
