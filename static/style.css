@@ -1307,10 +1307,10 @@ a.task-file-name:hover { text-decoration-thickness: 2px; color: var(--green); }
 }
 .group-table th, .group-table td { padding: 14px 10px; overflow-wrap: anywhere; vertical-align: top; }
 .group-table thead th { background: #f2f7f4; color: var(--muted); font-size: 13px; }
-.group-table thead th:first-child { width: 16%; }
-.group-table thead th:nth-child(2) { width: 16%; }
+.group-table thead th:first-child { width: 13%; }
+.group-table thead th:nth-child(2) { width: 13%; }
 .group-table thead th:nth-child(3) { width: 40%; }
-.group-table thead th:last-child { width: 28%; }
+.group-table thead th:last-child { width: 34%; }
 .group-table tbody tr { border-top: 1px solid var(--line); }
 .group-table tbody tr:not(:only-child) { cursor: grab; }
 .group-table tbody tr:hover { background: #f7fbf9; }
@@ -1381,6 +1381,10 @@ a.task-file-name:hover { text-decoration-thickness: 2px; color: var(--green); }
   max-height: 156px;
   overflow-y: auto;
   scrollbar-width: thin;
+}
+/* 替换规则每行最多两条（单条时占满整行）：每条至少占 45% 宽，故至多容纳两列。 */
+.replacement-rules-list {
+  grid-template-columns: repeat(auto-fit, minmax(max(var(--entry-width), 45%), 1fr));
 }
 /* 固定高度：增删词条时底部按钮不位移，避免点击落空 */
 .words-dialog-list { height: min(60dvh, 520px); max-height: none; align-content: start; }
