@@ -508,14 +508,38 @@
   let dropRow = null;
   let moving = false;
 
-  function previewDrop(row, y) {
+  // 与 .directory-list .directory-list 的 margin-inline-start 保持一致，作为每级缩进步长。
+  const TREE_INDENT = 18;
+
+  function ancestorRow(row, depth) {
+    let li = row.closest("li");
+    while (li) {
+      const candidate = li.querySelector(":scope > .directory-row");
+      if (candidate && Number(candidate.dataset.depth) <= depth) return candidate;
+      li = li.parentElement?.closest("li");
+    }
+    return null;
+  }
+
+  function previewDrop(row, x, y) {
     if (dropRow) delete dropRow.dataset.drop;
     dropRow = null;
     if (!row?.dataset.id || dragging.contains(row)) return;
     const bounds = row.getBoundingClientRect();
+    const depth = Number(row.dataset.depth || 0);
+    // 横向拖动调整层级：向右一级成为子文档，向左逐级提升为父级/祖先级的同级文档。
+    const delta = Math.round((x - bounds.left) / TREE_INDENT);
+    const dropDepth = Math.max(0, Math.min(depth + 1, depth + delta));
     const ratio = (y - bounds.top) / bounds.height;
-    row.dataset.drop = ratio < 0.3 ? "before" : ratio > 0.7 ? "after" : "inside";
-    dropRow = row;
+    let target = row;
+    let placement;
+    if (dropDepth > depth) placement = "inside";
+    else {
+      if (dropDepth < depth) target = ancestorRow(row, dropDepth) || row;
+      placement = ratio < 0.5 ? "before" : "after";
+    }
+    target.dataset.drop = placement;
+    dropRow = target;
   }
 
   function endDrag() {
@@ -544,7 +568,7 @@
 
   function enableDrag(item, row, link, icon, id) {
     row.dataset.id = id;
-    icon.title = "拖到上沿或下沿排序，拖到中间成为子文档";
+    icon.title = "上下拖动排序，左右拖动调整层级：向右成为子文档，向左提升为上级同级文档";
     link.ondragstart = (event) => {
       if (moving || directoryLoading) return event.preventDefault();
       dragging = item;
@@ -563,7 +587,7 @@
     icon.onpointermove = (event) => {
       if (!icon.hasPointerCapture(event.pointerId)) return;
       const element = document.elementFromPoint(event.clientX, event.clientY);
-      previewDrop(element?.closest(".directory-row"), event.clientY);
+      previewDrop(element?.closest(".directory-row"), event.clientX, event.clientY);
     };
     icon.onpointerup = (event) => {
       if (!icon.hasPointerCapture(event.pointerId)) return;
@@ -579,13 +603,13 @@
   directory.ondragover = (event) => {
     if (!dragging) return;
     event.preventDefault();
-    previewDrop(event.target.closest(".directory-row"), event.clientY);
+    previewDrop(event.target.closest(".directory-row"), event.clientX, event.clientY);
     event.dataTransfer.dropEffect = dropRow ? "move" : "none";
   };
   directory.ondrop = (event) => {
     if (!dragging) return;
     event.preventDefault();
-    previewDrop(event.target.closest(".directory-row"), event.clientY);
+    previewDrop(event.target.closest(".directory-row"), event.clientX, event.clientY);
     commitDrop();
   };
 
@@ -609,11 +633,12 @@
       else roots.push(entry);
     }
 
-    function branch({ doc, children }) {
-      const visibleChildren = children.map(branch).filter(Boolean);
+    function branch({ doc, children }, depth = 0) {
+      const visibleChildren = children.map((child) => branch(child, depth + 1)).filter(Boolean);
       if (query && !matchesTitle(doc, query) && !visibleChildren.length) return null;
       const item = node("li");
       const row = node("div", "directory-row");
+      row.dataset.depth = depth;
       const link = documentLink(doc, "directory-link");
       const icon = node("span", "directory-icon");
       icon.setAttribute("aria-hidden", "true");
@@ -666,7 +691,7 @@
       return item;
     }
 
-    const branches = roots.map(branch).filter(Boolean);
+    const branches = roots.map((entry) => branch(entry)).filter(Boolean);
     if (menuDocument) closeMenus();
     $("directory-list").replaceChildren(...branches);
     if (directoryReady) message("directory-message", branches.length ? "" : query ? "没有匹配的文档" : "暂无文档");

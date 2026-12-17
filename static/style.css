@@ -747,7 +747,7 @@ a.task-file-name:hover { text-decoration-thickness: 2px; color: var(--green); }
   transform-origin: left;
 }
 .directory-list { margin: 0; padding: 0; list-style: none; }
-.directory-list .directory-list { margin-inline-start: 6px; padding-inline-start: 2px; }
+.directory-list .directory-list { margin-inline-start: 18px; padding-inline-start: 0; }
 .directory-row { display: flex; align-items: center; gap: 2px; min-width: 0; }
 .directory-row[data-id] .directory-icon { cursor: grab; touch-action: none; }
 .directory-list li.dragging { opacity: .45; }
