@@ -1274,6 +1274,9 @@
         current.editing = false;
         renderVersion();
         message("document-message", "文档已更新");
+        setTimeout(() => {
+          if ($("document-message").textContent === "文档已更新") message("document-message");
+        }, 3000);
       }
     });
   };
