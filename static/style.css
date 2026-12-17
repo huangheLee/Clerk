@@ -706,7 +706,8 @@ a.task-file-name:hover { text-decoration-thickness: 2px; color: var(--green); }
   align-items: center;
   justify-content: space-between;
   gap: 4px;
-  padding: 0 2px 0 8px;
+  padding: 10px 2px 0 8px;
+  border-top: 1px solid var(--line);
 }
 .document-directory > p { padding-inline: 8px; }
 .document-directory h2 { display: flex; align-items: center; gap: 8px; font-size: 15px; }

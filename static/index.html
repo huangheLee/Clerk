@@ -112,13 +112,13 @@
 
       <aside id="editor-directory-slot" class="editor-directory-slot" aria-label="左侧文档目录">
         <nav id="document-directory" class="document-directory" aria-labelledby="directory-title">
-          <a id="history-link" href="#history" class="directory-rules-link">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8v4l2.5 2.5M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0"/></svg>
-            转录任务
-          </a>
           <a id="dictionary-link" href="#dictionary" class="directory-rules-link">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 17h16M14 4v6M8 14v6"/></svg>
             转录规则
+          </a>
+          <a id="history-link" href="#history" class="directory-rules-link">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8v4l2.5 2.5M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0"/></svg>
+            转录任务
           </a>
           <div class="directory-heading">
             <h2 id="directory-title">
@@ -126,7 +126,7 @@
                 <svg viewBox="0 0 24 24" aria-hidden="true">
                   <path d="M3 18V6a2 2 0 0 1 2-2h5l3 3h6a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2ZM3 10h18"/>
                 </svg>
-                我的文档
+                最近编辑
               </a>
             </h2>
           </div>
@@ -183,7 +183,7 @@
         aria-label="调整文档目录宽度" aria-controls="editor-directory-slot" aria-valuemin="160"></div>
       <section id="library" class="library-content" aria-labelledby="library-title" hidden>
         <div class="card-heading">
-          <h1 id="library-title">我的文档</h1>
+          <h1 id="library-title">最近编辑</h1>
         </div>
         <p id="library-message" class="meta" role="status" hidden></p>
         <ul id="library-list" class="history-list"></ul>
