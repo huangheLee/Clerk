@@ -154,10 +154,10 @@ async function moveHistoryTask(id, groupId) {
 }
 
 function showTaskGroups() {
-  const names = historyGroups.map(group => group.id);
+  const groupIds = historyGroups.map(group => group.id);
   const members = historyMembers;
-  if (historyFilter && !names.includes(historyFilter)) historyFilter = null;
-  const matches = (entry, name) => name === null || (members[entry.id] || "") === name;
+  if (historyFilter && !groupIds.includes(historyFilter)) historyFilter = null;
+  const matches = (entry, groupId) => groupId === null || (members[entry.id] || "") === groupId;
   const hasUngrouped = historyEntries.some(entry => matches(entry, ""));
   if (historyFilter === "" && !hasUngrouped) historyFilter = null;
 
@@ -196,7 +196,7 @@ function showTaskGroups() {
     };
     return target;
   }
-  $("history-custom").replaceChildren(...names.map(groupButton));
+  $("history-custom").replaceChildren(...groupIds.map(groupButton));
   const filters = $("history-default-filters");
   filters.replaceChildren(groupButton(null));
   if (hasUngrouped) filters.prepend(groupButton(""));
@@ -280,14 +280,17 @@ async function openQuickTask() {
   message("quick-error");
   message("quick-status");
   quickLocked(false);
+  $("quick-group").disabled = true;
   quickDialog.showModal();
   try {
     await ensureTaskGroups();
-    const data = await api("/api/dictionary");
+    const data = await api("/api/task-groups");
     $("quick-group").replaceChildren(new Option("未分组", ""),
       ...data.task_groups.map(group => new Option(group.name, group.id)));
   } catch (error) {
     message("quick-error", "任务分组读取失败：" + error.message);
+  } finally {
+    $("quick-group").disabled = quickBusy;
   }
 }
 

@@ -59,12 +59,17 @@ def invalidate_review(doc):
 
 @bp.get("/dictionary")
 def dictionary():
+    return documents.preferences()
+
+
+@bp.get("/task-groups")
+def task_groups():
     with closing(jobs.connection()) as db:
-        settings = documents.preferences(db)
+        result = {"task_groups": documents.preferences(db)["task_groups"]}
         job_id = request.args.get("job_id")
         if job_id:
-            settings["assigned_group"] = documents.task_members(db, [job_id]).get(job_id)
-        return settings
+            result["assigned_group"] = documents.task_members(db, [job_id]).get(job_id)
+        return result
 
 
 def new_group(name):
@@ -139,7 +144,7 @@ def manage_task_groups():
                     abort(409, "分组内容已更新，请刷新后确认。")
                 groups.remove(group)
                 del contents[group["name"]]
-                db.execute("DELETE FROM task_group_members WHERE group_id = ?", (group["id"],))
+                db.execute("UPDATE task_group_members SET group_id = '' WHERE group_id = ?", (group["id"],))
             else:
                 abort(400, "无效的分组操作。")
         settings["groups"] = {g["name"]: contents[g["name"]] for g in groups}
@@ -153,12 +158,10 @@ def assign_task_group(job_id):
     with jobs.transaction() as db:
         if not db.execute("SELECT 1 FROM jobs WHERE id = ?", (job_id,)).fetchone():
             abort(404, "任务不存在。")
-        if group_id == "":
-            db.execute("DELETE FROM task_group_members WHERE job_id = ?", (job_id,))
-        else:
-            if not any(g["id"] == group_id for g in documents.preferences(db)["task_groups"]):
-                abort(409, "任务分组已变更，请刷新后重试。")
-            db.execute("INSERT OR REPLACE INTO task_group_members VALUES (?, ?)", (job_id, group_id))
+        if group_id != "" and not any(g["id"] == group_id for g in documents.preferences(db)["task_groups"]):
+            abort(409, "任务分组已变更，请刷新后重试。")
+        # Keep explicit ungrouping so a later legacy import cannot undo it.
+        db.execute("INSERT OR REPLACE INTO task_group_members VALUES (?, ?)", (job_id, group_id))
     return {"group_id": group_id}
 
 
@@ -216,7 +219,7 @@ def update_dictionary():
         metadata = [g for g in settings["task_groups"] if g["name"] in validated_groups]
         for group in settings["task_groups"]:
             if group["name"] not in validated_groups:
-                db.execute("DELETE FROM task_group_members WHERE group_id = ?", (group["id"],))
+                db.execute("UPDATE task_group_members SET group_id = '' WHERE group_id = ?", (group["id"],))
         metadata.extend(new_group(name) for name in validated_groups if name not in settings["groups"])
         result = {"groups": validated_groups, "context_rules": context_rules, "task_groups": metadata}
         documents.save_preferences(db, result)

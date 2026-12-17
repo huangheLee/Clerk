@@ -1424,7 +1424,7 @@
     try {
       await ensureTaskGroups();
       const job = /^([a-f0-9]{32})-\d+$/.exec(id)?.[1];
-      const data = await api("/api/dictionary" + (job ? "?job_id=" + job : ""));
+      const data = await api("/api/task-groups" + (job ? "?job_id=" + job : ""));
       if (generation !== navigation) return;
       reviewGroupNames = data.task_groups.map(group => group.name);
       const assigned = data.task_groups.find(group => group.id === data.assigned_group);
@@ -1974,6 +1974,7 @@
   };
 
   async function dictionary(generation) {
+    window.scrollTo(0, 0);
     $("dictionary-form").inert = true;
     $("extract-open").disabled = true;
     message("extract-result");
@@ -1982,6 +1983,8 @@
       await ensureTaskGroups();
       const data = await api("/api/dictionary");
       if (generation !== navigation) return;
+      const selected = data.task_groups.find(group => group.id === historyFilter);
+      if (selected) currentGroup = selected.name;
       fillDictionary(data);
       groupWrite = Promise.resolve(true);
       $("dictionary-form").inert = false;

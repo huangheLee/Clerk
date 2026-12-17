@@ -70,7 +70,8 @@ def task_members(db, ids):
     if not ids:
         return {}
     marks = ",".join("?" for _ in ids)
-    return dict(db.execute(f"SELECT job_id, group_id FROM task_group_members WHERE job_id IN ({marks})", ids))
+    return dict(db.execute(f"SELECT job_id, group_id FROM task_group_members "
+                           f"WHERE group_id != '' AND job_id IN ({marks})", ids))
 
 
 def decision_group(db, doc, settings):

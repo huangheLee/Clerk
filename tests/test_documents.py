@@ -63,6 +63,9 @@ class DocumentWorkflowTest(unittest.TestCase):
         self.assertEqual(self.client.get(history).json["task_groups"], ordered["task_groups"])
         self.assertEqual(self.client.get(history).json["members"][job["id"]], course["id"])
         self.post(endpoint, {"action": "create", "name": "培训", "previous": ordered["task_groups"]}, status=400)
+        self.put("/api/jobs/" + job["id"] + "/task-group", {"group_id": ""})
+        self.post(endpoint, legacy)
+        self.assertEqual(self.client.get(history).json["members"], {})
         self.put("/api/jobs/" + job["id"] + "/task-group", {"group_id": meeting["id"]})
         self.post(endpoint, legacy)
         self.assertEqual(self.client.get(history).json["members"][job["id"]], meeting["id"])
@@ -83,8 +86,9 @@ class DocumentWorkflowTest(unittest.TestCase):
             documents.save(db, doc)
         self.post("/api/documents/" + doc["id"] + "/decisions", {
             "version": doc["version"], "decision": "proper_noun", "id": "1"})
-        data = self.client.get("/api/dictionary?job_id=" + job["id"]).json
-        self.assertEqual(data["assigned_group"], course["id"])
+        choices = self.client.get("/api/task-groups?job_id=" + job["id"]).json
+        self.assertEqual(choices["assigned_group"], course["id"])
+        data = self.client.get("/api/dictionary").json
         self.assertEqual(data["groups"]["课程"]["words"], ["紫荆"])
         self.assertEqual(data["groups"]["默认"]["words"], [])
         update = {"group_id": course["id"], "groups": {"课程": {"words": ["紫荆"], "rules": {"甲": "乙"}}},
