@@ -1542,6 +1542,7 @@
   let taskGroups = [];
   let allGroupsData = {};
   let savedGroups = {};
+  const WORDS_PREVIEW = 9;
 
   function fillDictionary(data) {
     taskGroups = data.task_groups;
@@ -1550,8 +1551,9 @@
     $("group-rows").replaceChildren(...taskGroups.map(taskGroupRow));
   }
 
-  function attachEntryActions(item, label) {
+  function attachEntryActions(item, label, hooks = {}) {
     const inputs = Array.from(item.querySelectorAll("input"));
+    const persist = hooks.save || (() => saveRow(item.closest("tr")));
     const actions = node("div", "entry-actions");
     const action = (name, path) => {
       const button = node("button");
@@ -1563,8 +1565,11 @@
       return button;
     };
     const edit = action("编辑", "M4 16 16 4a2.8 2.8 0 0 1 4 4L8 20l-5 1zM14 6l4 4");
-    const remove = action("删除", "M3 6h18M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7");
-    remove.className = "entry-delete";
+    let remove = null;
+    if (hooks.remove !== null) {
+      remove = action("删除", "M3 6h18M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7");
+      remove.className = "entry-delete";
+    }
     item.append(actions);
     item.classList.add("dictionary-entry");
 
@@ -1581,14 +1586,14 @@
     function finish(cancel) {
       if (inputs[0].readOnly) return;
       const values = inputs.map(input => input.value.trim());
-      if (cancel || !values[0]) {
-        if (!saved[0]) return item.remove();
+      if (cancel || (!values[0] && !hooks.optional)) {
+        if (!saved[0] && hooks.discardEmpty !== false) return item.remove();
         inputs.forEach((input, index) => { input.value = saved[index]; });
       } else {
         inputs.forEach((input, index) => { input.value = values[index]; });
         if (values.some((value, index) => value !== saved[index])) {
           saved = values;
-          saveRow(item.closest("tr"));
+          persist();
         }
       }
       setEditing(false);
@@ -1599,11 +1604,7 @@
       inputs[0].focus();
       inputs[0].select();
     };
-    remove.onclick = () => {
-      const row = item.closest("tr");
-      item.remove();
-      saveRow(row);
-    };
+    if (remove) remove.onclick = hooks.remove || (() => { item.remove(); persist(); });
     item.addEventListener("focusout", event => {
       if (!actions.contains(event.target) && !item.contains(event.relatedTarget)) finish(false);
     });
@@ -1617,7 +1618,7 @@
       finish(event.key === "Escape");
       event.target.blur();
     };
-    setEditing(!saved[0]);
+    setEditing(hooks.autoEdit === false ? false : !saved[0]);
   }
 
   function createRuleItem(before = "", after = "") {
@@ -1669,10 +1670,22 @@
 
   const groupDialog = $("history-group-dialog");
 
-  function saveRow(row) {
-    const {name, id} = taskGroups.find(group => group.id === row.dataset.groupId);
-    const contents = {words: collectSpecializedWords(row), rules: collectReplacementRules(row)};
+  function refreshGroupRow(group) {
+    const live = groupRows.querySelector(`tr[data-group-id="${group.id}"]`);
+    if (live) live.replaceWith(taskGroupRow(group));
+  }
+
+  function saveRow(row, words) {
+    const group = taskGroups.find(item => item.id === row.dataset.groupId);
+    const {name, id} = group;
+    const contents = {
+      words: words ?? (row.dataset.truncated ? [...allGroupsData[name].words] : collectSpecializedWords(row)),
+      rules: collectReplacementRules(row),
+    };
     allGroupsData[name] = contents;
+    if ((contents.words.length > WORDS_PREVIEW) !== (row.dataset.truncated === "1")) {
+      requestAnimationFrame(() => refreshGroupRow(group));
+    }
     groupWrite = groupWrite.then(async () => {
       try {
         const result = await api("/api/dictionary", json("PUT", {
@@ -1707,7 +1720,7 @@
     movingGroup = row;
     event.dataTransfer.effectAllowed = "move";
     event.dataTransfer.setData("text/plain", row.dataset.groupId);
-    const preview = node("div", "history-drag-preview", row.querySelector(".group-name").textContent);
+    const preview = node("div", "history-drag-preview", row.querySelector(".group-name-wrap input").value);
     document.body.append(preview);
     event.dataTransfer.setDragImage(preview, -14, -24);
     requestAnimationFrame(() => preview.remove());
@@ -1746,23 +1759,57 @@
     const row = node("tr");
     row.dataset.groupId = group.id;
     const {words, rules} = allGroupsData[group.name];
+    const truncated = words.length > WORDS_PREVIEW;
+    if (truncated) row.dataset.truncated = "1";
     const title = node("th");
     const grip = node("span", "history-grip", "⠿");
     grip.title = "拖动调整分组顺序";
     grip.setAttribute("aria-hidden", "true");
+
+    // 名称与描述悬浮即可编辑，保存走分组编辑接口；删除保留在名称的删除按钮上。
+    const nameInput = node("input");
+    nameInput.type = "text";
+    nameInput.value = group.name;
+    nameInput.maxLength = 40;
+    nameInput.placeholder = "分组名称";
+    const nameEntry = node("div", "dictionary-entry group-field");
+    nameEntry.append(nameInput);
+    const descInput = node("input");
+    descInput.type = "text";
+    descInput.value = group.note || "";
+    descInput.maxLength = 500;
+    descInput.placeholder = "选填描述";
+    const descEntry = node("div", "dictionary-entry group-field");
+    descEntry.append(descInput);
+    const saveFields = () => changeTaskGroup("edit", {
+      id: group.id, name: nameInput.value.trim(), note: descInput.value.trim(),
+    });
+    attachEntryActions(nameEntry, "分组名称", {
+      save: saveFields, autoEdit: false, discardEmpty: false,
+      remove: () => {
+        const contents = allGroupsData[group.name];
+        if (confirm(`删除「${group.name}」及其 ${contents.words.length} 个专有名词、${Object.keys(contents.rules).length} 条替换规则？该组任务会移至未分组。`)) {
+          changeTaskGroup("delete", {id: group.id, contents});
+        }
+      },
+    });
+    attachEntryActions(descEntry, "描述", {
+      save: saveFields, remove: null, optional: true, autoEdit: false, discardEmpty: false,
+    });
+
     const label = node("div", "group-name-wrap");
-    label.append(grip, node("span", "group-name", group.name));
+    label.append(grip, nameEntry);
     title.append(label);
     row.draggable = taskGroups.length > 1;
     row.onmousedown = event => {
       row.draggable = taskGroups.length > 1 && !event.target.closest("button, input, .dictionary-entry");
     };
     title.scope = "row";
-    const description = node("td", "group-description", group.note || "—");
+    const description = node("td", "group-description");
+    description.append(descEntry);
     const terms = node("td", "rules-section");
     const replacements = node("td", "rules-section");
-    const actions = node("td");
-    row.append(title, description, terms, replacements, actions);
+    row.append(title, description, terms, replacements);
 
     function button(label, run, hint = label) {
       const control = node("button", "text-button", label);
@@ -1774,18 +1821,28 @@
     }
     const wordList = node("div", "specialized-words-list");
     const wordActions = node("div", "group-controls");
-    wordActions.append(button("＋ 添加", () => addSpecializedWord(wordList), "添加名词"),
-      button("从文档提取", () => openExtraction(group)));
+    if (truncated) {
+      for (const word of words.slice(0, WORDS_PREVIEW)) {
+        const chip = node("span", "specialized-word-chip", word);
+        chip.title = word;
+        wordList.append(chip);
+      }
+      wordActions.append(
+        button(`查看全部 ${words.length} 个`, () => openWordsDialog(group), "查看并编辑全部专有名词"),
+        button("＋ 添加", () => openWordsDialog(group, true), "添加名词"),
+        button("从文档提取", () => openExtraction(group)));
+    } else {
+      wordActions.append(button("＋ 添加", () => addSpecializedWord(wordList), "添加名词"),
+        button("从文档提取", () => openExtraction(group)));
+      for (const word of words) addSpecializedWord(wordList, word);
+    }
     terms.append(wordList, wordActions);
-    for (const word of words) addSpecializedWord(wordList, word);
 
     const ruleList = node("div", "replacement-rules-list");
     replacements.append(ruleList, button("＋ 添加规则", () => addReplacementRule(ruleList), "添加规则"));
     for (const [before, after] of Object.entries(rules)) {
       ruleList.append(createRuleItem(before, after));
     }
-
-    actions.append(button("编辑", () => openGroupEditor(group), "编辑分组"));
     return row;
   }
 
@@ -1848,7 +1905,7 @@
     return words;
   }
 
-  function addSpecializedWord(container, word = "") {
+  function createWordItem(word = "", save) {
     const input = document.createElement("input");
     input.type = "text";
     input.className = "specialized-word-item";
@@ -1858,12 +1915,51 @@
 
     const item = node("div");
     item.append(input);
-    attachEntryActions(item, "专有名词");
-    container.appendChild(item);
-    if (!word) {
-      input.focus();
-    }
+    attachEntryActions(item, "专有名词", save ? {save} : {});
+    return item;
   }
+
+  function addSpecializedWord(container, word = "", save) {
+    const item = createWordItem(word, save);
+    container.appendChild(item);
+    if (!word) item.querySelector("input").focus();
+    return item;
+  }
+
+  const wordsDialog = $("words-dialog");
+  const wordsDialogList = $("words-dialog-list");
+  let wordsDialogGroup = null;
+
+  function wordsPersist(group) {
+    return () => {
+      const live = groupRows.querySelector(`tr[data-group-id="${group.id}"]`);
+      if (live) saveRow(live, collectSpecializedWords(wordsDialogList));
+      updateWordsMeta();
+    };
+  }
+  function updateWordsMeta() {
+    const count = wordsDialogList.querySelectorAll(".specialized-word-item").length;
+    message("words-dialog-meta", `共 ${count} 个 · 编辑后自动保存，每组最多 300 个`);
+  }
+  function openWordsDialog(group, add = false) {
+    wordsDialogGroup = group;
+    $("words-dialog-title").textContent = `专有名词 · ${group.name}`;
+    const persist = wordsPersist(group);
+    wordsDialogList.replaceChildren(...allGroupsData[group.name].words.map(word => createWordItem(word, persist)));
+    updateWordsMeta();
+    message("words-dialog-error");
+    wordsDialog.showModal();
+    if (add) addSpecializedWord(wordsDialogList, "", persist);
+  }
+  $("words-dialog-add").onclick = () => {
+    if (wordsDialogGroup) addSpecializedWord(wordsDialogList, "", wordsPersist(wordsDialogGroup));
+    updateWordsMeta();
+  };
+  $("words-dialog-close").onclick = () => wordsDialog.close();
+  wordsDialog.onclose = () => {
+    if (wordsDialogGroup) refreshGroupRow(wordsDialogGroup);
+    wordsDialogGroup = null;
+  };
 
   const extractDialog = $("extract-dialog");
   const extractFields = $("extract-fields");

@@ -146,6 +146,18 @@
             </div>
           </form>
         </dialog>
+        <dialog id="words-dialog" aria-labelledby="words-dialog-title">
+          <div class="form-stack">
+            <h2 id="words-dialog-title">专有名词</h2>
+            <p id="words-dialog-meta" class="meta" role="status"></p>
+            <div id="words-dialog-list" class="specialized-words-list words-dialog-list"></div>
+            <p id="words-dialog-error" class="error" role="alert" hidden></p>
+            <div class="document-actions directory-dialog-actions">
+              <button type="button" id="words-dialog-add" class="text-button">＋ 添加名词</button>
+              <button type="button" id="words-dialog-close" class="button secondary">关闭</button>
+            </div>
+          </div>
+        </dialog>
         <p id="dictionary-message" role="status" hidden></p>
         <p id="extract-result" class="meta" role="status" hidden></p>
         <div id="dictionary-form">
@@ -156,7 +168,6 @@
                 <th scope="col">描述</th>
                 <th scope="col">专有名词</th>
                 <th scope="col">替换规则</th>
-                <th scope="col">编辑操作</th>
               </tr>
             </thead>
             <tbody id="group-rows"></tbody>
