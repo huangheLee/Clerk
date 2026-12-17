@@ -859,8 +859,15 @@
     trigger.setAttribute("aria-expanded", "true");
     menu.hidden = false;
     const rect = trigger.getBoundingClientRect();
-    // 加号菜单与按钮左对齐，更多菜单保持右对齐；并避免超出视口右缘。
-    const left = menu === addMenu ? rect.left : rect.right - menu.offsetWidth;
+    let left = rect.right - menu.offsetWidth;
+    if (menu === addMenu) {
+      // 加号图标与菜单选项 icon 左对齐：按加号字形左缘减去 icon 在菜单内的偏移定位。
+      const icon = menu.querySelector("svg");
+      const iconOffset = icon ? icon.getBoundingClientRect().left - menu.getBoundingClientRect().left : 0;
+      const range = document.createRange();
+      range.selectNodeContents(trigger);
+      left = range.getBoundingClientRect().left - iconOffset;
+    }
     menu.style.left = Math.min(Math.max(4, left), innerWidth - menu.offsetWidth - 4) + "px";
     const above = rect.bottom + menu.offsetHeight > innerHeight && rect.top >= menu.offsetHeight;
     menu.style.top = (above ? rect.top - menu.offsetHeight : rect.bottom) + "px";
