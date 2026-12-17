@@ -1688,11 +1688,75 @@
     });
   }
 
-  function taskGroupRow(group, index) {
+  const groupRows = $("group-rows");
+  let movingGroup = null;
+
+  function clearGroupDrop() {
+    groupRows.querySelector("[data-drop]")?.removeAttribute("data-drop");
+  }
+
+  function endGroupDrag() {
+    clearGroupDrop();
+    movingGroup?.classList.remove("moving");
+    movingGroup = null;
+  }
+
+  groupRows.ondragstart = event => {
+    const row = event.target.closest("tr");
+    if (!row || event.target !== row) return;
+    movingGroup = row;
+    event.dataTransfer.effectAllowed = "move";
+    event.dataTransfer.setData("text/plain", row.dataset.groupId);
+    const preview = node("div", "history-drag-preview", row.querySelector(".group-name").textContent);
+    document.body.append(preview);
+    event.dataTransfer.setDragImage(preview, -14, -24);
+    requestAnimationFrame(() => preview.remove());
+    row.classList.add("moving");
+  };
+  groupRows.ondragover = event => {
+    if (!movingGroup) return;
+    event.preventDefault();
+    const row = event.target.closest("tr");
+    clearGroupDrop();
+    if (!row || row === movingGroup) return;
+    const rect = row.getBoundingClientRect();
+    const delta = event.clientY - rect.top - rect.height / 2;
+    const after = Math.abs(delta) < 2 ? row.sectionRowIndex > movingGroup.sectionRowIndex : delta > 0;
+    row.dataset.drop = after ? "after" : "before";
+    event.dataTransfer.dropEffect = "move";
+  };
+  groupRows.ondragleave = event => {
+    if (!groupRows.contains(event.relatedTarget)) clearGroupDrop();
+  };
+  groupRows.ondragend = endGroupDrag;
+  groupRows.ondrop = event => {
+    if (!movingGroup) return;
+    event.preventDefault();
+    const target = groupRows.querySelector("[data-drop]");
+    const {sectionRowIndex: from, dataset: {groupId: id}} = movingGroup;
+    if (target) {
+      const slot = target.sectionRowIndex + Number(target.dataset.drop === "after");
+      const index = slot > from ? slot - 1 : slot;
+      if (index !== from) changeTaskGroup("move", {id, index});
+    }
+    endGroupDrag();
+  };
+
+  function taskGroupRow(group) {
     const row = node("tr");
     row.dataset.groupId = group.id;
     const {words, rules} = allGroupsData[group.name];
-    const title = node("th", "", group.name);
+    const title = node("th");
+    const grip = node("span", "history-grip", "⠿");
+    grip.title = "拖动调整分组顺序";
+    grip.setAttribute("aria-hidden", "true");
+    const label = node("div", "group-name-wrap");
+    label.append(grip, node("span", "group-name", group.name));
+    title.append(label);
+    row.draggable = taskGroups.length > 1;
+    row.onmousedown = event => {
+      row.draggable = taskGroups.length > 1 && !event.target.closest("button, input, .dictionary-entry");
+    };
     title.scope = "row";
     const description = node("td", "group-description", group.note || "—");
     const terms = node("td", "rules-section");
@@ -1721,16 +1785,7 @@
       ruleList.append(createRuleItem(before, after));
     }
 
-    const controls = node("div", "group-controls");
-    const move = offset => changeTaskGroup("move", {id: group.id, index: index + offset});
-    const up = button("↑", () => move(-1), "上移");
-    const down = button("↓", () => move(1), "下移");
-    up.classList.add("group-shift");
-    down.classList.add("group-shift");
-    up.disabled = index === 0;
-    down.disabled = index === taskGroups.length - 1;
-    controls.append(button("编辑", () => openGroupEditor(group), "编辑分组"), up, down);
-    actions.append(controls);
+    actions.append(button("编辑", () => openGroupEditor(group), "编辑分组"));
     return row;
   }
 
