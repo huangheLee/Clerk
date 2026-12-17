@@ -256,34 +256,34 @@ a.task-file-name:hover { text-decoration-thickness: 2px; color: var(--green); }
   color: #2d5a45;
   border-left: 3px solid #4caf7a;
 }
-.dictionary-groups-header { display: grid; gap: 10px; }
+.dictionary-groups-header { display: grid; gap: 8px; }
 .dictionary-groups-header label { font-size: 13px; font-weight: 650; color: var(--muted); }
-.group-tabs { display: flex; align-items: center; }
+.group-tabs { display: flex; align-items: flex-end; }
 .group-tabs-list {
   display: flex;
-  gap: 8px;
+  gap: 2px;
   flex-wrap: wrap;
-  align-items: center;
+  align-items: flex-end;
 }
 .group-tab-wrapper { display: inline-flex; align-items: center; }
 .group-tab {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 6px 14px;
-  border: 1px solid transparent;
-  border-radius: 999px;
-  background: #f1f5f3;
+  padding: 8px 16px;
+  border: none;
+  border-radius: 10px 10px 0 0;
+  background: transparent;
   color: var(--muted);
   font-size: 14px;
   font-weight: 550;
   cursor: pointer;
-  transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+  transition: background 0.15s ease, color 0.15s ease;
 }
-.group-tab:hover { background: var(--pale); color: var(--green-dark); }
+.group-tab:hover { background: #eef3f0; color: var(--green-dark); }
+/* Selected tab shares the panel tint and sits flush on it: content reads as part of the group */
 .group-tab[aria-selected="true"] {
-  background: var(--pale);
-  border-color: #b9d8ca;
+  background: #f5f8f6;
   color: var(--green-dark);
   font-weight: 650;
 }
@@ -333,16 +333,18 @@ a.task-file-name:hover { text-decoration-thickness: 2px; color: var(--green); }
 .edit-group-btn:hover { background: #dcefe5; color: var(--green); }
 .delete-group-btn:hover { background: #fbe9e7; color: var(--error); }
 .group-add-button {
-  padding: 6px 14px;
-  border: 1px dashed #c3d5cb;
+  align-self: center;
+  margin: 0 0 4px 8px;
+  padding: 5px 12px;
+  border: none;
   border-radius: 999px;
   background: transparent;
   color: var(--muted);
   font-size: 13px;
   cursor: pointer;
-  transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+  transition: background 0.15s ease, color 0.15s ease;
 }
-.group-add-button:hover { border-color: var(--green); color: var(--green); background: var(--pale); }
+.group-add-button:hover { background: var(--pale); color: var(--green); }
 .workflow-panel { 
   border-top: 2px solid #e0ebe5; 
   padding-top: 20px; 
@@ -1143,23 +1145,21 @@ a.task-file-name:hover { text-decoration-thickness: 2px; color: var(--green); }
 }
 
 #dictionary .card-heading {
-  border-bottom: 1px solid var(--line);
-  padding-bottom: 16px;
-  margin-bottom: 20px;
+  margin-bottom: 18px;
 }
 #dictionary .form-stack {
   max-width: 800px;
   margin: 0 auto;
-  gap: 16px;
+  gap: 0;
 }
 
 .rules-panel {
-  border: 1px solid var(--line);
-  border-radius: 12px;
-  background: white;
+  border: none;
+  border-radius: 0 12px 12px 12px;
+  background: #f5f8f6;
   padding: 20px;
   display: grid;
-  gap: 24px;
+  gap: 26px;
 }
 .rules-section > label {
   display: block;
@@ -1183,26 +1183,26 @@ a.task-file-name:hover { text-decoration-thickness: 2px; color: var(--green); }
   border-radius: 8px;
   font-size: 14px;
   font-family: inherit;
-  background: #f1f5f3;
-  transition: background 0.15s ease, border-color 0.15s ease;
+  background: white;
+  transition: border-color 0.15s ease;
 }
 .specialized-word-item:hover { border-color: var(--line); }
 .specialized-word-item:focus {
   border-color: var(--green);
-  background: white;
   outline: none;
 }
 .add-word-button {
-  padding: 7px 14px;
-  border: 1px dashed #c3d5cb;
+  padding: 7px 10px;
+  border: none;
   border-radius: 8px;
   background: transparent;
-  color: var(--muted);
+  color: var(--green);
   font-size: 13px;
+  font-weight: 550;
   cursor: pointer;
-  transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+  transition: background 0.15s ease;
 }
-.add-word-button:hover { border-color: var(--green); color: var(--green); background: var(--pale); }
+.add-word-button:hover { background: white; }
 .replacement-rules-list {
   display: flex;
   flex-direction: column;
@@ -1221,7 +1221,7 @@ a.task-file-name:hover { text-decoration-thickness: 2px; color: var(--green); }
 }
 .replacement-rule-item input[type="text"] {
   padding: 7px 10px;
-  border: 1px solid #e2eae5;
+  border: 1px solid transparent;
   border-radius: 8px;
   font-size: 14px;
   font-family: inherit;
@@ -1255,18 +1255,18 @@ a.task-file-name:hover { text-decoration-thickness: 2px; color: var(--green); }
 }
 .replacement-rule-delete:hover { background: #fbe9e7; color: var(--error); }
 .add-rule-button {
-  width: 100%;
   margin-top: 10px;
-  padding: 8px;
-  border: 1px dashed #c3d5cb;
+  padding: 7px 10px;
+  border: none;
   border-radius: 8px;
   background: transparent;
-  color: var(--muted);
+  color: var(--green);
   font-size: 13px;
+  font-weight: 550;
   cursor: pointer;
-  transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+  transition: background 0.15s ease;
 }
-.add-rule-button:hover { border-color: var(--green); color: var(--green); background: var(--pale); }
+.add-rule-button:hover { background: white; }
 #sidebar-resizer::after {
   content: "";
   position: absolute;

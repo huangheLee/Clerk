@@ -1995,10 +1995,6 @@
       if (directoryReady) renderLibrary();
       loadDirectory(true);
     } else if (hash === "dictionary") {
-      const returnTo = previous ? `doc=${previous.id}` : "library";
-      const back = $("dictionary").querySelector(".card-heading a");
-      back.href = `#${returnTo}`;
-      back.textContent = previous ? "返回文档" : "返回文档库";
       dictionary(generation);
     }
   }
