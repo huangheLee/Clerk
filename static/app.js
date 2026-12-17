@@ -405,6 +405,9 @@ function showTaskGroups() {
   const {names, members} = readTaskGroups();
   if (historyFilter && !names.includes(historyFilter)) historyFilter = null;
   const matches = (entry, name) => name === null || (members[entry.id] || "") === name;
+  const hasUngrouped = historyEntries.some(entry => matches(entry, ""));
+  if (historyFilter === "" && !hasUngrouped) historyFilter = null;
+
   function groupButton(name) {
     const button = node("button", "history-group");
     const title = name === null ? "全部任务" : name || "未分组";
@@ -418,29 +421,41 @@ function showTaskGroups() {
       showTaskGroups();
       $("history-groups").querySelector('[aria-pressed="true"]').focus({preventScroll: true});
     };
-    if (name !== null) {
-      button.ondragover = event => {
-        if (!draggedTask) return;
-        event.preventDefault();
-        event.dataTransfer.dropEffect = "move";
-        button.classList.add("drop-target");
-      };
-      button.ondragleave = event => {
-        if (!button.contains(event.relatedTarget)) button.classList.remove("drop-target");
-      };
-      button.ondrop = event => {
-        if (!draggedTask) return;
-        event.preventDefault();
-        const id = draggedTask;
-        draggedTask = null;
-        moveHistoryTask(id, name);
-      };
+    if (name === null) return button;
+    const target = node("div", "history-tab");
+    target.append(button);
+    if (name) {
+      const edit = node("button", "history-edit-group");
+      edit.type = "button";
+      edit.title = `编辑分组「${name}」`;
+      edit.setAttribute("aria-label", edit.title);
+      edit.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor"
+        stroke-width="2" stroke-linejoin="round"><path d="M4 16 16 4a2.8 2.8 0 0 1 4 4L8 20l-5 1zM14 6l4 4"/></svg>`;
+      edit.onclick = () => editTaskGroup(name);
+      target.append(edit);
     }
-    return button;
+    target.ondragover = event => {
+      if (!draggedTask) return;
+      event.preventDefault();
+      event.dataTransfer.dropEffect = "move";
+      button.classList.add("drop-target");
+    };
+    target.ondragleave = event => {
+      if (!target.contains(event.relatedTarget)) button.classList.remove("drop-target");
+    };
+    target.ondrop = event => {
+      if (!draggedTask) return;
+      event.preventDefault();
+      const id = draggedTask;
+      draggedTask = null;
+      moveHistoryTask(id, name);
+    };
+    return target;
   }
   $("history-custom").replaceChildren(...names.map(groupButton));
-  $("history-default-filters").replaceChildren(groupButton(""), groupButton(null));
-  $("history-edit-group").hidden = !historyFilter;
+  const filters = $("history-default-filters");
+  filters.replaceChildren(groupButton(null));
+  if (hasUngrouped) filters.prepend(groupButton(""));
   const visible = historyEntries.filter(entry => matches(entry, historyFilter));
   message("history-empty", visible.length ? "" : historyFilter === null
     ? "此浏览器还没有转录任务。" : "此分组暂无任务，可从「全部任务」拖入。");
@@ -478,7 +493,7 @@ function editTaskGroup(name = "") {
       }
     } else data.names.push(next);
     historyDialog.close();
-    saveTaskGroups(data, name ? next : null, name ? "分组已更新。" : `已创建「${next}」，可将任务拖到分组上。`);
+    saveTaskGroups(data, name && historyFilter === name ? next : historyFilter, name ? "分组已更新。" : `已创建「${next}」，可将任务拖到分组上。`);
   };
   $("history-delete-group").onclick = () => {
     if (!confirm(`删除分组「${name}」？其中的任务将移至未分组。`)) return;
@@ -488,11 +503,10 @@ function editTaskGroup(name = "") {
       if (data.members[id] === name) delete data.members[id];
     }
     historyDialog.close();
-    saveTaskGroups(data, null, "已删除分组，任务已保留。");
+    saveTaskGroups(data, historyFilter, "已删除分组，任务已保留。");
   };
 }
 $("history-new-group").onclick = () => editTaskGroup();
-$("history-edit-group").onclick = () => editTaskGroup(historyFilter);
 $("history-group-cancel").onclick = () => historyDialog.close();
 
 function historyFile(name, path) {
