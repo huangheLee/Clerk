@@ -2148,6 +2148,8 @@
       if (directoryReady) renderLibrary();
       loadDirectory(true);
     } else if (hash === "dictionary") {
+      renderDirectory();
+      loadDirectory();
       dictionary(generation);
     }
   }

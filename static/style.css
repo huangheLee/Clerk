@@ -1066,7 +1066,14 @@ a.task-file-name:hover { text-decoration-thickness: 2px; color: var(--green); }
 }
 
 /* 全局规则 */
-#dictionary { max-width: 960px; margin-inline: auto; padding-bottom: 48px; }
+#dictionary {
+  grid-area: 2 / 2 / 3 / -1;
+  min-width: 0;
+  width: min(100%, 60rem);
+  margin-inline: auto;
+  padding: clamp(20px, 4vw, 48px) clamp(16px, 5vw, 64px) 48px;
+}
+#dictionary h1 { font-size: clamp(22px, 3vw, 30px); }
 #dictionary-form, .rules-panel {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -1172,9 +1179,12 @@ a.task-file-name:hover { text-decoration-thickness: 2px; color: var(--green); }
   font-size: 14px;
 }
 .dictionary-entry { position: relative; min-width: 0; border-radius: 10px; }
-.dictionary-entry input[readonly] { cursor: default; }
+.dictionary-entry input[readonly] {
+  cursor: default;
+  background: transparent;
+  border-color: transparent;
+}
 .dictionary-entry input[readonly]:focus { outline: none; }
-.dictionary-entry:hover input[readonly] { border-color: #94b8a8; }
 .entry-actions {
   position: absolute;
   top: -12px;
@@ -1217,6 +1227,8 @@ a.task-file-name:hover { text-decoration-thickness: 2px; color: var(--green); }
   .entry-actions button { width: 34px; height: 34px; }
 }
 .rules-section input[type="text"]:hover { border-color: #94b8a8; }
+.dictionary-entry:hover input[readonly],
+.dictionary-entry input[readonly]:focus { background: #f0f4f1; border-color: transparent; }
 .rules-section input[type="text"]:not([readonly]):focus {
   outline: none;
   border-color: var(--green);
@@ -1285,7 +1297,7 @@ a.task-file-name:hover { text-decoration-thickness: 2px; color: var(--green); }
 .editor-mode-actions .button { flex: 1 0 auto; padding-inline: 3px; font-size: 13px; }
 @media (max-width: 780px) {
   #directory-resizer, #sidebar-resizer { display: none; }
-  .library-content { grid-area: 2 / 1; }
+  .library-content, #dictionary { grid-area: 2 / 1; }
   .document-layout {
     --directory-width: 0px;
     --actions-width: 0px;

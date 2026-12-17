@@ -531,12 +531,13 @@ function route() {
   $("history").hidden = !history;
   $("task").hidden = !id;
   $("dictionary").hidden = !isDictionary;
-  $("document").hidden = !(isLibrary || isDocument);
+  $("document").hidden = !(isLibrary || isDictionary || isDocument);
   $("library").hidden = $("library-back").hidden = !isLibrary;
-  for (const panel of ["document-back", "document-fields", "document-top-actions", "document-editor", "document-sidebar", "sidebar-resizer", "version-tabs"]) {
+  $("document-back").hidden = !(isDictionary || isDocument);
+  for (const panel of ["document-fields", "document-top-actions", "document-editor", "document-sidebar", "sidebar-resizer", "version-tabs"]) {
     $(panel).hidden = !isDocument;
   }
-  document.body.classList.toggle("document-open", isLibrary || isDocument);
+  document.body.classList.toggle("document-open", isLibrary || isDictionary || isDocument);
   for (const [link, current] of [
     ["workspace-link", workspace], ["history-link", history || Boolean(id)],
     ["library-link", isLibrary || isDictionary || isDocument],

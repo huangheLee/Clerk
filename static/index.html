@@ -101,37 +101,6 @@
       <h2 class="task-heading">媒体来源</h2>
       <ul id="task-sources" class="task-list"></ul>
     </section>
-    <section id="dictionary" class="task-view" aria-labelledby="dictionary-title" hidden>
-      <h1 id="dictionary-title">全局规则</h1>
-      <form id="dictionary-form" class="form-stack">
-        <div class="dictionary-groups-header">
-          <h2><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7V5a2 2 0 0 1 2-2h5l3 3h6a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7Zm0 3h18"/></svg>规则分组</h2>
-          <div class="group-tabs">
-            <div id="group-tabs-container" class="group-tabs-list" role="tablist" aria-label="规则分组"></div>
-          </div>
-        </div>
-        <div class="rules-panel">
-          <div class="rules-section">
-            <div class="names-heading">
-              <h2><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14"/></svg>专有名词</h2>
-              <button type="button" class="button secondary" id="extract-open" aria-haspopup="dialog" disabled>从文档提取</button>
-            </div>
-            <p id="extract-result" class="meta" role="status" hidden></p>
-            <div class="specialized-words-wrap">
-              <div id="specialized-words-list" class="specialized-words-list"></div>
-              <button type="button" id="add-specialized-word" class="add-word-button">＋ 添加名词</button>
-            </div>
-          </div>
-          <div class="rules-section">
-            <h2><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h18l-4-4M21 17H3l4 4"/></svg>替换规则</h2>
-            <div id="replacement-rules-list" class="replacement-rules-list"></div>
-            <button type="button" id="add-replacement-rule" class="add-rule-button">＋ 添加规则</button>
-          </div>
-        </div>
-        <p id="dictionary-message" role="status" hidden></p>
-      </form>
-    </section>
-
     <section id="document" class="document-layout" aria-label="文档库" hidden>
       <header class="document-topbar">
         <a id="library-back" href="#workspace" class="document-back"><span aria-hidden="true">‹</span> 工作台</a>
@@ -226,6 +195,36 @@
         </div>
         <p id="library-message" class="meta" role="status" hidden></p>
         <ul id="library-list" class="history-list"></ul>
+      </section>
+      <section id="dictionary" aria-labelledby="dictionary-title" hidden>
+        <h1 id="dictionary-title">全局规则</h1>
+        <form id="dictionary-form" class="form-stack">
+          <div class="dictionary-groups-header">
+            <h2><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7V5a2 2 0 0 1 2-2h5l3 3h6a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7Zm0 3h18"/></svg>规则分组</h2>
+            <div class="group-tabs">
+              <div id="group-tabs-container" class="group-tabs-list" role="tablist" aria-label="规则分组"></div>
+            </div>
+          </div>
+          <div class="rules-panel">
+            <div class="rules-section">
+              <div class="names-heading">
+                <h2><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14"/></svg>专有名词</h2>
+                <button type="button" class="button secondary" id="extract-open" aria-haspopup="dialog" disabled>从文档提取</button>
+              </div>
+              <p id="extract-result" class="meta" role="status" hidden></p>
+              <div class="specialized-words-wrap">
+                <div id="specialized-words-list" class="specialized-words-list"></div>
+                <button type="button" id="add-specialized-word" class="add-word-button">＋ 添加名词</button>
+              </div>
+            </div>
+            <div class="rules-section">
+              <h2><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h18l-4-4M21 17H3l4 4"/></svg>替换规则</h2>
+              <div id="replacement-rules-list" class="replacement-rules-list"></div>
+              <button type="button" id="add-replacement-rule" class="add-rule-button">＋ 添加规则</button>
+            </div>
+          </div>
+          <p id="dictionary-message" role="status" hidden></p>
+        </form>
       </section>
       <div id="document-editor" class="document-editor">
         <div class="document-title-row">
