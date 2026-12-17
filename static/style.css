@@ -710,6 +710,10 @@ a.task-file-name:hover { text-decoration-thickness: 2px; color: var(--green); }
   color: var(--ink);
   font-size: 14px;
 }
+.directory-search input:focus, #extract-search:focus {
+  outline: none;
+  border-color: var(--green);
+}
 .search-icon {
   position: absolute;
   top: calc(50% - 6px);
