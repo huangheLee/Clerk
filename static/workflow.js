@@ -1343,6 +1343,7 @@
   let pageWidth = localStorage.getItem(pageWidthKey) === "wide" ? "wide" : "standard";
   let fontSize = Math.min(22, Math.max(14, Number(localStorage.getItem(fontSizeKey)) || 16));
   function applyPageStyle() {
+    $("document").classList.toggle("page-wide", pageWidth === "wide");
     $("page-width-standard").setAttribute("aria-pressed", String(pageWidth === "standard"));
     $("page-width-wide").setAttribute("aria-pressed", String(pageWidth === "wide"));
     $("font-size-range").value = String(fontSize);

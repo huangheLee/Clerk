@@ -1101,6 +1101,9 @@ a.task-file-name:hover { text-decoration-thickness: 2px; color: var(--green); }
 }
 .document-layout.sidebar-collapsed .document-sidebar { display: none; }
 .document-layout:not(.sidebar-collapsed) .document-outline-panel { display: none; }
+/* 超宽模式收起右边栏时，正文占满到右边缘，大纲让位。 */
+.document-layout.page-wide.sidebar-collapsed .document-editor { grid-column: 2 / -1; }
+.document-layout.page-wide.sidebar-collapsed .document-outline-panel { display: none; }
 #document-outline { margin: 0; }
 #document-outline .panel-heading { margin: 0 0 10px; }
 #document-outline .panel-heading h2 { color: #646a73; font-size: 13px; font-weight: 600; }
