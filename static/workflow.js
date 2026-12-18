@@ -1973,6 +1973,18 @@
     if (live) live.replaceWith(taskGroupRow(group));
   }
 
+  const conflictNoticeTimers = new Map();
+  function showConflictNotice(id, text) {
+    clearTimeout(conflictNoticeTimers.get(id));
+    message(id, text);
+    const timer = setTimeout(() => {
+      if (conflictNoticeTimers.get(id) !== timer) return;
+      conflictNoticeTimers.delete(id);
+      if ($(id).textContent === text) message(id);
+    }, 3000);
+    conflictNoticeTimers.set(id, timer);
+  }
+
   // 替换规则的替换前文本不允许包含本组专有名词。
   function ruleWordConflicts(words, rules) {
     const conflicts = [];
@@ -1990,7 +2002,7 @@
         const input = item.querySelector('input[data-role="before"]');
         const word = bad.get(input.value.trim());
         item.classList.toggle("rule-conflict", Boolean(word));
-        input.title = word ? conflictText({before: input.value.trim(), word}) : input.value;
+        input.title = input.value;
       }
     }
   }
@@ -2002,7 +2014,7 @@
     const conflicts = ruleWordConflicts(words, rules);
     if (conflicts.length) {
       markRuleConflicts(conflicts);
-      message("history-group-error", conflictText(conflicts[0]));
+      showConflictNotice("history-group-error", conflictText(conflicts[0]));
       return null;
     }
     return {words, rules};
@@ -2018,8 +2030,8 @@
     const conflicts = ruleWordConflicts(contents.words, contents.rules);
     if (conflicts.length) {
       markRuleConflicts(conflicts);
-      message("dictionary-message", "保存失败：" + conflictText(conflicts[0]));
-      if (groupEditorOpen()) message("history-group-error", conflictText(conflicts[0]));
+      showConflictNotice("dictionary-message", "保存失败：" + conflictText(conflicts[0]));
+      if (groupEditorOpen()) showConflictNotice("history-group-error", conflictText(conflicts[0]));
       groupWrite = groupWrite.then(() => false);
       return false;
     }
