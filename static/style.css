@@ -1569,9 +1569,18 @@ a.task-file-name:hover { text-decoration-thickness: 2px; color: var(--green); }
 }
 .manage-section-actions { display: flex; flex-wrap: wrap; gap: 6px; }
 #group-transfer-input { width: 100%; min-height: 12rem; resize: vertical; font: 13px/1.6 ui-monospace, SFMono-Regular, Menlo, monospace; }
-#manage-words-list { height: auto; max-height: min(32dvh, 300px); }
+#manage-words-list { --entry-width: 164px; height: auto; max-height: min(32dvh, 300px); }
 #manage-words-list .dictionary-entry { display: flex; align-items: center; gap: 5px; }
 #manage-words-list .specialized-word-item { flex: 1; width: auto; }
+#manage-words-list .entry-preview { flex: 0 0 4em; width: 4em; text-overflow: clip; }
+#manage-words-list .entry-actions {
+  position: absolute;
+  top: 50%;
+  right: 3px;
+  z-index: 1;
+  transform: translateY(-50%);
+  margin-left: 0;
+}
 #manage-rules-list {
   display: flex;
   flex-wrap: wrap;
