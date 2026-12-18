@@ -2000,58 +2000,6 @@
   }
 
   const groupRows = $("group-rows");
-  let movingGroup = null;
-
-  function clearGroupDrop() {
-    groupRows.querySelector("[data-drop]")?.removeAttribute("data-drop");
-  }
-
-  function endGroupDrag() {
-    clearGroupDrop();
-    movingGroup?.classList.remove("moving");
-    movingGroup = null;
-  }
-
-  groupRows.ondragstart = event => {
-    const row = event.target.closest("tr");
-    if (!row || event.target !== row) return;
-    movingGroup = row;
-    event.dataTransfer.effectAllowed = "move";
-    event.dataTransfer.setData("text/plain", row.dataset.groupId);
-    const preview = node("div", "history-drag-preview", row.querySelector(".group-name-wrap input").value);
-    document.body.append(preview);
-    event.dataTransfer.setDragImage(preview, -14, -24);
-    requestAnimationFrame(() => preview.remove());
-    row.classList.add("moving");
-  };
-  groupRows.ondragover = event => {
-    if (!movingGroup) return;
-    event.preventDefault();
-    const row = event.target.closest("tr");
-    clearGroupDrop();
-    if (!row || row === movingGroup) return;
-    const rect = row.getBoundingClientRect();
-    const delta = event.clientY - rect.top - rect.height / 2;
-    const after = Math.abs(delta) < 2 ? row.sectionRowIndex > movingGroup.sectionRowIndex : delta > 0;
-    row.dataset.drop = after ? "after" : "before";
-    event.dataTransfer.dropEffect = "move";
-  };
-  groupRows.ondragleave = event => {
-    if (!groupRows.contains(event.relatedTarget)) clearGroupDrop();
-  };
-  groupRows.ondragend = endGroupDrag;
-  groupRows.ondrop = event => {
-    if (!movingGroup) return;
-    event.preventDefault();
-    const target = groupRows.querySelector("[data-drop]");
-    const {sectionRowIndex: from, dataset: {groupId: id}} = movingGroup;
-    if (target) {
-      const slot = target.sectionRowIndex + Number(target.dataset.drop === "after");
-      const index = slot > from ? slot - 1 : slot;
-      if (index !== from) changeTaskGroup("move", {id, index});
-    }
-    endGroupDrag();
-  };
 
   function taskGroupRow(group) {
     const row = node("tr");
@@ -2060,9 +2008,6 @@
     const truncated = words.length > WORDS_PREVIEW;
     if (truncated) row.dataset.truncated = "1";
     const title = node("th");
-    const grip = node("span", "history-grip", "⠿");
-    grip.title = "拖动调整分组顺序";
-    grip.setAttribute("aria-hidden", "true");
 
     // 名称与描述为纯文本，悬浮显示完整文本；名称右侧「管理」按钮打开分组管理页面。
     const nameText = node("div", "group-field-text", group.name);
@@ -2080,12 +2025,8 @@
     descEntry.append(descText);
 
     const label = node("div", "group-name-wrap");
-    label.append(grip, nameEntry, manageButton);
+    label.append(nameEntry, manageButton);
     title.append(label);
-    row.draggable = taskGroups.length > 1;
-    row.onmousedown = event => {
-      row.draggable = taskGroups.length > 1 && !event.target.closest("button, input, .dictionary-entry, .group-field");
-    };
     title.scope = "row";
     const description = node("td", "group-description");
     description.append(descEntry);
@@ -2119,27 +2060,21 @@
       return item;
     }
     const wordList = node("div", "specialized-words-list");
-    const wordActions = node("div", "group-controls");
     if (truncated) {
       for (const [index, word] of words.slice(0, WORDS_PREVIEW).entries()) wordList.append(groupWordItem(word, index));
       wordList.append(addButton("＋ 添加", () => openGroupEditor(group, {addWord: true}), "添加名词"));
-      wordActions.append(
-        button(`查看全部 ${words.length} 个`, () => openGroupEditor(group), "查看并编辑全部专有名词"),
-        button("文档提取", () => openExtraction(group)));
     } else {
-      wordActions.append(button("文档提取", () => openExtraction(group)));
       for (const [index, word] of words.entries()) wordList.append(groupWordItem(word, index));
       wordList.append(addButton("＋ 添加", () => openGroupEditor(group, {addWord: true}), "添加名词"));
     }
-    terms.append(wordList, wordActions);
+    terms.append(wordList);
 
     const ruleList = node("div", "replacement-rules-list");
     for (const [before, after] of Object.entries(rules)) {
       ruleList.append(createRuleItem(before, after, () => saveRow(row), {sortable: false}));
     }
     ruleList.append(addButton("＋ 添加", () => openGroupEditor(group, {addRule: true}), "添加规则"));
-    replacements.append(ruleList,
-      button("对照提取", () => openCompareExtraction(group), "比较纠错前后内容并提取替换规则"));
+    replacements.append(ruleList);
     return row;
   }
 
