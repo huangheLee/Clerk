@@ -2460,6 +2460,9 @@
     if (!selected.length || !compareExtractGroup) return;
     const row = groupRows.querySelector(`tr[data-group-id="${compareExtractGroup.id}"]`);
     if (!row) return message("compare-extract-error", "分组已更新，请重新打开对照提取。");
+    const group = taskGroups.find(item => item.id === compareExtractGroup.id);
+    if (!group) return message("compare-extract-error", "分组已更新，请重新打开对照提取。");
+    const inserted = [];
     compareAdd.disabled = $("compare-extract-close").disabled = true;
     message("compare-extract-error");
     try {
@@ -2473,16 +2476,36 @@
         return true;
       });
       if (!additions.length) throw new Error("选中的规则已存在，请检查替换规则列。");
+      const words = row.dataset.truncated
+        ? allGroupsData[group.name].words
+        : collectSpecializedWords(row);
+      const conflicts = ruleWordConflicts(words, Object.fromEntries(additions.map(input => [
+        input.dataset.before,
+        input.dataset.after,
+      ])));
+      if (conflicts.length) throw new Error(conflictText(conflicts[0]));
       const list = row.querySelector(".replacement-rules-list");
       const anchor = list.querySelector(":scope > .list-add");
-      for (const input of additions) list.insertBefore(createRuleItem(input.dataset.before, input.dataset.after), anchor);
-      saveRow(row);
-      if (!await groupWrite) throw new Error("保存替换规则失败，请检查后重试。");
+      for (const input of additions) {
+        const item = createRuleItem(input.dataset.before, input.dataset.after);
+        inserted.push(item);
+        list.insertBefore(item, anchor);
+      }
+      if (saveRow(row) === false) {
+        throw new Error($("dictionary-message").textContent || "替换规则未通过保存校验。");
+      }
+      if (!await groupWrite) {
+        throw new Error($("dictionary-message").textContent || "保存替换规则失败，请检查后重试。");
+      }
       // 管理页面打开时同步其规则列表。
       if (groupEditorOpen() && manageGroup?.id === compareExtractGroup.id) renderManageLists(manageGroup);
       message("dictionary-message", `已向「${compareExtractGroup.name}」添加 ${additions.length} 条替换规则。`);
       compareExtractDialog.close();
     } catch (error) {
+      if (inserted.length) {
+        allGroupsData[group.name] = savedGroups[group.name];
+        refreshGroupRow(group);
+      }
       message("compare-extract-error", error.message);
       compareAdd.disabled = false;
       $("compare-extract-close").disabled = false;
