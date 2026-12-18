@@ -1464,7 +1464,6 @@ a.task-file-name:hover { text-decoration-thickness: 2px; color: var(--green); }
 .group-table thead th:nth-child(3) { width: 40%; }
 .group-table thead th:last-child { width: 34%; }
 .group-table tbody tr { border-top: 1px solid var(--line); }
-.group-table tbody tr:hover { background: #f7fbf9; }
 .group-name-wrap { display: flex; align-items: center; gap: 2px; }
 .group-name-wrap .group-field { flex: 1; min-width: 0; }
 /* 悬浮整行时在名称右侧显示「管理」按钮 */
@@ -1570,12 +1569,17 @@ a.task-file-name:hover { text-decoration-thickness: 2px; color: var(--green); }
 .specialized-words-list .entry-preview { flex: 0 1 auto; width: max-content; min-width: 0; max-width: 5em; text-overflow: ellipsis; }
 .specialized-words-list .entry-preview.preview-latin { max-width: calc(10ch + 1em); }
 .specialized-words-list .entry-actions {
-  position: absolute;
-  top: 50%;
-  right: 3px;
-  z-index: 1;
-  transform: translateY(-50%);
+  position: static;
+  top: auto;
+  right: auto;
+  z-index: auto;
+  transform: none;
   margin-left: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
 }
 #manage-rules-list {
   display: flex;
