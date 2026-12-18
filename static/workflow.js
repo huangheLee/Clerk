@@ -2010,7 +2010,6 @@
   let taskGroups = [];
   let allGroupsData = {};
   let savedGroups = {};
-  const WORDS_PREVIEW = 9;
 
   function fillDictionary(data) {
     taskGroups = data.task_groups;
@@ -2372,13 +2371,11 @@
 
   function markRuleConflicts(conflicts) {
     const bad = new Map(conflicts.map(item => [item.before, item.word]));
-    for (const list of [manageRulesList, ...groupRows.querySelectorAll(".replacement-rules-list")]) {
-      for (const item of list.querySelectorAll(".replacement-rule-item")) {
-        const input = item.querySelector('input[data-role="before"]');
-        const word = bad.get(input.value.trim());
-        item.classList.toggle("rule-conflict", Boolean(word));
-        input.title = input.value;
-      }
+    for (const item of manageRulesList.querySelectorAll(".replacement-rule-item")) {
+      const input = item.querySelector('input[data-role="before"]');
+      const word = bad.get(input.value.trim());
+      item.classList.toggle("rule-conflict", Boolean(word));
+      input.title = input.value;
     }
   }
 
@@ -2399,8 +2396,8 @@
     const group = taskGroups.find(item => item.id === row.dataset.groupId);
     const {name, id} = group;
     const contents = {
-      words: words ?? (row.dataset.truncated ? [...allGroupsData[name].words] : collectSpecializedWords(row)),
-      rules: rules ?? collectReplacementRules(row),
+      words: words ?? [...allGroupsData[name].words],
+      rules: rules ?? {...allGroupsData[name].rules},
     };
     const conflicts = ruleWordConflicts(contents.words, contents.rules);
     if (conflicts.length) {
@@ -2412,9 +2409,8 @@
     }
     markRuleConflicts([]);
     allGroupsData[name] = contents;
-    if (words !== undefined || (contents.words.length > WORDS_PREVIEW) !== (row.dataset.truncated === "1")) {
-      requestAnimationFrame(() => refreshGroupRow(group));
-    }
+    // 表格行是只读预览，保存后统一重绘。
+    requestAnimationFrame(() => refreshGroupRow(group));
     groupWrite = groupWrite.then(async () => {
       try {
         const result = await api("/api/dictionary", json("PUT", {
@@ -2436,8 +2432,6 @@
     const row = node("tr");
     row.dataset.groupId = group.id;
     const {words, rules} = allGroupsData[group.name];
-    const truncated = words.length > WORDS_PREVIEW;
-    if (truncated) row.dataset.truncated = "1";
     const title = node("th");
 
     // 名称与描述为纯文本，悬浮显示完整文本；名称右侧「管理」按钮打开分组管理页面。
@@ -2461,9 +2455,8 @@
     title.scope = "row";
     const description = node("td", "group-description");
     description.append(descEntry);
-    const terms = node("td", "rules-section");
-    const replacements = node("td", "rules-section");
-    row.append(title, description, terms, replacements);
+    const config = node("td", "group-config");
+    row.append(title, description, config);
 
     function button(label, run, hint = label) {
       const control = node("button", "text-button", label);
@@ -2475,38 +2468,38 @@
     }
     function addButton(label, run, hint) {
       const control = button(label, run, hint);
-      control.classList.add("list-add", "group-cell-add");
+      control.classList.add("list-add");
       return control;
     }
-    function groupWordItem(word, index) {
-      let item;
-      const persist = () => {
-        if (!truncated) return saveRow(row);
-        const nextWords = [...allGroupsData[group.name].words];
-        if (item.isConnected) nextWords[index] = item.querySelector(".specialized-word-item").value.trim();
-        else nextWords.splice(index, 1);
-        saveRow(row, nextWords);
-      };
-      item = createWordItem(word, persist, {sortable: false});
-      return item;
-    }
-    const wordList = node("div", "specialized-words-list");
-    if (truncated) {
-      for (const [index, word] of words.slice(0, WORDS_PREVIEW).entries()) wordList.append(groupWordItem(word, index));
+    // 配置列：上方专有名词、下方替换规则，全部完整显示；编辑在管理页面进行。
+    const wordsBlock = node("div", "config-block");
+    wordsBlock.append(node("div", "config-label", "专有名词"));
+    const wordList = node("div", "config-words");
+    if (words.length) {
+      for (const word of words) wordList.append(node("span", "config-word", word));
     } else {
-      for (const [index, word] of words.entries()) wordList.append(groupWordItem(word, index));
+      wordList.append(node("span", "config-empty", "暂无专有名词"));
     }
-    const wordCell = node("div", "group-cell-content");
-    wordCell.append(wordList, addButton("＋ 添加", () => openGroupEditor(group, {addWord: true}), "添加名词"));
-    terms.append(wordCell);
+    wordsBlock.append(wordList, addButton("＋ 添加", () => openGroupEditor(group, {addWord: true}), "添加名词"));
+    config.append(wordsBlock);
 
-    const ruleList = node("div", "replacement-rules-list");
-    for (const [before, after] of Object.entries(rules)) {
-      ruleList.append(createRuleItem(before, after, () => saveRow(row), {sortable: false}));
+    const rulesBlock = node("div", "config-block");
+    rulesBlock.append(node("div", "config-label", "替换规则"));
+    const ruleList = node("div", "config-rules");
+    const entries = Object.entries(rules);
+    if (entries.length) {
+      for (const [before, after] of entries) {
+        const line = node("div", "config-rule");
+        line.append(node("span", "config-rule-before", before),
+          node("span", "replacement-rule-arrow", "→"),
+          node("span", "config-rule-after", after || "（删除）"));
+        ruleList.append(line);
+      }
+    } else {
+      ruleList.append(node("span", "config-empty", "暂无替换规则"));
     }
-    const ruleCell = node("div", "group-cell-content");
-    ruleCell.append(ruleList, addButton("＋ 添加", () => openGroupEditor(group, {addRule: true}), "添加规则"));
-    replacements.append(ruleCell);
+    rulesBlock.append(ruleList, addButton("＋ 添加", () => openGroupEditor(group, {addRule: true}), "添加规则"));
+    config.append(rulesBlock);
     return row;
   }
 
@@ -2723,12 +2716,12 @@
     if (!row) return message("compare-extract-error", "分组已更新，请重新打开对照提取。");
     const group = taskGroups.find(item => item.id === compareExtractGroup.id);
     if (!group) return message("compare-extract-error", "分组已更新，请重新打开对照提取。");
-    const inserted = [];
+    let attempted = false;
     compareAdd.disabled = $("compare-extract-close").disabled = true;
     message("compare-extract-error");
     try {
       if (!await groupWrite) throw new Error("词表保存失败，请修正后重试。");
-      const existing = collectReplacementRules(row);
+      const {words, rules: existing} = allGroupsData[group.name];
       const chosenBefore = new Set();
       const additions = selected.filter(input => {
         const before = input.dataset.before;
@@ -2736,23 +2729,16 @@
         chosenBefore.add(before);
         return true;
       });
-      if (!additions.length) throw new Error("选中的规则已存在，请检查替换规则列。");
-      const words = row.dataset.truncated
-        ? allGroupsData[group.name].words
-        : collectSpecializedWords(row);
+      if (!additions.length) throw new Error("选中的规则已存在，请检查配置列的替换规则。");
       const conflicts = ruleWordConflicts(words, Object.fromEntries(additions.map(input => [
         input.dataset.before,
         input.dataset.after,
       ])));
       if (conflicts.length) throw new Error(conflictText(conflicts[0]));
-      const list = row.querySelector(".replacement-rules-list");
-      const anchor = list.querySelector(":scope > .list-add");
-      for (const input of additions) {
-        const item = createRuleItem(input.dataset.before, input.dataset.after);
-        inserted.push(item);
-        list.insertBefore(item, anchor);
-      }
-      if (saveRow(row) === false) {
+      const rules = {...existing};
+      for (const input of additions) rules[input.dataset.before] = input.dataset.after;
+      attempted = true;
+      if (saveRow(row, words, rules) === false) {
         throw new Error($("dictionary-message").textContent || "替换规则未通过保存校验。");
       }
       if (!await groupWrite) {
@@ -2763,7 +2749,7 @@
       message("dictionary-message", `已向「${compareExtractGroup.name}」添加 ${additions.length} 条替换规则。`);
       compareExtractDialog.close();
     } catch (error) {
-      if (inserted.length) {
+      if (attempted) {
         allGroupsData[group.name] = savedGroups[group.name];
         refreshGroupRow(group);
       }
