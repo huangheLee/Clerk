@@ -87,22 +87,20 @@ class DocumentWorkflowTest(unittest.TestCase):
             rules = documents.extract_replacement_rules("紫金课程", "紫荆课程")
         self.assertEqual(rules, [{"before": "紫金", "after": "紫荆"}])
 
-    def test_compare_extract_accepts_text_document_and_transcribed_media(self):
+    def test_compare_extract_accepts_upload_selection_link_and_media_sources(self):
         group_id = documents.preferences()["task_groups"][0]["id"]
         endpoint = "/api/dictionary/compare-extract"
+        with jobs.transaction() as db:
+            before_doc = documents.create(db, "纠错前", "文档原稿")
+            after_doc = documents.create(db, "纠错后", "人工修订稿")
+            for doc in (before_doc, after_doc):
+                doc["saved"] = True
+                documents.save(db, doc)
+
         with patch.object(documents, "extract_replacement_rules", return_value=[
                 {"before": "原词", "after": "新词"}]) as extract:
             response = self.client.post(endpoint, headers=self.headers, data={
-                "source_type": "text", "group_id": group_id,
-                "before_text": "转录原稿", "after_text": "人工纠错稿",
-            })
-            self.assertEqual(response.status_code, 200, response.get_data(as_text=True))
-            self.assertEqual(response.json["rules"], [{"before": "原词", "after": "新词"}])
-            extract.assert_called_once_with("转录原稿", "人工纠错稿")
-
-            extract.reset_mock()
-            response = self.client.post(endpoint, headers=self.headers, data={
-                "source_type": "document", "group_id": group_id,
+                "group_id": group_id, "before_mode": "upload", "after_mode": "upload",
                 "before_file": (io.BytesIO("文档原稿".encode()), "before.txt"),
                 "after_file": (io.BytesIO("纠错文档".encode()), "after.txt"),
             })
@@ -110,15 +108,43 @@ class DocumentWorkflowTest(unittest.TestCase):
             extract.assert_called_once_with("文档原稿", "纠错文档")
 
             extract.reset_mock()
-            with patch.object(document_routes.media, "segments", return_value=[Path("part.mp3")]), \
-                    patch.object(asr, "recognize_file", return_value="音视频转录原稿"):
+            response = self.client.post(endpoint, headers=self.headers, data={
+                "group_id": group_id, "before_mode": "select", "after_mode": "select",
+                "before_id": before_doc["id"], "after_id": after_doc["id"],
+            })
+            self.assertEqual(response.status_code, 200, response.get_data(as_text=True))
+            extract.assert_called_once_with("文档原稿", "人工修订稿")
+
+            extract.reset_mock()
+            with patch.object(document_routes, "linked_body", side_effect=[
+                    ("<article><p>原稿 紫金</p><script>ignore me</script></article>".encode(), "text/html", "/article"),
+                    ("修订稿 紫荆".encode(), "text/plain", "/corrected.txt")]):
                 response = self.client.post(endpoint, headers=self.headers, data={
-                    "source_type": "media", "group_id": group_id,
-                    "before_file": (io.BytesIO(b"media"), "source.mp4"),
-                    "after_text": "人工纠错稿",
+                    "group_id": group_id, "before_mode": "link", "after_mode": "link",
+                    "before_url": "https://example.com/article", "after_url": "https://example.com/corrected.txt",
                 })
             self.assertEqual(response.status_code, 200, response.get_data(as_text=True))
-            extract.assert_called_once_with("音视频转录原稿", "人工纠错稿")
+            extract.assert_called_once_with("原稿 紫金", "修订稿 紫荆")
+
+            invalid = self.client.post(endpoint, headers=self.headers, data={
+                "group_id": group_id, "before_mode": "link", "after_mode": "select",
+                "before_url": "file:///etc/passwd", "after_id": after_doc["id"],
+            })
+            self.assertEqual(invalid.status_code, 400)
+
+            extract.reset_mock()
+            def save_media(_url, path, _limit):
+                path.write_bytes(b"media")
+            with patch.object(document_routes.media, "download", side_effect=save_media), \
+                    patch.object(document_routes.media, "segments", return_value=[Path("part.mp3")]), \
+                    patch.object(asr, "recognize_file", return_value="音视频转录原稿"):
+                response = self.client.post(endpoint, headers=self.headers, data={
+                    "group_id": group_id, "before_mode": "link", "after_mode": "select",
+                    "before_url": "https://example.com/lesson.mp4", "after_id": after_doc["id"],
+                })
+            self.assertEqual(response.status_code, 200, response.get_data(as_text=True))
+            self.assertTrue(response.json["transcribed_before"])
+            extract.assert_called_once_with("音视频转录原稿", "人工修订稿")
 
     def test_group_scoped_edits_and_review_decisions(self):
         job = jobs.create([], [], {})

@@ -1,8 +1,13 @@
 """HTTP routes for the transcription document workflow."""
+import http.client
+import mimetypes
 import uuid
+from email.message import Message
 from contextlib import closing
+from html.parser import HTMLParser
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from urllib.parse import quote, urljoin
 
 from flask import Blueprint, abort, request, send_file
 
@@ -16,6 +21,9 @@ import publishing
 bp = Blueprint("documents", __name__, url_prefix="/api")
 TEXT_LIMIT = 8 * 1024 * 1024
 LAKE_LIMIT = 6 * 1024 * 1024
+MEDIA_SUFFIXES = {".3g2", ".3gp", ".aac", ".aiff", ".amr", ".asf", ".avi", ".flac", ".flv", ".m2ts",
+                  ".m4a", ".m4v", ".mkv", ".mov", ".mp3", ".mp4", ".mpeg", ".mpegts", ".mpg",
+                  ".mts", ".ogg", ".rm", ".ts", ".wav", ".webm", ".wma"}
 
 
 def payload():
@@ -251,14 +259,110 @@ def update_dictionary():
 
 def upload_body(upload):
     content = upload.read(TEXT_LIMIT + 1)
+    return imported_body(upload.filename, content)
+
+
+def imported_body(filename, content):
     if len(content) > TEXT_LIMIT:
         abort(413, "上传文件不能超过 8 MB。")
     try:
-        body = publishing.import_body(upload.filename, content)
+        body = publishing.import_body(filename, content)
     except asr.ServiceError as exc:
         abort(400, str(exc))
     if not body.strip():
         abort(400, "文件中没有可导入的正文。")
+    return text_value(body, TEXT_LIMIT)
+
+
+class WebpageText(HTMLParser):
+    """Extract readable text while dropping executable and non-content elements."""
+    BLOCKS = {"address", "article", "blockquote", "br", "div", "h1", "h2", "h3", "h4", "h5",
+              "h6", "li", "main", "p", "section", "tr"}
+    SKIP = {"script", "style", "noscript", "svg", "iframe", "template"}
+
+    def __init__(self):
+        super().__init__(convert_charrefs=True)
+        self.parts = []
+        self.skipping = 0
+
+    def handle_starttag(self, tag, attrs):
+        if tag in self.SKIP:
+            self.skipping += 1
+        elif not self.skipping and tag in self.BLOCKS:
+            self.parts.append("\n")
+
+    def handle_endtag(self, tag):
+        if tag in self.SKIP and self.skipping:
+            self.skipping -= 1
+        elif not self.skipping and tag in self.BLOCKS:
+            self.parts.append("\n")
+
+    def handle_data(self, data):
+        if not self.skipping:
+            self.parts.append(data)
+
+
+def linked_body(url):
+    """Fetch a public text or webpage link with pinned DNS and a strict size limit."""
+    current = url
+    for _ in range(6):
+        parsed = media.parse_url(current)
+        try:
+            connection = media.open_public(parsed)
+        except asr.ServiceError:
+            raise
+        except OSError:
+            raise asr.ServiceError("无法连接网页或文本链接。") from None
+        try:
+            target = quote(parsed.path or "/", safe="/%:@!$&'()*+,;=-._~")
+            if parsed.query:
+                target += "?" + quote(parsed.query, safe="/?%:@!$&'()*+,;=-._~[]")
+            connection.request("GET", target, headers={"Accept-Encoding": "identity", "User-Agent": "Zijing-ASR/1.0"})
+            with connection.getresponse() as response:
+                location = response.getheader("Location")
+                if response.status in {301, 302, 303, 307, 308} and location:
+                    current = urljoin(current, location)
+                    continue
+                if response.status != 200:
+                    raise asr.ServiceError(f"链接读取失败（HTTP {response.status}）。")
+                encoding = response.getheader("Content-Encoding", "identity").lower()
+                length = response.getheader("Content-Length", "")
+                if encoding != "identity":
+                    raise asr.ServiceError("链接返回了不支持的压缩格式。")
+                if length.isdecimal() and int(length) > TEXT_LIMIT:
+                    raise asr.ServiceError("网页或文本链接内容超过 8 MB。")
+                content = response.read(TEXT_LIMIT + 1)
+                if len(content) > TEXT_LIMIT:
+                    raise asr.ServiceError("网页或文本链接内容超过 8 MB。")
+                return content, response.getheader("Content-Type", "").lower(), parsed.path
+        except (OSError, UnicodeError, http.client.HTTPException):
+            raise asr.ServiceError("无法读取链接，请检查地址和网页权限。") from None
+        finally:
+            connection.close()
+    raise asr.ServiceError("链接跳转次数过多。")
+
+
+def webpage_body(content, content_type):
+    metadata = Message()
+    metadata["content-type"] = content_type or "text/html; charset=utf-8"
+    try:
+        html = content.decode(metadata.get_content_charset() or "utf-8", errors="replace")
+    except LookupError:
+        html = content.decode("utf-8", errors="replace")
+    parser = WebpageText()
+    parser.feed(html)
+    body = " ".join("".join(parser.parts).split())
+    return text_value(body, TEXT_LIMIT)
+
+
+def transcribe_compare_media(path, root):
+    try:
+        parts = media.segments(path, root / "segments")
+        body = "\n".join(asr.recognize_file(part) for part in parts).strip()
+    except asr.ServiceError as exc:
+        abort(400, str(exc))
+    if not body:
+        abort(400, "音视频没有识别出文本。")
     return text_value(body, TEXT_LIMIT)
 
 
@@ -309,54 +413,107 @@ def extract_dictionary():
 
 @bp.post("/dictionary/compare-extract")
 def compare_extract_dictionary():
-    source_type = request.form.get("source_type")
     group_id = text_value(request.form.get("group_id"), 64).strip()
     settings = documents.preferences()
     group = next((item for item in settings["task_groups"] if item["id"] == group_id), None)
     if not group:
         abort(409, "分组已变更，请刷新后重试。")
 
-    before_file = request.files.get("before_file")
-    after_file = request.files.get("after_file")
-    if source_type == "text":
-        before = text_value(request.form.get("before_text"), TEXT_LIMIT)
-    elif source_type == "document":
-        if not before_file or not before_file.filename:
-            abort(400, "请选择纠错前的文档。")
-        before = upload_body(before_file)
-    elif source_type == "media":
-        if not before_file or not before_file.filename:
-            abort(400, "请选择音频或视频文件。")
-        with TemporaryDirectory(prefix="zijing-compare-") as temporary:
-            root = Path(temporary)
-            suffix = Path(before_file.filename).suffix.lower()
-            if len(suffix) > 12 or not suffix[1:].isalnum():
-                suffix = ""
-            source = root / ("source" + suffix)
-            content = before_file.read(jobs.UPLOAD_CHUNK + 1)
+    def existing_document(key):
+        doc = required_doc(documents.get(text_value(request.form.get(key), 64).strip()))
+        if not doc.get("saved"):
+            abort(404, "来源文档尚未保存到文档库。")
+        return text_value(doc["body"], TEXT_LIMIT)
+
+    def from_upload(key, allow_media, root):
+        upload = request.files.get(key)
+        if not upload or not upload.filename:
+            abort(400, "请选择要上传的文档或媒体文件。")
+        suffix = Path(upload.filename).suffix.lower()
+        is_media = allow_media and (suffix in MEDIA_SUFFIXES or upload.mimetype.startswith(("audio/", "video/")))
+        if is_media:
+            content = upload.read(jobs.UPLOAD_CHUNK + 1)
             if not content or len(content) > jobs.UPLOAD_CHUNK:
                 abort(413, "音视频文件为空或超过 16 MB。")
+            if suffix not in MEDIA_SUFFIXES:
+                suffix = mimetypes.guess_extension(upload.mimetype) or (
+                    ".mp4" if upload.mimetype.startswith("video/") else ".mp3")
+                if suffix not in MEDIA_SUFFIXES:
+                    suffix = ".mp4" if upload.mimetype.startswith("video/") else ".mp3"
+            source = root / (key + suffix)
             source.write_bytes(content)
+            return transcribe_compare_media(source, root), True
+        return imported_body(upload.filename, upload.read(TEXT_LIMIT + 1)), False
+
+    def from_link(key, allow_media, root):
+        url = text_value(request.form.get(key), 8192).strip()
+        try:
+            parsed = media.parse_url(url)
+        except asr.ServiceError as exc:
+            abort(400, str(exc))
+        suffix = Path(parsed.path).suffix.lower()
+        if suffix in MEDIA_SUFFIXES:
+            if not allow_media:
+                abort(400, "纠错后的来源请使用网页或文本链接。")
+            source = root / ("linked-media" + suffix)
             try:
-                parts = media.segments(source, root / "segments")
-                before = "\n".join(asr.recognize_file(part) for part in parts).strip()
+                media.download(url, source, jobs.FILE_LIMIT)
             except asr.ServiceError as exc:
                 abort(400, str(exc))
-            if not before:
-                abort(400, "音视频没有识别出文本。")
-    else:
-        abort(400, "请选择纠错前内容的来源类型。")
+            return transcribe_compare_media(source, root), True
+        try:
+            content, content_type, path = linked_body(url)
+        except asr.ServiceError as exc:
+            abort(400, str(exc))
+        content_suffix = Path(path).suffix.lower()
+        if content_type.startswith(("audio/", "video/")):
+            if not allow_media:
+                abort(400, "纠错后的来源请使用网页或文本链接。")
+            suffix = content_suffix if content_suffix in MEDIA_SUFFIXES else ".mp4" if content_type.startswith("video/") else ".mp3"
+            source = root / ("linked-media" + suffix)
+            source.write_bytes(content)
+            return transcribe_compare_media(source, root), True
+        if "text/html" in content_type or "application/xhtml+xml" in content_type or content_suffix in {".html", ".htm"}:
+            return webpage_body(content, content_type), False
+        if content_type.startswith("text/") or content_suffix in {".txt", ".md", ".markdown", ".doc", ".docx"}:
+            name = Path(path).name or "linked.txt"
+            try:
+                return imported_body(name if Path(name).suffix else "linked.txt", content), False
+            except asr.ServiceError:
+                try:
+                    return text_value(content.decode("utf-8-sig"), TEXT_LIMIT), False
+                except UnicodeDecodeError:
+                    abort(400, "无法读取文本链接的编码。")
+        abort(400, "链接应指向视频、音频、网页或文本文件。")
 
-    before = text_value(before, TEXT_LIMIT)
-    if after_file and after_file.filename:
-        after = upload_body(after_file)
-    else:
-        after = text_value(request.form.get("after_text"), TEXT_LIMIT)
+    with TemporaryDirectory(prefix="zijing-compare-") as temporary:
+        root = Path(temporary)
+        before_mode = request.form.get("before_mode")
+        if before_mode == "upload":
+            before, transcribed = from_upload("before_file", True, root)
+        elif before_mode == "select":
+            before, transcribed = existing_document("before_id"), False
+        elif before_mode == "link":
+            before, transcribed = from_link("before_url", True, root)
+        else:
+            abort(400, "请选择纠错前内容的来源方式。")
+
+        after_mode = request.form.get("after_mode")
+        if after_mode == "upload":
+            after, _ = from_upload("after_file", False, root)
+        elif after_mode == "select":
+            after = existing_document("after_id")
+        elif after_mode == "link":
+            after, _ = from_link("after_url", False, root)
+        else:
+            abort(400, "请选择纠错后内容的来源方式。")
+
     try:
         rules = documents.extract_replacement_rules(before, after)
     except asr.ServiceError as exc:
         abort(502, str(exc))
-    return {"before_text": before, "rules": rules, "group": group["name"]}
+    return {"before_text": before, "transcribed_before": transcribed,
+            "rules": rules, "group": group["name"]}
 
 
 @bp.post("/jobs/<job_id>/outputs/<int:index>/document")

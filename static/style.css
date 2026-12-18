@@ -204,7 +204,6 @@ fieldset { margin: 0; padding: 0; border: 0; }
 }
 #history-empty { border-radius: 0 0 14px 14px; border-top: none; }
 #history-delete-group { margin-right: auto; color: var(--error); }
-#history-group-dialog { max-width: 26rem; }
 @media (max-height: 520px), (max-width: 600px) {
   .history-toolbar { position: static; }
 }
@@ -946,7 +945,7 @@ a.task-file-name:hover { text-decoration-thickness: 2px; color: var(--green); }
 }
 .directory-branch[aria-expanded="true"]::after { transform: rotate(45deg); }
 
-#history-group-dialog, #extract-dialog, #directory-dialog, #document-action-dialog, #document-move-dialog, #quick-task-dialog, #words-dialog, #compare-extract-dialog {
+#history-group-dialog, #extract-dialog, #directory-dialog, #document-action-dialog, #document-move-dialog, #quick-task-dialog, #compare-extract-dialog {
   width: min(38rem, calc(100% - 24px));
   max-height: calc(100dvh - 24px);
   padding: clamp(14px, 4vw, 24px);
@@ -956,17 +955,35 @@ a.task-file-name:hover { text-decoration-thickness: 2px; color: var(--green); }
   color: var(--ink);
 }
 #document-move-dialog { max-width: 26rem; }
-#history-group-dialog::backdrop, #extract-dialog::backdrop, #directory-dialog::backdrop, #document-action-dialog::backdrop, #document-move-dialog::backdrop, #quick-task-dialog::backdrop, #words-dialog::backdrop, #compare-extract-dialog::backdrop { background: #14292266; }
-#words-dialog { width: min(56rem, calc(100% - 24px)); }
+#history-group-dialog::backdrop, #extract-dialog::backdrop, #directory-dialog::backdrop, #document-action-dialog::backdrop, #document-move-dialog::backdrop, #quick-task-dialog::backdrop, #compare-extract-dialog::backdrop { background: #14292266; }
+#history-group-dialog { width: min(56rem, calc(100% - 24px)); }
 #compare-extract-dialog { width: min(52rem, calc(100% - 24px)); }
 #compare-extract-form { max-height: calc(100dvh - 72px); overflow-y: auto; }
-#compare-extract-form textarea { width: 100%; }
-#compare-before-file-area { display: grid; gap: 6px; }
+.compare-source-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+.compare-source-card { display: grid; align-content: start; gap: 12px; min-width: 0; padding: 14px; border: 1px solid var(--line); border-radius: 10px; background: #fbfcfb; }
+.compare-source-card h3 { margin: 0; font-size: 16px; }
+.compare-source-pane { display: grid; align-content: start; gap: 7px; min-width: 0; }
+.compare-source-pane[hidden] { display: none; }
+.compare-source-pane select, .compare-source-pane input[type="url"] { width: 100%; }
+.compare-dropzone { position: relative; display: grid; align-content: center; justify-items: center; gap: 5px; min-height: 132px; padding: 16px; border: 1.5px dashed #a4beaf; border-radius: 9px; background: white; text-align: center; cursor: pointer; }
+.compare-dropzone.dragging, .compare-dropzone:focus-visible { border-color: var(--green); background: var(--pale); outline: 2px solid var(--green); outline-offset: 2px; }
+.compare-drop-title { font-weight: 650; }
+.compare-drop-name { color: var(--muted); font-size: 13px; overflow-wrap: anywhere; }
+.compare-dropzone input[type="file"] { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+.compare-source-modes { display: flex; justify-content: center; gap: 8px; margin: 0; padding: 4px; border: 1px solid var(--line); border-radius: 8px; background: white; }
+.compare-source-modes label { display: flex; align-items: center; gap: 4px; padding: 5px 10px; border-radius: 6px; cursor: pointer; font-size: 14px; }
+.compare-source-modes label:has(input:checked) { background: var(--pale); color: var(--green-dark); font-weight: 650; }
+.compare-source-modes input { margin: 0; accent-color: var(--green); }
 .compare-extract-candidates { display: grid; gap: 5px; max-height: 14rem; overflow: auto; margin: 0; padding: 0; list-style: none; }
 .compare-extract-candidate { display: flex; align-items: flex-start; gap: 9px; padding: 8px; border: 1px solid var(--line); border-radius: 7px; }
 .compare-extract-candidate input { flex: none; margin: 3px 0 0; accent-color: var(--green); }
 .compare-extract-pair { display: flex; flex-wrap: wrap; gap: 7px; min-width: 0; overflow-wrap: anywhere; }
 #compare-extract-transcript pre { max-height: 10rem; overflow: auto; padding: 9px; border-radius: 6px; background: var(--background); white-space: pre-wrap; overflow-wrap: anywhere; }
+@media (max-width: 620px) {
+  .compare-source-grid { grid-template-columns: minmax(0, 1fr); }
+  .compare-source-card { padding: 11px; }
+  .compare-dropzone { min-height: 100px; }
+}
 .words-dialog-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
 .words-dialog-head h2 { min-width: 0; }
 #directory-form-fields { min-width: 0; }
@@ -1445,6 +1462,9 @@ a.task-file-name:hover { text-decoration-thickness: 2px; color: var(--green); }
 .group-name-wrap { display: flex; align-items: center; gap: 2px; }
 .group-name-wrap .history-grip { flex: 0 0 24px; line-height: 1; }
 .group-name-wrap .group-field { flex: 1; min-width: 0; }
+/* 悬浮名称时右侧显示「管理」按钮 */
+.group-manage { flex: none; opacity: 0; pointer-events: none; }
+.group-name-wrap:hover .group-manage, .group-manage:focus-visible { opacity: 1; pointer-events: auto; }
 .group-field input[type="text"] {
   width: 100%;
   min-height: 36px;
@@ -1462,7 +1482,7 @@ a.task-file-name:hover { text-decoration-thickness: 2px; color: var(--green); }
   border-color: var(--green);
   box-shadow: 0 0 0 3px #14624f1a;
 }
-.group-field:is(:hover, :focus-within) input[readonly] { padding-right: 70px; }
+.group-description .group-field:is(:hover, :focus-within) input[readonly] { padding-right: 70px; }
 .specialized-word-chip {
   display: flex;
   align-items: center;
@@ -1516,6 +1536,12 @@ a.task-file-name:hover { text-decoration-thickness: 2px; color: var(--green); }
 }
 /* 固定高度：增删词条时弹窗不伸缩 */
 .words-dialog-list { height: min(60dvh, 520px); max-height: none; align-content: start; }
+/* 管理弹窗内的词条与规则列表 */
+#manage-words-section, #manage-rules-section { display: grid; gap: 6px; }
+#manage-words-section[hidden], #manage-rules-section[hidden] { display: none; }
+#manage-words-section h3, #manage-rules-section h3 { margin: 0; font-size: 15px; }
+#manage-words-list { height: auto; max-height: min(32dvh, 300px); }
+#manage-rules-list { max-height: min(32dvh, 300px); }
 /* 「＋ 添加」按钮跟随最后一条词条，占一个网格单元 */
 .specialized-words-list .list-add, .replacement-rules-list .list-add {
   justify-self: start;
@@ -1556,7 +1582,7 @@ a.task-file-name:hover { text-decoration-thickness: 2px; color: var(--green); }
   top: 50%;
   transform: translateY(-50%);
 }
-.specialized-words-list .dictionary-entry:is(:hover, :focus-within) input[readonly] {
+.words-dialog-list .dictionary-entry:is(:hover, :focus-within) input[readonly] {
   padding-right: 76px;
   text-overflow: ellipsis;
 }

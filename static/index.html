@@ -143,32 +143,33 @@
         </div>
         <dialog id="history-group-dialog" aria-labelledby="history-group-title">
           <form id="history-group-form" class="form-stack">
-            <h2 id="history-group-title">新建任务分组</h2>
+            <div class="words-dialog-head">
+              <h2 id="history-group-title">新建任务分组</h2>
+              <button type="button" id="history-group-cancel" class="button secondary">关闭</button>
+            </div>
             <label for="history-group-name">分组名称</label>
             <input type="text" id="history-group-name" placeholder="输入分组名称" maxlength="40" required autofocus>
             <label for="task-group-note">描述</label>
             <textarea id="task-group-note" rows="3" maxlength="500" placeholder="选填，说明该组适用的任务或词汇"></textarea>
+            <section id="manage-words-section" aria-labelledby="manage-words-title">
+              <div class="words-dialog-head">
+                <h3 id="manage-words-title">专有名词</h3>
+                <button type="button" id="manage-extract" class="button secondary">文档提取</button>
+              </div>
+              <p id="manage-words-meta" class="meta" role="status"></p>
+              <div id="manage-words-list" class="specialized-words-list words-dialog-list"></div>
+            </section>
+            <section id="manage-rules-section" aria-labelledby="manage-rules-title">
+              <h3 id="manage-rules-title">替换规则</h3>
+              <p id="manage-rules-meta" class="meta" role="status"></p>
+              <div id="manage-rules-list" class="replacement-rules-list"></div>
+            </section>
             <p id="history-group-error" class="error" role="alert" hidden></p>
             <div class="document-actions directory-dialog-actions">
               <button type="button" id="history-delete-group" class="text-button" hidden>删除分组</button>
-              <button type="button" id="history-group-cancel" class="button secondary">取消</button>
-              <button type="submit" class="button primary-small">保存</button>
+              <button type="submit" class="button primary-small">保存名称与描述</button>
             </div>
           </form>
-        </dialog>
-        <dialog id="words-dialog" aria-labelledby="words-dialog-title">
-          <div class="form-stack">
-            <div class="words-dialog-head">
-              <h2 id="words-dialog-title">专有名词</h2>
-              <div class="document-actions">
-                <button type="button" id="words-dialog-extract" class="button secondary">文档提取</button>
-                <button type="button" id="words-dialog-close" class="button secondary">关闭</button>
-              </div>
-            </div>
-            <p id="words-dialog-meta" class="meta" role="status"></p>
-            <div id="words-dialog-list" class="specialized-words-list words-dialog-list"></div>
-            <p id="words-dialog-error" class="error" role="alert" hidden></p>
-          </div>
         </dialog>
         <p id="dictionary-message" role="status" hidden></p>
         <p id="extract-result" class="meta" role="status" hidden></p>
@@ -188,24 +189,56 @@
         <dialog id="compare-extract-dialog" aria-labelledby="compare-extract-title">
           <form id="compare-extract-form" class="form-stack">
             <h2 id="compare-extract-title">对照提取替换规则</h2>
-            <label for="compare-before-mode">纠错前内容来源</label>
-            <select id="compare-before-mode">
-              <option value="text">粘贴文本</option>
-              <option value="document">上传文档</option>
-              <option value="media">上传音频或视频</option>
-            </select>
-            <div id="compare-before-text-area">
-              <label for="compare-before-text">纠错前文本</label>
-              <textarea id="compare-before-text" rows="6" maxlength="8000000" placeholder="粘贴转录前的文本"></textarea>
+            <div class="compare-source-grid">
+              <section class="compare-source-card" aria-labelledby="compare-before-title">
+                <h3 id="compare-before-title">纠错前内容</h3>
+                <div id="compare-before-upload-pane" class="compare-source-pane">
+                  <label id="compare-before-dropzone" class="compare-dropzone" for="compare-before-file" tabindex="0">
+                    <span class="compare-drop-title">拖拽视频、音频或文档到这里</span>
+                    <span class="compare-drop-name" id="compare-before-file-name">也可以点击选择文件</span>
+                    <input id="compare-before-file" type="file" accept="video/*,audio/*,.doc,.docx,.txt,.md,.markdown">
+                  </label>
+                </div>
+                <div id="compare-before-select-pane" class="compare-source-pane" hidden>
+                  <label for="compare-before-doc">从文档库选择</label>
+                  <select id="compare-before-doc"><option value="">请选择文档</option></select>
+                </div>
+                <div id="compare-before-link-pane" class="compare-source-pane" hidden>
+                  <label for="compare-before-url">视频或网页链接</label>
+                  <input id="compare-before-url" type="url" placeholder="https://…">
+                </div>
+                <fieldset class="compare-source-modes">
+                  <legend class="sr-only">纠错前内容来源</legend>
+                  <label><input type="radio" name="compare-before-mode" value="upload" checked> 上传</label>
+                  <label><input type="radio" name="compare-before-mode" value="select"> 选择</label>
+                  <label><input type="radio" name="compare-before-mode" value="link"> 链接</label>
+                </fieldset>
+              </section>
+              <section class="compare-source-card" aria-labelledby="compare-after-title">
+                <h3 id="compare-after-title">人工纠错后的内容</h3>
+                <div id="compare-after-upload-pane" class="compare-source-pane" hidden>
+                  <label id="compare-after-dropzone" class="compare-dropzone" for="compare-after-file" tabindex="0">
+                    <span class="compare-drop-title">拖拽文档到这里</span>
+                    <span class="compare-drop-name" id="compare-after-file-name">也可以点击选择文件</span>
+                    <input id="compare-after-file" type="file" accept=".doc,.docx,.md,.markdown,.txt">
+                  </label>
+                </div>
+                <div id="compare-after-select-pane" class="compare-source-pane">
+                  <label for="compare-after-doc">从文档库选择</label>
+                  <select id="compare-after-doc"><option value="">请选择文档</option></select>
+                </div>
+                <div id="compare-after-link-pane" class="compare-source-pane" hidden>
+                  <label for="compare-after-url">网页或文本链接</label>
+                  <input id="compare-after-url" type="url" placeholder="https://…">
+                </div>
+                <fieldset class="compare-source-modes">
+                  <legend class="sr-only">纠错后内容来源</legend>
+                  <label><input type="radio" name="compare-after-mode" value="upload"> 上传</label>
+                  <label><input type="radio" name="compare-after-mode" value="select" checked> 选择</label>
+                  <label><input type="radio" name="compare-after-mode" value="link"> 链接</label>
+                </fieldset>
+              </section>
             </div>
-            <div id="compare-before-file-area" hidden>
-              <label id="compare-before-file-label" for="compare-before-file">选择文档</label>
-              <input id="compare-before-file" type="file" accept=".doc,.docx,.md,.markdown,.txt">
-            </div>
-            <label for="compare-after-text">人工纠错后的内容</label>
-            <textarea id="compare-after-text" rows="6" maxlength="8000000" placeholder="粘贴人工纠错完成的文本；也可选择上传文档"></textarea>
-            <label for="compare-after-file">上传纠错后的文档（可选）</label>
-            <input id="compare-after-file" type="file" accept=".doc,.docx,.md,.markdown,.txt">
             <p id="compare-extract-progress" class="meta" role="status" hidden></p>
             <p id="compare-extract-error" class="error" role="alert" hidden></p>
             <section id="compare-extract-results" hidden aria-label="差异映射候选">

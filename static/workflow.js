@@ -1870,7 +1870,8 @@
     setEditing(hooks.autoEdit === false ? false : !saved[0]);
   }
 
-  function createRuleItem(before = "", after = "") {
+  // 传入 save 回调时为可编辑条目（管理弹窗内）；否则为只读预览，悬浮显示完整文本。
+  function createRuleItem(before = "", after = "", save) {
     const item = document.createElement("div");
     item.className = "replacement-rule-item";
 
@@ -1892,7 +1893,15 @@
     inputAfter.dataset.role = "after";
 
     item.append(inputBefore, arrow, inputAfter);
-    attachEntryActions(item, "替换规则");
+    if (save) attachEntryActions(item, "替换规则", {save});
+    else {
+      for (const input of [inputBefore, inputAfter]) {
+        input.readOnly = true;
+        input.title = input.value;
+        input.tabIndex = -1;
+      }
+      item.classList.add("dictionary-entry");
+    }
     return item;
   }
 
@@ -1911,8 +1920,8 @@
     return rules;
   }
 
-  function addReplacementRule(container) {
-    const item = createRuleItem();
+  function addReplacementRule(container, save) {
+    const item = createRuleItem("", "", save);
     container.insertBefore(item, container.querySelector(":scope > .list-add"));
     item.querySelector('input[data-role="before"]').focus();
   }
@@ -1924,12 +1933,12 @@
     if (live) live.replaceWith(taskGroupRow(group));
   }
 
-  function saveRow(row, words) {
+  function saveRow(row, words, rules) {
     const group = taskGroups.find(item => item.id === row.dataset.groupId);
     const {name, id} = group;
     const contents = {
       words: words ?? (row.dataset.truncated ? [...allGroupsData[name].words] : collectSpecializedWords(row)),
-      rules: collectReplacementRules(row),
+      rules: rules ?? collectReplacementRules(row),
     };
     allGroupsData[name] = contents;
     if ((contents.words.length > WORDS_PREVIEW) !== (row.dataset.truncated === "1")) {
@@ -2015,14 +2024,22 @@
     grip.title = "拖动调整分组顺序";
     grip.setAttribute("aria-hidden", "true");
 
-    // 名称与描述悬浮即可编辑，保存走分组编辑接口；删除保留在名称的删除按钮上。
+    // 名称只读，悬浮显示「管理」按钮，改名与删除在管理弹窗内；描述仍可悬浮编辑。
     const nameInput = node("input");
     nameInput.type = "text";
     nameInput.value = group.name;
     nameInput.maxLength = 40;
     nameInput.placeholder = "分组名称";
+    nameInput.readOnly = true;
+    nameInput.title = group.name;
+    nameInput.tabIndex = -1;
     const nameEntry = node("div", "dictionary-entry group-field");
     nameEntry.append(nameInput);
+    const manageButton = node("button", "text-button group-manage", "管理");
+    manageButton.type = "button";
+    manageButton.title = "管理分组";
+    manageButton.setAttribute("aria-label", "管理分组 · " + group.name);
+    manageButton.onclick = () => openGroupEditor(group);
     const descInput = node("input");
     descInput.type = "text";
     descInput.value = group.note || "";
@@ -2033,21 +2050,12 @@
     const saveFields = () => changeTaskGroup("edit", {
       id: group.id, name: nameInput.value.trim(), note: descInput.value.trim(),
     });
-    attachEntryActions(nameEntry, "分组名称", {
-      save: saveFields, autoEdit: false, discardEmpty: false,
-      remove: () => {
-        const contents = allGroupsData[group.name];
-        if (confirm(`删除「${group.name}」及其 ${contents.words.length} 个专有名词、${Object.keys(contents.rules).length} 条替换规则？该组任务会移至未分组。`)) {
-          changeTaskGroup("delete", {id: group.id, contents});
-        }
-      },
-    });
     attachEntryActions(descEntry, "描述", {
       save: saveFields, remove: null, optional: true, autoEdit: false, discardEmpty: false,
     });
 
     const label = node("div", "group-name-wrap");
-    label.append(grip, nameEntry);
+    label.append(grip, nameEntry, manageButton);
     title.append(label);
     row.draggable = taskGroups.length > 1;
     row.onmousedown = event => {
@@ -2081,14 +2089,14 @@
         chip.title = word;
         wordList.append(chip);
       }
-      wordList.append(addButton("＋ 添加", () => openWordsDialog(group, true), "添加名词"));
+      wordList.append(addButton("＋ 添加", () => openGroupEditor(group, {addWord: true}), "添加名词"));
       wordActions.append(
-        button(`查看全部 ${words.length} 个`, () => openWordsDialog(group), "查看并编辑全部专有名词"),
+        button(`查看全部 ${words.length} 个`, () => openGroupEditor(group), "查看并编辑全部专有名词"),
         button("文档提取", () => openExtraction(group)));
     } else {
       wordActions.append(button("文档提取", () => openExtraction(group)));
-      for (const word of words) addSpecializedWord(wordList, word);
-      wordList.append(addButton("＋ 添加", () => addSpecializedWord(wordList), "添加名词"));
+      for (const word of words) wordList.append(createWordItem(word));
+      wordList.append(addButton("＋ 添加", () => openGroupEditor(group, {addWord: true}), "添加名词"));
     }
     terms.append(wordList, wordActions);
 
@@ -2096,7 +2104,7 @@
     for (const [before, after] of Object.entries(rules)) {
       ruleList.append(createRuleItem(before, after));
     }
-    ruleList.append(addButton("＋ 添加", () => addReplacementRule(ruleList), "添加规则"));
+    ruleList.append(addButton("＋ 添加", () => openGroupEditor(group, {addRule: true}), "添加规则"));
     replacements.append(ruleList,
       button("对照提取", () => openCompareExtraction(group), "比较纠错前后内容并提取替换规则"));
     return row;
@@ -2104,46 +2112,89 @@
 
   const compareExtractDialog = $("compare-extract-dialog");
   const compareExtractForm = $("compare-extract-form");
-  const compareSourceMode = $("compare-before-mode");
-  const compareBeforeText = $("compare-before-text");
   const compareBeforeFile = $("compare-before-file");
-  const compareAfterText = $("compare-after-text");
   const compareAfterFile = $("compare-after-file");
   const compareSubmit = $("compare-extract-submit");
   const compareAdd = $("compare-extract-add");
   let compareExtractGroup = null;
 
-  function updateCompareSourceMode() {
-    const mediaSource = compareSourceMode.value === "media";
-    const textSource = compareSourceMode.value === "text";
-    $("compare-before-text-area").hidden = !textSource;
-    $("compare-before-file-area").hidden = textSource;
-    $("compare-before-file-label").textContent = mediaSource ? "选择音频或视频（最多 16 MB）" : "选择文档（最多 8 MB）";
-    compareBeforeFile.accept = mediaSource
-      ? ".aac,.aiff,.amr,.asf,.avi,.flac,.flv,.mkv,.webm,.mov,.mp4,.m4a,.3gp,.mp3,.mpeg,.ogg,.wav,.wma"
-      : ".doc,.docx,.md,.markdown,.txt";
+  function compareMode(side) {
+    return document.querySelector(`input[name="compare-${side}-mode"]:checked`)?.value;
+  }
+
+  function updateCompareMode(side) {
+    const active = compareMode(side);
+    for (const mode of ["upload", "select", "link"]) {
+      $(`compare-${side}-${mode}-pane`).hidden = mode !== active;
+    }
+  }
+
+  for (const side of ["before", "after"]) {
+    for (const radio of document.querySelectorAll(`input[name="compare-${side}-mode"]`)) {
+      radio.onchange = () => updateCompareMode(side);
+    }
+    const file = side === "before" ? compareBeforeFile : compareAfterFile;
+    const dropzone = $(`compare-${side}-dropzone`);
+    const fileName = $(`compare-${side}-file-name`);
+    const updateFileName = () => { fileName.textContent = file.files[0]?.name || "也可以点击选择文件"; };
+    file.onchange = updateFileName;
+    for (const type of ["dragenter", "dragover"]) {
+      dropzone.addEventListener(type, event => {
+        event.preventDefault();
+        dropzone.classList.add("dragging");
+      });
+    }
+    for (const type of ["dragleave", "dragend"]) {
+      dropzone.addEventListener(type, () => dropzone.classList.remove("dragging"));
+    }
+    dropzone.addEventListener("drop", event => {
+      event.preventDefault();
+      dropzone.classList.remove("dragging");
+      if (!event.dataTransfer?.files.length) return;
+      const transfer = new DataTransfer();
+      for (const dropped of event.dataTransfer.files) transfer.items.add(dropped);
+      file.files = transfer.files;
+      updateFileName();
+    });
+  }
+
+  function fillCompareDocuments(documents) {
+    for (const side of ["before", "after"]) {
+      const select = $(`compare-${side}-doc`);
+      select.replaceChildren(new Option("请选择文档", ""), ...documents.map(doc =>
+        new Option(`${doc.title} · ${doc.kind}`, doc.id)));
+      select.disabled = documents.length === 0;
+    }
   }
 
   async function openCompareExtraction(group) {
     compareExtractGroup = group;
     compareExtractForm.reset();
-    compareSourceMode.value = "text";
-    updateCompareSourceMode();
+    for (const side of ["before", "after"]) updateCompareMode(side);
+    $("compare-before-file-name").textContent = "也可以点击选择文件";
+    $("compare-after-file-name").textContent = "也可以点击选择文件";
     $("compare-extract-results").hidden = true;
     $("compare-extract-transcript").hidden = true;
     $("compare-extract-candidates").replaceChildren();
     compareSubmit.hidden = compareAdd.hidden = false;
     compareSubmit.textContent = "分析差异";
-    compareSubmit.disabled = false;
-    compareAdd.disabled = false;
+    compareSubmit.disabled = compareAdd.disabled = false;
     $("compare-extract-close").disabled = false;
-    message("compare-extract-progress");
+    message("compare-extract-progress", "正在读取文档库…");
     message("compare-extract-error");
+    fillCompareDocuments([]);
     compareExtractDialog.showModal();
-    compareBeforeText.focus();
+    try {
+      const {documents} = await api("/api/documents");
+      if (!compareExtractDialog.open) return;
+      fillCompareDocuments(documents);
+      message("compare-extract-progress");
+      if (!documents.length) message("compare-extract-progress", "文档库暂无已保存文档；也可以上传文件或填写链接。");
+    } catch (error) {
+      if (compareExtractDialog.open) message("compare-extract-error", "文档库读取失败：" + error.message);
+    }
   }
 
-  compareSourceMode.onchange = updateCompareSourceMode;
   $("compare-extract-close").onclick = () => compareExtractDialog.close();
   compareExtractDialog.oncancel = event => {
     if ($("compare-extract-close").disabled) event.preventDefault();
@@ -2160,26 +2211,38 @@
   compareExtractForm.onsubmit = async event => {
     event.preventDefault();
     if (!compareExtractGroup || compareSubmit.disabled) return;
-    const sourceType = compareSourceMode.value;
-    if (sourceType === "text" && !compareBeforeText.value.trim()) {
-      compareBeforeText.focus();
-      return message("compare-extract-error", "请粘贴纠错前的文本。");
-    }
-    if (sourceType !== "text" && !compareBeforeFile.files.length) {
-      compareBeforeFile.focus();
-      return message("compare-extract-error", sourceType === "media" ? "请选择音频或视频文件。" : "请选择纠错前的文档。");
-    }
-    if (!compareAfterFile.files.length && !compareAfterText.value.trim()) {
-      compareAfterText.focus();
-      return message("compare-extract-error", "请填写或上传人工纠错后的内容。");
+    const beforeMode = compareMode("before");
+    const afterMode = compareMode("after");
+    const sources = [
+      {side: "before", mode: beforeMode, file: compareBeforeFile, select: $("compare-before-doc"), url: $("compare-before-url")},
+      {side: "after", mode: afterMode, file: compareAfterFile, select: $("compare-after-doc"), url: $("compare-after-url")},
+    ];
+    for (const source of sources) {
+      if (source.mode === "upload" && !source.file.files.length) {
+        source.file.focus();
+        return message("compare-extract-error", `请上传${source.side === "before" ? "纠错前" : "纠错后"}内容。`);
+      }
+      if (source.mode === "select" && !source.select.value) {
+        source.select.focus();
+        return message("compare-extract-error", `请选择${source.side === "before" ? "纠错前" : "纠错后"}文档。`);
+      }
+      if (source.mode === "link" && !source.url.value.trim()) {
+        source.url.focus();
+        return message("compare-extract-error", `请填写${source.side === "before" ? "纠错前" : "纠错后"}链接。`);
+      }
+      if (source.mode === "link" && !source.url.checkValidity()) {
+        source.url.focus();
+        return message("compare-extract-error", "请输入有效的 HTTP(S) 链接。");
+      }
     }
     const body = new FormData();
-    body.set("source_type", sourceType);
     body.set("group_id", compareExtractGroup.id);
-    if (sourceType === "text") body.set("before_text", compareBeforeText.value);
-    else body.set("before_file", compareBeforeFile.files[0]);
-    if (compareAfterFile.files.length) body.set("after_file", compareAfterFile.files[0]);
-    else body.set("after_text", compareAfterText.value);
+    for (const source of sources) {
+      body.set(`${source.side}_mode`, source.mode);
+      if (source.mode === "upload") body.set(`${source.side}_file`, source.file.files[0]);
+      if (source.mode === "select") body.set(`${source.side}_id`, source.select.value);
+      if (source.mode === "link") body.set(`${source.side}_url`, source.url.value.trim());
+    }
 
     compareSubmit.disabled = $("compare-extract-close").disabled = true;
     compareAdd.disabled = true;
@@ -2187,8 +2250,7 @@
     $("compare-extract-results").hidden = true;
     compareAdd.hidden = true;
     message("compare-extract-error");
-    message("compare-extract-progress", sourceType === "media"
-      ? "正在转写音视频并比较纠错稿…" : "正在比较纠错前后的内容…");
+    message("compare-extract-progress", "正在读取内容并比较纠错稿…");
     try {
       const result = await api("/api/dictionary/compare-extract", {method: "POST", body});
       const candidates = $("compare-extract-candidates");
@@ -2208,8 +2270,7 @@
       $("compare-extract-summary").textContent = result.rules.length
         ? `找到 ${result.rules.length} 条候选，请检查原词和替换词后选择要加入「${result.group}」的规则。`
         : "没有找到可直接对应的词语差异。可检查两段内容是否完整，或手动添加规则。";
-      const fromMedia = sourceType === "media";
-      $("compare-extract-transcript").hidden = !fromMedia;
+      $("compare-extract-transcript").hidden = !result.transcribed_before;
       $("compare-extract-before-preview").textContent = result.before_text;
       compareSubmit.textContent = "重新分析";
       compareAdd.hidden = !result.rules.length;
@@ -2279,12 +2340,56 @@
     });
   }
 
-  function openGroupEditor(group) {
-    $("history-group-title").textContent = group ? "编辑任务分组" : "新建任务分组";
+  // 管理弹窗：编辑分组名称/描述、删除分组，并增删改专有名词与替换规则（词条编辑后自动保存）。
+  let manageGroup = null;
+  const manageWordsList = $("manage-words-list");
+  const manageRulesList = $("manage-rules-list");
+
+  function managePersist() {
+    if (!manageGroup) return;
+    const live = groupRows.querySelector(`tr[data-group-id="${manageGroup.id}"]`);
+    if (live) {
+      saveRow(live, collectSpecializedWords(manageWordsList), collectReplacementRules(manageRulesList));
+      refreshGroupRow(manageGroup);
+    }
+    updateManageMeta();
+  }
+  function updateManageMeta() {
+    const words = manageWordsList.querySelectorAll(".specialized-word-item").length;
+    const rules = manageRulesList.querySelectorAll(".replacement-rule-item").length;
+    message("manage-words-meta", `共 ${words} 个 · 编辑后自动保存，每组最多 300 个`);
+    message("manage-rules-meta", `共 ${rules} 条 · 编辑后自动保存，每组最多 300 条`);
+  }
+  function manageAddButton(hint, run) {
+    const control = node("button", "text-button list-add", "＋ 添加");
+    control.type = "button";
+    control.title = hint;
+    control.onclick = run;
+    return control;
+  }
+  function renderManageLists(group) {
+    const {words, rules} = allGroupsData[group.name];
+    manageWordsList.replaceChildren(...words.map(word => createWordItem(word, managePersist)));
+    manageWordsList.append(manageAddButton("添加名词", () => {
+      addSpecializedWord(manageWordsList, "", managePersist);
+      updateManageMeta();
+    }));
+    manageRulesList.replaceChildren(...Object.entries(rules).map(([before, after]) => createRuleItem(before, after, managePersist)));
+    manageRulesList.append(manageAddButton("添加规则", () => {
+      addReplacementRule(manageRulesList, managePersist);
+      updateManageMeta();
+    }));
+    updateManageMeta();
+  }
+  function openGroupEditor(group, {addWord = false, addRule = false} = {}) {
+    manageGroup = group;
+    $("history-group-title").textContent = group ? "管理分组" : "新建任务分组";
     $("history-group-name").value = group?.name || "";
     $("task-group-note").value = group?.note || "";
     $("history-delete-group").hidden = !group || taskGroups.length === 1;
+    $("manage-words-section").hidden = $("manage-rules-section").hidden = !group;
     message("history-group-error");
+    if (group) renderManageLists(group);
     $("history-group-form").onsubmit = event => {
       event.preventDefault();
       changeTaskGroup(group ? "edit" : "create", {
@@ -2298,11 +2403,22 @@
       }
     };
     groupDialog.showModal();
-    $("history-group-name").select();
+    if (group && addWord) addSpecializedWord(manageWordsList, "", managePersist);
+    else if (group && addRule) addReplacementRule(manageRulesList, managePersist);
+    else $("history-group-name").select();
   }
 
+  $("manage-extract").onclick = () => {
+    if (manageGroup) openExtraction(manageGroup);
+  };
   $("history-group-cancel").onclick = () => groupDialog.close();
   $("group-create").onclick = () => openGroupEditor(null);
+  groupDialog.onclose = () => {
+    // 改名/删除后缓存的分组对象已过期，按 id 取最新分组再刷新预览行。
+    const group = manageGroup && taskGroups.find(item => item.id === manageGroup.id);
+    if (group) refreshGroupRow(group);
+    manageGroup = null;
+  };
 
   function collectSpecializedWords(row) {
     const inputs = row.querySelectorAll(".specialized-word-item");
@@ -2316,6 +2432,7 @@
     return words;
   }
 
+  // 传入 save 回调时为可编辑条目（管理弹窗内）；否则为只读预览，悬浮显示完整文本。
   function createWordItem(word = "", save) {
     const input = document.createElement("input");
     input.type = "text";
@@ -2326,7 +2443,13 @@
 
     const item = node("div");
     item.append(input);
-    attachEntryActions(item, "专有名词", save ? {save} : {});
+    if (save) attachEntryActions(item, "专有名词", {save});
+    else {
+      input.readOnly = true;
+      input.title = word;
+      input.tabIndex = -1;
+      item.classList.add("dictionary-entry");
+    }
     return item;
   }
 
@@ -2338,62 +2461,14 @@
     return item;
   }
 
-  const wordsDialog = $("words-dialog");
-  const wordsDialogList = $("words-dialog-list");
-  let wordsDialogGroup = null;
-
-  function wordsPersist(group) {
-    return () => {
-      const live = groupRows.querySelector(`tr[data-group-id="${group.id}"]`);
-      if (live) saveRow(live, collectSpecializedWords(wordsDialogList));
-      updateWordsMeta();
-    };
-  }
-  function updateWordsMeta() {
-    const count = wordsDialogList.querySelectorAll(".specialized-word-item").length;
-    message("words-dialog-meta", `共 ${count} 个 · 编辑后自动保存，每组最多 300 个`);
-  }
-  function wordsAddButton() {
-    const control = node("button", "text-button list-add", "＋ 添加");
-    control.type = "button";
-    control.title = "添加名词";
-    control.onclick = () => {
-      if (wordsDialogGroup) addSpecializedWord(wordsDialogList, "", wordsPersist(wordsDialogGroup));
-      updateWordsMeta();
-    };
-    return control;
-  }
-  function openWordsDialog(group, add = false) {
-    wordsDialogGroup = group;
-    $("words-dialog-title").textContent = `专有名词 · ${group.name}`;
-    const persist = wordsPersist(group);
-    wordsDialogList.replaceChildren(...allGroupsData[group.name].words.map(word => createWordItem(word, persist)));
-    wordsDialogList.append(wordsAddButton());
-    updateWordsMeta();
-    message("words-dialog-error");
-    wordsDialog.showModal();
-    if (add) addSpecializedWord(wordsDialogList, "", persist);
-  }
-  // 弹窗打开期间词表被更新（如文档提取）时，同步弹窗内容。
+  // 管理弹窗打开期间词表被更新（如文档提取）时，同步弹窗内容。
   function refreshWordsDialog() {
-    if (!wordsDialog.open || !wordsDialogGroup) return;
-    const group = taskGroups.find(item => item.id === wordsDialogGroup.id);
-    if (!group) return wordsDialog.close();
-    wordsDialogGroup = group;
-    $("words-dialog-title").textContent = `专有名词 · ${group.name}`;
-    const persist = wordsPersist(group);
-    wordsDialogList.replaceChildren(...allGroupsData[group.name].words.map(word => createWordItem(word, persist)));
-    wordsDialogList.append(wordsAddButton());
-    updateWordsMeta();
+    if (!groupDialog.open || !manageGroup) return;
+    const group = taskGroups.find(item => item.id === manageGroup.id);
+    if (!group) return groupDialog.close();
+    manageGroup = group;
+    renderManageLists(group);
   }
-  $("words-dialog-extract").onclick = () => {
-    if (wordsDialogGroup) openExtraction(wordsDialogGroup);
-  };
-  $("words-dialog-close").onclick = () => wordsDialog.close();
-  wordsDialog.onclose = () => {
-    if (wordsDialogGroup) refreshGroupRow(wordsDialogGroup);
-    wordsDialogGroup = null;
-  };
 
   const extractDialog = $("extract-dialog");
   const extractFields = $("extract-fields");
