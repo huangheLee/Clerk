@@ -1487,7 +1487,7 @@ a.task-file-name:hover { text-decoration-thickness: 2px; color: var(--green); }
 #history .card-heading { align-items: center; }
 #history .history-toolbar { top: 56px; }
 
-/* 转录规则 */
+/* 整理规则 */
 #dictionary {
   grid-area: 2 / 2 / 3 / -1;
   min-width: 0;
@@ -1495,6 +1495,18 @@ a.task-file-name:hover { text-decoration-thickness: 2px; color: var(--green); }
   padding: 28px clamp(16px, 2vw, 32px) 48px;
 }
 #dictionary h1 { font-size: clamp(22px, 3vw, 30px); }
+.dictionary-tabs { display: flex; gap: 4px; margin: 18px 0 14px; border-bottom: 1px solid var(--line); }
+.dictionary-tab { position: relative; padding: 10px 14px; border: 0; background: transparent; color: var(--muted); font: inherit; cursor: pointer; }
+.dictionary-tab[aria-selected="true"] { color: var(--ink); font-weight: 650; }
+.dictionary-tab[aria-selected="true"]::after { position: absolute; right: 12px; bottom: -1px; left: 12px; height: 3px; border-radius: 3px 3px 0 0; background: var(--green); content: ""; }
+.dictionary-tab-panel[hidden] { display: none; }
+.prompt-management-help { margin: 0 0 14px; }
+.workflow-prompts-form { display: grid; gap: 16px; max-width: 920px; }
+.workflow-prompt-field { display: grid; gap: 6px; color: var(--ink); font-size: 14px; font-weight: 600; }
+.workflow-prompt-field textarea { width: 100%; min-height: 92px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; background: white; color: var(--ink); font: inherit; font-size: 14px; line-height: 1.55; resize: vertical; }
+.workflow-prompt-field textarea:focus { border-color: var(--green); outline: 2px solid rgb(0 185 107 / 15%); }
+.workflow-prompts-actions { display: flex; align-items: center; gap: 12px; }
+.workflow-prompts-actions p { margin: 0; }
 #dictionary-form { overflow-x: auto; border: 1px solid var(--line); border-radius: 14px; }
 .group-table {
   width: 100%;

@@ -2221,6 +2221,59 @@
 
   const groupEditorPage = $("history-group-page");
   const dictionaryListPage = $("dictionary-list-page");
+  const dictionaryTabs = {groups: $("groups-tab"), prompts: $("prompts-tab")};
+  let workflowPromptBaseline = Object.fromEntries(["review", "split", "structure", "translation", "compose"].map(key => [key, ""]));
+
+  function selectDictionaryTab(name) {
+    const prompts = name === "prompts";
+    for (const [key, tab] of Object.entries(dictionaryTabs)) {
+      const selected = key === name;
+      tab.setAttribute("aria-selected", String(selected));
+      tab.tabIndex = selected ? 0 : -1;
+    }
+    $("groups-panel").hidden = prompts;
+    $("prompts-panel").hidden = !prompts;
+    $("group-create").hidden = prompts;
+  }
+
+  for (const [name, tab] of Object.entries(dictionaryTabs)) {
+    tab.onclick = () => selectDictionaryTab(name);
+    tab.onkeydown = event => {
+      if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
+      event.preventDefault();
+      const next = event.key === "Home" || event.key === "ArrowLeft" && name === "prompts" ? "groups" : "prompts";
+      selectDictionaryTab(next);
+      dictionaryTabs[next].focus();
+    };
+  }
+
+  function fillWorkflowPrompts(prompts) {
+    workflowPromptBaseline = Object.fromEntries(["review", "split", "structure", "translation", "compose"]
+      .map(key => [key, prompts?.[key] || ""]));
+    for (const field of $("workflow-prompts-form").querySelectorAll("[data-prompt-key]")) {
+      field.value = workflowPromptBaseline[field.dataset.promptKey];
+    }
+  }
+
+  $("workflow-prompts-form").onsubmit = async event => {
+    event.preventDefault();
+    const button = $("workflow-prompts-save");
+    const fields = [...$("workflow-prompts-form").querySelectorAll("[data-prompt-key]")];
+    const prompts = Object.fromEntries(fields.map(field => [field.dataset.promptKey, field.value]));
+    button.disabled = true;
+    fields.forEach(field => { field.disabled = true; });
+    message("workflow-prompts-message", "正在保存…");
+    try {
+      const result = await api("/api/workflow-prompts", json("PUT", {prompts, previous: workflowPromptBaseline}));
+      fillWorkflowPrompts(result.prompts);
+      message("workflow-prompts-message", "提示词已保存。");
+    } catch (error) {
+      message("workflow-prompts-message", error.message);
+    } finally {
+      button.disabled = false;
+      fields.forEach(field => { field.disabled = false; });
+    }
+  };
 
   function groupEditorOpen() { return !groupEditorPage.hidden; }
 
@@ -3200,15 +3253,19 @@
 
   async function dictionary(generation, manageId = "") {
     window.scrollTo(0, 0);
+    selectDictionaryTab("groups");
     $("dictionary-form").inert = true;
     $("group-create").disabled = true;
     message("extract-result");
     message("dictionary-message", "正在读取词表…");
     try {
       await ensureTaskGroups();
-      const data = await api("/api/dictionary");
+      const [data, promptData] = await Promise.all([
+        api("/api/dictionary"), api("/api/workflow-prompts"),
+      ]);
       if (generation !== navigation) return;
       fillDictionary(data);
+      fillWorkflowPrompts(promptData.prompts);
       groupWrite = Promise.resolve(true);
       $("dictionary-form").inert = false;
       $("group-create").disabled = false;

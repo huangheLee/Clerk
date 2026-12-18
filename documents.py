@@ -17,6 +17,7 @@ WORKING = {"queued", "running"}
 SETTLED = {"kept", "proper_noun", "accepted", "auto", "rule", "rolled_back"}
 APPLIED = {"accepted", "auto", "rule"}
 TEXT_BLOCK = 6500
+WORKFLOW_PROMPT_KEYS = ("review", "split", "structure", "translation", "compose")
 LANGUAGES = {
     "zh": "简体中文", "zh-Hant": "繁体中文", "en": "英语", "ja": "日语",
     "ko": "韩语", "fr": "法语", "de": "德语", "es": "西班牙语",
@@ -62,7 +63,18 @@ def preferences(db=None):
             {"id": uuid.uuid5(uuid.NAMESPACE_URL, "zijing-group:" + name).hex, "name": name, "note": ""}
             for name in data["groups"]
         ]
+    prompts = data.get("workflow_prompts", {})
+    data["workflow_prompts"] = {
+        key: prompts.get(key, "") if isinstance(prompts, dict) and isinstance(prompts.get(key, ""), str) else ""
+        for key in WORKFLOW_PROMPT_KEYS
+    }
     return data
+
+
+def append_workflow_prompt(prompt, settings, key):
+    prompts = settings.get("workflow_prompts", {})
+    extra = prompts.get(key, "").strip() if isinstance(prompts, dict) else ""
+    return prompt + ("\n\n用户补充要求：\n" + extra if extra else "")
 
 
 def save_preferences(db, data):
@@ -386,6 +398,7 @@ def review_text(body, settings, reference="", decided=(), progress=None):
         "涉及数字、姓名、机构、术语及其他语义判断，一律标 uncertain。无建议时返回空数组。"
         f"常用词参考（这些词本身不要改动）\n{word_hint}"
     )
+    prompt = append_workflow_prompt(prompt, settings, "review")
     offset = 0
     context_rules = settings.get("context_rules", {})
     block_list = list(blocks(body))
@@ -564,7 +577,7 @@ def text_blocks(text, limit=TEXT_BLOCK):
         start = end
 
 
-def render(text, mode):
+def render(text, mode, prompt_extra=""):
     if not text.strip():
         return "（未识别到语音）"
     if mode == "raw":
@@ -574,10 +587,14 @@ def render(text, mode):
         prompt = "把素材整理成可直接朗读的讲稿正文。修正转写口误，保留原文语言、论点、数字、专名和顺序。"
         if mode == "handout":
             prompt = "整理为课堂讲义，用 Markdown 标题与列表组织原文概念、定义、步骤与已有示例。"
+        if prompt_extra.strip():
+            prompt += "\n\n用户补充要求：\n" + prompt_extra.strip()
         if len(blocks) > 1:
             prompt += "仅整理当前段落，避免新增开场、结语和重复标题。"
         return "\n\n".join(asr.edit_text(prompt, block) for block in blocks)
     notes_prompt = "使用素材原文的主要语言整理笔记。按主题列要点，保留关键事实、数字及明确的行动项。"
+    if prompt_extra.strip():
+        notes_prompt += "\n\n用户补充要求：\n" + prompt_extra.strip()
     if len(blocks) == 1:
         return asr.edit_text(notes_prompt, blocks[0])
     summaries = [asr.edit_text(notes_prompt + "将本段笔记控制在 1000 字符以内。", block) for block in blocks]
@@ -591,8 +608,10 @@ def render(text, mode):
     return asr.edit_text(notes_prompt + "合并这些笔记并去重。", "\n\n".join(summaries))
 
 
-def translate(text, language):
+def translate(text, language, prompt_extra=""):
     prompt = f"完整翻译为{language}，保留段落、数字和 Markdown 格式。"
+    if prompt_extra.strip():
+        prompt += "\n\n用户补充要求：\n" + prompt_extra.strip()
     return "\n\n".join(asr.edit_text(prompt, block) for block in text_blocks(text))
 
 
@@ -629,7 +648,7 @@ def organize(doc, task):
     return results, errors
 
 
-def split_paragraphs(body):
+def split_paragraphs(body, prompt_extra=""):
     """Give each possible break a stable ID and insert boundaries into the original."""
     output = []
     previous = ""
@@ -649,6 +668,8 @@ def split_paragraphs(body):
             '返回 JSON {"breaks":[{"id":3,"heading":"可选的小标题"}]}。'
             'id 填新段第一个片段的编号。普通分段省略 heading。无需修改返回空数组。'
         )
+        if prompt_extra.strip():
+            prompt += "\n\n用户补充要求：\n" + prompt_extra.strip()
         material = json.dumps({"previous": previous, "current": units}, ensure_ascii=False)
         points = structured(prompt, material, "breaks")
         selected = {}
@@ -693,7 +714,7 @@ def chinese_ordinal(number):
             return prefix + suffix + gap + tail
 
 
-def extract_structure(body):
+def extract_structure(body, prompt_extra=""):
     import publishing
 
     def plain_title(value):
@@ -728,6 +749,8 @@ def extract_structure(body):
         '仅选可用编号 eligible。返回 JSON {"headings":[{"id":1,"level":2,"title":"标题"}]}。'
         '无需添加时返回空数组。'
     )
+    if prompt_extra.strip():
+        prompt += "\n\n用户补充要求：\n" + prompt_extra.strip()
     insertions = {}
     section = ""
     batch = []
@@ -822,7 +845,10 @@ def process(doc):
                 if entry.get("revision") != task["revision"]:
                     raise asr.ServiceError("文稿版本已更新，请重新操作。")
                 original = entry["body"]
-            formatted = extract_structure(original) if task["operation"] == "structure" else split_paragraphs(original)
+            prompts = preferences().get("workflow_prompts", {})
+            formatted = (extract_structure(original, prompts.get("structure", ""))
+                         if task["operation"] == "structure"
+                         else split_paragraphs(original, prompts.get("split", "")))
             if source and formatted != original:
                 doc.setdefault("source_view", view)
                 doc.update(body=formatted, version=doc["version"] + 1)

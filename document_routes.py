@@ -74,6 +74,31 @@ def dictionary():
     return documents.preferences()
 
 
+@bp.get("/workflow-prompts")
+def workflow_prompts():
+    return {"prompts": documents.preferences().get("workflow_prompts", {})}
+
+
+@bp.put("/workflow-prompts")
+def update_workflow_prompts():
+    data = payload()
+    prompts = data.get("prompts")
+    if not isinstance(prompts, dict) or set(prompts) != set(documents.WORKFLOW_PROMPT_KEYS):
+        abort(400, "整理步骤提示词格式无效。")
+    with jobs.transaction() as db:
+        settings = documents.preferences(db)
+        current = settings.get("workflow_prompts", {})
+        if data.get("previous") != current:
+            abort(409, "整理步骤提示词已更新，请重新打开后再保存。")
+        settings["workflow_prompts"] = {
+            key: text_value(prompts[key], 12000, allow_empty=True).strip()
+            for key in documents.WORKFLOW_PROMPT_KEYS
+        }
+        documents.save_preferences(db, settings)
+        result = settings["workflow_prompts"]
+    return {"prompts": result}
+
+
 @bp.get("/task-groups")
 def task_groups():
     with closing(jobs.connection()) as db:
@@ -270,7 +295,8 @@ def update_dictionary():
             if group["name"] not in validated_groups:
                 db.execute("UPDATE task_group_members SET group_id = '' WHERE group_id = ?", (group["id"],))
         metadata.extend(new_group(name) for name in validated_groups if name not in settings["groups"])
-        result = {"groups": validated_groups, "context_rules": context_rules, "task_groups": metadata}
+        result = {"groups": validated_groups, "context_rules": context_rules, "task_groups": metadata,
+                  "workflow_prompts": settings.get("workflow_prompts", {})}
         documents.save_preferences(db, result)
     return result
 

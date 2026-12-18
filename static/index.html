@@ -66,7 +66,7 @@
           </div>
           <a id="dictionary-link" href="#dictionary" class="directory-rules-link">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 17h16M14 4v6M8 14v6"/></svg>
-            转录规则
+            整理规则
           </a>
           <a id="unified-publish-link" href="http://publish.zijing.org.cn/" class="directory-rules-link" target="_blank" rel="noopener noreferrer">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M18 13v5a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h5"/></svg>
@@ -144,9 +144,14 @@
       <section id="dictionary" aria-labelledby="dictionary-title" hidden>
         <div id="dictionary-list-page">
         <div class="card-heading">
-          <h1 id="dictionary-title">转录规则</h1>
+          <h1 id="dictionary-title">整理规则</h1>
           <button type="button" id="group-create" class="button primary-small" disabled>＋ 新建分组</button>
         </div>
+        <div class="dictionary-tabs" role="tablist" aria-label="整理规则管理">
+          <button id="groups-tab" class="dictionary-tab" type="button" role="tab" aria-controls="groups-panel" aria-selected="true">分组管理</button>
+          <button id="prompts-tab" class="dictionary-tab" type="button" role="tab" aria-controls="prompts-panel" aria-selected="false" tabindex="-1">整理步骤提示词</button>
+        </div>
+        <section id="groups-panel" class="dictionary-tab-panel" role="tabpanel" aria-labelledby="groups-tab">
         <p id="dictionary-message" role="status" hidden></p>
         <p id="extract-result" class="meta" role="status" hidden></p>
         <div id="dictionary-form">
@@ -162,6 +167,18 @@
             <tbody id="group-rows"></tbody>
           </table>
         </div>
+        </section>
+        <section id="prompts-panel" class="dictionary-tab-panel" role="tabpanel" aria-labelledby="prompts-tab" hidden>
+          <p class="meta prompt-management-help">以下内容会作为补充指令，追加到各步骤的内置提示词中。</p>
+          <form id="workflow-prompts-form" class="workflow-prompts-form">
+            <label class="workflow-prompt-field"><span>文本纠错</span><textarea data-prompt-key="review" rows="4" maxlength="12000" placeholder="添加文本纠错时的额外要求"></textarea></label>
+            <label class="workflow-prompt-field"><span>拆分段落</span><textarea data-prompt-key="split" rows="4" maxlength="12000" placeholder="添加拆分段落时的额外要求"></textarea></label>
+            <label class="workflow-prompt-field"><span>提取结构</span><textarea data-prompt-key="structure" rows="4" maxlength="12000" placeholder="添加提取结构时的额外要求"></textarea></label>
+            <label class="workflow-prompt-field"><span>翻译</span><textarea data-prompt-key="translation" rows="4" maxlength="12000" placeholder="添加英文和双语生成时的额外要求"></textarea></label>
+            <label class="workflow-prompt-field"><span>成文</span><textarea data-prompt-key="compose" rows="4" maxlength="12000" placeholder="添加讲稿和笔记生成时的额外要求"></textarea></label>
+            <div class="workflow-prompts-actions"><button id="workflow-prompts-save" class="button primary-small" type="submit">保存提示词</button><p id="workflow-prompts-message" class="meta" role="status" hidden></p></div>
+          </form>
+        </section>
         </div>
         <section id="history-group-page" aria-labelledby="history-group-title" hidden>
           <form id="history-group-form" class="form-stack">
