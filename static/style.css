@@ -1467,7 +1467,8 @@ a.task-file-name:hover { text-decoration-thickness: 2px; color: var(--green); }
 .group-table tbody tr:not(:only-child) { cursor: grab; }
 .group-table tbody tr:hover { background: #f7fbf9; }
 .group-name-wrap { display: flex; align-items: center; gap: 2px; }
-.group-name-wrap .history-grip { flex: 0 0 24px; line-height: 1; }
+/* 复用历史记录的把手样式，但需取消绝对定位，否则把手会漂到页面左侧 */
+.group-name-wrap .history-grip { position: static; transform: none; width: auto; padding: 0; flex: 0 0 24px; line-height: 1; }
 .group-name-wrap .group-field { flex: 1; min-width: 0; }
 /* 悬浮名称时右侧显示「管理」按钮 */
 .group-manage { flex: none; opacity: 0; pointer-events: none; }
