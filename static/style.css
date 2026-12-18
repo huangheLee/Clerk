@@ -1563,6 +1563,7 @@ a.task-file-name:hover { text-decoration-thickness: 2px; color: var(--green); }
 }
 #manage-words-section[hidden], #manage-rules-section[hidden] { display: none; }
 #manage-words-section h3, #manage-rules-section h3 { margin: 0; font-size: 15px; }
+.manage-count { color: var(--muted); font-size: 13px; font-weight: 500; }
 #manage-words-section > .words-dialog-head, #manage-rules-section > .words-dialog-head {
   padding-bottom: 8px;
   border-bottom: 1px solid #eceeec;

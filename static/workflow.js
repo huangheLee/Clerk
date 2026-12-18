@@ -2449,8 +2449,8 @@
   function updateManageMeta() {
     const words = manageWordsList.querySelectorAll(".specialized-word-item").length;
     const rules = manageRulesList.querySelectorAll(".replacement-rule-item").length;
-    message("manage-words-meta", `共 ${words} 个 · 编辑后自动保存，每组最多 300 个`);
-    message("manage-rules-meta", `共 ${rules} 条 · 编辑后自动保存，每组最多 300 条`);
+    $("manage-words-count").textContent = `（${words}）`;
+    $("manage-rules-count").textContent = `（${rules}）`;
   }
   function manageAddButton(hint, run) {
     const control = node("button", "text-button list-add", "＋ 添加");
