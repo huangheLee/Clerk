@@ -1828,6 +1828,21 @@
     item.classList.add("dictionary-entry");
 
     let saved = inputs.map(input => input.value);
+    let invalidRefocusPending = false;
+    function rejectInvalidEdit() {
+      if (!hooks.validate) return false;
+      const conflict = hooks.validate(inputs.map(input => input.value.trim()));
+      if (!conflict) return false;
+      if (!invalidRefocusPending) {
+        invalidRefocusPending = true;
+        hooks.onInvalid?.(conflict);
+        requestAnimationFrame(() => {
+          inputs[0].focus();
+          invalidRefocusPending = false;
+        });
+      }
+      return true;
+    }
     function setEditing(editing) {
       actions.hidden = editing;
       item.classList.toggle("entry-editing", editing);
@@ -1849,6 +1864,7 @@
     }
     function finish(cancel) {
       if (inputs[0].readOnly) return;
+      if (!cancel && rejectInvalidEdit()) return;
       const values = inputs.map(input => input.value.trim());
       if (cancel || (!values[0] && !hooks.optional)) {
         if (!saved[0] && hooks.discardEmpty !== false) return item.remove();
@@ -1869,6 +1885,9 @@
       inputs[0].select();
     };
     if (remove) remove.onclick = hooks.remove || (() => { item.remove(); persist(); });
+    if (hooks.validate) inputs[0].addEventListener("blur", () => {
+      if (!inputs[0].readOnly) rejectInvalidEdit();
+    });
     item.addEventListener("focusout", event => {
       if (!actions.contains(event.target) && !item.contains(event.relatedTarget)) finish(false);
     });
@@ -1914,7 +1933,23 @@
       resize();
       input.addEventListener("input", resize);
     }
-    if (save) attachEntryActions(item, "替换规则", {save});
+    if (save) attachEntryActions(item, "替换规则", {
+      save,
+      validate: values => {
+        const beforeText = values[0].trim();
+        if (!beforeText) return null;
+        const row = item.closest("tr[data-group-id]");
+        const group = row && taskGroups.find(candidate => candidate.id === row.dataset.groupId);
+        const words = group
+          ? allGroupsData[group.name]?.words || []
+          : collectSpecializedWords(manageWordsList);
+        return ruleWordConflicts(words, {[beforeText]: values[1]})[0] || null;
+      },
+      onInvalid: conflict => {
+        markRuleConflicts([conflict]);
+        showConflictNotice(groupEditorOpen() ? "history-group-error" : "dictionary-message", conflictText(conflict));
+      },
+    });
     else {
       for (const input of [inputBefore, inputAfter]) {
         input.readOnly = true;
