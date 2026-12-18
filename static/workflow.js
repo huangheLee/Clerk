@@ -2256,6 +2256,32 @@
   const compareSubmit = $("compare-extract-submit");
   const compareAdd = $("compare-extract-add");
   let compareExtractGroup = null;
+  let compareSourceState = null;
+
+  function lockCompareSources(locked) {
+    const grid = document.querySelector(".compare-source-grid");
+    if (locked) {
+      if (compareSourceState) return;
+      compareSourceState = {
+        controls: [...grid.querySelectorAll("input, select, textarea")].map(control => [control, control.disabled]),
+        dropzones: [...grid.querySelectorAll(".compare-dropzone")].map(dropzone => [dropzone, dropzone.getAttribute("tabindex")]),
+      };
+      for (const [control] of compareSourceState.controls) control.disabled = true;
+      for (const [dropzone] of compareSourceState.dropzones) dropzone.tabIndex = -1;
+      grid.setAttribute("aria-disabled", "true");
+      grid.classList.add("is-analyzing");
+      return;
+    }
+    if (!compareSourceState) return;
+    for (const [control, disabled] of compareSourceState.controls) control.disabled = disabled;
+    for (const [dropzone, tabindex] of compareSourceState.dropzones) {
+      if (tabindex === null) dropzone.removeAttribute("tabindex");
+      else dropzone.setAttribute("tabindex", tabindex);
+    }
+    compareSourceState = null;
+    grid.removeAttribute("aria-disabled");
+    grid.classList.remove("is-analyzing");
+  }
 
   function compareMode(side) {
     return document.querySelector(`input[name="compare-${side}-mode"]:checked`)?.value;
@@ -2279,6 +2305,7 @@
     file.onchange = updateFileName;
     for (const type of ["dragenter", "dragover"]) {
       dropzone.addEventListener(type, event => {
+        if (compareSubmit.disabled) return;
         event.preventDefault();
         dropzone.classList.add("dragging");
       });
@@ -2287,6 +2314,7 @@
       dropzone.addEventListener(type, () => dropzone.classList.remove("dragging"));
     }
     dropzone.addEventListener("drop", event => {
+      if (compareSubmit.disabled) return;
       event.preventDefault();
       dropzone.classList.remove("dragging");
       if (!event.dataTransfer?.files.length) return;
@@ -2384,6 +2412,7 @@
     }
 
     compareSubmit.disabled = $("compare-extract-close").disabled = true;
+    lockCompareSources(true);
     compareAdd.disabled = true;
     compareSubmit.textContent = "正在分析…";
     $("compare-extract-results").hidden = true;
@@ -2418,6 +2447,7 @@
     } catch (error) {
       message("compare-extract-error", error.message);
     } finally {
+      lockCompareSources(false);
       compareSubmit.disabled = false;
       compareAdd.disabled = false;
       if (compareSubmit.textContent === "正在分析…") compareSubmit.textContent = "重新分析";

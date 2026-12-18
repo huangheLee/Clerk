@@ -971,6 +971,7 @@ a.task-file-name:hover { text-decoration-thickness: 2px; color: var(--green); }
 #history-group-title { margin: 6px 0 0; }
 #compare-extract-form { max-height: calc(100dvh - 72px); overflow-y: auto; }
 .compare-source-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+.compare-source-grid.is-analyzing { opacity: .65; }
 .compare-source-card { display: grid; align-content: start; gap: 12px; min-width: 0; padding: 14px; border: 1px solid var(--line); border-radius: 10px; background: #fbfcfb; }
 .compare-source-card h3 { margin: 0; font-size: 16px; }
 .compare-source-pane { display: grid; align-content: start; gap: 7px; min-width: 0; }
