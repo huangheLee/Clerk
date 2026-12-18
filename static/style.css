@@ -1569,6 +1569,17 @@ a.task-file-name:hover { text-decoration-thickness: 2px; color: var(--green); }
 #manage-words-list .specialized-word-item { flex: 1; width: auto; }
 .specialized-words-list .entry-preview { flex: 0 1 auto; width: max-content; min-width: 0; max-width: 5em; text-overflow: ellipsis; }
 .specialized-words-list .entry-preview.preview-latin { max-width: calc(10ch + 1em); }
+.specialized-words-list .entry-preview:hover {
+  position: relative;
+  z-index: 2;
+  flex: 0 0 auto;
+  width: max-content;
+  max-width: none;
+  overflow: visible;
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+}
 .specialized-words-list .entry-actions {
   position: static;
   top: auto;
@@ -1599,25 +1610,6 @@ a.task-file-name:hover { text-decoration-thickness: 2px; color: var(--green); }
 #manage-rules-list .replacement-rule-item input[data-role="after"] { max-width: 28ch; }
 #manage-rules-list .entry-actions { grid-column: 5; grid-row: 1; margin-left: 0; }
 .entry-preview { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.word-preview-tooltip {
-  position: fixed;
-  z-index: 1000;
-  width: max-content;
-  max-width: min(40rem, calc(100vw - 16px));
-  max-height: min(40dvh, 16rem);
-  overflow: auto;
-  padding: 6px 9px;
-  border: 1px solid #d8e0dc;
-  border-radius: 6px;
-  background: white;
-  color: var(--ink);
-  box-shadow: 0 3px 12px #17292224;
-  font-size: 13px;
-  line-height: 1.5;
-  white-space: normal;
-  overflow-wrap: anywhere;
-  pointer-events: none;
-}
 #manage-rules-list .entry-preview { max-width: 28ch; }
 .group-table .replacement-rules-list { display: flex; flex-wrap: wrap; align-content: start; align-items: start; gap: 4px 8px; }
 .group-table .replacement-rule-item:has(.entry-actions) {
@@ -1705,6 +1697,12 @@ a.task-file-name:hover { text-decoration-thickness: 2px; color: var(--green); }
 .rules-section input[type="text"]:hover { border-color: #94b8a8; }
 .dictionary-entry:hover input[readonly],
 .dictionary-entry input[readonly]:focus { background: #f0f4f1; border-color: transparent; }
+.specialized-words-list .dictionary-entry:hover input[readonly],
+.specialized-words-list .dictionary-entry input[readonly]:focus {
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
+}
 .rules-section input[type="text"]:not([readonly]):focus {
   outline: none;
   border-color: var(--green);

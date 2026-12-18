@@ -1849,7 +1849,7 @@
       previews.forEach((preview, index) => {
         preview.hidden = editing;
         preview.textContent = inputs[index].value;
-        preview.title = inputs[index].value;
+        preview.removeAttribute("title");
       });
       for (const input of inputs) {
         input.hidden = !editing;
@@ -2702,7 +2702,7 @@
     if (save) attachEntryActions(item, "专有名词", {save});
     else {
       input.readOnly = true;
-      input.title = word;
+      input.removeAttribute("title");
       input.tabIndex = -1;
       item.classList.add("dictionary-entry");
     }
