@@ -523,15 +523,23 @@ a.task-file-name:hover { text-decoration-thickness: 2px; color: var(--green); }
 .settings-versions-menu { width: 160px; }
 .settings-versions-menu button[aria-current="true"] { background: var(--pale); color: var(--green-dark); font-weight: 650; }
 /* 导出格式浮层：2×2 大图标选项。 */
-.export-menu { width: 224px; display: grid; grid-template-columns: 1fr 1fr; gap: 6px; padding: 8px; }
+.export-menu {
+  width: min(224px, calc(100vw - 16px));
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+  padding: 8px;
+}
 .export-menu .export-tile {
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 9px;
+  gap: 7px;
   width: 100%;
-  padding: 16px 8px 13px;
+  aspect-ratio: 1;
+  min-width: 0;
+  padding: 8px;
   border: 1px solid var(--line);
   border-radius: 8px;
   background: white;
