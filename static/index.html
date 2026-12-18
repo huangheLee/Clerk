@@ -141,15 +141,34 @@
         <ul id="library-list" class="history-list"></ul>
       </section>
       <section id="dictionary" aria-labelledby="dictionary-title" hidden>
+        <div id="dictionary-list-page">
         <div class="card-heading">
           <h1 id="dictionary-title">转录规则</h1>
           <button type="button" id="group-create" class="button primary-small" disabled>＋ 新建分组</button>
         </div>
-        <dialog id="history-group-dialog" aria-labelledby="history-group-title">
+        <p id="dictionary-message" role="status" hidden></p>
+        <p id="extract-result" class="meta" role="status" hidden></p>
+        <div id="dictionary-form">
+          <table class="group-table" aria-label="任务分组">
+            <thead>
+              <tr>
+                <th scope="col">名称</th>
+                <th scope="col">描述</th>
+                <th scope="col">专有名词</th>
+                <th scope="col">替换规则</th>
+              </tr>
+            </thead>
+            <tbody id="group-rows"></tbody>
+          </table>
+        </div>
+        </div>
+        <section id="history-group-page" aria-labelledby="history-group-title" hidden>
           <form id="history-group-form" class="form-stack">
             <div class="words-dialog-head">
-              <h2 id="history-group-title">新建任务分组</h2>
-              <button type="button" id="history-group-cancel" class="button secondary">关闭</button>
+              <div>
+                <button type="button" id="history-group-cancel" class="text-button">← 返回转录规则</button>
+                <h1 id="history-group-title">新建任务分组</h1>
+              </div>
             </div>
             <div class="history-group-field-row">
               <label for="history-group-name">分组名称</label>
@@ -181,22 +200,7 @@
               <button type="submit" class="button primary-small">保存名称与描述</button>
             </div>
           </form>
-        </dialog>
-        <p id="dictionary-message" role="status" hidden></p>
-        <p id="extract-result" class="meta" role="status" hidden></p>
-        <div id="dictionary-form">
-          <table class="group-table" aria-label="任务分组">
-            <thead>
-              <tr>
-                <th scope="col">名称</th>
-                <th scope="col">描述</th>
-                <th scope="col">专有名词</th>
-                <th scope="col">替换规则</th>
-              </tr>
-            </thead>
-            <tbody id="group-rows"></tbody>
-          </table>
-        </div>
+        </section>
         <dialog id="compare-extract-dialog" aria-labelledby="compare-extract-title">
           <form id="compare-extract-form" class="form-stack">
             <h2 id="compare-extract-title">对照提取替换规则</h2>

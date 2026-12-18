@@ -1870,7 +1870,7 @@
     setEditing(hooks.autoEdit === false ? false : !saved[0]);
   }
 
-  // 传入 save 回调时为可编辑条目（管理弹窗内）；否则为只读预览，悬浮显示完整文本。
+  // 传入 save 回调时为可编辑条目（管理页面内）；否则为只读预览，悬浮显示完整文本。
   function createRuleItem(before = "", after = "", save) {
     const item = document.createElement("div");
     item.className = "replacement-rule-item";
@@ -1926,7 +1926,16 @@
     item.querySelector('input[data-role="before"]').focus();
   }
 
-  const groupDialog = $("history-group-dialog");
+  const groupEditorPage = $("history-group-page");
+  const dictionaryListPage = $("dictionary-list-page");
+
+  function groupEditorOpen() { return !groupEditorPage.hidden; }
+
+  function closeGroupEditor() {
+    groupEditorPage.hidden = true;
+    dictionaryListPage.hidden = false;
+    manageGroup = null;
+  }
 
   function refreshGroupRow(group) {
     const live = groupRows.querySelector(`tr[data-group-id="${group.id}"]`);
@@ -2024,7 +2033,7 @@
     grip.title = "拖动调整分组顺序";
     grip.setAttribute("aria-hidden", "true");
 
-    // 名称与描述为纯文本，悬浮显示完整文本；名称右侧「管理」按钮打开管理弹窗进行编辑与删除。
+    // 名称与描述为纯文本，悬浮显示完整文本；名称右侧「管理」按钮打开分组管理页面。
     const nameText = node("div", "group-field-text", group.name);
     nameText.title = group.name;
     const nameEntry = node("div", "group-field");
@@ -2294,8 +2303,8 @@
       for (const input of additions) list.insertBefore(createRuleItem(input.dataset.before, input.dataset.after), anchor);
       saveRow(row);
       if (!await groupWrite) throw new Error("保存替换规则失败，请检查后重试。");
-      // 管理弹窗打开时同步其规则列表。
-      if (groupDialog.open && manageGroup?.id === compareExtractGroup.id) renderManageLists(manageGroup);
+      // 管理页面打开时同步其规则列表。
+      if (groupEditorOpen() && manageGroup?.id === compareExtractGroup.id) renderManageLists(manageGroup);
       message("dictionary-message", `已向「${compareExtractGroup.name}」添加 ${additions.length} 条替换规则。`);
       compareExtractDialog.close();
     } catch (error) {
@@ -2315,11 +2324,11 @@
         const result = await api("/api/task-groups", json("POST", {action, previous, ...fields}));
         if (generation === navigation) {
           fillDictionary(result);
-          groupDialog.close();
+          closeGroupEditor();
           message("dictionary-message");
         }
       } catch (error) {
-        message(groupDialog.open ? "history-group-error" : "dictionary-message", error.message);
+        message(groupEditorOpen() ? "history-group-error" : "dictionary-message", error.message);
       } finally {
         $("group-create").disabled = $("dictionary-form").inert = $("history-group-form").inert = false;
       }
@@ -2327,7 +2336,7 @@
     });
   }
 
-  // 管理弹窗：编辑分组名称/描述、删除分组，并增删改专有名词与替换规则（词条编辑后自动保存）。
+  // 分组管理页面：编辑分组名称/描述、删除分组，并增删改专有名词与替换规则（词条编辑后自动保存）。
   let manageGroup = null;
   const manageWordsList = $("manage-words-list");
   const manageRulesList = $("manage-rules-list");
@@ -2370,6 +2379,8 @@
   }
   function openGroupEditor(group, {addWord = false, addRule = false} = {}) {
     manageGroup = group;
+    dictionaryListPage.hidden = true;
+    groupEditorPage.hidden = false;
     $("history-group-title").textContent = group ? "管理分组" : "新建任务分组";
     $("history-group-name").value = group?.name || "";
     $("task-group-note").value = group?.note || "";
@@ -2389,7 +2400,6 @@
         changeTaskGroup("delete", {id: group.id, contents});
       }
     };
-    groupDialog.showModal();
     if (group && addWord) addSpecializedWord(manageWordsList, "", managePersist);
     else if (group && addRule) addReplacementRule(manageRulesList, managePersist);
     else $("history-group-name").select();
@@ -2401,14 +2411,11 @@
   $("manage-compare").onclick = () => {
     if (manageGroup) openCompareExtraction(manageGroup);
   };
-  $("history-group-cancel").onclick = () => groupDialog.close();
+  $("history-group-cancel").onclick = closeGroupEditor;
+  $("dictionary-link").addEventListener("click", () => {
+    if (location.hash === "#dictionary" && groupEditorOpen()) closeGroupEditor();
+  });
   $("group-create").onclick = () => openGroupEditor(null);
-  groupDialog.onclose = () => {
-    // 改名/删除后缓存的分组对象已过期，按 id 取最新分组再刷新预览行。
-    const group = manageGroup && taskGroups.find(item => item.id === manageGroup.id);
-    if (group) refreshGroupRow(group);
-    manageGroup = null;
-  };
 
   function collectSpecializedWords(row) {
     const inputs = row.querySelectorAll(".specialized-word-item");
@@ -2422,7 +2429,7 @@
     return words;
   }
 
-  // 传入 save 回调时为可编辑条目（管理弹窗内）；否则为只读预览，悬浮显示完整文本。
+  // 传入 save 回调时为可编辑条目（管理页面内）；否则为只读预览，悬浮显示完整文本。
   function createWordItem(word = "", save) {
     const input = document.createElement("input");
     input.type = "text";
@@ -2451,11 +2458,11 @@
     return item;
   }
 
-  // 管理弹窗打开期间词表被更新（如文档提取）时，同步弹窗内容。
+  // 管理页面打开期间词表被更新（如文档提取）时，同步页面内容。
   function refreshWordsDialog() {
-    if (!groupDialog.open || !manageGroup) return;
+    if (!groupEditorOpen() || !manageGroup) return;
     const group = taskGroups.find(item => item.id === manageGroup.id);
-    if (!group) return groupDialog.close();
+    if (!group) return closeGroupEditor();
     manageGroup = group;
     renderManageLists(group);
   }
@@ -2615,7 +2622,7 @@
     $("document-outline-panel").hidden = !id;
     current = null;
     renderTopInfo();
-    if (groupDialog.open) groupDialog.close();
+    if (hash !== "dictionary" && groupEditorOpen()) closeGroupEditor();
     if (extractDialog.open) extractDialog.close();
     if (directoryDialog.open) directoryDialog.close();
     if (actionDialog.open) actionDialog.close();
