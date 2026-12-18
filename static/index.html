@@ -386,9 +386,25 @@
         aria-label="调整右侧边栏宽度" aria-controls="document-sidebar" aria-valuemin="220"></div>
       <aside id="document-sidebar" class="document-sidebar" aria-label="文档操作">
         <p id="document-message" role="status" hidden></p>
+        <section id="organize-section" class="workflow-panel" aria-labelledby="organize-title">
+          <div class="panel-heading organize-heading">
+            <h2 id="organize-title">整理</h2>
+            <button id="organize-run" class="button primary-small" type="button">整理</button>
+          </div>
+          <div id="organize-progress" class="organize-progress" hidden>
+            <div id="organize-progress-track" class="organize-progress-track" role="progressbar"
+              aria-label="整理进度" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+              <div id="organize-progress-fill" class="organize-progress-fill"></div>
+            </div>
+            <p id="organize-progress-text" class="meta" role="status"></p>
+            <ol id="organize-steps" class="organize-steps">
+              <li data-organize-step="split">拆分段落</li>
+              <li data-organize-step="structure">提取结构</li>
+              <li data-organize-step="review">文本纠错</li>
+            </ol>
+          </div>
+        </section>
         <div class="document-actions editor-mode-actions">
-          <button id="split-paragraphs" class="button secondary" type="button" hidden>拆分段落</button>
-          <button id="extract-structure" class="button secondary" type="button" hidden>提取结构</button>
           <button id="retry-editor" type="button" class="button secondary" hidden>重新加载编辑器</button>
         </div>
         <div id="step-review" class="workflow-panel">

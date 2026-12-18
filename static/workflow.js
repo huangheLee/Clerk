@@ -1245,14 +1245,11 @@
     for (const id of ["settings-export", "settings-delete", "settings-move"]) $(id).disabled = disabled;
     $("settings-copy").disabled = $("settings-versions").disabled = !current;
     $("save-document").textContent = current?.saved ? "更新平台文档" : "保存到平台";
+    $("organize-run").disabled = disabled || !current;
     $("doc-title").disabled = disabled;
     $("doc-title").tabIndex = editing ? 0 : -1;
     $("retry-editor").disabled = disabled;
     $("run-review").hidden = !editing;
-    $("extract-structure").hidden = !editing;
-    $("extract-structure").disabled = disabled;
-    $("split-paragraphs").hidden = !editing;
-    $("split-paragraphs").disabled = disabled;
     editor.lock(disabled || !editing);
     $("doc-title").readOnly = !editing;
     const reviewDisabled = disabled || !isSource();
@@ -1891,21 +1888,89 @@
     await saveChanges(true, generation);
     message("document-message", "已保存到文档库。");
   });
-  function formatCurrent(operation, label) {
-    return action(async (generation) => {
-      await saveChanges(false, generation);
-      const next = await api(endpoint() + "/process", json("POST", {
-        operation, view: selected, version: current.version, revision: record().revision,
-      }));
-      if (generation !== navigation) return;
-      setCurrent(next);
-      message("document-message", label + "已排队…");
-      setTimeout(() => loadDocument(next.id, generation), 1000);
-    });
-  }
-  $("split-paragraphs").onclick = () => formatCurrent("split", "拆分段落");
-  $("extract-structure").onclick = () => formatCurrent("structure", "提取结构");
   $("run-review").onclick = () => requestReview();
+
+  const organizeSteps = [...$("organize-steps").querySelectorAll("[data-organize-step]")];
+  const organizeLabels = ["拆分段落", "提取结构", "文本纠错"];
+  function updateOrganizeProgress(index, state, fraction, text) {
+    $("organize-progress").hidden = false;
+    organizeSteps.forEach((step, stepIndex) => {
+      step.dataset.state = stepIndex < index ? "done" : stepIndex === index ? state : "waiting";
+    });
+    const percent = Math.round(Math.max(0, Math.min(1, (index + fraction) / organizeSteps.length)) * 100);
+    $("organize-progress-fill").style.width = `${percent}%`;
+    $("organize-progress-track").setAttribute("aria-valuenow", String(percent));
+    $("organize-progress-text").textContent = text;
+  }
+
+  function resetOrganizeProgress() {
+    organizeSteps.forEach(step => { step.dataset.state = "waiting"; });
+    updateOrganizeProgress(0, "waiting", 0, "准备整理…");
+  }
+
+  async function waitForOrganizeOperation(operation, index, generation) {
+    let result = current;
+    while (["queued", "running"].includes(result.state)) {
+      if (generation !== navigation) return null;
+      const progress = result.progress || {};
+      const fraction = operation === "review" && progress.total
+        ? Math.max(0, Math.min(.95, progress.done / progress.total))
+        : result.state === "running" ? .2 : 0;
+      updateOrganizeProgress(index, "running", fraction,
+        result.state === "queued" ? `${organizeLabels[index]}等待处理…`
+          : operation === "review" && progress.total
+            ? `正在文本纠错：${progress.done} / ${progress.total}`
+            : `正在${organizeLabels[index]}…`);
+      await new Promise(resolve => setTimeout(resolve, 1200));
+      result = await api(endpoint());
+      if (generation !== navigation) return null;
+      setCurrent(result);
+      if (["queued", "running"].includes(result.state) && result.task?.operation !== operation) {
+        throw new Error("文档处理状态已变化，请刷新后重试。");
+      }
+    }
+    const errors = Object.values(result.errors || {});
+    if (errors.length) throw new Error(errors.join(" "));
+    if (result.last_operation !== operation) throw new Error(`${organizeLabels[index]}未能完成，请重试。`);
+    updateOrganizeProgress(index, "done", 1, `${organizeLabels[index]}完成。`);
+    return result;
+  }
+
+  async function runOrganizer(generation) {
+    resetOrganizeProgress();
+    try {
+      await saveChanges(false, generation);
+      if (generation !== navigation) return;
+      if (!isSource()) {
+        selected = current.source_view;
+        renderVersion();
+        await saveChanges(false, generation);
+      }
+      const operations = ["split", "structure", "review"];
+      for (const [index, operation] of operations.entries()) {
+        if (generation !== navigation) return;
+        const body = operation === "review"
+          ? {operation, version: current.version, groups: [...reviewGroupSelection]}
+          : {operation, view: current.source_view, version: current.version};
+        updateOrganizeProgress(index, "running", 0, `正在准备${organizeLabels[index]}…`);
+        const queued = await api(endpoint() + "/process", json("POST", body));
+        if (generation !== navigation) return;
+        setCurrent(queued);
+        const completed = await waitForOrganizeOperation(operation, index, generation);
+        if (!completed) return;
+      }
+      updateOrganizeProgress(organizeSteps.length, "done", 0, "整理完成。");
+      message("document-message", "整理完成。");
+    } catch (error) {
+      if (generation !== navigation) return;
+      const activeIndex = organizeSteps.findIndex(step => step.dataset.state === "running");
+      const index = activeIndex < 0 ? 0 : activeIndex;
+      updateOrganizeProgress(index, "error", 0, `${organizeLabels[index]}失败：${error.message}`);
+      message("document-message", error.message);
+    }
+  }
+
+  $("organize-run").onclick = () => action(runOrganizer);
 
   let extractionGroup;
   let taskGroups = [];
