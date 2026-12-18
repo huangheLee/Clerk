@@ -1310,11 +1310,32 @@
     exportMenu = node("div", "directory-menu export-menu");
     exportMenu.id = "export-menu";
     exportMenu.setAttribute("role", "menu");
+    const menuSize = Math.min(224, innerWidth - 16);
+    Object.assign(exportMenu.style, {
+      display: "grid",
+      gridTemplateColumns: "repeat(2, minmax(0, 1fr))",
+      gridTemplateRows: "repeat(2, minmax(0, 1fr))",
+      width: `${menuSize}px`,
+      height: `${menuSize}px`,
+      gap: "6px",
+      padding: "8px",
+      boxSizing: "border-box",
+    });
     for (const { format, label, icon } of exportFormats) {
       const tile = node("button", "export-tile");
       tile.type = "button";
       tile.dataset.format = format;
       tile.setAttribute("role", "menuitem");
+      Object.assign(tile.style, {
+        display: "flex",
+        flexDirection: "column",
+        alignItems: "center",
+        justifyContent: "center",
+        width: "100%",
+        height: "100%",
+        minWidth: "0",
+        boxSizing: "border-box",
+      });
       tile.innerHTML = icon;
       tile.append(node("span", "", label));
       tile.onclick = () => { closeExportMenu(); exportVersion(selected, format, label); };

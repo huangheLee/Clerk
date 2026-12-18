@@ -525,9 +525,10 @@ a.task-file-name:hover { text-decoration-thickness: 2px; color: var(--green); }
 /* 导出格式浮层：2×2 大图标选项。 */
 .export-menu {
   width: min(224px, calc(100vw - 16px));
+  height: min(224px, calc(100vw - 16px));
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  grid-auto-rows: min(100px, calc((100vw - 40px) / 2));
+  grid-template-rows: repeat(2, minmax(0, 1fr));
   gap: 6px;
   padding: 8px;
 }
