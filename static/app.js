@@ -253,6 +253,17 @@ const quickDialog = $("quick-task-dialog");
 let quickItems = [];
 let quickBusy = false;
 let quickDraft = null;
+// 上传与链接为同一单选组的两个选项，提交时只取当前方式的来源。
+const quickModeInputs = [...quickDialog.querySelectorAll('input[name="quick-source-mode"]')];
+const quickMode = () => quickModeInputs.find((input) => input.checked).value;
+function updateQuickMode() {
+  const link = quickMode() === "link";
+  $("quick-upload-pane").hidden = link;
+  $("quick-link-pane").hidden = !link;
+  quickDraft = null;
+  message("quick-error");
+}
+for (const input of quickModeInputs) input.onchange = updateQuickMode;
 
 function renderQuickList() {
   $("quick-list").hidden = !quickItems.length;
@@ -277,6 +288,7 @@ function renderQuickList() {
 function quickLocked(locked) {
   quickBusy = locked;
   for (const id of ["quick-file", "quick-urls", "quick-group", "quick-cancel"]) $(id).disabled = locked;
+  for (const input of quickModeInputs) input.disabled = locked;
   $("quick-submit").disabled = locked;
   $("quick-submit").textContent = locked ? "正在提交…" : "开始转录";
   renderQuickList();
@@ -307,6 +319,8 @@ function addQuickFiles(files) {
 async function openQuickTask() {
   quickItems = [];
   quickDraft = null;
+  quickModeInputs[0].checked = true;
+  updateQuickMode();
   $("quick-file").value = "";
   $("quick-urls").value = "";
   $("quick-group").replaceChildren(new Option("未分组", ""));
@@ -330,18 +344,20 @@ async function openQuickTask() {
 async function submitQuick(event) {
   event.preventDefault();
   if (quickBusy) return;
-  let links = [];
-  try {
-    const text = $("quick-urls").value.trim();
-    if (text) links = parseMediaLinks(text, quickItems.length);
-  } catch (error) {
-    message("quick-error", error.message);
-    return;
-  }
-  const items = [...quickItems, ...links];
-  if (!items.length) {
-    message("quick-error", "请添加音视频文件或下载链接。");
-    return;
+  let items;
+  if (quickMode() === "link") {
+    try {
+      items = parseMediaLinks($("quick-urls").value.trim(), 0);
+    } catch (error) {
+      message("quick-error", error.message);
+      return;
+    }
+  } else {
+    items = [...quickItems];
+    if (!items.length) {
+      message("quick-error", "请添加音视频文件。");
+      return;
+    }
   }
   if (items.length > state.limits.file_count) {
     message("quick-error", `每批最多添加 ${state.limits.file_count} 个来源。`);

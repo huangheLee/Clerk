@@ -57,6 +57,7 @@ h3 { font-size: 15px; }
 .dropzone { width: 100%; min-height: 174px; display: grid; align-content: center; justify-items: center; gap: 7px; padding: 15px; border: 1.5px dashed #a4beaf; border-radius: 12px; background: #f6faf7; color: var(--ink); }
 .dropzone:hover, .dropzone.dragging { border-color: var(--green); background: #eaf7ef; }
 .dropzone strong { font-size: 16px; }
+.quick-source-pane { display: grid; gap: 10px; min-width: 0; }
 .upload-symbol { width: 41px; height: 41px; display: grid; place-items: center; border-radius: 11px; background: #def0e6; color: var(--green); margin-bottom: 2px; }
 .upload-symbol i { display: block; position: relative; width: 19px; height: 8px; border: 2px solid currentColor; border-top: 0; border-radius: 0 0 4px 4px; top: 5px; }
 .upload-symbol i::before { content: ""; position: absolute; height: 12px; width: 2px; background: currentColor; bottom: 5px; left: 6.5px; }

@@ -573,16 +573,23 @@
     <dialog id="quick-task-dialog" aria-labelledby="quick-task-title">
       <form id="quick-task-form" class="form-stack">
         <h2 id="quick-task-title">新建转录任务</h2>
-        <label id="quick-dropzone" class="dropzone" for="quick-file">
-          <span class="upload-symbol" aria-hidden="true"><i></i></span>
-          <strong>拖拽音视频到这里，或点击选择</strong>
-          <span class="meta">可多选 MP3、WAV、M4A、MP4、MOV 等</span>
-          <input id="quick-file" type="file" accept="audio/*,video/*,.mkv,.m4a,.flac,.wmv,.wma,.avi,.ts,.opus,.amr" multiple>
-        </label>
-        <ul id="quick-list" class="sources-list" hidden></ul>
-        <div>
-          <label class="field-label" for="quick-urls">下载直链（可选，每行一条）</label>
-          <textarea id="quick-urls" rows="2" placeholder="https://example.com/audio.mp3"></textarea>
+        <fieldset class="compare-source-modes">
+          <legend class="sr-only">来源方式</legend>
+          <label><input type="radio" name="quick-source-mode" value="upload" checked> 上传</label>
+          <label><input type="radio" name="quick-source-mode" value="link"> 链接</label>
+        </fieldset>
+        <div id="quick-upload-pane" class="quick-source-pane">
+          <label id="quick-dropzone" class="dropzone" for="quick-file">
+            <span class="upload-symbol" aria-hidden="true"><i></i></span>
+            <strong>拖拽音视频到这里，或点击选择</strong>
+            <span class="meta">可多选 MP3、WAV、M4A、MP4、MOV 等</span>
+            <input id="quick-file" type="file" accept="audio/*,video/*,.mkv,.m4a,.flac,.wmv,.wma,.avi,.ts,.opus,.amr" multiple>
+          </label>
+          <ul id="quick-list" class="sources-list" hidden></ul>
+        </div>
+        <div id="quick-link-pane" class="quick-source-pane" hidden>
+          <label class="field-label" for="quick-urls">下载直链（每行一条）</label>
+          <textarea id="quick-urls" rows="4" placeholder="https://example.com/audio.mp3"></textarea>
         </div>
         <div>
           <label class="field-label" for="quick-group">任务分组（可选）</label>
