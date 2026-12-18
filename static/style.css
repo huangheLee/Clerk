@@ -225,21 +225,21 @@ fieldset { margin: 0; padding: 0; border: 0; }
   font-size: 14px;
 }
 .history-table th {
-  padding: 12px;
+  padding: 12px 10px;
   color: var(--muted);
   background: white;
   font-size: 13px;
   font-weight: 600;
 }
 .history-table th:first-child { padding-left: 42px; }
-.history-table th:nth-child(3) { width: 118px; }
-.history-table th:nth-child(4) { width: 15%; }
-.history-table th:nth-child(5) { width: 112px; }
-.history-table th:last-child { width: 150px; }
+.history-table th:nth-child(3) { width: 110px; }
+.history-table th:nth-child(4) { width: 13%; }
+.history-table th:nth-child(5) { width: 100px; }
+.history-table th:last-child { width: 140px; }
 .history-task-card { cursor: grab; position: relative; }
 .history-task-card:hover { background: #f1f8f5; box-shadow: inset 3px 0 #47927e; }
 .history-task-card.moving { opacity: .55; }
-.history-task-card td { border-top: 1px solid #eaf0ed; padding: 12px; vertical-align: middle; }
+.history-task-card td { border-top: 1px solid #eaf0ed; padding: 12px 10px; vertical-align: middle; }
 .history-task-card td:first-child { padding-left: 42px; }
 .history-task-header { font-size: 13px; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .history-task-header time { display: inline-block; vertical-align: middle; }
@@ -1434,7 +1434,8 @@ a.task-file-name:hover { text-decoration-thickness: 2px; color: var(--green); }
   margin-inline: auto;
   padding: clamp(20px, 3vw, 36px) clamp(16px, 3vw, 40px) 48px;
 }
-#history { container: history-panel / inline-size; }
+/* 任务记录表格列多，放宽内容上限避免媒体/文本列被挤窄 */
+#history { container: history-panel / inline-size; width: min(100%, 80rem); }
 #history h1, .task-details h1 { font-size: clamp(22px, 3vw, 30px); }
 #history .card-heading { align-items: center; }
 #history .history-toolbar { top: 56px; }
