@@ -151,10 +151,14 @@
               <h2 id="history-group-title">新建任务分组</h2>
               <button type="button" id="history-group-cancel" class="button secondary">关闭</button>
             </div>
-            <label for="history-group-name">分组名称</label>
-            <input type="text" id="history-group-name" placeholder="输入分组名称" maxlength="40" required autofocus>
-            <label for="task-group-note">描述</label>
-            <textarea id="task-group-note" rows="3" maxlength="500" placeholder="选填，说明该组适用的任务或词汇"></textarea>
+            <div class="history-group-field-row">
+              <label for="history-group-name">分组名称</label>
+              <input type="text" id="history-group-name" placeholder="输入分组名称" maxlength="40" required autofocus>
+            </div>
+            <div class="history-group-field-row">
+              <label for="task-group-note">描述</label>
+              <textarea id="task-group-note" rows="2" maxlength="500" placeholder="选填，说明该组适用的任务或词汇"></textarea>
+            </div>
             <section id="manage-words-section" aria-labelledby="manage-words-title">
               <div class="words-dialog-head">
                 <h3 id="manage-words-title">专有名词</h3>
@@ -173,7 +177,7 @@
             </section>
             <p id="history-group-error" class="error" role="alert" hidden></p>
             <div class="document-actions directory-dialog-actions">
-              <button type="button" id="history-delete-group" class="text-button" hidden>删除分组</button>
+              <button type="button" id="history-delete-group" class="button group-delete-button" hidden>删除分组</button>
               <button type="submit" class="button primary-small">保存名称与描述</button>
             </div>
           </form>

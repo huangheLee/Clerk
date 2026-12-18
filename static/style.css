@@ -203,7 +203,9 @@ fieldset { margin: 0; padding: 0; border: 0; }
   text-overflow: ellipsis;
 }
 #history-empty { border-radius: 0 0 14px 14px; border-top: none; }
-#history-delete-group { margin-right: auto; color: var(--error); }
+#history-delete-group { margin-right: auto; }
+.group-delete-button { border-color: #e4cccc; background: white; color: var(--error); }
+.group-delete-button:hover { border-color: #d7b4b4; background: #fcf6f6; }
 @media (max-height: 520px), (max-width: 600px) {
   .history-toolbar { position: static; }
 }
@@ -1496,8 +1498,23 @@ a.task-file-name:hover { text-decoration-thickness: 2px; color: var(--green); }
 .group-controls { display: flex; align-items: center; gap: 6px; }
 .group-table .text-button { color: var(--green); font-size: 13px; font-weight: 600; }
 .group-controls button:enabled:hover { background: var(--pale); }
-#task-group-note { resize: vertical; }
+#task-group-note { resize: vertical; max-width: 36rem; }
 #history-group-form label { font-size: 14px; font-weight: 600; }
+.history-group-field-row {
+  display: grid;
+  grid-template-columns: 72px minmax(0, 1fr);
+  align-items: center;
+  gap: 10px;
+  max-width: 46rem;
+}
+.history-group-field-row > label { color: var(--muted); }
+#history-group-name { max-width: 24rem; }
+#history-group-form #history-group-name:focus,
+#history-group-form #task-group-note:focus {
+  border-color: #cfdcd3;
+  box-shadow: none;
+  outline: none;
+}
 #extract-result { margin-bottom: 12px; color: var(--green); }
 #extract-form { grid-template-columns: minmax(0, 1fr); overflow-wrap: anywhere; }
 #extract-fields { min-width: 0; grid-template-columns: minmax(0, 1fr); }
@@ -1533,17 +1550,16 @@ a.task-file-name:hover { text-decoration-thickness: 2px; color: var(--green); }
   display: grid;
   gap: 8px;
   min-width: 0;
-  padding: 14px;
+  padding: 12px;
   border: 1px solid var(--line);
-  border-radius: 10px;
+  border-radius: 8px;
+  background: #fafbfa;
 }
-#manage-words-section { border-top: 3px solid #75b995; background: #f6faf7; }
-#manage-rules-section { border-top: 3px solid #91a7bd; background: #f7f9fb; }
 #manage-words-section[hidden], #manage-rules-section[hidden] { display: none; }
 #manage-words-section h3, #manage-rules-section h3 { margin: 0; font-size: 15px; }
 #manage-words-section > .words-dialog-head, #manage-rules-section > .words-dialog-head {
   padding-bottom: 8px;
-  border-bottom: 1px solid var(--line);
+  border-bottom: 1px solid #eceeec;
 }
 #manage-words-list { height: auto; max-height: min(32dvh, 300px); }
 #manage-rules-list { max-height: min(32dvh, 300px); }
