@@ -1913,12 +1913,13 @@
 
   async function waitForOrganizeOperation(operation, index, generation) {
     let result = current;
+    let progressTicks = 0;
     while (["queued", "running"].includes(result.state)) {
       if (generation !== navigation) return null;
       const progress = result.progress || {};
       const fraction = operation === "review" && progress.total
         ? Math.max(0, Math.min(.95, progress.done / progress.total))
-        : result.state === "running" ? .2 : 0;
+        : result.state === "running" ? Math.min(.92, .24 + progressTicks * .12) : 0;
       updateOrganizeProgress(index, "running", fraction,
         result.state === "queued" ? `${organizeLabels[index]}等待处理…`
           : operation === "review" && progress.total
@@ -1926,6 +1927,7 @@
             : `正在${organizeLabels[index]}…`);
       await new Promise(resolve => setTimeout(resolve, 1200));
       result = await api(endpoint());
+      progressTicks++;
       if (generation !== navigation) return null;
       setCurrent(result);
       if (["queued", "running"].includes(result.state) && result.task?.operation !== operation) {
@@ -1941,6 +1943,7 @@
 
   async function waitForGeneratedViews(index, views, generation) {
     let result = await api(endpoint() + "/versions");
+    let progressTicks = 0;
     while (true) {
       if (generation !== navigation) return null;
       const ready = result.ready || [];
@@ -1948,7 +1951,8 @@
       const errors = result.errors || {};
       const failedView = views.find(view => errors[view]);
       if (failedView) throw new Error(errors[failedView]);
-      updateOrganizeProgress(index, "running", completed / views.length,
+      const fraction = Math.min(.92, completed / views.length + progressTicks * .08);
+      updateOrganizeProgress(index, "running", fraction,
         result.state === "queued" ? `${organizeLabels[index]}等待处理…`
           : `正在${organizeLabels[index]}：${completed} / ${views.length} 项`);
       if (completed === views.length) {
@@ -1960,6 +1964,7 @@
       }
       await new Promise(resolve => setTimeout(resolve, 1200));
       result = await api(endpoint() + "/versions");
+      progressTicks++;
     }
   }
 

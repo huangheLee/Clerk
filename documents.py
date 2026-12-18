@@ -696,10 +696,15 @@ def chinese_ordinal(number):
 def extract_structure(body):
     import publishing
 
+    def plain_title(value):
+        value = re.sub(r"^#{1,6}\s+", "", value.strip())
+        return re.sub(r"^(?:[0-9]+|[一二三四五六七八九十百千万零]+)、\s*", "", value).strip().casefold()
+
     lines = body.splitlines(keepends=True)
     # Only insert before top-level prose. Lists, tables and code remain intact.
     units = []
     eligible = set()
+    existing_titles = set()
     paragraph_lengths = []
     preceding_heading = False
     for token in publishing.markdown_parser().parse(body):
@@ -709,7 +714,9 @@ def extract_structure(body):
         heading = token.type == "heading_open"
         if heading or token.type == "paragraph_open":
             units.append({"id": start + 1, "text": "".join(lines[start:end]).strip()[:1800]})
-            if not heading:
+            if heading:
+                existing_titles.add(plain_title(units[-1]["text"]))
+            else:
                 paragraph_lengths.append(len(units[-1]["text"]))
             if not heading and not preceding_heading:
                 eligible.add(start + 1)
@@ -739,6 +746,8 @@ def extract_structure(body):
                     continue
                 title = item.get("title")
                 if not isinstance(title, str) or not title.strip():
+                    continue
+                if plain_title(title) in existing_titles:
                     continue
                 level = 3 if str(item.get("level")) == "3" else 2
                 insertions[item["id"]] = (level, " ".join(title.split())[:120])
