@@ -147,6 +147,8 @@ def normalize_workflow_prompts(prompts):
 def render_workflow_prompt(key, variables=None, prompts=None):
     templates = prompts if isinstance(prompts, dict) else DEFAULT_WORKFLOW_PROMPTS
     template = templates.get(key, DEFAULT_WORKFLOW_PROMPTS[key])
+    if not isinstance(template, str) or not template.strip():
+        template = DEFAULT_WORKFLOW_PROMPTS[key]
     values = variables or {}
     return re.sub(r"{{\s*([a-z_]+)\s*}}", lambda match: str(values.get(match.group(1), match.group(0))), template)
 

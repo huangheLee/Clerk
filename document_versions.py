@@ -167,7 +167,9 @@ def parallel_text(body, origin, prompts=None):
         "target_language": documents.LANGUAGES["en"],
     }
     instruction = "\n\n".join((
-        documents.render_workflow_prompt("translation_bilingual", variables, prompts),
+        documents.render_workflow_prompt("translation_bilingual", {
+            **variables, "target_language": "英语和简体中文",
+        }, prompts),
         documents.render_workflow_prompt("translation_english", variables, prompts),
     ))
     for block in documents.blocks(body, limit=2400):
