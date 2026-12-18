@@ -621,7 +621,7 @@ function route() {
   const destination = location.hash.slice(1);
   const id = /^task=([a-f0-9]{32})$/.exec(destination)?.[1];
   const history = destination === "history";
-  const isDictionary = destination === "dictionary";
+  const isDictionary = /^dictionary(?:\?manage=[a-f0-9-]+)?$/.test(destination);
   const isDocument = /^doc=[a-f0-9]{32}(?:-\d+)?$/.test(destination);
   const taskSection = history || Boolean(id);
   // 工作台已移除：未匹配的地址一律落到文档库首页。
