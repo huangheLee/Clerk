@@ -2449,14 +2449,17 @@
     const descEntry = node("div", "group-field");
     descEntry.append(descText);
 
+    // 分组列：名称在上加粗，描述在下。
     const label = node("div", "group-name-wrap");
     label.append(nameEntry, manageButton);
-    title.append(label);
-    title.scope = "row";
-    const description = node("td", "group-description");
+    const description = node("div", "group-description");
     description.append(descEntry);
+    const groupCell = node("div", "group-cell");
+    groupCell.append(label, description);
+    title.append(groupCell);
+    title.scope = "row";
     const config = node("td", "group-config");
-    row.append(title, description, config);
+    row.append(title, config);
 
     function button(label, run, hint = label) {
       const control = node("button", "text-button", label);

@@ -1519,9 +1519,11 @@ a.task-file-name:hover { text-decoration-thickness: 2px; color: var(--green); }
 }
 .group-table th, .group-table td { padding: 14px 10px; overflow-wrap: anywhere; vertical-align: top; }
 .group-table thead th { background: #f2f7f4; color: var(--muted); font-size: 13px; }
-.group-table thead th:first-child { width: 13%; }
-.group-table thead th:nth-child(2) { width: 13%; }
-.group-table thead th:nth-child(3) { width: 74%; }
+.group-table thead th:first-child { width: 16%; }
+.group-table thead th:nth-child(2) { width: 84%; }
+.group-cell { display: grid; gap: 2px; }
+.group-cell .group-field-text { min-height: 0; padding: 2px 8px; line-height: 22px; }
+.group-cell .group-name-wrap .group-field-text { font-weight: 700; }
 .group-table tbody tr { border-top: 1px solid var(--line); }
 .group-name-wrap { display: flex; align-items: center; gap: 2px; }
 .group-name-wrap .group-field { flex: 1; min-width: 0; }
