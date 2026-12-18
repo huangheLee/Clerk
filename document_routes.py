@@ -635,16 +635,14 @@ def decide(doc_id):
                 start, end = edit["offset"], edit["offset"] + len(before)
                 if doc["body"][start:end] != before:
                     abort(409, "原文已发生变化，请重新纠错。")
-                if data.get("remember") is True:
-                    if any(char in before + replacement for char in "\r\n") or "=>" in before:
-                        abort(400, "跨行或包含规则分隔符的文本可直接替换，请另行设置词级固定规则。")
+                # 确认的替换统一存入当前分组的固定规则；跨行、含分隔符或规则已满时只替换不入库。
+                if not any(char in before + replacement for char in "\r\n") and "=>" not in before:
                     settings = documents.preferences(db)
                     group = documents.decision_group(db, doc, settings)
                     rules = settings["groups"][group["name"]]["rules"]
-                    if before not in rules and len(rules) >= 300:
-                        abort(400, "固定替换规则已达 300 条。")
-                    rules[before] = replacement
-                    documents.save_preferences(db, settings)
+                    if before in rules or len(rules) < 300:
+                        rules[before] = replacement
+                        documents.save_preferences(db, settings)
                 edit.update(status="accepted", after=replacement)
                 if edit.get("source") == "reference":
                     documents.learn_context_rules(db, [edit], documents.preferences(db))

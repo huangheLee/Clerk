@@ -1587,8 +1587,8 @@
     const editRow = node("div", "review-replacement");
     editRow.append(original, node("span", "review-arrow", "→"), replacement);
 
-    const accept = remember => applyDecision({
-      decision: "accept", id: edit.id, replacement: replacement.value, remember,
+    const accept = () => applyDecision({
+      decision: "accept", id: edit.id, replacement: replacement.value,
     });
     const actions = node("div", "review-actions");
     const origin = node("div", "review-origin");
@@ -1598,9 +1598,8 @@
     entry.append(editRow);
     for (const [action, label, path, run] of [
       ["noun", "保存为专有名词", "M5 3h10v14l-5-3-5 3z", () => applyDecision({ decision: "proper_noun", id: edit.id })],
-      ["accept", "采纳", "M4 10l4 4 8-9", () => accept(false)],
+      ["accept", "采纳并存入当前分组", "M4 10l4 4 8-9", accept],
       ["keep", "忽略", "M5 5l10 10M15 5L5 15", () => applyDecision({ decision: "keep", id: edit.id })],
-      ["save", "保存为固定规则", "M3 3h11l3 3v11H3z M6 3v5h7V3 M6 17v-6h8v6", () => accept(true)],
     ]) {
       const button = node("button", `icon-button review-${action}`);
       button.type = "button";

@@ -118,11 +118,11 @@ class DocumentWorkflowTest(unittest.TestCase):
         version = self.client.get(path).json["version"]
         overridden = self.put(path + "/task-group", {"group_id": meeting["id"], "version": version})
         self.assertEqual(overridden["group_id"], meeting["id"])
-        # 采纳的专有名词与固定替换都写入当前（覆盖后的）分组。
+        # 收藏的专有名词与采纳的替换都写入当前（覆盖后的）分组。
         self.post(path + "/decisions", {"version": overridden["version"], "decision": "proper_noun", "id": "1"})
         version = self.client.get(path).json["version"]
         self.post(path + "/decisions", {"version": version, "decision": "accept", "id": "2",
-                                        "replacement": "会议", "remember": True})
+                                        "replacement": "会议"})
         groups = self.client.get("/api/dictionary").json["groups"]
         self.assertEqual(groups["会议"]["words"], ["紫荆"])
         self.assertEqual(groups["会议"]["rules"], {"开会": "会议"})
@@ -136,6 +136,40 @@ class DocumentWorkflowTest(unittest.TestCase):
         response = self.client.put(path + "/task-group", json={"group_id": "missing", "version": cleared["version"]},
                                    headers=self.headers)
         self.assertEqual(response.status_code, 409)
+
+    def test_accept_skips_rule_storage_for_unsavable_and_full_groups(self):
+        with jobs.transaction() as db:
+            doc = documents.create(db, "文档", "甲乙丙=>丁戊。")
+            doc["review"] = [
+                {"id": "1", "status": "pending", "before": "甲", "after": "A", "offset": 0},
+                {"id": "2", "status": "pending", "before": "乙", "after": "B", "offset": 1},
+                {"id": "3", "status": "pending", "before": "丙=>丁", "after": "C", "offset": 2},
+                {"id": "4", "status": "pending", "before": "戊", "after": "D", "offset": 6},
+            ]
+            documents.save(db, doc)
+        path = "/api/documents/" + doc["id"]
+        # 跨行替换与含分隔符的原词只应用，不写入分组规则。
+        doc = self.post(path + "/decisions", {"decision": "accept", "id": "1", "version": 0,
+                                              "replacement": "A\nA"})
+        self.assertEqual(doc["body"], "A\nA乙丙=>丁戊。")
+        self.assertEqual(self.client.get("/api/dictionary").json["groups"]["默认"]["rules"], {})
+        doc = self.post(path + "/decisions", {"decision": "accept", "id": "3", "version": doc["version"]})
+        self.assertEqual(doc["body"], "A\nA乙C戊。")
+        self.assertEqual(self.client.get("/api/dictionary").json["groups"]["默认"]["rules"], {})
+        # 规则已满时新词只应用不入库，已有规则仍可更新。
+        full = {"戊": "旧", **{f"词{i}": f"义{i}" for i in range(299)}}
+        self.put("/api/dictionary", {"groups": {"默认": {"words": [], "rules": full}}})
+        doc = self.post(path + "/decisions", {"decision": "accept", "id": "2", "version": doc["version"]})
+        self.assertEqual(doc["body"], "A\nABC戊。")
+        rules = self.client.get("/api/dictionary").json["groups"]["默认"]["rules"]
+        self.assertEqual(len(rules), 300)
+        self.assertNotIn("乙", rules)
+        doc = self.post(path + "/decisions", {"decision": "accept", "id": "4", "version": doc["version"],
+                                              "replacement": "D"})
+        self.assertEqual(doc["body"], "A\nABCD。")
+        rules = self.client.get("/api/dictionary").json["groups"]["默认"]["rules"]
+        self.assertEqual(len(rules), 300)
+        self.assertEqual(rules["戊"], "D")
 
     def test_extract_names_from_upload_and_library(self):
         path = "/api/dictionary/extract"
@@ -541,7 +575,7 @@ class DocumentWorkflowTest(unittest.TestCase):
         self.assertEqual(result["body"], "再跟读。\n\n再跟读。\n\n## 发音练习\n\n下面练习发音。")
         self.assertEqual(result["version"], 1)
 
-    def test_reference_review_learns_only_supported_corrections_in_context(self):
+    def test_reference_review_accepts_save_rules_to_current_group(self):
         with jobs.transaction() as db:
             ref = documents.create(db, "参考", "大家一起唱 oh，shangti。")
             ref["saved"] = True
@@ -566,19 +600,22 @@ class DocumentWorkflowTest(unittest.TestCase):
         accepted = self.post(url + "/decisions", {
             "decision": "accept", "id": result["review"][0]["id"], "version": result["version"]})
         self.assertEqual(accepted["body"], "大家一起唱oh，shangti。哦，身体好多了。待定。错音。")
-        self.assertTrue(next(item for item in accepted["review"] if item["id"] == result["review"][0]["id"])["learned"])
         self.post(url + "/decisions", {
             "decision": "accept", "id": result["review"][2]["id"], "version": accepted["version"]})
         self.assertEqual(documents.get(ref["id"]), ref)
         settings = self.client.get("/api/dictionary").json
-        self.assertEqual(settings["context_rules"], {"哦，身体": "oh，shangti"})
-        self.assertEqual(settings["groups"]["默认"]["rules"], {})
-        with patch.object(asr, "edit_text", return_value='{"edits":[]}') as model:
-            self.assertEqual(documents.review_text("哦，身体好多了。", settings), ("哦，身体好多了。", []))
-        self.assertEqual(json.loads(model.call_args.args[1])["rules"], settings["context_rules"])
-        stale = {**settings, "context_rules": {}, "previous_context_rules": {}}
+        # 采纳的替换（含参考来源）统一存入当前分组固定规则，不再写入全局上下文规则。
+        self.assertEqual(settings["context_rules"], {})
+        self.assertEqual(settings["groups"]["默认"]["rules"],
+                         {"哦，身体": "oh，shangti", "错音": "参考中没有"})
+        # 存入分组的规则在下次纠错时自动应用。
+        with patch.object(asr, "edit_text", return_value='{"edits":[]}'):
+            self.assertEqual(documents.review_text("哦，身体好多了。", settings),
+                             ("oh，shangti好多了。", [{"before": "哦，身体", "after": "oh，shangti",
+                                                      "status": "rule", "reason": "固定替换规则"}]))
+        stale = {**settings, "context_rules": {}, "previous_context_rules": {"甲": "乙"}}
         self.assertEqual(self.client.put("/api/dictionary", json=stale, headers=self.headers).status_code, 409)
-        self.put("/api/dictionary", {**stale, "previous_context_rules": settings["context_rules"]})
+        self.put("/api/dictionary", {**stale, "previous_context_rules": {}})
         self.assertEqual(documents.preferences()["context_rules"], {})
 
     def test_review_keeps_only_phrase_sized_corrections(self):
@@ -721,7 +758,7 @@ class DocumentWorkflowTest(unittest.TestCase):
         doc = self.post(url + "/decisions", {"decision": "keep", "id": pending[1]["id"], "version": doc["version"]})
         doc = self.post(url + "/decisions", {
             "decision": "accept", "id": pending[2]["id"], "version": doc["version"],
-            "replacement": "待讨论", "remember": True,
+            "replacement": "待讨论",
         })
         self.assertIn("费用20元", doc["body"])
         self.assertIn("进度待讨论", doc["body"])
