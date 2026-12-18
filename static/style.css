@@ -527,6 +527,7 @@ a.task-file-name:hover { text-decoration-thickness: 2px; color: var(--green); }
   width: min(224px, calc(100vw - 16px));
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-auto-rows: min(100px, calc((100vw - 40px) / 2));
   gap: 6px;
   padding: 8px;
 }
@@ -537,7 +538,7 @@ a.task-file-name:hover { text-decoration-thickness: 2px; color: var(--green); }
   justify-content: center;
   gap: 7px;
   width: 100%;
-  aspect-ratio: 1;
+  height: 100%;
   min-width: 0;
   padding: 8px;
   border: 1px solid var(--line);
