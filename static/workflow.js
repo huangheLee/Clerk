@@ -2488,7 +2488,6 @@
   let groupTransferKind = "words";
 
   async function exportManagedEntries(kind) {
-    if (!manageGroup) return;
     let lines;
     if (kind === "words") {
       const seen = new Set();
@@ -2510,7 +2509,6 @@
   }
 
   function openGroupImport(kind) {
-    if (!manageGroup) return;
     groupTransferKind = kind;
     const words = kind === "words";
     $("group-transfer-title").textContent = words ? "导入专有名词" : "导入替换规则";
@@ -2531,7 +2529,6 @@
   $("group-transfer-cancel").onclick = () => groupTransferDialog.close();
   $("group-transfer-form").onsubmit = async event => {
     event.preventDefault();
-    if (!manageGroup) return;
     const isWords = groupTransferKind === "words";
     const existing = new Set(isWords
       ? [...manageWordsList.querySelectorAll(".specialized-word-item")].map(input => input.value.trim()).filter(Boolean)
@@ -2568,6 +2565,12 @@
       }
     }
     managePersist();
+    // 新建分组时尚未入库，导入内容留在页面内随创建保存，无需等待服务端写入。
+    if (!manageGroup) {
+      groupTransferDialog.close();
+      showCopyToast(`导入完成：新增 ${additions.length} 条，跳过 ${skipped} 条重复或格式不符内容`);
+      return;
+    }
     $("group-transfer-submit").disabled = true;
     const groupName = manageGroup.name;
     const saved = await groupWrite;
@@ -2591,8 +2594,6 @@
     $("history-group-name").value = group?.name || "";
     $("task-group-note").value = group?.note || "";
     $("history-delete-group").hidden = !group || taskGroups.length === 1;
-    // 新建时也展示词条与规则列表允许添加；导入/导出/提取需要已有分组，新建时隐藏。
-    for (const actions of groupEditorPage.querySelectorAll(".manage-section-actions")) actions.hidden = !group;
     message("history-group-error");
     renderManageLists(group);
     $("history-group-form").onsubmit = event => {
@@ -2618,11 +2619,30 @@
     else $("history-group-name").select();
   }
 
+  // 新建页使用提取功能时，先按当前表单与词条创建分组，再打开对应提取弹窗。
+  async function createGroupThen(open) {
+    const name = $("history-group-name").value.trim();
+    if (!name) {
+      message("history-group-error", "请先填写分组名称，再使用提取功能。");
+      $("history-group-name").focus();
+      return;
+    }
+    const count = taskGroups.length;
+    changeTaskGroup("create", {
+      name, note: $("task-group-note").value.trim(),
+      words: collectSpecializedWords(manageWordsList),
+      rules: collectReplacementRules(manageRulesList),
+    });
+    await groupWrite;
+    if (taskGroups.length > count) open(taskGroups[taskGroups.length - 1]);
+  }
   $("manage-extract").onclick = () => {
     if (manageGroup) openExtraction(manageGroup);
+    else createGroupThen(openExtraction);
   };
   $("manage-compare").onclick = () => {
     if (manageGroup) openCompareExtraction(manageGroup);
+    else createGroupThen(openCompareExtraction);
   };
   $("history-group-cancel").onclick = closeGroupEditor;
   $("dictionary-link").addEventListener("click", () => {
