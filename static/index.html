@@ -181,7 +181,11 @@
             <section id="manage-words-section" aria-labelledby="manage-words-title">
               <div class="words-dialog-head">
                 <h3 id="manage-words-title">专有名词</h3>
-                <button type="button" id="manage-extract" class="button secondary">文档提取</button>
+                <div class="manage-section-actions">
+                  <button type="button" id="manage-words-export" class="button secondary">导出</button>
+                  <button type="button" id="manage-words-import" class="button secondary">导入</button>
+                  <button type="button" id="manage-extract" class="button secondary">文档提取</button>
+                </div>
               </div>
               <p id="manage-words-meta" class="meta" role="status"></p>
               <div id="manage-words-list" class="specialized-words-list words-dialog-list"></div>
@@ -189,7 +193,11 @@
             <section id="manage-rules-section" aria-labelledby="manage-rules-title">
               <div class="words-dialog-head">
                 <h3 id="manage-rules-title">替换规则</h3>
-                <button type="button" id="manage-compare" class="button secondary">对照提取</button>
+                <div class="manage-section-actions">
+                  <button type="button" id="manage-rules-export" class="button secondary">导出</button>
+                  <button type="button" id="manage-rules-import" class="button secondary">导入</button>
+                  <button type="button" id="manage-compare" class="button secondary">对照提取</button>
+                </div>
               </div>
               <p id="manage-rules-meta" class="meta" role="status"></p>
               <div id="manage-rules-list" class="replacement-rules-list"></div>
@@ -201,6 +209,21 @@
             </div>
           </form>
         </section>
+        <dialog id="group-transfer-dialog" aria-labelledby="group-transfer-title">
+          <form id="group-transfer-form" class="form-stack">
+            <div class="words-dialog-head">
+              <h2 id="group-transfer-title">导入内容</h2>
+              <button type="button" id="group-transfer-cancel" class="button secondary">关闭</button>
+            </div>
+            <p id="group-transfer-help" class="meta"></p>
+            <label class="sr-only" for="group-transfer-input">粘贴需要导入的内容</label>
+            <textarea id="group-transfer-input" rows="12" spellcheck="false"></textarea>
+            <p id="group-transfer-error" class="error" role="alert" hidden></p>
+            <div class="document-actions directory-dialog-actions">
+              <button type="submit" id="group-transfer-submit" class="button primary-small">导入</button>
+            </div>
+          </form>
+        </dialog>
         <dialog id="compare-extract-dialog" aria-labelledby="compare-extract-title">
           <form id="compare-extract-form" class="form-stack">
             <h2 id="compare-extract-title">对照提取替换规则</h2>

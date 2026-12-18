@@ -2377,6 +2377,106 @@
     }));
     updateManageMeta();
   }
+  const groupTransferDialog = $("group-transfer-dialog");
+  const groupTransferInput = $("group-transfer-input");
+  let groupTransferKind = "words";
+
+  async function exportManagedEntries(kind) {
+    if (!manageGroup) return;
+    let lines;
+    if (kind === "words") {
+      const seen = new Set();
+      lines = [...manageWordsList.querySelectorAll(".specialized-word-item")]
+        .map(input => input.value.trim())
+        .filter(value => value && !seen.has(value) && seen.add(value));
+    } else {
+      const rules = new Map();
+      for (const item of manageRulesList.querySelectorAll(".replacement-rule-item")) {
+        const before = item.querySelector('input[data-role="before"]').value.trim();
+        const after = item.querySelector('input[data-role="after"]').value.trim();
+        if (before && after) rules.set(before, after);
+      }
+      lines = [...rules].map(([before, after]) => `${before}\t${after}`);
+    }
+    if (!lines.length) return showCopyToast("没有可导出的内容");
+    const copied = await copyText(lines.join("\n"));
+    showCopyToast(copied ? `已复制 ${lines.length} 条内容` : "复制失败，请检查剪贴板权限");
+  }
+
+  function openGroupImport(kind) {
+    if (!manageGroup) return;
+    groupTransferKind = kind;
+    const words = kind === "words";
+    $("group-transfer-title").textContent = words ? "导入专有名词" : "导入替换规则";
+    $("group-transfer-help").textContent = words
+      ? "每行一条专有名词；空行和重复项会跳过。"
+      : "每行一条替换规则，格式为“原词<TAB>替换词”；空行、格式错误和已存在的原词会跳过。";
+    groupTransferInput.placeholder = words ? "专有名词，每行一条" : "原词\t替换词，每行一条";
+    groupTransferInput.value = "";
+    message("group-transfer-error");
+    groupTransferDialog.showModal();
+    groupTransferInput.focus();
+  }
+
+  $("manage-words-export").onclick = () => exportManagedEntries("words");
+  $("manage-rules-export").onclick = () => exportManagedEntries("rules");
+  $("manage-words-import").onclick = () => openGroupImport("words");
+  $("manage-rules-import").onclick = () => openGroupImport("rules");
+  $("group-transfer-cancel").onclick = () => groupTransferDialog.close();
+  $("group-transfer-form").onsubmit = async event => {
+    event.preventDefault();
+    if (!manageGroup) return;
+    const isWords = groupTransferKind === "words";
+    const existing = new Set(isWords
+      ? [...manageWordsList.querySelectorAll(".specialized-word-item")].map(input => input.value.trim()).filter(Boolean)
+      : [...manageRulesList.querySelectorAll('.replacement-rule-item input[data-role="before"]')].map(input => input.value.trim()).filter(Boolean));
+    const seen = new Set();
+    const additions = [];
+    let skipped = 0;
+    for (const raw of groupTransferInput.value.split(/\r?\n/)) {
+      const line = raw.trim();
+      if (!line) continue;
+      if (isWords) {
+        if (existing.has(line) || seen.has(line)) { skipped++; continue; }
+        seen.add(line);
+        additions.push(line);
+        continue;
+      }
+      const separator = line.indexOf("\t");
+      if (separator < 1 || separator === line.length - 1 || line.indexOf("\t", separator + 1) !== -1) { skipped++; continue; }
+      const before = line.slice(0, separator).trim();
+      const after = line.slice(separator + 1).trim();
+      if (!before || !after || existing.has(before) || seen.has(before)) { skipped++; continue; }
+      seen.add(before);
+      additions.push([before, after]);
+    }
+    if (!additions.length) {
+      message("group-transfer-error", "没有可导入的新内容，请检查格式或确认内容尚未存在。");
+      return;
+    }
+    for (const entry of additions) {
+      if (isWords) {
+        manageWordsList.insertBefore(createWordItem(entry, managePersist), manageWordsList.querySelector(":scope > .list-add"));
+      } else {
+        manageRulesList.insertBefore(createRuleItem(entry[0], entry[1], managePersist), manageRulesList.querySelector(":scope > .list-add"));
+      }
+    }
+    managePersist();
+    $("group-transfer-submit").disabled = true;
+    const groupName = manageGroup.name;
+    const saved = await groupWrite;
+    $("group-transfer-submit").disabled = false;
+    if (!saved) {
+      allGroupsData[groupName] = savedGroups[groupName];
+      renderManageLists(manageGroup);
+      refreshGroupRow(manageGroup);
+      message("group-transfer-error", "保存失败，已撤销本次导入，请检查网络后重试。");
+      return;
+    }
+    groupTransferDialog.close();
+    showCopyToast(`导入完成：新增 ${additions.length} 条，跳过 ${skipped} 条重复或格式不符内容`);
+  };
+
   function openGroupEditor(group, {addWord = false, addRule = false} = {}) {
     manageGroup = group;
     dictionaryListPage.hidden = true;
@@ -2623,6 +2723,7 @@
     current = null;
     renderTopInfo();
     if (hash !== "dictionary" && groupEditorOpen()) closeGroupEditor();
+    if (groupTransferDialog.open) groupTransferDialog.close();
     if (extractDialog.open) extractDialog.close();
     if (directoryDialog.open) directoryDialog.close();
     if (actionDialog.open) actionDialog.close();
