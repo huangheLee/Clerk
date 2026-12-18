@@ -2088,7 +2088,7 @@
     }
     function addButton(label, run, hint) {
       const control = button(label, run, hint);
-      control.classList.add("list-add");
+      control.classList.add("list-add", "group-cell-add");
       return control;
     }
     function groupWordItem(word, index) {
@@ -2106,19 +2106,20 @@
     const wordList = node("div", "specialized-words-list");
     if (truncated) {
       for (const [index, word] of words.slice(0, WORDS_PREVIEW).entries()) wordList.append(groupWordItem(word, index));
-      wordList.append(addButton("＋ 添加", () => openGroupEditor(group, {addWord: true}), "添加名词"));
     } else {
       for (const [index, word] of words.entries()) wordList.append(groupWordItem(word, index));
-      wordList.append(addButton("＋ 添加", () => openGroupEditor(group, {addWord: true}), "添加名词"));
     }
-    terms.append(wordList);
+    const wordCell = node("div", "group-cell-content");
+    wordCell.append(wordList, addButton("＋ 添加", () => openGroupEditor(group, {addWord: true}), "添加名词"));
+    terms.append(wordCell);
 
     const ruleList = node("div", "replacement-rules-list");
     for (const [before, after] of Object.entries(rules)) {
       ruleList.append(createRuleItem(before, after, () => saveRow(row), {sortable: false}));
     }
-    ruleList.append(addButton("＋ 添加", () => openGroupEditor(group, {addRule: true}), "添加规则"));
-    replacements.append(ruleList);
+    const ruleCell = node("div", "group-cell-content");
+    ruleCell.append(ruleList, addButton("＋ 添加", () => openGroupEditor(group, {addRule: true}), "添加规则"));
+    replacements.append(ruleCell);
     return row;
   }
 

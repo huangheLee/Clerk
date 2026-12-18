@@ -1495,6 +1495,9 @@ a.task-file-name:hover { text-decoration-thickness: 2px; color: var(--green); }
 }
 .group-description { white-space: pre-wrap; color: var(--muted); }
 .group-table .text-button { color: var(--green); font-size: 13px; font-weight: 600; }
+.group-cell-content { position: relative; min-height: 64px; padding-bottom: 28px; }
+.group-cell-add { position: absolute; right: 0; bottom: 0; opacity: 0; pointer-events: none; }
+.group-table tbody tr:hover .group-cell-add, .group-cell-add:focus-visible { opacity: 1; pointer-events: auto; }
 #task-group-note { resize: vertical; max-width: 36rem; }
 #history-group-form label { font-size: 14px; font-weight: 600; }
 .history-group-field-row {
