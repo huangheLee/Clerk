@@ -11,6 +11,7 @@ from unittest.mock import patch
 
 from test_workflow import app, asr, jobs
 import documents
+import document_routes
 import document_versions
 import lake_assets
 
@@ -73,6 +74,51 @@ class DocumentWorkflowTest(unittest.TestCase):
                              "contents": ordered["groups"]["会议"]})
         self.assertEqual(self.client.get(history).json["members"], {})
         self.assertEqual(documents.preferences()["groups"], {"培训": content})
+
+    def test_compare_extract_returns_only_exact_grounded_replacement_pairs(self):
+        model = {"rules": [
+            {"before": "紫金", "after": "紫荆"},
+            {"before": "缺失原词", "after": "紫荆"},
+            {"before": "紫金", "after": "不存在的新词"},
+            {"before": "相同", "after": "相同"},
+            {"before": "紫金", "after": ""},
+        ]}
+        with patch.object(asr, "edit_text", return_value=json.dumps(model, ensure_ascii=False)):
+            rules = documents.extract_replacement_rules("紫金课程", "紫荆课程")
+        self.assertEqual(rules, [{"before": "紫金", "after": "紫荆"}])
+
+    def test_compare_extract_accepts_text_document_and_transcribed_media(self):
+        group_id = documents.preferences()["task_groups"][0]["id"]
+        endpoint = "/api/dictionary/compare-extract"
+        with patch.object(documents, "extract_replacement_rules", return_value=[
+                {"before": "原词", "after": "新词"}]) as extract:
+            response = self.client.post(endpoint, headers=self.headers, data={
+                "source_type": "text", "group_id": group_id,
+                "before_text": "转录原稿", "after_text": "人工纠错稿",
+            })
+            self.assertEqual(response.status_code, 200, response.get_data(as_text=True))
+            self.assertEqual(response.json["rules"], [{"before": "原词", "after": "新词"}])
+            extract.assert_called_once_with("转录原稿", "人工纠错稿")
+
+            extract.reset_mock()
+            response = self.client.post(endpoint, headers=self.headers, data={
+                "source_type": "document", "group_id": group_id,
+                "before_file": (io.BytesIO("文档原稿".encode()), "before.txt"),
+                "after_file": (io.BytesIO("纠错文档".encode()), "after.txt"),
+            })
+            self.assertEqual(response.status_code, 200, response.get_data(as_text=True))
+            extract.assert_called_once_with("文档原稿", "纠错文档")
+
+            extract.reset_mock()
+            with patch.object(document_routes.media, "segments", return_value=[Path("part.mp3")]), \
+                    patch.object(asr, "recognize_file", return_value="音视频转录原稿"):
+                response = self.client.post(endpoint, headers=self.headers, data={
+                    "source_type": "media", "group_id": group_id,
+                    "before_file": (io.BytesIO(b"media"), "source.mp4"),
+                    "after_text": "人工纠错稿",
+                })
+            self.assertEqual(response.status_code, 200, response.get_data(as_text=True))
+            extract.assert_called_once_with("音视频转录原稿", "人工纠错稿")
 
     def test_group_scoped_edits_and_review_decisions(self):
         job = jobs.create([], [], {})

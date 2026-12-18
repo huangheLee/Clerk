@@ -2079,21 +2079,177 @@
       wordActions.append(
         button(`查看全部 ${words.length} 个`, () => openWordsDialog(group), "查看并编辑全部专有名词"),
         button("＋ 添加", () => openWordsDialog(group, true), "添加名词"),
-        button("从文档提取", () => openExtraction(group)));
+        button("文档提取", () => openExtraction(group)));
     } else {
       wordActions.append(button("＋ 添加", () => addSpecializedWord(wordList), "添加名词"),
-        button("从文档提取", () => openExtraction(group)));
+        button("文档提取", () => openExtraction(group)));
       for (const word of words) addSpecializedWord(wordList, word);
     }
     terms.append(wordList, wordActions);
 
     const ruleList = node("div", "replacement-rules-list");
-    replacements.append(ruleList, button("＋ 添加规则", () => addReplacementRule(ruleList), "添加规则"));
+    replacements.append(ruleList,
+      button("＋ 添加规则", () => addReplacementRule(ruleList), "添加规则"),
+      button("对照提取", () => openCompareExtraction(group), "比较纠错前后内容并提取替换规则"));
     for (const [before, after] of Object.entries(rules)) {
       ruleList.append(createRuleItem(before, after));
     }
     return row;
   }
+
+  const compareExtractDialog = $("compare-extract-dialog");
+  const compareExtractForm = $("compare-extract-form");
+  const compareSourceMode = $("compare-before-mode");
+  const compareBeforeText = $("compare-before-text");
+  const compareBeforeFile = $("compare-before-file");
+  const compareAfterText = $("compare-after-text");
+  const compareAfterFile = $("compare-after-file");
+  const compareSubmit = $("compare-extract-submit");
+  const compareAdd = $("compare-extract-add");
+  let compareExtractGroup = null;
+
+  function updateCompareSourceMode() {
+    const mediaSource = compareSourceMode.value === "media";
+    const textSource = compareSourceMode.value === "text";
+    $("compare-before-text-area").hidden = !textSource;
+    $("compare-before-file-area").hidden = textSource;
+    $("compare-before-file-label").textContent = mediaSource ? "选择音频或视频（最多 16 MB）" : "选择文档（最多 8 MB）";
+    compareBeforeFile.accept = mediaSource
+      ? ".aac,.aiff,.amr,.asf,.avi,.flac,.flv,.mkv,.webm,.mov,.mp4,.m4a,.3gp,.mp3,.mpeg,.ogg,.wav,.wma"
+      : ".doc,.docx,.md,.markdown,.txt";
+  }
+
+  async function openCompareExtraction(group) {
+    compareExtractGroup = group;
+    compareExtractForm.reset();
+    compareSourceMode.value = "text";
+    updateCompareSourceMode();
+    $("compare-extract-results").hidden = true;
+    $("compare-extract-transcript").hidden = true;
+    $("compare-extract-candidates").replaceChildren();
+    compareSubmit.hidden = compareAdd.hidden = false;
+    compareSubmit.textContent = "分析差异";
+    compareSubmit.disabled = false;
+    compareAdd.disabled = false;
+    $("compare-extract-close").disabled = false;
+    message("compare-extract-progress");
+    message("compare-extract-error");
+    compareExtractDialog.showModal();
+    compareBeforeText.focus();
+  }
+
+  compareSourceMode.onchange = updateCompareSourceMode;
+  $("compare-extract-close").onclick = () => compareExtractDialog.close();
+  compareExtractDialog.oncancel = event => {
+    if ($("compare-extract-close").disabled) event.preventDefault();
+  };
+  compareExtractDialog.onclose = () => {
+    compareExtractForm.reset();
+    compareExtractGroup = null;
+    $("compare-extract-results").hidden = true;
+    $("compare-extract-transcript").hidden = true;
+    message("compare-extract-progress");
+    message("compare-extract-error");
+  };
+
+  compareExtractForm.onsubmit = async event => {
+    event.preventDefault();
+    if (!compareExtractGroup || compareSubmit.disabled) return;
+    const sourceType = compareSourceMode.value;
+    if (sourceType === "text" && !compareBeforeText.value.trim()) {
+      compareBeforeText.focus();
+      return message("compare-extract-error", "请粘贴纠错前的文本。");
+    }
+    if (sourceType !== "text" && !compareBeforeFile.files.length) {
+      compareBeforeFile.focus();
+      return message("compare-extract-error", sourceType === "media" ? "请选择音频或视频文件。" : "请选择纠错前的文档。");
+    }
+    if (!compareAfterFile.files.length && !compareAfterText.value.trim()) {
+      compareAfterText.focus();
+      return message("compare-extract-error", "请填写或上传人工纠错后的内容。");
+    }
+    const body = new FormData();
+    body.set("source_type", sourceType);
+    body.set("group_id", compareExtractGroup.id);
+    if (sourceType === "text") body.set("before_text", compareBeforeText.value);
+    else body.set("before_file", compareBeforeFile.files[0]);
+    if (compareAfterFile.files.length) body.set("after_file", compareAfterFile.files[0]);
+    else body.set("after_text", compareAfterText.value);
+
+    compareSubmit.disabled = $("compare-extract-close").disabled = true;
+    compareAdd.disabled = true;
+    compareSubmit.textContent = "正在分析…";
+    $("compare-extract-results").hidden = true;
+    compareAdd.hidden = true;
+    message("compare-extract-error");
+    message("compare-extract-progress", sourceType === "media"
+      ? "正在转写音视频并比较纠错稿…" : "正在比较纠错前后的内容…");
+    try {
+      const result = await api("/api/dictionary/compare-extract", {method: "POST", body});
+      const candidates = $("compare-extract-candidates");
+      candidates.replaceChildren(...result.rules.map(rule => {
+        const item = node("li", "compare-extract-candidate");
+        const checkbox = node("input");
+        checkbox.type = "checkbox";
+        checkbox.checked = true;
+        checkbox.dataset.before = rule.before;
+        checkbox.dataset.after = rule.after;
+        const pair = node("span", "compare-extract-pair");
+        pair.append(node("span", "", rule.before), node("span", "replacement-rule-arrow", "→"), node("span", "", rule.after));
+        item.append(checkbox, pair);
+        return item;
+      }));
+      $("compare-extract-results").hidden = false;
+      $("compare-extract-summary").textContent = result.rules.length
+        ? `找到 ${result.rules.length} 条候选，请检查原词和替换词后选择要加入「${result.group}」的规则。`
+        : "没有找到可直接对应的词语差异。可检查两段内容是否完整，或手动添加规则。";
+      const fromMedia = sourceType === "media";
+      $("compare-extract-transcript").hidden = !fromMedia;
+      $("compare-extract-before-preview").textContent = result.before_text;
+      compareSubmit.textContent = "重新分析";
+      compareAdd.hidden = !result.rules.length;
+      compareAdd.textContent = `添加选中规则（${result.rules.length}）`;
+      message("compare-extract-progress");
+    } catch (error) {
+      message("compare-extract-error", error.message);
+    } finally {
+      compareSubmit.disabled = false;
+      compareAdd.disabled = false;
+      if (compareSubmit.textContent === "正在分析…") compareSubmit.textContent = "重新分析";
+      $("compare-extract-close").disabled = false;
+    }
+  };
+
+  compareAdd.onclick = async () => {
+    const selected = [...$("compare-extract-candidates").querySelectorAll("input:checked")];
+    if (!selected.length || !compareExtractGroup) return;
+    const row = groupRows.querySelector(`tr[data-group-id="${compareExtractGroup.id}"]`);
+    if (!row) return message("compare-extract-error", "分组已更新，请重新打开对照提取。");
+    compareAdd.disabled = $("compare-extract-close").disabled = true;
+    message("compare-extract-error");
+    try {
+      if (!await groupWrite) throw new Error("词表保存失败，请修正后重试。");
+      const existing = collectReplacementRules(row);
+      const chosenBefore = new Set();
+      const additions = selected.filter(input => {
+        const before = input.dataset.before;
+        if (Object.prototype.hasOwnProperty.call(existing, before) || chosenBefore.has(before)) return false;
+        chosenBefore.add(before);
+        return true;
+      });
+      if (!additions.length) throw new Error("选中的规则已存在，请检查替换规则列。");
+      const list = row.querySelector(".replacement-rules-list");
+      for (const input of additions) list.append(createRuleItem(input.dataset.before, input.dataset.after));
+      saveRow(row);
+      if (!await groupWrite) throw new Error("保存替换规则失败，请检查后重试。");
+      message("dictionary-message", `已向「${compareExtractGroup.name}」添加 ${additions.length} 条替换规则。`);
+      compareExtractDialog.close();
+    } catch (error) {
+      message("compare-extract-error", error.message);
+      compareAdd.disabled = false;
+      $("compare-extract-close").disabled = false;
+    }
+  };
 
   function changeTaskGroup(action, fields) {
     const generation = navigation;
@@ -2200,7 +2356,7 @@
     wordsDialog.showModal();
     if (add) addSpecializedWord(wordsDialogList, "", persist);
   }
-  // 弹窗打开期间词表被更新（如从文档提取）时，同步弹窗内容。
+  // 弹窗打开期间词表被更新（如文档提取）时，同步弹窗内容。
   function refreshWordsDialog() {
     if (!wordsDialog.open || !wordsDialogGroup) return;
     const group = taskGroups.find(item => item.id === wordsDialogGroup.id);

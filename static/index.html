@@ -161,7 +161,7 @@
             <div class="words-dialog-head">
               <h2 id="words-dialog-title">专有名词</h2>
               <div class="document-actions">
-                <button type="button" id="words-dialog-extract" class="button secondary">从文档提取</button>
+                <button type="button" id="words-dialog-extract" class="button secondary">文档提取</button>
                 <button type="button" id="words-dialog-close" class="button secondary">关闭</button>
               </div>
             </div>
@@ -188,6 +188,45 @@
             <tbody id="group-rows"></tbody>
           </table>
         </div>
+        <dialog id="compare-extract-dialog" aria-labelledby="compare-extract-title">
+          <form id="compare-extract-form" class="form-stack">
+            <h2 id="compare-extract-title">对照提取替换规则</h2>
+            <label for="compare-before-mode">纠错前内容来源</label>
+            <select id="compare-before-mode">
+              <option value="text">粘贴文本</option>
+              <option value="document">上传文档</option>
+              <option value="media">上传音频或视频</option>
+            </select>
+            <div id="compare-before-text-area">
+              <label for="compare-before-text">纠错前文本</label>
+              <textarea id="compare-before-text" rows="6" maxlength="8000000" placeholder="粘贴转录前的文本"></textarea>
+            </div>
+            <div id="compare-before-file-area" hidden>
+              <label id="compare-before-file-label" for="compare-before-file">选择文档</label>
+              <input id="compare-before-file" type="file" accept=".doc,.docx,.md,.markdown,.txt">
+            </div>
+            <label for="compare-after-text">人工纠错后的内容</label>
+            <textarea id="compare-after-text" rows="6" maxlength="8000000" placeholder="粘贴人工纠错完成的文本；也可选择上传文档"></textarea>
+            <label for="compare-after-file">上传纠错后的文档（可选）</label>
+            <input id="compare-after-file" type="file" accept=".doc,.docx,.md,.markdown,.txt">
+            <p id="compare-extract-progress" class="meta" role="status" hidden></p>
+            <p id="compare-extract-error" class="error" role="alert" hidden></p>
+            <section id="compare-extract-results" hidden aria-label="差异映射候选">
+              <h3>检查并选择要添加的规则</h3>
+              <p id="compare-extract-summary" class="meta"></p>
+              <details id="compare-extract-transcript" hidden>
+                <summary>查看识别出的转录原稿</summary>
+                <pre id="compare-extract-before-preview"></pre>
+              </details>
+              <ul id="compare-extract-candidates" class="compare-extract-candidates"></ul>
+            </section>
+            <div class="document-actions directory-dialog-actions">
+              <button id="compare-extract-close" type="button" class="button secondary">取消</button>
+              <button id="compare-extract-add" type="button" class="button secondary" hidden>添加选中规则</button>
+              <button id="compare-extract-submit" type="submit" class="button primary-small">分析差异</button>
+            </div>
+          </form>
+        </dialog>
       </section>
       <section id="task" class="task-details" aria-labelledby="task-title" hidden>
         <div class="card-heading"><h1 id="task-title">转录任务</h1><a href="#history" class="button secondary">返回记录</a></div>
@@ -396,7 +435,7 @@
 
     <dialog id="extract-dialog" aria-labelledby="extract-title">
       <form id="extract-form" class="form-stack">
-        <h2 id="extract-title">从文档提取专有名词</h2>
+        <h2 id="extract-title">文档提取专有名词</h2>
         <p id="extract-target" class="meta"></p>
         <fieldset id="extract-fields" class="form-stack">
           <legend class="sr-only">选择文档来源</legend>

@@ -2,6 +2,7 @@
 import uuid
 from contextlib import closing
 from pathlib import Path
+from tempfile import TemporaryDirectory
 
 from flask import Blueprint, abort, request, send_file
 
@@ -9,6 +10,7 @@ import asr
 import document_versions
 import documents
 import jobs
+import media
 import publishing
 
 bp = Blueprint("documents", __name__, url_prefix="/api")
@@ -303,6 +305,58 @@ def extract_dictionary():
             words.extend(added)
             documents.save_preferences(db, settings)
     return {"settings": settings, "added": len(added), "skipped": len(new) - len(added)}
+
+
+@bp.post("/dictionary/compare-extract")
+def compare_extract_dictionary():
+    source_type = request.form.get("source_type")
+    group_id = text_value(request.form.get("group_id"), 64).strip()
+    settings = documents.preferences()
+    group = next((item for item in settings["task_groups"] if item["id"] == group_id), None)
+    if not group:
+        abort(409, "分组已变更，请刷新后重试。")
+
+    before_file = request.files.get("before_file")
+    after_file = request.files.get("after_file")
+    if source_type == "text":
+        before = text_value(request.form.get("before_text"), TEXT_LIMIT)
+    elif source_type == "document":
+        if not before_file or not before_file.filename:
+            abort(400, "请选择纠错前的文档。")
+        before = upload_body(before_file)
+    elif source_type == "media":
+        if not before_file or not before_file.filename:
+            abort(400, "请选择音频或视频文件。")
+        with TemporaryDirectory(prefix="zijing-compare-") as temporary:
+            root = Path(temporary)
+            suffix = Path(before_file.filename).suffix.lower()
+            if len(suffix) > 12 or not suffix[1:].isalnum():
+                suffix = ""
+            source = root / ("source" + suffix)
+            content = before_file.read(jobs.UPLOAD_CHUNK + 1)
+            if not content or len(content) > jobs.UPLOAD_CHUNK:
+                abort(413, "音视频文件为空或超过 16 MB。")
+            source.write_bytes(content)
+            try:
+                parts = media.segments(source, root / "segments")
+                before = "\n".join(asr.recognize_file(part) for part in parts).strip()
+            except asr.ServiceError as exc:
+                abort(400, str(exc))
+            if not before:
+                abort(400, "音视频没有识别出文本。")
+    else:
+        abort(400, "请选择纠错前内容的来源类型。")
+
+    before = text_value(before, TEXT_LIMIT)
+    if after_file and after_file.filename:
+        after = upload_body(after_file)
+    else:
+        after = text_value(request.form.get("after_text"), TEXT_LIMIT)
+    try:
+        rules = documents.extract_replacement_rules(before, after)
+    except asr.ServiceError as exc:
+        abort(502, str(exc))
+    return {"before_text": before, "rules": rules, "group": group["name"]}
 
 
 @bp.post("/jobs/<job_id>/outputs/<int:index>/document")

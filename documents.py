@@ -257,6 +257,37 @@ def extract_names(body):
     return list(names)
 
 
+def extract_replacement_rules(before, after):
+    """Suggest exact, reviewable correction pairs grounded in both texts."""
+    prompt = (
+        '比较转录原文与人工纠错稿，只找有充分证据的语音识别错误修正。'
+        '输出 JSON 对象 {"rules":[{"before":"原文中的最小错误词组", "after":"纠正后的对应词组"}]}。'
+        '只返回可作为固定替换规则的稳定词语映射：原词必须逐字出现在转录原文，'
+        '新词必须逐字出现在纠错稿；忽略标点、空格、段落、语序、增删句、改写和无法可靠对齐的内容。'
+        'before 和 after 应尽量短，不超过 60 个字符，不能相同；不要输出整句或推断新内容。'
+        '相同错误只输出一次，最多 100 条。'
+    )
+    material = json.dumps({"before": before, "after": after}, ensure_ascii=False)
+    rules = []
+    seen = set()
+    for rule in structured(prompt, material, "rules"):
+        if not isinstance(rule, dict):
+            continue
+        original, replacement = rule.get("before"), rule.get("after")
+        if (not isinstance(original, str) or not isinstance(replacement, str)
+                or not original.strip() or not replacement.strip() or original == replacement
+                or len(original) > 60 or len(replacement) > 60 or not original.isprintable()
+                or not replacement.isprintable() or original not in before or replacement not in after):
+            continue
+        pair = (original, replacement)
+        if pair not in seen:
+            seen.add(pair)
+            rules.append({"before": original, "after": replacement})
+        if len(rules) == 100:
+            break
+    return rules
+
+
 def apply_rules(text, rules):
     if not rules:
         return text, []

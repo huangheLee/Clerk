@@ -946,7 +946,7 @@ a.task-file-name:hover { text-decoration-thickness: 2px; color: var(--green); }
 }
 .directory-branch[aria-expanded="true"]::after { transform: rotate(45deg); }
 
-#history-group-dialog, #extract-dialog, #directory-dialog, #document-action-dialog, #document-move-dialog, #quick-task-dialog, #words-dialog {
+#history-group-dialog, #extract-dialog, #directory-dialog, #document-action-dialog, #document-move-dialog, #quick-task-dialog, #words-dialog, #compare-extract-dialog {
   width: min(38rem, calc(100% - 24px));
   max-height: calc(100dvh - 24px);
   padding: clamp(14px, 4vw, 24px);
@@ -956,8 +956,17 @@ a.task-file-name:hover { text-decoration-thickness: 2px; color: var(--green); }
   color: var(--ink);
 }
 #document-move-dialog { max-width: 26rem; }
-#history-group-dialog::backdrop, #extract-dialog::backdrop, #directory-dialog::backdrop, #document-action-dialog::backdrop, #document-move-dialog::backdrop, #quick-task-dialog::backdrop, #words-dialog::backdrop { background: #14292266; }
+#history-group-dialog::backdrop, #extract-dialog::backdrop, #directory-dialog::backdrop, #document-action-dialog::backdrop, #document-move-dialog::backdrop, #quick-task-dialog::backdrop, #words-dialog::backdrop, #compare-extract-dialog::backdrop { background: #14292266; }
 #words-dialog { width: min(56rem, calc(100% - 24px)); }
+#compare-extract-dialog { width: min(52rem, calc(100% - 24px)); }
+#compare-extract-form { max-height: calc(100dvh - 72px); overflow-y: auto; }
+#compare-extract-form textarea { width: 100%; }
+#compare-before-file-area { display: grid; gap: 6px; }
+.compare-extract-candidates { display: grid; gap: 5px; max-height: 14rem; overflow: auto; margin: 0; padding: 0; list-style: none; }
+.compare-extract-candidate { display: flex; align-items: flex-start; gap: 9px; padding: 8px; border: 1px solid var(--line); border-radius: 7px; }
+.compare-extract-candidate input { flex: none; margin: 3px 0 0; accent-color: var(--green); }
+.compare-extract-pair { display: flex; flex-wrap: wrap; gap: 7px; min-width: 0; overflow-wrap: anywhere; }
+#compare-extract-transcript pre { max-height: 10rem; overflow: auto; padding: 9px; border-radius: 6px; background: var(--background); white-space: pre-wrap; overflow-wrap: anywhere; }
 .words-dialog-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
 .words-dialog-head h2 { min-width: 0; }
 #directory-form-fields { min-width: 0; }
