@@ -992,6 +992,27 @@ class DocumentWorkflowTest(unittest.TestCase):
         self.assertNotIn("lake", updated)
         self.assertEqual(self.client.post(url + "/yuque", headers=self.headers).status_code, 404)
 
+    def test_document_history_records_saves_and_restores_previous_content(self):
+        with jobs.transaction() as db:
+            doc = documents.create(db, "历史测试", "初始正文")
+        url = f"/api/documents/{doc['id']}"
+        history_url = url + "/history"
+
+        initial = self.client.get(history_url).json["history"]
+        self.assertEqual(len(initial), 1)
+        self.assertEqual(self.client.get(f"{history_url}/{initial[0]['id']}").json["body"], "初始正文")
+
+        saved = self.put(url, {"title": "历史测试", "body": "第二版正文", "version": doc["version"], "save": True})
+        history = self.client.get(history_url).json["history"]
+        self.assertEqual(len(history), 2)
+        self.assertEqual([entry["sequence"] for entry in history], [2, 1])
+        self.assertEqual(self.client.get(f"{history_url}/{history[-1]['id']}").json["body"], "初始正文")
+
+        restored = self.post(f"{history_url}/{history[-1]['id']}/restore", {"version": saved["version"]})
+        self.assertEqual(restored["body"], "初始正文")
+        self.assertEqual(self.client.get(url).json["body"], "初始正文")
+        self.assertEqual(len(self.client.get(history_url).json["history"]), 3)
+
     def test_manifest_and_icons_are_available_before_login(self):
         with patch.dict("os.environ", {"APP_PASSWORD": "local-test-password"}):
             with self.client.get("/static/app.webmanifest") as manifest:

@@ -1359,39 +1359,97 @@
   $("settings-delete").onclick = () => { if (current && !locked()) openDocumentOperation(current, "delete", "删除"); };
   $("settings-move").onclick = () => { if (current && !locked()) openMoveDialog(); };
 
-  // 查看历史版本：弹出文稿版本切换菜单，复用底部版本标签的切换逻辑。
-  let versionsMenu = null;
-  function closeVersionsMenu() {
-    versionsMenu?.remove();
-    versionsMenu = null;
-  }
-  $("settings-versions").onclick = () => {
-    if (!current) return;
-    if (versionsMenu) return closeVersionsMenu();
-    closeVersionsMenu();
-    versionsMenu = node("div", "directory-menu settings-versions-menu");
-    versionsMenu.setAttribute("role", "menu");
-    for (const tab of tabs) {
-      const item = node("button", "", labels[tab.dataset.version]);
-      item.type = "button";
-      item.setAttribute("role", "menuitem");
-      if (tab.dataset.version === selected) item.setAttribute("aria-current", "true");
-      item.onclick = () => { closeVersionsMenu(); switchVersion(tab.dataset.version); };
-      versionsMenu.append(item);
+  // 文档历史按每次保存形成时间线，与下方五种文稿视图相互独立。
+  const documentHistoryDialog = $("document-history-dialog");
+  const documentHistoryList = $("document-history-list");
+  const documentHistoryRestore = $("document-history-restore");
+  let selectedHistoryEntry = null;
+  let historyRequest = 0;
+  const historyTime = value => new Date(value * 1000).toLocaleString();
+
+  async function previewHistoryEntry(entry) {
+    const request = ++historyRequest;
+    selectedHistoryEntry = entry;
+    $("document-history-preview-title").textContent = entry.title || "未命名文档";
+    $("document-history-preview-time").textContent = `第 ${entry.sequence} 次保存 · ${historyTime(entry.created)}`;
+    $("document-history-preview-body").textContent = "正在读取版本内容…";
+    documentHistoryRestore.disabled = true;
+    try {
+      const detail = await api(`${endpoint()}/history/${entry.id}`);
+      if (request !== historyRequest || !documentHistoryDialog.open) return;
+      selectedHistoryEntry = {...entry, ...detail};
+      $("document-history-preview-body").textContent = detail.body;
+      documentHistoryRestore.disabled = detail.title === current?.title && detail.body === current?.body &&
+        (detail.lake || "") === (current?.lake || "");
+      message("document-history-message");
+    } catch (error) {
+      if (request === historyRequest) {
+        $("document-history-preview-body").textContent = "";
+        message("document-history-message", error.message);
+      }
     }
-    $("document").append(versionsMenu);
-    const rect = $("settings-versions").getBoundingClientRect();
-    const left = Math.min(rect.left, innerWidth - versionsMenu.offsetWidth - 8);
-    const below = rect.bottom + 4;
-    const top = below + versionsMenu.offsetHeight > innerHeight - 8 ? rect.top - versionsMenu.offsetHeight - 4 : below;
-    versionsMenu.style.left = Math.max(8, left) + "px";
-    versionsMenu.style.top = Math.max(8, top) + "px";
+  }
+
+  async function openDocumentHistory() {
+    if (!current) return;
+    selectedHistoryEntry = null;
+    $("document-history-preview-title").textContent = "选择一个历史版本";
+    $("document-history-preview-time").textContent = "";
+    $("document-history-preview-body").textContent = "";
+    documentHistoryRestore.disabled = true;
+    documentHistoryList.replaceChildren();
+    message("document-history-message", "正在读取历史版本…");
+    documentHistoryDialog.showModal();
+    const docId = current.id;
+    try {
+      const {history} = await api(`/api/documents/${docId}/history`);
+      if (!documentHistoryDialog.open || current?.id !== docId) return;
+      documentHistoryList.replaceChildren(...history.map(entry => {
+        const item = node("li", "document-history-item");
+        const button = node("button", "document-history-entry");
+        button.type = "button";
+        button.append(node("strong", "", entry.title || "未命名文档"));
+        button.append(node("span", "", `第 ${entry.sequence} 次保存`));
+        button.append(node("time", "", historyTime(entry.created)));
+        button.onclick = () => previewHistoryEntry(entry);
+        item.append(button);
+        return item;
+      }));
+      message("document-history-message", history.length ? "" : "暂无历史版本。");
+      if (history.length) await previewHistoryEntry(history[0]);
+    } catch (error) {
+      message("document-history-message", error.message);
+    }
+  }
+
+  $("settings-versions").onclick = openDocumentHistory;
+  $("document-history-close").onclick = () => documentHistoryDialog.close();
+  documentHistoryDialog.onclose = () => {
+    historyRequest++;
+    selectedHistoryEntry = null;
+    message("document-history-message");
   };
-  document.addEventListener("click", (event) => {
-    if (versionsMenu && !versionsMenu.contains(event.target) && !event.target.closest("#settings-versions")) closeVersionsMenu();
-  });
-  document.addEventListener("keydown", (event) => { if (event.key === "Escape") closeVersionsMenu(); });
-  window.addEventListener("scroll", closeVersionsMenu, { passive: true });
+  documentHistoryRestore.onclick = async () => {
+    if (!current || !selectedHistoryEntry || documentHistoryRestore.disabled) return;
+    const entry = selectedHistoryEntry;
+    if (!confirm(`恢复到「${entry.title || "未命名文档"}」在 ${historyTime(entry.created)} 保存的版本？当前未保存的修改也会被覆盖。`)) return;
+    documentHistoryRestore.disabled = $("document-history-close").disabled = true;
+    try {
+      const next = await api(`/api/documents/${current.id}/history/${entry.id}/restore`,
+        json("POST", {version: current.version}));
+      setCurrent(next);
+      selected = next.source_view;
+      renderVersion();
+      refreshVersions(true);
+      documentHistoryDialog.close();
+      message("document-message", "已恢复历史版本。");
+    } catch (error) {
+      message("document-history-message", error.message);
+    } finally {
+      $("document-history-close").disabled = false;
+      if (documentHistoryDialog.open) documentHistoryRestore.disabled = false;
+    }
+  };
 
   // 文档设置面板：样式选项（页面尺寸 / 正文大小），全局持久化。
   const pageWidthKey = "zijing-page-width";

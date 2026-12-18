@@ -647,9 +647,12 @@ def manage_document(doc_id):
         if deleting:
             documents.delete_document(db, doc_id)
         else:
+            previous_title = doc["title"]
             doc["title"] = text_value(data.get("title"), 600).strip()
             doc["version"] += 1
             documents.save(db, doc)
+            if doc["title"] != previous_title:
+                documents.record_history(db, doc)
         if origin:
             if deleting:
                 origin["children"] = [child for child in origin["children"] if child["id"] != doc_id]
@@ -664,6 +667,53 @@ def manage_document(doc_id):
 @bp.get("/documents/<doc_id>")
 def get_document(doc_id):
     return editor_document(required_doc(documents.get(doc_id)))
+
+
+@bp.get("/documents/<doc_id>/history")
+def document_history(doc_id):
+    with jobs.transaction() as db:
+        doc = required_doc(documents.read(db, doc_id))
+        entries = documents.history_summaries(db, doc_id)
+        if not entries:
+            documents.record_history(db, doc)
+            entries = documents.history_summaries(db, doc_id)
+        total = len(entries)
+        return {"history": [{**entry, "sequence": total - index}
+                            for index, entry in enumerate(entries)]}
+
+
+@bp.get("/documents/<doc_id>/history/<revision_id>")
+def get_document_history_entry(doc_id, revision_id):
+    with closing(jobs.connection()) as db:
+        required_doc(documents.read(db, doc_id))
+        entry = documents.history_entry(db, doc_id, revision_id)
+    if not entry:
+        abort(404, "历史版本不存在。")
+    return entry
+
+
+@bp.post("/documents/<doc_id>/history/<revision_id>/restore")
+def restore_document_history_entry(doc_id, revision_id):
+    data = payload()
+    with jobs.transaction() as db:
+        doc = required_doc(documents.read(db, doc_id))
+        editable(doc, data)
+        entry = documents.history_entry(db, doc_id, revision_id)
+        if not entry:
+            abort(404, "历史版本不存在。")
+        body_changed = doc["body"] != entry["body"]
+        if body_changed:
+            invalidate_review(doc)
+        doc.update(title=entry["title"], body=entry["body"], version=doc["version"] + 1, saved=True)
+        if "lake" in entry:
+            doc["lake"] = entry["lake"]
+        else:
+            doc.pop("lake", None)
+        documents.save(db, doc)
+        if body_changed:
+            document_versions.enqueue(db, doc)
+        documents.record_history(db, doc)
+    return editor_document(doc)
 
 
 @bp.route("/documents/<doc_id>/versions", methods=["GET", "POST", "PUT"])
@@ -718,10 +768,12 @@ def update_document(doc_id):
         doc = required_doc(documents.read(db, doc_id))
         editable(doc, data)
         doc.setdefault("source_view", documents.source_view(doc))
+        title_changed = doc["title"] != title
         body_changed = doc["body"] != body
+        lake_changed = lake is not None and lake != doc.get("lake", "")
         if body_changed:
             invalidate_review(doc)
-        if doc["title"] != title or body_changed or (lake is not None and lake != doc.get("lake", "")):
+        if title_changed or body_changed or lake_changed:
             doc.update(title=title, body=body, version=doc["version"] + 1)
             if lake:
                 doc["lake"] = lake
@@ -732,6 +784,8 @@ def update_document(doc_id):
         documents.save(db, doc)
         if body_changed:
             document_versions.enqueue(db, doc)
+        if title_changed or body_changed or lake_changed or data.get("save") is True:
+            documents.record_history(db, doc)
     return editor_document(doc)
 
 
@@ -893,6 +947,7 @@ def decide(doc_id):
         doc["version"] += 1
         documents.save(db, doc)
         document_versions.enqueue(db, doc)
+        documents.record_history(db, doc)
     return editor_document(doc)
 
 

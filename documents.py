@@ -34,6 +34,10 @@ def initialize():
         db.execute("CREATE INDEX IF NOT EXISTS document_versions_state ON document_versions(state)")
         db.execute("""CREATE TABLE IF NOT EXISTS document_version_edits (
             id TEXT NOT NULL, view TEXT NOT NULL, data TEXT NOT NULL, PRIMARY KEY (id, view))""")
+        db.execute("""CREATE TABLE IF NOT EXISTS document_revision_history (
+            id TEXT PRIMARY KEY, doc_id TEXT NOT NULL, created REAL NOT NULL,
+            version INTEGER NOT NULL, data TEXT NOT NULL)""")
+        db.execute("CREATE INDEX IF NOT EXISTS document_revision_history_doc ON document_revision_history(doc_id, created DESC)")
         db.execute("""CREATE TABLE IF NOT EXISTS legacy_task_groups (
             name TEXT PRIMARY KEY, group_id TEXT NOT NULL)""")
         db.execute("""CREATE TABLE IF NOT EXISTS task_group_members (
@@ -120,6 +124,7 @@ def create(db, title, body, doc_id=None, origin=None, format_name="转录"):
     }
     db.execute("INSERT INTO documents VALUES (?, ?, ?, ?)",
                (doc["id"], doc["state"], doc["updated"], json.dumps(doc, ensure_ascii=False)))
+    record_history(db, doc)
     return doc
 
 
@@ -127,6 +132,38 @@ def save(db, doc):
     doc["updated"] = time.time()
     db.execute("UPDATE documents SET state = ?, updated = ?, data = ? WHERE id = ?",
                (doc["state"], doc["updated"], json.dumps(doc, ensure_ascii=False), doc["id"]))
+
+
+def record_history(db, doc):
+    snapshot = {key: doc[key] for key in ("title", "body", "lake") if key in doc}
+    revision_id = uuid.uuid4().hex
+    db.execute("INSERT INTO document_revision_history VALUES (?, ?, ?, ?, ?)",
+               (revision_id, doc["id"], doc.get("updated", time.time()), doc.get("version", 0),
+                json.dumps(snapshot, ensure_ascii=False)))
+    return {"id": revision_id, "doc_id": doc["id"], "created": doc.get("updated", time.time()),
+            "version": doc.get("version", 0), **snapshot}
+
+
+def history(db, doc_id):
+    rows = db.execute("""SELECT id, created, version, data FROM document_revision_history
+        WHERE doc_id = ? ORDER BY created DESC, rowid DESC""", (doc_id,))
+    return [{"id": revision_id, "created": created, "version": version, **json.loads(data)}
+            for revision_id, created, version, data in rows]
+
+
+def history_summaries(db, doc_id):
+    rows = db.execute("""SELECT id, created, version, json_extract(data, '$.title')
+        FROM document_revision_history WHERE doc_id = ? ORDER BY created DESC, rowid DESC""", (doc_id,))
+    return [{"id": revision_id, "created": created, "version": version, "title": title}
+            for revision_id, created, version, title in rows]
+
+
+def history_entry(db, doc_id, revision_id):
+    row = db.execute("""SELECT created, version, data FROM document_revision_history
+        WHERE doc_id = ? AND id = ?""", (doc_id, revision_id)).fetchone()
+    if not row:
+        return None
+    return {"id": revision_id, "created": row[0], "version": row[1], **json.loads(row[2])}
 
 
 def list_documents(db=None):
@@ -190,6 +227,7 @@ def delete_document(db, doc_id):
         save_layout(db, siblings)
     db.execute("DELETE FROM document_version_edits WHERE id = ?", (doc_id,))
     db.execute("DELETE FROM document_versions WHERE id = ?", (doc_id,))
+    db.execute("DELETE FROM document_revision_history WHERE doc_id = ?", (doc_id,))
     db.execute("DELETE FROM documents WHERE id = ?", (doc_id,))
 
 
@@ -739,6 +777,7 @@ def extract_structure(body):
 
 def process(doc):
     task = doc["task"]
+    starting_version = doc.get("version", 0)
     results, errors = [], {}
     try:
         if task["operation"] == "review":
@@ -803,3 +842,5 @@ def process(doc):
             doc["version"] += 1
         doc.pop("task", None)
         save(db, doc)
+        if doc.get("version", 0) != starting_version:
+            record_history(db, doc)

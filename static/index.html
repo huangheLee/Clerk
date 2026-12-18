@@ -441,7 +441,7 @@
           <div class="settings-actions">
             <button id="settings-versions" class="settings-action" type="button">
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8v4l2.5 2.5M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0"/></svg>
-              查看历史版本
+              历史版本
             </button>
             <button id="settings-export" class="settings-action" type="button" aria-expanded="false" aria-controls="export-menu" aria-haspopup="menu">
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/></svg>
@@ -470,6 +470,26 @@
         <button id="version-notes" role="tab" type="button" data-version="notes" aria-controls="version-panel" aria-selected="false" tabindex="-1">笔记</button>
       </div>
     </section>
+
+    <dialog id="document-history-dialog" aria-labelledby="document-history-title">
+      <div class="document-history-head">
+        <div>
+          <h2 id="document-history-title">历史版本</h2>
+          <p class="meta">按保存时间排列，可预览并恢复任一版本。</p>
+        </div>
+        <button id="document-history-close" class="button secondary" type="button">关闭</button>
+      </div>
+      <p id="document-history-message" class="meta" role="status" hidden></p>
+      <div class="document-history-layout">
+        <ol id="document-history-list" class="document-history-list"></ol>
+        <section class="document-history-preview" aria-label="历史版本预览">
+          <h3 id="document-history-preview-title">选择一个历史版本</h3>
+          <p id="document-history-preview-time" class="meta"></p>
+          <pre id="document-history-preview-body"></pre>
+          <button id="document-history-restore" class="button primary-small" type="button" disabled>恢复此版本</button>
+        </section>
+      </div>
+    </dialog>
 
     <dialog id="document-action-dialog" aria-labelledby="document-action-title">
       <form id="document-action-form" class="form-stack">
