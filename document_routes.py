@@ -90,10 +90,13 @@ def update_workflow_prompts():
         current = settings.get("workflow_prompts", {})
         if data.get("previous") != current:
             abort(409, "整理步骤提示词已更新，请重新打开后再保存。")
-        settings["workflow_prompts"] = {
-            key: text_value(prompts[key], 12000, allow_empty=True).strip()
-            for key in documents.WORKFLOW_PROMPT_KEYS
-        }
+        normalized = {}
+        for key in documents.WORKFLOW_PROMPT_KEYS:
+            value = text_value(prompts[key], 48000).strip()
+            if not value:
+                abort(400, "整理步骤提示词不能为空。")
+            normalized[key] = value
+        settings["workflow_prompts"] = normalized
         documents.save_preferences(db, settings)
         result = settings["workflow_prompts"]
     return {"prompts": result}

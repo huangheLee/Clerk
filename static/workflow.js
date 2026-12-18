@@ -2214,7 +2214,8 @@
   const groupEditorPage = $("history-group-page");
   const dictionaryListPage = $("dictionary-list-page");
   const dictionaryTabs = {groups: $("groups-tab"), prompts: $("prompts-tab")};
-  let workflowPromptBaseline = Object.fromEntries(["review", "split", "structure", "translation", "compose"].map(key => [key, ""]));
+  const workflowPromptKeys = ["review", "split", "structure", "translation_english", "translation_bilingual", "compose_script", "compose_notes"];
+  let workflowPromptBaseline = Object.fromEntries(workflowPromptKeys.map(key => [key, ""]));
 
   function selectDictionaryTab(name) {
     const prompts = name === "prompts";
@@ -2240,8 +2241,7 @@
   }
 
   function fillWorkflowPrompts(prompts) {
-    workflowPromptBaseline = Object.fromEntries(["review", "split", "structure", "translation", "compose"]
-      .map(key => [key, prompts?.[key] || ""]));
+    workflowPromptBaseline = Object.fromEntries(workflowPromptKeys.map(key => [key, prompts?.[key] || ""]));
     for (const field of $("workflow-prompts-form").querySelectorAll("[data-prompt-key]")) {
       field.value = workflowPromptBaseline[field.dataset.promptKey];
     }

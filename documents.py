@@ -17,7 +17,64 @@ WORKING = {"queued", "running"}
 SETTLED = {"kept", "proper_noun", "accepted", "auto", "rule", "rolled_back"}
 APPLIED = {"accepted", "auto", "rule"}
 TEXT_BLOCK = 6500
-WORKFLOW_PROMPT_KEYS = ("review", "split", "structure", "translation", "compose")
+WORKFLOW_PROMPT_KEYS = (
+    "review", "split", "structure", "translation_english", "translation_bilingual",
+    "compose_script", "compose_notes",
+)
+DEFAULT_WORKFLOW_PROMPTS = {
+    "review": (
+        '逐字校对语音识别稿。返回 JSON 对象 {"edits":[{"before":"稿中待替换的最小词组",'
+        '"after":"替换后的片段","reason":"说明","certainty":"certain 或 uncertain"}]}。'
+        "仅找识别错误，保留口语、行文、事实、数字、专名。"
+        "before 中文不超过6个汉字、英文不超过4个单词；在原文中重复时另附 context 字段，逐字摘录包含该 before 的唯一原句。"
+        "只有上下文足以确定的明显错字、同音误写、连写错误才标 certain。"
+        "涉及数字、姓名、机构、术语及其他语义判断，一律标 uncertain。无建议时返回空数组。"
+        "当前分组：{{current_group}}。常用词清单（这些词本身不要改动）：\n{{proper_nouns}}\n"
+        "固定文本替换清单：\n{{replacement_rules}}\n"
+        "输入为 JSON 时，只校对 current。reference 来自同系列的另一篇文章，只用于了解术语、专名、外语表达和惯用写法；rules 为候选转换。"
+        "两篇文章可以讨论不同内容。不要对齐句段、补写参考文章里的内容，或因为说法不同就替换。"
+        "先独立阅读 current，定位在本句实际含义下疑似误听的词，再用参考用词核对读音和写法。"
+        "例如参考里有 oh，shangti，当前在讨论身体健康时仍应保留“身体”。"
+        "逐处判断同音、近音及跨语言误识别。仅当原词明显不合前后文、替换后语义吻合且读音相近，"
+        "才可对参考文章中确切出现的词语或候选转换标 certain。这是上述专名和术语不确定规则的唯一例外。"
+        "这类修改必须附加 source 字段（reference 或 rules），reason 解释当前句意为何排除原词、候选词如何符合句意和读音。"
+        "before 和 after 只写最小完整词组，保留参考写法。before 重复时另附 context 字段，逐字摘录包含本次 before 的唯一原句。"
+        "用词合理时保留，存疑标 uncertain。禁止照搬参考文章内容或修改参考文章。"
+    ),
+    "split": (
+        'current 是依原文顺序编号的片段。按语义将转录文字拆成短段，通常每段一到三句。'
+        '在明显转入另一主题时添加原文语言的小标题。previous 仅供理解上下文。'
+        '保留已有标题、列表、代码和段落结构。只选需要新增段落的位置。'
+        '返回 JSON {"breaks":[{"id":3,"heading":"可选的小标题"}]}。'
+        'id 填新段第一个片段的编号。普通分段省略 heading。无需修改返回空数组。'
+        '原文语言：{{source_language}}。'
+    ),
+    "structure": (
+        '根据当前段落的语义提取层级结构。段落编号 id 表示原文位置。仅在主要话题或子话题开始处添加简短标题，'
+        '标题不带序号，使用原文语言。主要话题用二级标题，其下的子话题用三级标题。延续上一批的结构，避免重复已有标题。'
+        '仅选可用编号 eligible。返回 JSON {"headings":[{"id":1,"level":2,"title":"标题"}]}。'
+        '无需添加时返回空数组。原文语言：{{source_language}}。'
+    ),
+    "translation_english": (
+        "完整翻译为{{target_language}}，保留段落、数字、专名和 Markdown 格式。"
+        "若原文已经是英文，保留英文原文。不要增删原文信息。"
+    ),
+    "translation_bilingual": (
+        '逐段翻译并保持中英文段落对应。返回 JSON {"paragraphs":[{"en":"英文译文","zh":"简体中文译文"}]}。'
+        "输入是原文段落组成的 JSON 数组。按原顺序逐一对应，每段返回一个对象，不能合并或遗漏。"
+        "保留原文内容、数字、专名和 Markdown 格式。英语原文保留在 en 中。"
+        "相邻片段可能属于同一句话，结合上下文翻译。每个字段只写对应片段的译文，禁止在字段内另起段落。"
+        "本稿原文语言为{{source_language}}。当只要求一种目标语言时，只输出该语言的纯文本译文，不要 JSON。"
+    ),
+    "compose_script": (
+        "把素材整理成可直接朗读的讲稿正文。修正转写口误，保留原文语言、论点、数字、专名和顺序。"
+        "只整理原文，不新增原文没有的事实。分段处理时避免新增开场、结语和重复标题。"
+    ),
+    "compose_notes": (
+        "使用素材原文的主要语言整理笔记。按主题列要点，保留关键事实、数字及明确的行动项。"
+        "只整理原文，不新增原文没有的事实。分段输出应便于合并，合并时去重并保留重要细节。"
+    ),
+}
 LANGUAGES = {
     "zh": "简体中文", "zh-Hant": "繁体中文", "en": "英语", "ja": "日语",
     "ko": "韩语", "fr": "法语", "de": "德语", "es": "西班牙语",
@@ -63,18 +120,35 @@ def preferences(db=None):
             {"id": uuid.uuid5(uuid.NAMESPACE_URL, "zijing-group:" + name).hex, "name": name, "note": ""}
             for name in data["groups"]
         ]
-    prompts = data.get("workflow_prompts", {})
-    data["workflow_prompts"] = {
-        key: prompts.get(key, "") if isinstance(prompts, dict) and isinstance(prompts.get(key, ""), str) else ""
-        for key in WORKFLOW_PROMPT_KEYS
-    }
+    data["workflow_prompts"] = normalize_workflow_prompts(data.get("workflow_prompts", {}))
     return data
 
 
-def append_workflow_prompt(prompt, settings, key):
-    prompts = settings.get("workflow_prompts", {})
-    extra = prompts.get(key, "").strip() if isinstance(prompts, dict) else ""
-    return prompt + ("\n\n用户补充要求：\n" + extra if extra else "")
+def normalize_workflow_prompts(prompts):
+    if not isinstance(prompts, dict):
+        prompts = {}
+    if set(WORKFLOW_PROMPT_KEYS).issubset(prompts):
+        return {key: prompts[key] if isinstance(prompts[key], str) else DEFAULT_WORKFLOW_PROMPTS[key]
+                for key in WORKFLOW_PROMPT_KEYS}
+    # Migrate the earlier supplemental prompt fields into the extracted full prompts.
+    result = dict(DEFAULT_WORKFLOW_PROMPTS)
+    for old_key, new_keys in {
+        "review": ("review",), "split": ("split",), "structure": ("structure",),
+        "translation": ("translation_english", "translation_bilingual"),
+        "compose": ("compose_script", "compose_notes"),
+    }.items():
+        extra = prompts.get(old_key, "")
+        if isinstance(extra, str) and extra.strip():
+            for key in new_keys:
+                result[key] += "\n\n" + extra.strip()
+    return result
+
+
+def render_workflow_prompt(key, variables=None, prompts=None):
+    templates = prompts if isinstance(prompts, dict) else DEFAULT_WORKFLOW_PROMPTS
+    template = templates.get(key, DEFAULT_WORKFLOW_PROMPTS[key])
+    values = variables or {}
+    return re.sub(r"{{\s*([a-z_]+)\s*}}", lambda match: str(values.get(match.group(1), match.group(0))), template)
 
 
 def save_preferences(db, data):
@@ -388,17 +462,13 @@ def review_text(body, settings, reference="", decided=(), progress=None):
     
     body, audit = apply_rules(body, all_rules)
     skip = {*decided, *all_words}
-    word_hint = "、".join(all_words)[:1600]
-    prompt = (
-        '逐字校对语音识别稿。返回 JSON 对象 {"edits":[{"before":"稿中待替换的最小词组",'
-        '"after":"替换后的片段","reason":"说明","certainty":"certain 或 uncertain"}]}。'
-        "仅找识别错误，保留口语、行文、事实、数字、专名。"
-        "before 中文不超过6个汉字、英文不超过4个单词；在原文中重复时另附 context 字段，逐字摘录包含该 before 的唯一原句。"
-        "只有上下文足以确定的明显错字、同音误写、连写错误才标 certain。"
-        "涉及数字、姓名、机构、术语及其他语义判断，一律标 uncertain。无建议时返回空数组。"
-        f"常用词参考（这些词本身不要改动）\n{word_hint}"
-    )
-    prompt = append_workflow_prompt(prompt, settings, "review")
+    replacement_hint = "\n".join(f"{before} → {after or '（删除）'}" for before, after in all_rules.items())
+    variables = {
+        "current_group": "、".join(groups) or "（无）",
+        "proper_nouns": "\n".join(dict.fromkeys(all_words)) or "（无）",
+        "replacement_rules": replacement_hint or "（无）",
+    }
+    prompt = render_workflow_prompt("review", variables, settings.get("workflow_prompts"))
     offset = 0
     context_rules = settings.get("context_rules", {})
     block_list = list(blocks(body))
@@ -410,19 +480,6 @@ def review_text(body, settings, reference="", decided=(), progress=None):
         passages = reference_passages(reference, block)
         instructions, material = prompt, block
         if passages or hints:
-            instructions += (
-                "\n输入为 JSON，只校对 current。reference 来自同系列的另一篇文章，只用于了解术语、专名、外语表达和惯用写法；rules 为候选转换。"
-                "两篇文章可以讨论不同内容。不要对齐句段、补写参考文章里的内容，或因为说法不同就替换。"
-                "先独立阅读 current，定位在本句实际含义下疑似误听的词，再用参考用词核对读音和写法。"
-                "例如参考里有 oh，shangti，当前在讨论身体健康时仍应保留“身体”。"
-                "逐处判断同音、近音及跨语言误识别。仅当原词明显不合前后文、替换后语义吻合且"
-                "读音相近，才可对参考文章中确切出现的词语或候选转换标 certain。"
-                "这是上述专名和术语不确定规则的唯一例外。"
-                "这类修改必须附加 source 字段（reference 或 rules），reason 解释当前句意为何排除原词、候选词如何符合句意和读音。"
-                "before 和 after 只写最小完整词组，保留参考写法。before 重复时另附 context 字段，"
-                "逐字摘录包含本次 before 的唯一原句。用词合理时保留，存疑标 uncertain。"
-                "禁止照搬参考文章内容或修改参考文章。"
-            )
             material = json.dumps({"current": block, "reference": passages, "rules": hints}, ensure_ascii=False)
         for edit in structured(instructions, material, "edits"):
             if not isinstance(edit, dict):
@@ -577,41 +634,43 @@ def text_blocks(text, limit=TEXT_BLOCK):
         start = end
 
 
-def render(text, mode, prompt_extra=""):
+def render(text, mode, prompts=None):
     if not text.strip():
         return "（未识别到语音）"
     if mode == "raw":
         return text
+    if prompts is None:
+        prompts = preferences().get("workflow_prompts", {})
     blocks = list(text_blocks(text))
     if mode in {"script", "handout"}:
-        prompt = "把素材整理成可直接朗读的讲稿正文。修正转写口误，保留原文语言、论点、数字、专名和顺序。"
-        if mode == "handout":
+        if mode == "script":
+            prompt = render_workflow_prompt("compose_script", {}, prompts)
+        else:
             prompt = "整理为课堂讲义，用 Markdown 标题与列表组织原文概念、定义、步骤与已有示例。"
-        if prompt_extra.strip():
-            prompt += "\n\n用户补充要求：\n" + prompt_extra.strip()
-        if len(blocks) > 1:
-            prompt += "仅整理当前段落，避免新增开场、结语和重复标题。"
+            if len(blocks) > 1:
+                prompt += "仅整理当前段落，避免新增开场、结语和重复标题。"
         return "\n\n".join(asr.edit_text(prompt, block) for block in blocks)
-    notes_prompt = "使用素材原文的主要语言整理笔记。按主题列要点，保留关键事实、数字及明确的行动项。"
-    if prompt_extra.strip():
-        notes_prompt += "\n\n用户补充要求：\n" + prompt_extra.strip()
+    notes_prompt = render_workflow_prompt("compose_notes", {}, prompts)
     if len(blocks) == 1:
         return asr.edit_text(notes_prompt, blocks[0])
-    summaries = [asr.edit_text(notes_prompt + "将本段笔记控制在 1000 字符以内。", block) for block in blocks]
+    summaries = [asr.edit_text(notes_prompt, block) for block in blocks]
     while len("\n\n".join(summaries)) > TEXT_BLOCK and len(summaries) > 1:
         combined = "\n\n".join(summaries)
-        reduced = [asr.edit_text(notes_prompt + "将多份笔记归并去重，控制在 1000 字符以内。", block)
+        reduced = [asr.edit_text(notes_prompt, block)
                    for block in text_blocks(combined)]
         if sum(map(len, reduced)) >= sum(map(len, summaries)):
             return combined
         summaries = reduced
-    return asr.edit_text(notes_prompt + "合并这些笔记并去重。", "\n\n".join(summaries))
+    return asr.edit_text(notes_prompt, "\n\n".join(summaries))
 
 
-def translate(text, language, prompt_extra=""):
-    prompt = f"完整翻译为{language}，保留段落、数字和 Markdown 格式。"
-    if prompt_extra.strip():
-        prompt += "\n\n用户补充要求：\n" + prompt_extra.strip()
+def translate(text, language, source_language="", prompts=None):
+    if prompts is None:
+        prompts = preferences().get("workflow_prompts", {})
+    key = "translation_english" if language == LANGUAGES["en"] else "translation_bilingual"
+    prompt = render_workflow_prompt(key, {
+        "source_language": source_language or "原文语言", "target_language": language,
+    }, prompts)
     return "\n\n".join(asr.edit_text(prompt, block) for block in text_blocks(text))
 
 
@@ -621,7 +680,9 @@ def organize(doc, task):
     if task["topics"]:
         operations.append(("topics", "话题拆分", partial(split_topics, body)))
     if task["language"]:
-        operations.append(("translation", f"译文（{task['language']}）", partial(translate, body, task["language"])))
+        source_language = LANGUAGES.get(source_view(doc), "原文语言")
+        operations.append(("translation", f"译文（{task['language']}）",
+                           partial(translate, body, task["language"], source_language)))
     results = []
     errors = {}
 
@@ -648,8 +709,10 @@ def organize(doc, task):
     return results, errors
 
 
-def split_paragraphs(body, prompt_extra=""):
+def split_paragraphs(body, prompts=None, source_language="原文语言"):
     """Give each possible break a stable ID and insert boundaries into the original."""
+    if prompts is None:
+        prompts = preferences().get("workflow_prompts", {})
     output = []
     previous = ""
     for block in blocks(body):
@@ -661,15 +724,7 @@ def split_paragraphs(body, prompt_extra=""):
                 starts.append(match.end())
         units = [{"id": n, "text": block[start:end]}
                  for n, (start, end) in enumerate(zip(starts, starts[1:] + [len(block)]), 1)]
-        prompt = (
-            'current 是依原文顺序编号的片段。按语义将转录文字拆成短段，通常每段一到三句。'
-            '在明显转入另一主题时添加原文语言的小标题。previous 仅供理解上下文。'
-            '保留已有标题、列表、代码和段落结构。只选需要新增段落的位置。'
-            '返回 JSON {"breaks":[{"id":3,"heading":"可选的小标题"}]}。'
-            'id 填新段第一个片段的编号。普通分段省略 heading。无需修改返回空数组。'
-        )
-        if prompt_extra.strip():
-            prompt += "\n\n用户补充要求：\n" + prompt_extra.strip()
+        prompt = render_workflow_prompt("split", {"source_language": source_language}, prompts)
         material = json.dumps({"previous": previous, "current": units}, ensure_ascii=False)
         points = structured(prompt, material, "breaks")
         selected = {}
@@ -714,8 +769,11 @@ def chinese_ordinal(number):
             return prefix + suffix + gap + tail
 
 
-def extract_structure(body, prompt_extra=""):
+def extract_structure(body, prompts=None, source_language="原文语言"):
     import publishing
+
+    if prompts is None:
+        prompts = preferences().get("workflow_prompts", {})
 
     def plain_title(value):
         value = re.sub(r"^#{1,6}\s+", "", value.strip())
@@ -743,14 +801,7 @@ def extract_structure(body, prompt_extra=""):
                 eligible.add(start + 1)
         preceding_heading = heading
 
-    prompt = (
-        '根据当前段落的语义提取层级结构。段落编号 id 表示原文位置。仅在主要话题或子话题开始处添加简短标题，'
-        '标题不带序号，使用原文语言。主要话题用二级标题，其下的子话题用三级标题。延续上一批的结构，避免重复已有标题。'
-        '仅选可用编号 eligible。返回 JSON {"headings":[{"id":1,"level":2,"title":"标题"}]}。'
-        '无需添加时返回空数组。'
-    )
-    if prompt_extra.strip():
-        prompt += "\n\n用户补充要求：\n" + prompt_extra.strip()
+    prompt = render_workflow_prompt("structure", {"source_language": source_language}, prompts)
     insertions = {}
     section = ""
     batch = []
@@ -846,9 +897,10 @@ def process(doc):
                     raise asr.ServiceError("文稿版本已更新，请重新操作。")
                 original = entry["body"]
             prompts = preferences().get("workflow_prompts", {})
-            formatted = (extract_structure(original, prompts.get("structure", ""))
+            source_language = LANGUAGES.get(source_view(doc), "原文语言")
+            formatted = (extract_structure(original, prompts, source_language)
                          if task["operation"] == "structure"
-                         else split_paragraphs(original, prompts.get("split", "")))
+                         else split_paragraphs(original, prompts, source_language))
             if source and formatted != original:
                 doc.setdefault("source_view", view)
                 doc.update(body=formatted, version=doc["version"] + 1)

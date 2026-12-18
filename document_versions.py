@@ -106,7 +106,7 @@ def claim():
             db.execute("DELETE FROM document_versions WHERE id = ?", (doc_id,))
 
 
-def aligned_translation(paragraphs, origin, instruction, prompt_extra=""):
+def aligned_translation(paragraphs, origin, instruction, prompts=None):
     pairs = documents.structured(instruction, json.dumps(paragraphs, ensure_ascii=False), "paragraphs")
     pairs = [pair if isinstance(pair, dict) else {} for pair in pairs]
     needed = [language for language in ("zh", "en") if origin != language]
@@ -122,8 +122,8 @@ def aligned_translation(paragraphs, origin, instruction, prompt_extra=""):
     if len(paragraphs) > 1:
         # When the model merges or skips entries, retry smaller batches rather than guessing their alignment.
         middle = len(paragraphs) // 2
-        yield from aligned_translation(paragraphs[:middle], origin, instruction)
-        yield from aligned_translation(paragraphs[middle:], origin, instruction)
+        yield from aligned_translation(paragraphs[:middle], origin, instruction, prompts)
+        yield from aligned_translation(paragraphs[middle:], origin, instruction, prompts)
         return
 
     original = paragraphs[0]
@@ -134,9 +134,8 @@ def aligned_translation(paragraphs, origin, instruction, prompt_extra=""):
         if chunks and all(present(chunk) for chunk in chunks):
             translations[key] = "\n\n".join(chunk.strip() for chunk in chunks)
         else:
-            translations[key] = (documents.translate(original, documents.LANGUAGES[key], prompt_extra)
-                                 if prompt_extra.strip()
-                                 else documents.translate(original, documents.LANGUAGES[key]))
+            translations[key] = documents.translate(original, documents.LANGUAGES[key],
+                                                   documents.LANGUAGES[origin], prompts)
     yield translations["zh"], translations["en"]
 
 
@@ -159,25 +158,23 @@ def translation_units(paragraph):
         yield paragraph
 
 
-def parallel_text(body, origin, prompt_extra=""):
+def parallel_text(body, origin, prompts=None):
+    if prompts is None:
+        prompts = documents.preferences().get("workflow_prompts", {})
     english, chinese, bilingual = [], [], []
-    instruction = (
-        '逐段翻译。返回 JSON {"paragraphs":[{"en":"英文译文","zh":"简体中文译文"}]}。'
-        "输入是原文段落组成的 JSON 数组。按原顺序逐一对应，每段返回一个对象，不能合并或遗漏。"
-        "保留原文内容、数字、专名和 Markdown 格式。英语原文保留在 en 中。"
-        "相邻片段可能属于同一句话，结合上下文翻译。每个字段只写对应片段的译文，禁止在字段内另起段落。"
-    )
-    if origin == "zh":
-        instruction += "本稿已有中文原文，zh 可省略。"
-    if origin == "en":
-        instruction += "本稿已有英文原文，en 可省略。"
-    if prompt_extra.strip():
-        instruction += "\n\n用户补充要求：\n" + prompt_extra.strip()
+    variables = {
+        "source_language": documents.LANGUAGES.get(origin, "原文语言"),
+        "target_language": documents.LANGUAGES["en"],
+    }
+    instruction = "\n\n".join((
+        documents.render_workflow_prompt("translation_bilingual", variables, prompts),
+        documents.render_workflow_prompt("translation_english", variables, prompts),
+    ))
     for block in documents.blocks(body, limit=2400):
         paragraphs = [unit for part in block.splitlines() for unit in translation_units(part.strip())]
         for offset in range(0, len(paragraphs), 8):
             batch = paragraphs[offset:offset + 8]
-            for zh, en in aligned_translation(batch, origin, instruction, prompt_extra):
+            for zh, en in aligned_translation(batch, origin, instruction, prompts):
                 chinese.append(zh)
                 english.append(en)
                 bilingual.extend((re.sub(r"\s*\n\s*", " ", zh), "> " + re.sub(r"\s*\n\s*", " ", en)))
@@ -198,14 +195,10 @@ def generate(doc, source, completed):
     operations = {}
     with ThreadPoolExecutor(max_workers=3) as pool:
         if not all(view in completed for view in ("zh", "en", "bilingual")):
-            translation_prompt = prompts.get("translation", "")
-            operations[pool.submit(parallel_text, body, origin, translation_prompt)
-                        if translation_prompt.strip() else pool.submit(parallel_text, body, origin)] = "bilingual"
+            operations[pool.submit(parallel_text, body, origin, prompts)] = "bilingual"
         for view in ("script", "notes"):
             if view not in completed:
-                compose_prompt = prompts.get("compose", "")
-                operations[pool.submit(documents.render, body, view, compose_prompt)
-                            if compose_prompt.strip() else pool.submit(documents.render, body, view)] = view
+                operations[pool.submit(documents.render, body, view)] = view
         for future in as_completed(operations):
             view = operations[future]
             try:
