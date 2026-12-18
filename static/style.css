@@ -1529,9 +1529,22 @@ a.task-file-name:hover { text-decoration-thickness: 2px; color: var(--green); }
 /* 固定高度：增删词条时弹窗不伸缩 */
 .words-dialog-list { height: min(60dvh, 520px); max-height: none; align-content: start; }
 /* 管理弹窗内的词条与规则列表 */
-#manage-words-section, #manage-rules-section { display: grid; gap: 6px; }
+#manage-words-section, #manage-rules-section {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+#manage-words-section { border-top: 3px solid #75b995; background: #f6faf7; }
+#manage-rules-section { border-top: 3px solid #91a7bd; background: #f7f9fb; }
 #manage-words-section[hidden], #manage-rules-section[hidden] { display: none; }
 #manage-words-section h3, #manage-rules-section h3 { margin: 0; font-size: 15px; }
+#manage-words-section > .words-dialog-head, #manage-rules-section > .words-dialog-head {
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--line);
+}
 #manage-words-list { height: auto; max-height: min(32dvh, 300px); }
 #manage-rules-list { max-height: min(32dvh, 300px); }
 /* 「＋ 添加」按钮跟随最后一条词条，占一个网格单元 */
