@@ -1556,11 +1556,14 @@ a.task-file-name:hover { text-decoration-thickness: 2px; color: var(--green); }
 /* 配置列：上专有名词、下替换规则，完整显示不截断 */
 .group-config { display: grid; gap: 12px; }
 .config-block { display: grid; gap: 6px; justify-items: start; }
+/* 专有名词与替换规则之间用分割线分隔 */
+.config-block + .config-block { border-top: 1px solid var(--line); padding-top: 12px; }
 .config-label { color: var(--muted); font-size: 12px; font-weight: 600; }
-.config-words { display: flex; flex-wrap: wrap; gap: 6px; }
+.config-words { display: flex; flex-wrap: wrap; gap: 6px; width: 100%; }
 .config-word { padding: 4px 8px; border-radius: 8px; background: #f0f4f1; font-size: 14px; overflow-wrap: anywhere; }
-.config-rules { display: grid; gap: 6px; }
-.config-rule { display: flex; flex-wrap: wrap; gap: 4px 6px; align-items: baseline; font-size: 14px; overflow-wrap: anywhere; }
+/* 替换规则横向铺开、换行左对齐，尽量多列排布 */
+.config-rules { display: flex; flex-wrap: wrap; gap: 6px 18px; width: 100%; }
+.config-rule { display: flex; flex-wrap: wrap; gap: 4px 6px; align-items: baseline; font-size: 14px; overflow-wrap: anywhere; max-width: 100%; }
 .config-rule-before { font-weight: 600; }
 .config-empty { color: var(--muted); font-size: 13px; }
 #task-group-note { resize: vertical; max-width: 36rem; }
