@@ -1913,7 +1913,7 @@
 
   function addReplacementRule(container) {
     const item = createRuleItem();
-    container.appendChild(item);
+    container.insertBefore(item, container.querySelector(":scope > .list-add"));
     item.querySelector('input[data-role="before"]').focus();
   }
 
@@ -2068,6 +2068,11 @@
       control.onclick = run;
       return control;
     }
+    function addButton(label, run, hint) {
+      const control = button(label, run, hint);
+      control.classList.add("list-add");
+      return control;
+    }
     const wordList = node("div", "specialized-words-list");
     const wordActions = node("div", "group-controls");
     if (truncated) {
@@ -2076,24 +2081,24 @@
         chip.title = word;
         wordList.append(chip);
       }
+      wordList.append(addButton("＋ 添加", () => openWordsDialog(group, true), "添加名词"));
       wordActions.append(
         button(`查看全部 ${words.length} 个`, () => openWordsDialog(group), "查看并编辑全部专有名词"),
-        button("＋ 添加", () => openWordsDialog(group, true), "添加名词"),
         button("文档提取", () => openExtraction(group)));
     } else {
-      wordActions.append(button("＋ 添加", () => addSpecializedWord(wordList), "添加名词"),
-        button("文档提取", () => openExtraction(group)));
+      wordActions.append(button("文档提取", () => openExtraction(group)));
       for (const word of words) addSpecializedWord(wordList, word);
+      wordList.append(addButton("＋ 添加", () => addSpecializedWord(wordList), "添加名词"));
     }
     terms.append(wordList, wordActions);
 
     const ruleList = node("div", "replacement-rules-list");
-    replacements.append(ruleList,
-      button("＋ 添加规则", () => addReplacementRule(ruleList), "添加规则"),
-      button("对照提取", () => openCompareExtraction(group), "比较纠错前后内容并提取替换规则"));
     for (const [before, after] of Object.entries(rules)) {
       ruleList.append(createRuleItem(before, after));
     }
+    ruleList.append(addButton("＋ 添加", () => addReplacementRule(ruleList), "添加规则"));
+    replacements.append(ruleList,
+      button("对照提取", () => openCompareExtraction(group), "比较纠错前后内容并提取替换规则"));
     return row;
   }
 
@@ -2239,7 +2244,8 @@
       });
       if (!additions.length) throw new Error("选中的规则已存在，请检查替换规则列。");
       const list = row.querySelector(".replacement-rules-list");
-      for (const input of additions) list.append(createRuleItem(input.dataset.before, input.dataset.after));
+      const anchor = list.querySelector(":scope > .list-add");
+      for (const input of additions) list.insertBefore(createRuleItem(input.dataset.before, input.dataset.after), anchor);
       saveRow(row);
       if (!await groupWrite) throw new Error("保存替换规则失败，请检查后重试。");
       message("dictionary-message", `已向「${compareExtractGroup.name}」添加 ${additions.length} 条替换规则。`);
@@ -2326,7 +2332,8 @@
 
   function addSpecializedWord(container, word = "", save) {
     const item = createWordItem(word, save);
-    container.appendChild(item);
+    // 新词条插在末尾的「＋ 添加」按钮之前，按钮始终保持在最后。
+    container.insertBefore(item, container.querySelector(":scope > .list-add"));
     if (!word) item.querySelector("input").focus();
     return item;
   }
@@ -2346,11 +2353,22 @@
     const count = wordsDialogList.querySelectorAll(".specialized-word-item").length;
     message("words-dialog-meta", `共 ${count} 个 · 编辑后自动保存，每组最多 300 个`);
   }
+  function wordsAddButton() {
+    const control = node("button", "text-button list-add", "＋ 添加");
+    control.type = "button";
+    control.title = "添加名词";
+    control.onclick = () => {
+      if (wordsDialogGroup) addSpecializedWord(wordsDialogList, "", wordsPersist(wordsDialogGroup));
+      updateWordsMeta();
+    };
+    return control;
+  }
   function openWordsDialog(group, add = false) {
     wordsDialogGroup = group;
     $("words-dialog-title").textContent = `专有名词 · ${group.name}`;
     const persist = wordsPersist(group);
     wordsDialogList.replaceChildren(...allGroupsData[group.name].words.map(word => createWordItem(word, persist)));
+    wordsDialogList.append(wordsAddButton());
     updateWordsMeta();
     message("words-dialog-error");
     wordsDialog.showModal();
@@ -2365,12 +2383,9 @@
     $("words-dialog-title").textContent = `专有名词 · ${group.name}`;
     const persist = wordsPersist(group);
     wordsDialogList.replaceChildren(...allGroupsData[group.name].words.map(word => createWordItem(word, persist)));
+    wordsDialogList.append(wordsAddButton());
     updateWordsMeta();
   }
-  $("words-dialog-add").onclick = () => {
-    if (wordsDialogGroup) addSpecializedWord(wordsDialogList, "", wordsPersist(wordsDialogGroup));
-    updateWordsMeta();
-  };
   $("words-dialog-extract").onclick = () => {
     if (wordsDialogGroup) openExtraction(wordsDialogGroup);
   };
