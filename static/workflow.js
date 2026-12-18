@@ -1239,6 +1239,9 @@
     $("document").classList.toggle("sidebar-collapsed", collapsed);
     syncSidebarToggle(collapsed);
     $("document-fields").disabled = disabled;
+    $("group-select").disabled = disabled;
+    $("edit-current-group").disabled = disabled || !current?.group_id;
+    $("jump-current-group").disabled = !current?.group_id;
     for (const id of ["settings-export", "settings-delete", "settings-move"]) $(id).disabled = disabled;
     $("settings-copy").disabled = $("settings-versions").disabled = !current;
     $("save-document").textContent = current?.saved ? "更新平台文档" : "保存到平台";
@@ -1254,7 +1257,6 @@
     $("doc-title").readOnly = !editing;
     const reviewDisabled = disabled || !isSource();
     $("run-review").disabled = reviewDisabled;
-    $("group-select").disabled = disabled;
     for (const button of $("review-entries").querySelectorAll("button")) button.disabled = reviewDisabled;
     for (const field of $("review-entries").querySelectorAll("input")) field.disabled = reviewDisabled;
   }
@@ -1578,6 +1580,7 @@
     const titleChanged = current?.title !== doc.title;
     current = doc;
     current.editing = opened ? editOnOpen.delete(doc.id) : keepEditing;
+    if (opened) editingGroupSelection = false;
     if (opened) selected = current.source_view;
     renderReviewProgress();
     if (sourceChanged || titleChanged) versionEntries.clear();
@@ -1764,10 +1767,14 @@
       return option;
     }));
     const currentGroup = reviewGroups.find(group => group.id === active);
-    const manageButton = $("manage-current-group");
-    manageButton.hidden = !currentGroup;
-    manageButton.disabled = !currentGroup;
-    manageButton.onclick = () => {
+    $("top-group-switcher").hidden = !currentGroup;
+    $("top-group-switcher").classList.toggle("is-editing", editingGroupSelection);
+    $("edit-current-group").setAttribute("aria-expanded", String(editingGroupSelection));
+    $("top-group-name").textContent = currentGroup?.name || "";
+    select.hidden = !editingGroupSelection;
+    $("edit-current-group").disabled = !currentGroup || locked();
+    $("jump-current-group").disabled = !currentGroup;
+    $("jump-current-group").onclick = () => {
       if (!currentGroup) return;
       const url = new URL(location.href);
       url.hash = `dictionary?manage=${encodeURIComponent(currentGroup.id)}`;
@@ -1778,13 +1785,36 @@
     select.disabled = locked() || !current;
   }
 
+  let editingGroupSelection = false;
+  $("edit-current-group").onclick = () => {
+    editingGroupSelection = !editingGroupSelection;
+    $("top-group-switcher").classList.toggle("is-editing", editingGroupSelection);
+    $("group-select").hidden = !editingGroupSelection;
+    $("edit-current-group").setAttribute("aria-expanded", String(editingGroupSelection));
+    if (editingGroupSelection) {
+      $("group-select").focus();
+      try { $("group-select").showPicker?.(); } catch {}
+    }
+  };
+
+  $("group-select").onkeydown = event => {
+    if (event.key !== "Escape") return;
+    editingGroupSelection = false;
+    $("top-group-switcher").classList.remove("is-editing");
+    $("group-select").hidden = true;
+    $("edit-current-group").setAttribute("aria-expanded", "false");
+  };
+
   $("group-select").onchange = () => {
     if (!current || locked()) return;
     const groupId = $("group-select").value;
     action(async (generation) => {
       const next = await api(endpoint() + "/task-group", json("PUT", { group_id: groupId, version: current.version }));
       if (generation !== navigation) return;
+      editingGroupSelection = false;
       setCurrent(next);
+      $("group-select").hidden = true;
+      $("edit-current-group").setAttribute("aria-expanded", "false");
       // 切换分组后自动按新分组的专有名词与替换规则纠错（仅原稿版本）。
       if (isSource()) await runReview(generation, true);
     });

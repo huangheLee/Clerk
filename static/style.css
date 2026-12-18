@@ -494,9 +494,6 @@ a.task-file-name:hover { text-decoration-thickness: 2px; color: var(--green); }
   font-size: 13px;
   cursor: pointer;
 }
-.group-select-row { display: flex; align-items: center; gap: 8px; }
-.group-select-row .group-select { flex: 1; min-width: 0; }
-.group-select-row #manage-current-group { flex: none; min-height: 32px; padding: 4px 10px; }
 .group-select:focus-visible { outline: 2px solid var(--green); outline-offset: 1px; }
 .group-select:disabled { color: var(--muted); cursor: default; }
 .settings-segment { display: flex; gap: 4px; }
@@ -1133,6 +1130,19 @@ a.task-file-name:hover { text-decoration-thickness: 2px; color: var(--green); }
 .document-top-info { flex: 1 1 140px; min-width: 0; overflow: hidden; }
 .document-top-title { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; font-weight: 600; }
 .document-top-saved { display: block; color: var(--muted); font-size: 12px; }
+.top-group-switcher { display: flex; align-items: center; gap: 2px; flex: 0 1 auto; min-width: 0; max-width: 230px; }
+.top-group-switcher[hidden] { display: none; }
+.top-group-label { flex: none; color: var(--muted); font-size: 12px; }
+.top-group-name { display: block; max-width: 160px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); font-size: 13px; }
+.top-group-select { width: auto; min-width: 0; max-width: 170px; min-height: 30px; padding: 3px 22px 3px 7px; font-size: 13px; }
+.top-group-switcher .top-group-action { flex: none; width: 28px; height: 28px; opacity: 0; pointer-events: none; }
+.top-group-switcher:hover .top-group-action,
+.top-group-switcher:focus-within .top-group-action { opacity: 1; pointer-events: auto; }
+.top-group-switcher .top-group-action svg { width: 15px; height: 15px; }
+.top-group-switcher.is-editing .top-group-name { display: none; }
+@media (any-pointer: coarse) {
+  .top-group-switcher .top-group-action { opacity: 1; pointer-events: auto; }
+}
 /* 非文档页桌面端顶栏无可见控件，整体隐藏；移动端保留以承载「目录」抽屉开关 */
 @media (min-width: 781px) {
   body:not(.document-page) .document-topbar { display: none; }
@@ -1235,8 +1245,8 @@ a.task-file-name:hover { text-decoration-thickness: 2px; color: var(--green); }
 }
 @keyframes toast-in { from { opacity: 0; transform: translate(-50%, 6px); } to { opacity: 1; transform: translate(-50%, 0); } }
 .editing-document #save-document { display: none; }
-.document-sidebar #step-review, .document-sidebar #step-group { display: none; }
-.editing-document #step-review, .editing-document #step-group, .editing-document #previous-organized { display: block; }
+.document-sidebar #step-review { display: none; }
+.editing-document #step-review, .editing-document #previous-organized { display: block; }
 .document-editor {
   --writing-gutter: clamp(20px, 6cqi, 72px);
   grid-area: 2 / 2;

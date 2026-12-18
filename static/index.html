@@ -27,6 +27,17 @@
           <span id="document-top-title" class="document-top-title"></span>
           <time id="document-top-saved" class="document-top-saved"></time>
         </div>
+        <div id="top-group-switcher" class="top-group-switcher" hidden>
+          <span class="top-group-label">分组</span>
+          <span id="top-group-name" class="top-group-name"></span>
+          <select id="group-select" class="group-select top-group-select" aria-label="当前文档分组" hidden></select>
+          <button id="edit-current-group" class="icon-button top-group-action" type="button" title="切换分组" aria-label="切换分组">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14 5 5 5M4 20l4.5-1 10-10a2.1 2.1 0 0 0-3-3l-10 10L4 20Z"/></svg>
+          </button>
+          <button id="jump-current-group" class="icon-button top-group-action" type="button" title="打开分组管理页面" aria-label="打开分组管理页面">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9"/><path d="M18 13v5a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h5"/></svg>
+          </button>
+        </div>
         <div id="document-top-actions" class="document-top-actions">
           <button id="copy-markdown" class="icon-button" type="button" title="复制为 Markdown" aria-label="复制为 Markdown">
             <svg class="lark-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" fill-rule="evenodd" aria-hidden="true" focusable="false">
@@ -379,15 +390,6 @@
           <button id="split-paragraphs" class="button secondary" type="button" hidden>拆分段落</button>
           <button id="extract-structure" class="button secondary" type="button" hidden>提取结构</button>
           <button id="retry-editor" type="button" class="button secondary" hidden>重新加载编辑器</button>
-        </div>
-        <div id="step-group" class="workflow-panel">
-          <div class="settings-field">
-            <label class="settings-field-label" for="group-select">任务分组</label>
-            <div class="group-select-row">
-              <select id="group-select" class="group-select" aria-label="当前文档分组"></select>
-              <button id="manage-current-group" class="button secondary" type="button" hidden>管理</button>
-            </div>
-          </div>
         </div>
         <div id="step-review" class="workflow-panel">
           <div class="panel-heading">
