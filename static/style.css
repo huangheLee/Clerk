@@ -1567,8 +1567,8 @@ a.task-file-name:hover { text-decoration-thickness: 2px; color: var(--green); }
 #manage-words-list { --entry-width: 164px; height: auto; max-height: min(32dvh, 300px); }
 .specialized-words-list .dictionary-entry { display: flex; align-items: center; gap: 5px; }
 #manage-words-list .specialized-word-item { flex: 1; width: auto; }
-.specialized-words-list .entry-preview { flex: 0 0 4em; width: 4em; min-width: 4em; max-width: 4em; text-overflow: clip; }
-.specialized-words-list .entry-preview.preview-latin { flex-basis: 10ch; width: 10ch; min-width: 10ch; max-width: 10ch; }
+.specialized-words-list .entry-preview { flex: 0 1 auto; width: max-content; min-width: 0; max-width: 5em; text-overflow: ellipsis; }
+.specialized-words-list .entry-preview.preview-latin { max-width: calc(10ch + 1em); }
 .specialized-words-list .entry-actions {
   position: absolute;
   top: 50%;
@@ -1598,7 +1598,7 @@ a.task-file-name:hover { text-decoration-thickness: 2px; color: var(--green); }
   position: fixed;
   z-index: 1000;
   width: max-content;
-  max-width: min(32rem, calc(100vw - 16px));
+  max-width: min(40rem, calc(100vw - 16px));
   max-height: min(40dvh, 16rem);
   overflow: auto;
   padding: 6px 9px;

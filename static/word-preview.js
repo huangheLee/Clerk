@@ -39,10 +39,8 @@
     tooltip.hidden = false;
     const rect = preview.getBoundingClientRect();
     const margin = 8;
-    const left = Math.max(margin, Math.min(rect.left, window.innerWidth - tooltip.offsetWidth - margin));
-    let top = rect.top - tooltip.offsetHeight - 6;
-    if (top < margin) top = rect.bottom + 6;
-    top = Math.max(margin, Math.min(top, window.innerHeight - tooltip.offsetHeight - margin));
+    const left = Math.max(margin, Math.min(rect.left - 9, window.innerWidth - tooltip.offsetWidth - margin));
+    const top = Math.max(margin, Math.min(rect.top - 6, window.innerHeight - tooltip.offsetHeight - margin));
     tooltip.style.left = `${left}px`;
     tooltip.style.top = `${top}px`;
   }
