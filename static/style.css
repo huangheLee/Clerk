@@ -1818,8 +1818,8 @@ a.task-file-name:hover { text-decoration-thickness: 2px; color: var(--green); }
 .organize-progress-track { height: 6px; overflow: hidden; border-radius: 999px; background: #e8ece9; }
 .organize-progress-fill { width: 0; height: 100%; border-radius: inherit; background: var(--green); transition: width .2s ease; }
 .organize-progress-text { margin: 0; font-size: 12px; }
-.organize-steps { display: grid; gap: 5px; list-style: none; margin: 0; padding: 0; }
-.organize-steps li { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 13px; }
+.organize-steps { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; list-style: none; margin: 0; padding: 0; }
+.organize-steps li { display: flex; align-items: center; justify-content: center; gap: 3px; min-width: 0; color: var(--muted); font-size: 10px; white-space: nowrap; }
 .organize-steps li::before { content: ""; width: 7px; height: 7px; flex: none; border: 1px solid #bac5bf; border-radius: 50%; background: white; }
 .organize-steps li[data-state="running"] { color: var(--green-dark); font-weight: 600; }
 .organize-steps li[data-state="running"]::before { border-color: var(--green); background: var(--green); box-shadow: 0 0 0 3px #00b96b22; }

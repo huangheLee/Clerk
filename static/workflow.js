@@ -1894,7 +1894,7 @@
   $("run-review").onclick = () => requestReview();
 
   const organizeSteps = [...$("organize-steps").querySelectorAll("[data-organize-step]")];
-  const organizeLabels = ["拆分段落", "提取结构", "文本纠错"];
+  const organizeLabels = ["文本纠错", "拆分段落", "提取结构", "翻译", "成文"];
   function updateOrganizeProgress(index, state, fraction, text) {
     $("organize-progress").hidden = false;
     organizeSteps.forEach((step, stepIndex) => {
@@ -1939,6 +1939,30 @@
     return result;
   }
 
+  async function waitForGeneratedViews(index, views, generation) {
+    let result = await api(endpoint() + "/versions");
+    while (true) {
+      if (generation !== navigation) return null;
+      const ready = result.ready || [];
+      const completed = views.filter(view => ready.includes(view)).length;
+      const errors = result.errors || {};
+      const failedView = views.find(view => errors[view]);
+      if (failedView) throw new Error(errors[failedView]);
+      updateOrganizeProgress(index, "running", completed / views.length,
+        result.state === "queued" ? `${organizeLabels[index]}等待处理…`
+          : `正在${organizeLabels[index]}：${completed} / ${views.length} 项`);
+      if (completed === views.length) {
+        updateOrganizeProgress(index, "done", 1, `${organizeLabels[index]}完成。`);
+        return result;
+      }
+      if (!["queued", "running"].includes(result.state)) {
+        throw new Error(`${organizeLabels[index]}未能完成，请重试。`);
+      }
+      await new Promise(resolve => setTimeout(resolve, 1200));
+      result = await api(endpoint() + "/versions");
+    }
+  }
+
   async function runOrganizer(generation) {
     resetOrganizeProgress();
     try {
@@ -1949,7 +1973,7 @@
         renderVersion();
         await saveChanges(false, generation);
       }
-      const operations = ["split", "structure", "review"];
+      const operations = ["review", "split", "structure"];
       for (const [index, operation] of operations.entries()) {
         if (generation !== navigation) return;
         const body = operation === "review"
@@ -1962,6 +1986,15 @@
         const completed = await waitForOrganizeOperation(operation, index, generation);
         if (!completed) return;
       }
+      const requested = await api(endpoint() + "/versions", json("POST", {retry: true}));
+      if (generation !== navigation) return;
+      if (["queued", "running"].includes(requested.state)) {
+        updateOrganizeProgress(3, "running", 0, "正在准备翻译…");
+      }
+      const translated = await waitForGeneratedViews(3, ["en", "bilingual"], generation);
+      if (!translated) return;
+      const composed = await waitForGeneratedViews(4, ["script", "notes"], generation);
+      if (!composed) return;
       updateOrganizeProgress(organizeSteps.length, "done", 0, "整理完成。");
       message("document-message", "整理完成。");
     } catch (error) {
