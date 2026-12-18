@@ -142,6 +142,18 @@ def manage_task_groups():
                     abort(400, "分组名已使用，请更换名称。")
                 note = text_value(data.get("note", ""), 2000, allow_empty=True).strip()
                 contents[name] = contents.pop(group["name"], {"words": [], "rules": {}})
+                if action == "create":
+                    # 新建分组时可一并提交专有名词与替换规则，校验与词表保存一致。
+                    words, rules = data.get("words", []), data.get("rules", {})
+                    if not isinstance(words, list) or len(words) > 300:
+                        abort(400, f"分组「{name}」的常用词最多 300 条。")
+                    if not isinstance(rules, dict) or len(rules) > 300:
+                        abort(400, f"分组「{name}」的固定替换最多 300 条。")
+                    contents[name] = {
+                        "words": list(dict.fromkeys(text_value(word, 240).strip() for word in words)),
+                        "rules": {text_value(term, 720).strip(): text_value(value, 720, allow_empty=True)
+                                  for term, value in rules.items()},
+                    }
                 group.update(name=name, note=note)
             elif action == "move":
                 index = data.get("index")

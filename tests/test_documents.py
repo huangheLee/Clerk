@@ -170,6 +170,21 @@ class DocumentWorkflowTest(unittest.TestCase):
         self.assertEqual(updated["task_groups"], settings["task_groups"])
         self.assertEqual(updated["groups"]["课程"]["rules"], {"甲": "乙"})
 
+    def test_create_group_with_initial_words_and_rules(self):
+        settings = self.post("/api/task-groups", {
+            "action": "create", "name": "课程", "previous": documents.preferences()["task_groups"],
+            "words": ["紫荆", " 紫荆 ", "OpenAI"], "rules": {"紫金": "紫荆", "甲": ""},
+        })
+        self.assertEqual(settings["groups"]["课程"],
+                         {"words": ["紫荆", "OpenAI"], "rules": {"紫金": "紫荆", "甲": ""}})
+        # 超出上限被拒绝，且不影响已有分组。
+        previous = settings["task_groups"]
+        self.post("/api/task-groups", {"action": "create", "name": "超限", "previous": previous,
+                                       "words": [f"词{i}" for i in range(301)]}, status=400)
+        self.post("/api/task-groups", {"action": "create", "name": "超限", "previous": previous,
+                                       "rules": {f"词{i}": "义" for i in range(301)}}, status=400)
+        self.assertEqual(documents.preferences()["task_groups"], previous)
+
     def test_document_group_override_drives_decisions_and_falls_back(self):
         job = jobs.create([], [], {})
         previous = documents.preferences()["task_groups"]

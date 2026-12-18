@@ -2373,11 +2373,13 @@
   const manageRulesList = $("manage-rules-list");
 
   function managePersist() {
-    if (!manageGroup) return;
-    const live = groupRows.querySelector(`tr[data-group-id="${manageGroup.id}"]`);
-    if (live) {
-      saveRow(live, collectSpecializedWords(manageWordsList), collectReplacementRules(manageRulesList));
-      refreshGroupRow(manageGroup);
+    // 新建分组时尚未入库，词条只留在页面内，随创建请求保存。
+    if (manageGroup) {
+      const live = groupRows.querySelector(`tr[data-group-id="${manageGroup.id}"]`);
+      if (live) {
+        saveRow(live, collectSpecializedWords(manageWordsList), collectReplacementRules(manageRulesList));
+        refreshGroupRow(manageGroup);
+      }
     }
     updateManageMeta();
   }
@@ -2460,7 +2462,7 @@
     return control;
   }
   function renderManageLists(group) {
-    const {words, rules} = allGroupsData[group.name];
+    const {words, rules} = group ? allGroupsData[group.name] : {words: [], rules: {}};
     manageWordsList.replaceChildren(...words.map(word => createWordItem(word, managePersist)));
     manageWordsList.append(manageAddButton("添加名词", () => {
       addSpecializedWord(manageWordsList, "", managePersist);
@@ -2581,14 +2583,21 @@
     $("history-group-name").value = group?.name || "";
     $("task-group-note").value = group?.note || "";
     $("history-delete-group").hidden = !group || taskGroups.length === 1;
-    $("manage-words-section").hidden = $("manage-rules-section").hidden = !group;
+    // 新建时也展示词条与规则列表允许添加；导入/导出/提取需要已有分组，新建时隐藏。
+    for (const actions of groupEditorPage.querySelectorAll(".manage-section-actions")) actions.hidden = !group;
     message("history-group-error");
-    if (group) renderManageLists(group);
+    renderManageLists(group);
     $("history-group-form").onsubmit = event => {
       event.preventDefault();
-      changeTaskGroup(group ? "edit" : "create", {
+      const fields = {
         id: group?.id, name: $("history-group-name").value.trim(), note: $("task-group-note").value.trim(),
-      });
+      };
+      // 新建分组时把弹窗内添加的词条与规则随创建请求一并保存。
+      if (!group) {
+        fields.words = collectSpecializedWords(manageWordsList);
+        fields.rules = collectReplacementRules(manageRulesList);
+      }
+      changeTaskGroup(group ? "edit" : "create", fields);
     };
     $("history-delete-group").onclick = () => {
       const contents = allGroupsData[group.name];
