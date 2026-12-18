@@ -963,6 +963,7 @@ a.task-file-name:hover { text-decoration-thickness: 2px; color: var(--green); }
 #history-group-page { max-width: 64rem; margin: 0 auto; }
 #history-group-form { gap: 16px; }
 #history-group-form > .words-dialog-head { align-items: flex-start; }
+.group-editor-title-row { display: flex; align-items: center; gap: 12px; }
 #history-group-title { margin: 6px 0 0; }
 #compare-extract-form { max-height: calc(100dvh - 72px); overflow-y: auto; }
 .compare-source-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
@@ -1568,7 +1569,40 @@ a.task-file-name:hover { text-decoration-thickness: 2px; color: var(--green); }
 .manage-section-actions { display: flex; flex-wrap: wrap; gap: 6px; }
 #group-transfer-input { width: 100%; min-height: 12rem; resize: vertical; font: 13px/1.6 ui-monospace, SFMono-Regular, Menlo, monospace; }
 #manage-words-list { height: auto; max-height: min(32dvh, 300px); }
-#manage-rules-list { max-height: min(32dvh, 300px); }
+#manage-words-list .dictionary-entry { display: flex; align-items: center; gap: 5px; }
+#manage-words-list .specialized-word-item { flex: 1; width: auto; }
+#manage-rules-list {
+  display: flex;
+  flex-wrap: wrap;
+  align-content: start;
+  align-items: start;
+  gap: 4px 8px;
+  max-height: min(32dvh, 300px);
+}
+#manage-rules-list .replacement-rule-item {
+  grid-template-columns: 16px max-content auto max-content;
+  width: max-content;
+  max-width: 100%;
+}
+#manage-rules-list .replacement-rule-item input { width: auto; min-width: 3ch; max-width: 24ch; padding-inline: 6px; text-overflow: ellipsis; }
+#manage-rules-list .replacement-rule-item input[data-role="after"] { max-width: 28ch; }
+#manage-rules-list .replacement-rule-item:hover input[readonly] { padding-right: 64px; }
+.entry-reorder-grip {
+  display: inline-grid;
+  place-items: center;
+  width: 16px;
+  flex: 0 0 16px;
+  color: #82948b;
+  opacity: 0;
+  cursor: grab;
+  user-select: none;
+}
+.entry-reorder-grip:active { cursor: grabbing; }
+.dictionary-entry:hover > .entry-reorder-grip, .entry-reorder-grip:focus-visible { opacity: 1; }
+.dictionary-entry.reordering { opacity: .45; }
+#manage-words-list [data-reorder-drop="before"], #manage-rules-list [data-reorder-drop="before"] { box-shadow: inset 2px 0 var(--green); }
+#manage-words-list [data-reorder-drop="after"], #manage-rules-list [data-reorder-drop="after"] { box-shadow: inset -2px 0 var(--green); }
+@media (any-pointer: coarse) { #manage-words-list .entry-reorder-grip, #manage-rules-list .entry-reorder-grip { opacity: 1; } }
 /* 「＋ 添加」按钮跟随最后一条词条，占一个网格单元 */
 .specialized-words-list .list-add, .replacement-rules-list .list-add {
   justify-self: start;

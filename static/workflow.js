@@ -1892,7 +1892,13 @@
     inputAfter.value = after;
     inputAfter.dataset.role = "after";
 
-    item.append(inputBefore, arrow, inputAfter);
+    if (save) item.append(createEntryReorderGrip(), inputBefore, arrow, inputAfter);
+    else item.append(inputBefore, arrow, inputAfter);
+    for (const input of [inputBefore, inputAfter]) {
+      const resize = () => { input.size = Math.min(28, Math.max(3, [...input.value].length + 1)); };
+      resize();
+      input.addEventListener("input", resize);
+    }
     if (save) attachEntryActions(item, "替换规则", {save});
     else {
       for (const input of [inputBefore, inputAfter]) {
@@ -1924,6 +1930,16 @@
     const item = createRuleItem("", "", save);
     container.insertBefore(item, container.querySelector(":scope > .list-add"));
     item.querySelector('input[data-role="before"]').focus();
+  }
+
+  function createEntryReorderGrip() {
+    const grip = node("span", "entry-reorder-grip", "⠿");
+    grip.draggable = true;
+    grip.tabIndex = 0;
+    grip.setAttribute("role", "button");
+    grip.setAttribute("aria-label", "拖动调整顺序，使用上下方向键也可排序");
+    grip.title = "拖动调整顺序";
+    return grip;
   }
 
   const groupEditorPage = $("history-group-page");
@@ -2350,6 +2366,71 @@
     }
     updateManageMeta();
   }
+  function enableManageReordering(container) {
+    let moving = null;
+    let target = null;
+    const clearTarget = () => {
+      container.querySelectorAll("[data-reorder-drop]").forEach(item => item.removeAttribute("data-reorder-drop"));
+      target = null;
+    };
+    container.addEventListener("dragstart", event => {
+      const grip = event.target.closest(".entry-reorder-grip");
+      const item = grip?.closest(".dictionary-entry");
+      if (!item || item.parentElement !== container) return;
+      moving = item;
+      item.classList.add("reordering");
+      event.dataTransfer.effectAllowed = "move";
+      event.dataTransfer.setData("text/plain", "entry");
+      event.dataTransfer.setDragImage(item, 16, 16);
+    });
+    container.addEventListener("dragover", event => {
+      if (!moving) return;
+      event.preventDefault();
+      clearTarget();
+      const item = event.target.closest(".dictionary-entry");
+      if (!item || item === moving || item.parentElement !== container) return;
+      target = item;
+      const rect = item.getBoundingClientRect();
+      const middleY = rect.top + rect.height / 2;
+      const after = Math.abs(event.clientY - middleY) <= rect.height / 2
+        ? event.clientX > rect.left + rect.width / 2
+        : event.clientY > middleY;
+      item.dataset.reorderDrop = after ? "after" : "before";
+      event.dataTransfer.dropEffect = "move";
+    });
+    container.addEventListener("drop", event => {
+      if (!moving) return;
+      event.preventDefault();
+      const anchor = target
+        ? target.dataset.reorderDrop === "after" ? target.nextSibling : target
+        : container.querySelector(":scope > .list-add");
+      if (anchor !== moving) container.insertBefore(moving, anchor);
+      clearTarget();
+      managePersist();
+    });
+    container.addEventListener("dragend", () => {
+      moving?.classList.remove("reordering");
+      moving = null;
+      clearTarget();
+    });
+    container.addEventListener("keydown", event => {
+      const grip = event.target.closest(".entry-reorder-grip");
+      if (!grip || !["ArrowUp", "ArrowDown"].includes(event.key)) return;
+      const item = grip.closest(".dictionary-entry");
+      if (!item || item.parentElement !== container) return;
+      const items = [...container.querySelectorAll(":scope > .dictionary-entry")];
+      const index = items.indexOf(item);
+      const next = items[index + (event.key === "ArrowUp" ? -1 : 1)];
+      if (!next) return;
+      event.preventDefault();
+      if (event.key === "ArrowUp") container.insertBefore(item, next);
+      else container.insertBefore(next, item);
+      managePersist();
+      grip.focus();
+    });
+  }
+  enableManageReordering(manageWordsList);
+  enableManageReordering(manageRulesList);
   function updateManageMeta() {
     const words = manageWordsList.querySelectorAll(".specialized-word-item").length;
     const rules = manageRulesList.querySelectorAll(".replacement-rule-item").length;
@@ -2539,7 +2620,8 @@
     input.maxLength = 100;
 
     const item = node("div");
-    item.append(input);
+    if (save) item.append(createEntryReorderGrip(), input);
+    else item.append(input);
     if (save) attachEntryActions(item, "专有名词", {save});
     else {
       input.readOnly = true;
