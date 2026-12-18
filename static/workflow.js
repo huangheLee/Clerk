@@ -1232,6 +1232,7 @@
     const disabled = Boolean(locked() || !record());
     const editing = current?.editing === true;
     $("document").classList.toggle("editing-document", editing);
+    $("top-group-switcher").hidden = !editing || !current?.group_id;
     $("edit-document").textContent = editing ? "更新" : "编辑";
     $("document-editor").classList.toggle("reading", !editing);
     // 右侧栏默认关闭，仅手动展开后保持打开。
@@ -1269,6 +1270,8 @@
       await saveChanges(true, generation);
       if (generation === navigation && current) {
         current.editing = false;
+        editingGroupSelection = false;
+        $("group-select").hidden = true;
         renderVersion();
         message("document-message", "文档已更新");
         setTimeout(() => {
@@ -1764,7 +1767,7 @@
       return option;
     }));
     const currentGroup = reviewGroups.find(group => group.id === active);
-    $("top-group-switcher").hidden = !currentGroup;
+    $("top-group-switcher").hidden = !currentGroup || current?.editing !== true;
     $("top-group-switcher").classList.toggle("is-editing", editingGroupSelection);
     $("edit-current-group").setAttribute("aria-expanded", String(editingGroupSelection));
     $("top-group-name").textContent = currentGroup?.name || "";
