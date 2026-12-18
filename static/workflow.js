@@ -1548,6 +1548,9 @@
         }
         return item;
       }));
+      if (name === "noun" || name === "accepted") {
+        $(name + "-entries").append(groupDictionaryAddRow(name === "noun" ? "word" : "rule"));
+      }
     }
     $("previous-organized").hidden = !current.children.length;
     $("organized-docs").replaceChildren(...current.children.map((doc) => libraryItem(doc)));
@@ -1682,6 +1685,15 @@
       return option;
     }));
     const currentGroup = reviewGroups.find(group => group.id === active);
+    const manageButton = $("manage-current-group");
+    manageButton.hidden = !currentGroup;
+    manageButton.disabled = !currentGroup;
+    manageButton.onclick = () => {
+      if (!currentGroup) return;
+      const url = new URL(location.href);
+      url.hash = `dictionary?manage=${encodeURIComponent(currentGroup.id)}`;
+      window.open(url.href, "_blank", "noopener");
+    };
     reviewGroupSelection.clear();
     if (currentGroup) reviewGroupSelection.add(currentGroup.name);
     select.disabled = locked() || !current;
@@ -2030,6 +2042,73 @@
     return conflicts;
   }
   const conflictText = ({before, word}) => `替换规则「${before}」的替换前文本包含专有名词「${word}」，请修改后再保存。`;
+
+  function groupDictionaryAddRow(kind) {
+    const item = node("li", "audit-row review-dictionary-add");
+    const add = node("button", "review-add-trigger", "+");
+    add.type = "button";
+    add.title = kind === "word" ? "添加专有名词到当前分组" : "添加替换规则到当前分组";
+    add.setAttribute("aria-label", add.title);
+    item.append(add);
+    add.onclick = () => {
+      const fields = kind === "word"
+        ? [Object.assign(document.createElement("input"), {type: "text", placeholder: "专有名词", maxLength: 100})]
+        : [
+          Object.assign(document.createElement("input"), {type: "text", placeholder: "替换前文本", maxLength: 200}),
+          Object.assign(document.createElement("input"), {type: "text", placeholder: "替换后文本", maxLength: 200}),
+        ];
+      const save = node("button", "review-add-save", "保存");
+      const cancel = node("button", "review-add-cancel", "取消");
+      save.type = cancel.type = "button";
+      item.replaceChildren(...fields, save, cancel);
+      fields[0].focus();
+      cancel.onclick = () => item.replaceChildren(add);
+      save.onclick = async () => {
+        const values = fields.map(field => field.value.trim());
+        if (!values[0]) { fields[0].focus(); return; }
+        const groupId = current?.group_id;
+        if (!groupId) { message("document-message", "请先为文档选择分组。"); return; }
+        save.disabled = cancel.disabled = true;
+        try {
+          await ensureTaskGroups();
+          const data = await api("/api/dictionary");
+          const group = data.task_groups.find(candidate => candidate.id === groupId);
+          if (!group) throw new Error("当前分组不存在，请刷新后重试。");
+          const contents = {
+            words: [...(data.groups[group.name]?.words || [])],
+            rules: {...(data.groups[group.name]?.rules || {})},
+          };
+          if (kind === "word") {
+            if (!contents.words.includes(values[0])) contents.words.push(values[0]);
+            if (contents.words.length > 300) throw new Error("每组最多添加 300 个专有名词。");
+          } else {
+            const conflict = ruleWordConflicts(contents.words, {[values[0]]: values[1]})[0];
+            if (conflict) throw new Error(conflictText(conflict));
+            contents.rules[values[0]] = values[1];
+          }
+          const result = await api("/api/dictionary", json("PUT", {
+            group_id: group.id,
+            groups: {[group.name]: contents},
+            previous: data.groups[group.name],
+          }));
+          taskGroups = data.task_groups;
+          allGroupsData[group.name] = result.groups[group.name];
+          savedGroups[group.name] = result.groups[group.name];
+          const row = groupRows.querySelector(`tr[data-group-id="${group.id}"]`);
+          if (row) refreshGroupRow(group);
+          message("document-message", kind === "word" ? "专有名词已保存到当前分组。" : "替换规则已保存到当前分组。");
+          if (kind === "word") fields[0].value = "";
+          else fields.forEach(field => { field.value = ""; });
+          item.replaceChildren(add);
+        } catch (error) {
+          message("document-message", error.message);
+          save.disabled = cancel.disabled = false;
+        }
+      };
+    };
+    return item;
+  }
+
   function markRuleConflicts(conflicts) {
     const bad = new Map(conflicts.map(item => [item.before, item.word]));
     for (const list of [manageRulesList, ...groupRows.querySelectorAll(".replacement-rules-list")]) {
@@ -2851,7 +2930,7 @@
     }
   };
 
-  async function dictionary(generation) {
+  async function dictionary(generation, manageId = "") {
     window.scrollTo(0, 0);
     $("dictionary-form").inert = true;
     $("group-create").disabled = true;
@@ -2866,6 +2945,10 @@
       $("dictionary-form").inert = false;
       $("group-create").disabled = false;
       message("dictionary-message");
+      if (manageId) {
+        const group = taskGroups.find(item => item.id === manageId);
+        if (group) openGroupEditor(group);
+      }
     } catch (error) {
       if (generation === navigation) message("dictionary-message", error.message);
     }
@@ -2881,7 +2964,8 @@
     $("document-outline-panel").hidden = !id;
     current = null;
     renderTopInfo();
-    if (hash !== "dictionary" && groupEditorOpen()) closeGroupEditor();
+    const dictionaryRoute = /^dictionary(?:\?manage=[a-f0-9-]+)?$/.test(hash);
+    if (!dictionaryRoute && groupEditorOpen()) closeGroupEditor();
     if (groupTransferDialog.open) groupTransferDialog.close();
     if (extractDialog.open) extractDialog.close();
     if (directoryDialog.open) directoryDialog.close();
@@ -2928,10 +3012,11 @@
       renderDirectory();
       if (directoryReady) renderLibrary();
       loadDirectory(true);
-    } else if (hash === "dictionary") {
+    } else if (dictionaryRoute) {
       renderDirectory();
       loadDirectory();
-      dictionary(generation);
+      const manageId = /^dictionary\?manage=([a-f0-9-]+)$/.exec(hash)?.[1] || "";
+      dictionary(generation, manageId);
     } else if (hash === "history" || /^task=[a-f0-9]{32}$/.test(hash)) {
       window.scrollTo(0, 0);
       renderDirectory();

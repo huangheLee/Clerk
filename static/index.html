@@ -383,7 +383,10 @@
         <div id="step-group" class="workflow-panel">
           <div class="settings-field">
             <label class="settings-field-label" for="group-select">任务分组</label>
-            <select id="group-select" class="group-select" aria-label="当前文档分组"></select>
+            <div class="group-select-row">
+              <select id="group-select" class="group-select" aria-label="当前文档分组"></select>
+              <button id="manage-current-group" class="button secondary" type="button" hidden>管理</button>
+            </div>
           </div>
         </div>
         <div id="step-review" class="workflow-panel">

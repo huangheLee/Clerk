@@ -494,6 +494,9 @@ a.task-file-name:hover { text-decoration-thickness: 2px; color: var(--green); }
   font-size: 13px;
   cursor: pointer;
 }
+.group-select-row { display: flex; align-items: center; gap: 8px; }
+.group-select-row .group-select { flex: 1; min-width: 0; }
+.group-select-row #manage-current-group { flex: none; min-height: 32px; padding: 4px 10px; }
 .group-select:focus-visible { outline: 2px solid var(--green); outline-offset: 1px; }
 .group-select:disabled { color: var(--muted); cursor: default; }
 .settings-segment { display: flex; gap: 4px; }
@@ -1840,6 +1843,28 @@ a.task-file-name:hover { text-decoration-thickness: 2px; color: var(--green); }
 
 .audit-row { display: flex; align-items: center; gap: 8px; }
 .audit-row > span:first-child { min-width: 0; overflow-wrap: anywhere; }
+.review-dictionary-add { min-height: 34px; }
+.review-dictionary-add input { min-width: 0; width: 100%; padding: 6px 8px; font: inherit; font-size: 13px; }
+.review-dictionary-add button { flex: none; }
+.review-dictionary-add .review-add-trigger {
+  width: 100%;
+  padding: 6px 0;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  text-align: left;
+  cursor: pointer;
+}
+.review-dictionary-add .review-add-trigger:hover { color: var(--green); }
+.review-dictionary-add .review-add-save,
+.review-dictionary-add .review-add-cancel {
+  padding: 6px 10px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: white;
+  cursor: pointer;
+}
+.review-dictionary-add .review-add-save { color: var(--green-dark); }
 .review-history-action { flex: 0 0 auto; margin-inline-start: auto; width: 28px; height: 28px; color: #64736a; }
 .review-history-action:hover { color: var(--green-dark); }
 .review-history-action svg { width: 17px; height: 17px; }
