@@ -1886,7 +1886,7 @@
   }
 
   // 传入 save 回调时为可编辑条目（管理页面内）；否则为只读预览，悬浮显示完整文本。
-  function createRuleItem(before = "", after = "", save) {
+  function createRuleItem(before = "", after = "", save, {sortable = true} = {}) {
     const item = document.createElement("div");
     item.className = "replacement-rule-item";
 
@@ -1907,7 +1907,7 @@
     inputAfter.value = after;
     inputAfter.dataset.role = "after";
 
-    if (save) item.append(createEntryReorderGrip(), inputBefore, arrow, inputAfter);
+    if (save && sortable) item.append(createEntryReorderGrip(), inputBefore, arrow, inputAfter);
     else item.append(inputBefore, arrow, inputAfter);
     for (const input of [inputBefore, inputAfter]) {
       const resize = () => { input.size = Math.min(28, Math.max(3, [...input.value].length + 1)); };
@@ -1981,7 +1981,7 @@
       rules: rules ?? collectReplacementRules(row),
     };
     allGroupsData[name] = contents;
-    if ((contents.words.length > WORDS_PREVIEW) !== (row.dataset.truncated === "1")) {
+    if (words !== undefined || (contents.words.length > WORDS_PREVIEW) !== (row.dataset.truncated === "1")) {
       requestAnimationFrame(() => refreshGroupRow(group));
     }
     groupWrite = groupWrite.then(async () => {
@@ -2106,28 +2106,36 @@
       control.classList.add("list-add");
       return control;
     }
+    function groupWordItem(word, index) {
+      let item;
+      const persist = () => {
+        if (!truncated) return saveRow(row);
+        const nextWords = [...allGroupsData[group.name].words];
+        if (item.isConnected) nextWords[index] = item.querySelector(".specialized-word-item").value.trim();
+        else nextWords.splice(index, 1);
+        saveRow(row, nextWords);
+      };
+      item = createWordItem(word, persist, {sortable: false});
+      return item;
+    }
     const wordList = node("div", "specialized-words-list");
     const wordActions = node("div", "group-controls");
     if (truncated) {
-      for (const word of words.slice(0, WORDS_PREVIEW)) {
-        const chip = node("span", "specialized-word-chip", word);
-        chip.title = word;
-        wordList.append(chip);
-      }
+      for (const [index, word] of words.slice(0, WORDS_PREVIEW).entries()) wordList.append(groupWordItem(word, index));
       wordList.append(addButton("＋ 添加", () => openGroupEditor(group, {addWord: true}), "添加名词"));
       wordActions.append(
         button(`查看全部 ${words.length} 个`, () => openGroupEditor(group), "查看并编辑全部专有名词"),
         button("文档提取", () => openExtraction(group)));
     } else {
       wordActions.append(button("文档提取", () => openExtraction(group)));
-      for (const word of words) wordList.append(createWordItem(word));
+      for (const [index, word] of words.entries()) wordList.append(groupWordItem(word, index));
       wordList.append(addButton("＋ 添加", () => openGroupEditor(group, {addWord: true}), "添加名词"));
     }
     terms.append(wordList, wordActions);
 
     const ruleList = node("div", "replacement-rules-list");
     for (const [before, after] of Object.entries(rules)) {
-      ruleList.append(createRuleItem(before, after));
+      ruleList.append(createRuleItem(before, after, () => saveRow(row), {sortable: false}));
     }
     ruleList.append(addButton("＋ 添加", () => openGroupEditor(group, {addRule: true}), "添加规则"));
     replacements.append(ruleList,
@@ -2635,7 +2643,7 @@
   }
 
   // 传入 save 回调时为可编辑条目（管理页面内）；否则为只读预览，悬浮显示完整文本。
-  function createWordItem(word = "", save) {
+  function createWordItem(word = "", save, {sortable = true} = {}) {
     const input = document.createElement("input");
     input.type = "text";
     input.className = "specialized-word-item";
@@ -2644,7 +2652,7 @@
     input.maxLength = 100;
 
     const item = node("div");
-    if (save) item.append(createEntryReorderGrip(), input);
+    if (save && sortable) item.append(createEntryReorderGrip(), input);
     else item.append(input);
     if (save) attachEntryActions(item, "专有名词", {save});
     else {

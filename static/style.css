@@ -1535,7 +1535,7 @@ a.task-file-name:hover { text-decoration-thickness: 2px; color: var(--green); }
 }
 #extract-errors { white-space: pre-line; max-height: 8rem; overflow: auto; }
 #extract-submit:disabled { opacity: .55; }
-.specialized-words-list { --entry-width: 120px; }
+.specialized-words-list { --entry-width: 164px; }
 .replacement-rules-list { --entry-width: 154px; }
 .specialized-words-list, .replacement-rules-list {
   display: grid;
@@ -1571,10 +1571,10 @@ a.task-file-name:hover { text-decoration-thickness: 2px; color: var(--green); }
 .manage-section-actions { display: flex; flex-wrap: wrap; gap: 6px; }
 #group-transfer-input { width: 100%; min-height: 12rem; resize: vertical; font: 13px/1.6 ui-monospace, SFMono-Regular, Menlo, monospace; }
 #manage-words-list { --entry-width: 164px; height: auto; max-height: min(32dvh, 300px); }
-#manage-words-list .dictionary-entry { display: flex; align-items: center; gap: 5px; }
+.specialized-words-list .dictionary-entry { display: flex; align-items: center; gap: 5px; }
 #manage-words-list .specialized-word-item { flex: 1; width: auto; }
-#manage-words-list .entry-preview { flex: 0 0 4em; width: 4em; text-overflow: clip; }
-#manage-words-list .entry-actions {
+.specialized-words-list .entry-preview { flex: 0 0 4em; width: 4em; text-overflow: clip; }
+.specialized-words-list .entry-actions {
   position: absolute;
   top: 50%;
   right: 3px;
@@ -1599,8 +1599,15 @@ a.task-file-name:hover { text-decoration-thickness: 2px; color: var(--green); }
 #manage-rules-list .replacement-rule-item input[data-role="after"] { max-width: 28ch; }
 #manage-rules-list .entry-actions { grid-column: 5; grid-row: 1; margin-left: 0; }
 .entry-preview { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-#manage-words-list .entry-preview { flex: 1; }
 #manage-rules-list .entry-preview { max-width: 28ch; }
+.group-table .replacement-rules-list { display: flex; flex-wrap: wrap; align-content: start; align-items: start; gap: 4px 8px; }
+.group-table .replacement-rule-item:has(.entry-actions) {
+  grid-template-columns: max-content auto max-content auto;
+  width: max-content;
+  max-width: 100%;
+}
+.group-table .replacement-rule-item:has(.entry-actions) input { width: auto; min-width: 3ch; max-width: 28ch; text-overflow: ellipsis; }
+.group-table .replacement-rule-item .entry-actions { grid-column: 4; grid-row: 1; margin-left: 0; }
 .entry-reorder-grip {
   display: inline-grid;
   place-items: center;
