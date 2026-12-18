@@ -1,8 +1,11 @@
 """Process one persisted transcription batch at a time."""
 import fcntl
 import logging
+import os
 import shutil
+import threading
 import time
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
@@ -39,20 +42,54 @@ def prepare_source(job, index):
     return root, source
 
 
+# 切片并行识别：并发上限可调；请求启动间隔匹配模型 QPM（qwen-audio-3.0-asr-flash 默认 10 次/分钟）。
+ASR_CONCURRENCY = max(1, int(os.getenv("ASR_CONCURRENCY", "4")))
+RECOGNIZE_INTERVAL = float(os.getenv("ASR_RECOGNIZE_INTERVAL", "6"))
+_recognize_gate = threading.Lock()
+_recognize_last = 0.0
+
+
+def recognize_part(part):
+    global _recognize_last
+    with _recognize_gate:
+        delay = _recognize_last + RECOGNIZE_INTERVAL - time.monotonic()
+        if delay > 0:
+            time.sleep(delay)
+        _recognize_last = time.monotonic()
+    return asr.recognize_file(part)
+
+
 def recognize_parts(job, parts, cache, label, item=None):
     checkpoints = cache / str(media.SEGMENT_SECONDS)
     checkpoints.mkdir(parents=True, exist_ok=True)
-    texts = []
-    for number, part in enumerate(parts, 1):
+    total = len(parts)
+    done = 0
+    progress = threading.Lock()
+
+    def recognize(part):
+        nonlocal done
         checkpoint = checkpoints / f"{part.stem}.txt"
-        if item is not None:
-            item.update(part=number, parts=len(parts))
-        job["message"] = f"正在识别 · {label}（{number}/{len(parts)} 段）"
-        jobs.save(job)
         if not checkpoint.exists():
-            atomic_text(checkpoint, asr.recognize_file(part))
-        texts.append(checkpoint.read_text(encoding="utf-8"))
+            atomic_text(checkpoint, recognize_part(part))
         part.unlink()
+        text = checkpoint.read_text(encoding="utf-8")
+        with progress:
+            done += 1
+            if item is not None:
+                item.update(part=done, parts=total)
+            job["message"] = f"正在识别 · {label}（{done}/{total} 段）"
+            jobs.save(job)
+        return text
+
+    with ThreadPoolExecutor(max_workers=min(ASR_CONCURRENCY, total)) as pool:
+        futures = [pool.submit(recognize, part) for part in parts]
+        try:
+            texts = [future.result() for future in futures]
+        except BaseException:
+            # 首个失败即取消未开始的切片；已完成的检查点保留供重试复用。
+            for future in futures:
+                future.cancel()
+            raise
     return "\n".join(value for value in texts if value)
 
 

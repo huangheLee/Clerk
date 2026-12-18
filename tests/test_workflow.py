@@ -2,6 +2,7 @@ import base64
 import shutil
 import subprocess
 import tempfile
+import time
 import unittest
 from pathlib import Path
 from unittest.mock import patch
@@ -97,7 +98,8 @@ class WorkflowTest(unittest.TestCase):
             self.assertGreaterEqual(limit, len(video))
             path.write_bytes(video)
 
-        with patch.object(media, "SEGMENT_SECONDS", 1), patch.object(media, "download", download), patch.object(asr, "call", provider):
+        with patch.object(media, "SEGMENT_SECONDS", 1), patch.object(media, "download", download), \
+                patch.object(asr, "call", provider), patch.object(worker, "RECOGNIZE_INTERVAL", 0):
             worker.process(jobs.claim())
         result = self.client.get(url).json
         self.assertEqual(result["state"], "done")
@@ -147,11 +149,13 @@ class WorkflowTest(unittest.TestCase):
         job = jobs.claim()
         jobs.recover()
         job = jobs.claim()
-        with patch.object(asr, "recognize_file", side_effect=["成功", asr.ServiceError("暂时无法识别")]):
+        with patch.object(asr, "recognize_file", side_effect=["成功", asr.ServiceError("暂时无法识别")]), \
+                patch.object(worker, "RECOGNIZE_INTERVAL", 0):
             worker.process(job)
         self.assertEqual(self.client.get(url).json["state"], "partial")
         self.assertEqual(self.client.post(url + "/retry", headers=self.headers).status_code, 202)
-        with patch.object(asr, "recognize_file", return_value="重试完成") as recognition:
+        with patch.object(asr, "recognize_file", return_value="重试完成") as recognition, \
+                patch.object(worker, "RECOGNIZE_INTERVAL", 0):
             worker.process(jobs.claim())
         recognition.assert_called_once()
         self.assertEqual(self.client.get(url).json["state"], "done")
@@ -171,11 +175,44 @@ class WorkflowTest(unittest.TestCase):
         self.assertEqual(self.put(root + "/files/1", 0, wav).status_code, 409)
         self.assertEqual(self.put(root + "/files/2", 0, video).status_code, 200)
         self.assertEqual(self.client.post(root + "/start", headers=self.headers).status_code, 202)
-        with patch.object(media, "SEGMENT_SECONDS", 240), patch.object(asr, "recognize_file", return_value="识别") as recognize:
+        with patch.object(media, "SEGMENT_SECONDS", 240), patch.object(asr, "recognize_file", return_value="识别") as recognize, \
+                patch.object(worker, "RECOGNIZE_INTERVAL", 0):
             worker.process(jobs.claim())
         self.assertEqual(self.client.get(root).json["state"], "done")
         self.assertEqual(recognize.call_count, 2)
         self.assertEqual(self.client.get(root).json["groups"][1]["name"], "合并.txt")
+
+    def test_parallel_recognition_keeps_slice_order_and_reuses_checkpoints(self):
+        payload = self.wav.read_bytes()
+        url = self.prepare({"items": [{"kind": "file", "name": "a.wav", "size": len(payload)}]})
+        self.put(url + "/files/0", 0, payload)
+        self.client.post(url + "/start", headers=self.headers)
+        job = jobs.claim()
+        cache = jobs.directory(job["id"]) / "segments-test"
+        with tempfile.TemporaryDirectory() as temporary:
+            parts = [Path(temporary) / f"{index:08d}.mp3" for index in range(3)]
+            for part in parts:
+                part.write_bytes(b"audio")
+            finished = []
+
+            def recognize(path):
+                index = int(path.stem)
+                if index == 0:
+                    time.sleep(0.3)
+                finished.append(index)
+                return f"段{index}"
+
+            with patch.object(asr, "recognize_file", side_effect=recognize), \
+                    patch.object(worker, "RECOGNIZE_INTERVAL", 0), patch.object(worker, "ASR_CONCURRENCY", 3):
+                text = worker.recognize_parts(job, parts, cache, "a.wav")
+            # 首段最晚完成，证明切片并行；拼接仍按切片顺序。
+            self.assertEqual(finished[-1], 0)
+            self.assertEqual(text, "段0\n段1\n段2")
+            for part in parts:
+                part.write_bytes(b"audio")
+            with patch.object(asr, "recognize_file", side_effect=AssertionError("检查点命中不应再请求")), \
+                    patch.object(worker, "RECOGNIZE_INTERVAL", 0):
+                self.assertEqual(worker.recognize_parts(job, parts, cache, "a.wav"), text)
 
     def test_auth_and_media_url_validation(self):
         with patch.dict("os.environ", {"APP_USER": "asr", "APP_PASSWORD": "local-test-password"}):
