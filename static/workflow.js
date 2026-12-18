@@ -1973,6 +1973,41 @@
     if (live) live.replaceWith(taskGroupRow(group));
   }
 
+  // 替换规则的替换前文本不允许包含本组专有名词。
+  function ruleWordConflicts(words, rules) {
+    const conflicts = [];
+    for (const before of Object.keys(rules)) {
+      const word = words.find(item => item && before.includes(item));
+      if (word) conflicts.push({before, word});
+    }
+    return conflicts;
+  }
+  const conflictText = ({before, word}) => `替换规则「${before}」的替换前文本包含专有名词「${word}」，请修改后再保存。`;
+  function markRuleConflicts(conflicts) {
+    const bad = new Map(conflicts.map(item => [item.before, item.word]));
+    for (const list of [manageRulesList, ...groupRows.querySelectorAll(".replacement-rules-list")]) {
+      for (const item of list.querySelectorAll(".replacement-rule-item")) {
+        const input = item.querySelector('input[data-role="before"]');
+        const word = bad.get(input.value.trim());
+        item.classList.toggle("rule-conflict", Boolean(word));
+        input.title = word ? conflictText({before: input.value.trim(), word}) : input.value;
+      }
+    }
+  }
+
+  // 新建分组时收集页面内词条与规则；存在冲突则高亮并阻止提交。
+  function collectNewGroupEntries() {
+    const words = collectSpecializedWords(manageWordsList);
+    const rules = collectReplacementRules(manageRulesList);
+    const conflicts = ruleWordConflicts(words, rules);
+    if (conflicts.length) {
+      markRuleConflicts(conflicts);
+      message("history-group-error", conflictText(conflicts[0]));
+      return null;
+    }
+    return {words, rules};
+  }
+
   function saveRow(row, words, rules) {
     const group = taskGroups.find(item => item.id === row.dataset.groupId);
     const {name, id} = group;
@@ -1980,6 +2015,15 @@
       words: words ?? (row.dataset.truncated ? [...allGroupsData[name].words] : collectSpecializedWords(row)),
       rules: rules ?? collectReplacementRules(row),
     };
+    const conflicts = ruleWordConflicts(contents.words, contents.rules);
+    if (conflicts.length) {
+      markRuleConflicts(conflicts);
+      message("dictionary-message", "保存失败：" + conflictText(conflicts[0]));
+      if (groupEditorOpen()) message("history-group-error", conflictText(conflicts[0]));
+      groupWrite = groupWrite.then(() => false);
+      return false;
+    }
+    markRuleConflicts([]);
     allGroupsData[name] = contents;
     if (words !== undefined || (contents.words.length > WORDS_PREVIEW) !== (row.dataset.truncated === "1")) {
       requestAnimationFrame(() => refreshGroupRow(group));
@@ -2319,8 +2363,7 @@
     // 新建分组时尚未入库，词条只留在页面内，随创建请求保存。
     if (manageGroup) {
       const live = groupRows.querySelector(`tr[data-group-id="${manageGroup.id}"]`);
-      if (live) {
-        saveRow(live, collectSpecializedWords(manageWordsList), collectReplacementRules(manageRulesList));
+      if (live && saveRow(live, collectSpecializedWords(manageWordsList), collectReplacementRules(manageRulesList)) !== false) {
         refreshGroupRow(manageGroup);
       }
     }
@@ -2538,8 +2581,9 @@
       };
       // 新建分组时把弹窗内添加的词条与规则随创建请求一并保存。
       if (!group) {
-        fields.words = collectSpecializedWords(manageWordsList);
-        fields.rules = collectReplacementRules(manageRulesList);
+        const entries = collectNewGroupEntries();
+        if (!entries) return;
+        Object.assign(fields, entries);
       }
       changeTaskGroup(group ? "edit" : "create", fields);
     };
@@ -2562,12 +2606,10 @@
       $("history-group-name").focus();
       return;
     }
+    const entries = collectNewGroupEntries();
+    if (!entries) return;
     const count = taskGroups.length;
-    changeTaskGroup("create", {
-      name, note: $("task-group-note").value.trim(),
-      words: collectSpecializedWords(manageWordsList),
-      rules: collectReplacementRules(manageRulesList),
-    });
+    changeTaskGroup("create", {name, note: $("task-group-note").value.trim(), ...entries});
     await groupWrite;
     if (taskGroups.length > count) open(taskGroups[taskGroups.length - 1]);
   }

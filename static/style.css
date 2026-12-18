@@ -1690,6 +1690,13 @@ a.task-file-name:hover { text-decoration-thickness: 2px; color: var(--green); }
   align-items: center;
 }
 .replacement-rule-arrow { color: var(--green); font-size: 18px; user-select: none; }
+/* 替换前文本包含本组专有名词：高亮并阻止保存 */
+.replacement-rule-item.rule-conflict input[data-role="before"],
+.replacement-rule-item.rule-conflict input[data-role="before"]:focus {
+  border-color: var(--error);
+  background: #fbe9e7;
+  box-shadow: 0 0 0 3px #b3372f1a;
+}
 .entry-actions .entry-delete:hover { background: #fbe9e7; color: var(--error); }
 #sidebar-resizer::after {
   content: "";

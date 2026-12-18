@@ -184,6 +184,25 @@ class DocumentWorkflowTest(unittest.TestCase):
         self.post("/api/task-groups", {"action": "create", "name": "超限", "previous": previous,
                                        "rules": {f"词{i}": "义" for i in range(301)}}, status=400)
         self.assertEqual(documents.preferences()["task_groups"], previous)
+        # 替换前文本包含本组专有名词时拒绝创建。
+        self.post("/api/task-groups", {"action": "create", "name": "冲突", "previous": previous,
+                                       "words": ["紫荆"], "rules": {"紫荆花": "紫荆"}}, status=400)
+        self.assertEqual(documents.preferences()["task_groups"], previous)
+
+    def test_dictionary_save_rejects_rules_containing_group_words(self):
+        previous = documents.preferences()["task_groups"]
+        settings = self.post("/api/task-groups", {"action": "create", "name": "课程", "previous": previous})
+        group = settings["task_groups"][-1]
+        update = {"group_id": group["id"], "previous": settings["groups"]["课程"]}
+        # 替换前文本包含专有名词（含完全相等）被拒绝，且不改动已保存内容。
+        for rules in ({"紫荆花": "紫金"}, {"紫荆": "紫金"}):
+            response = self.client.put("/api/dictionary", headers=self.headers, json={
+                **update, "groups": {"课程": {"words": ["紫荆"], "rules": rules}}})
+            self.assertEqual(response.status_code, 400, response.get_data(as_text=True))
+        self.assertEqual(documents.preferences()["groups"]["课程"], {"words": [], "rules": {}})
+        saved = self.put("/api/dictionary", {
+            **update, "groups": {"课程": {"words": ["紫荆"], "rules": {"紫金": "紫荆"}}}})
+        self.assertEqual(saved["groups"]["课程"], {"words": ["紫荆"], "rules": {"紫金": "紫荆"}})
 
     def test_document_group_override_drives_decisions_and_falls_back(self):
         job = jobs.create([], [], {})

@@ -154,6 +154,9 @@ def manage_task_groups():
                         "rules": {text_value(term, 720).strip(): text_value(value, 720, allow_empty=True)
                                   for term, value in rules.items()},
                     }
+                    conflict = rule_word_conflict(contents[name]["words"], contents[name]["rules"])
+                    if conflict:
+                        abort(400, f"替换规则「{conflict[0]}」的替换前文本包含专有名词「{conflict[1]}」，请修改后再保存。")
                 group.update(name=name, note=note)
             elif action == "move":
                 index = data.get("index")
@@ -236,6 +239,9 @@ def update_dictionary():
         unique_words = list(dict.fromkeys(text_value(word, 240).strip() for word in words))
         validated_rules = {text_value(term, 720).strip(): text_value(value, 720, allow_empty=True)
                           for term, value in rules.items()}
+        conflict = rule_word_conflict(unique_words, validated_rules)
+        if conflict:
+            abort(400, f"替换规则「{conflict[0]}」的替换前文本包含专有名词「{conflict[1]}」，请修改后再保存。")
         validated_groups[name] = {"words": unique_words, "rules": validated_rules}
     
     with jobs.transaction() as db:
@@ -267,6 +273,15 @@ def update_dictionary():
         result = {"groups": validated_groups, "context_rules": context_rules, "task_groups": metadata}
         documents.save_preferences(db, result)
     return result
+
+
+def rule_word_conflict(words, rules):
+    """替换规则的替换前文本不允许包含本组专有名词，返回首个冲突。"""
+    for before in rules:
+        for word in words:
+            if word and word in before:
+                return before, word
+    return None
 
 
 def upload_body(upload):
