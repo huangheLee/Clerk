@@ -1896,14 +1896,14 @@
   const organizeSteps = [...$("organize-steps").querySelectorAll("[data-organize-step]")];
   const organizeLabels = ["文本纠错", "拆分段落", "提取结构", "翻译", "成文"];
   function updateOrganizeProgress(index, state, fraction, text) {
-    $("organize-progress").hidden = false;
     organizeSteps.forEach((step, stepIndex) => {
-      step.dataset.state = stepIndex < index ? "done" : stepIndex === index ? state : "waiting";
+      const stepState = stepIndex < index ? "done" : stepIndex === index ? state : "waiting";
+      step.dataset.state = stepState;
+      step.style.setProperty("--step-progress", stepIndex === index ? `${Math.round(fraction * 100)}%` : "0%");
+      if (stepState === "running") step.setAttribute("aria-current", "step");
+      else step.removeAttribute("aria-current");
     });
-    const percent = Math.round(Math.max(0, Math.min(1, (index + fraction) / organizeSteps.length)) * 100);
-    $("organize-progress-fill").style.width = `${percent}%`;
-    $("organize-progress-track").setAttribute("aria-valuenow", String(percent));
-    $("organize-progress-text").textContent = text;
+    $("organize-progress").setAttribute("aria-label", `整理进度：${text}`);
   }
 
   function resetOrganizeProgress() {

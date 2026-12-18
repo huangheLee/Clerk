@@ -380,18 +380,13 @@
             <h2 id="organize-title">整理</h2>
             <button id="organize-run" class="button primary-small" type="button">整理</button>
           </div>
-          <div id="organize-progress" class="organize-progress" hidden>
-            <div id="organize-progress-track" class="organize-progress-track" role="progressbar"
-              aria-label="整理进度" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
-              <div id="organize-progress-fill" class="organize-progress-fill"></div>
-            </div>
-            <p id="organize-progress-text" class="meta" role="status"></p>
+          <div id="organize-progress" class="organize-progress" role="group" aria-label="整理进度" aria-live="polite">
             <ol id="organize-steps" class="organize-steps">
-              <li data-organize-step="review">文本纠错</li>
-              <li data-organize-step="split">拆分段落</li>
-              <li data-organize-step="structure">提取结构</li>
-              <li data-organize-step="translation">翻译</li>
-              <li data-organize-step="compose">成文</li>
+              <li data-organize-step="review" data-state="waiting">文本纠错</li>
+              <li data-organize-step="split" data-state="waiting">拆分段落</li>
+              <li data-organize-step="structure" data-state="waiting">提取结构</li>
+              <li data-organize-step="translation" data-state="waiting">翻译</li>
+              <li data-organize-step="compose" data-state="waiting">成文</li>
             </ol>
           </div>
         </section>
