@@ -2419,7 +2419,7 @@
       }
       message("document-message", "正在读取文档…");
       loadDocument(id, generation);
-    } else if (hash === "library") {
+    } else if (hash === "library" || !hash) {
       window.scrollTo(0, 0);
       $("document-editor").hidden = true;
       renderDirectory();
