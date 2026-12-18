@@ -394,16 +394,17 @@
         <section id="organize-section" class="workflow-panel" aria-labelledby="organize-title">
           <div class="panel-heading organize-heading">
             <h2 id="organize-title">整理</h2>
-            <button id="organize-run" class="button primary-small" type="button">整理</button>
+            <button id="organize-run" class="button secondary review-run" type="button">开始</button>
           </div>
           <div id="organize-progress" class="organize-progress" role="group" aria-label="整理进度" aria-live="polite">
             <ol id="organize-steps" class="organize-steps">
-              <li data-organize-step="review" data-state="waiting">文本纠错</li>
-              <li data-organize-step="split" data-state="waiting">拆分段落</li>
-              <li data-organize-step="structure" data-state="waiting">提取结构</li>
-              <li data-organize-step="translation" data-state="waiting">翻译</li>
-              <li data-organize-step="compose" data-state="waiting">成文</li>
+              <li data-organize-step="review" data-state="waiting"><span>文本纠错</span><span class="organize-step-dots" aria-hidden="true"></span></li>
+              <li data-organize-step="split" data-state="waiting"><span>拆分段落</span><span class="organize-step-dots" aria-hidden="true"></span></li>
+              <li data-organize-step="structure" data-state="waiting"><span>提取结构</span><span class="organize-step-dots" aria-hidden="true"></span></li>
+              <li data-organize-step="translation" data-state="waiting"><span>翻译</span><span class="organize-step-dots" aria-hidden="true"></span></li>
+              <li data-organize-step="compose" data-state="waiting"><span>成文</span><span class="organize-step-dots" aria-hidden="true"></span></li>
             </ol>
+            <div id="organize-motion" class="organize-motion" aria-hidden="true" hidden><span></span></div>
           </div>
         </section>
         <p id="document-message" role="status" hidden></p>

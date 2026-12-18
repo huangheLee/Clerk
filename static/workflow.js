@@ -1247,6 +1247,7 @@
     $("settings-copy").disabled = $("settings-versions").disabled = !current;
     $("save-document").textContent = current?.saved ? "更新平台文档" : "保存到平台";
     $("organize-run").disabled = disabled || !current;
+    $("organize-run").setAttribute("aria-busy", String(Boolean(current && locked())));
     $("doc-title").disabled = disabled;
     $("doc-title").tabIndex = editing ? 0 : -1;
     $("retry-editor").disabled = disabled;
@@ -1895,39 +1896,34 @@
 
   const organizeSteps = [...$("organize-steps").querySelectorAll("[data-organize-step]")];
   const organizeLabels = ["文本纠错", "拆分段落", "提取结构", "翻译", "成文"];
-  function updateOrganizeProgress(index, state, fraction, text) {
+  function updateOrganizeProgress(index, state, text) {
     organizeSteps.forEach((step, stepIndex) => {
       const stepState = stepIndex < index ? "done" : stepIndex === index ? state : "waiting";
       step.dataset.state = stepState;
-      step.style.setProperty("--step-progress", stepIndex === index ? `${Math.round(fraction * 100)}%` : "0%");
       if (stepState === "running") step.setAttribute("aria-current", "step");
       else step.removeAttribute("aria-current");
     });
+    $("organize-motion").hidden = state !== "running";
     $("organize-progress").setAttribute("aria-label", `整理进度：${text}`);
   }
 
   function resetOrganizeProgress() {
     organizeSteps.forEach(step => { step.dataset.state = "waiting"; });
-    updateOrganizeProgress(0, "waiting", 0, "准备整理…");
+    updateOrganizeProgress(0, "waiting", "准备整理…");
   }
 
   async function waitForOrganizeOperation(operation, index, generation) {
     let result = current;
-    let progressTicks = 0;
     while (["queued", "running"].includes(result.state)) {
       if (generation !== navigation) return null;
       const progress = result.progress || {};
-      const fraction = operation === "review" && progress.total
-        ? Math.max(0, Math.min(.95, progress.done / progress.total))
-        : result.state === "running" ? Math.min(.92, .24 + progressTicks * .12) : 0;
-      updateOrganizeProgress(index, "running", fraction,
+      updateOrganizeProgress(index, "running",
         result.state === "queued" ? `${organizeLabels[index]}等待处理…`
           : operation === "review" && progress.total
             ? `正在文本纠错：${progress.done} / ${progress.total}`
             : `正在${organizeLabels[index]}…`);
       await new Promise(resolve => setTimeout(resolve, 1200));
       result = await api(endpoint());
-      progressTicks++;
       if (generation !== navigation) return null;
       setCurrent(result);
       if (["queued", "running"].includes(result.state) && result.task?.operation !== operation) {
@@ -1937,13 +1933,12 @@
     const errors = Object.values(result.errors || {});
     if (errors.length) throw new Error(errors.join(" "));
     if (result.last_operation !== operation) throw new Error(`${organizeLabels[index]}未能完成，请重试。`);
-    updateOrganizeProgress(index, "done", 1, `${organizeLabels[index]}完成。`);
+    updateOrganizeProgress(index, "done", `${organizeLabels[index]}完成。`);
     return result;
   }
 
   async function waitForGeneratedViews(index, views, generation) {
     let result = await api(endpoint() + "/versions");
-    let progressTicks = 0;
     while (true) {
       if (generation !== navigation) return null;
       const ready = result.ready || [];
@@ -1951,12 +1946,11 @@
       const errors = result.errors || {};
       const failedView = views.find(view => errors[view]);
       if (failedView) throw new Error(errors[failedView]);
-      const fraction = Math.min(.92, completed / views.length + progressTicks * .08);
-      updateOrganizeProgress(index, "running", fraction,
+      updateOrganizeProgress(index, "running",
         result.state === "queued" ? `${organizeLabels[index]}等待处理…`
           : `正在${organizeLabels[index]}：${completed} / ${views.length} 项`);
       if (completed === views.length) {
-        updateOrganizeProgress(index, "done", 1, `${organizeLabels[index]}完成。`);
+        updateOrganizeProgress(index, "done", `${organizeLabels[index]}完成。`);
         return result;
       }
       if (!["queued", "running"].includes(result.state)) {
@@ -1964,7 +1958,6 @@
       }
       await new Promise(resolve => setTimeout(resolve, 1200));
       result = await api(endpoint() + "/versions");
-      progressTicks++;
     }
   }
 
@@ -1984,7 +1977,7 @@
         const body = operation === "review"
           ? {operation, version: current.version, groups: [...reviewGroupSelection]}
           : {operation, view: current.source_view, version: current.version};
-        updateOrganizeProgress(index, "running", 0, `正在准备${organizeLabels[index]}…`);
+        updateOrganizeProgress(index, "running", `正在准备${organizeLabels[index]}…`);
         const queued = await api(endpoint() + "/process", json("POST", body));
         if (generation !== navigation) return;
         setCurrent(queued);
@@ -1994,19 +1987,19 @@
       const requested = await api(endpoint() + "/versions", json("POST", {retry: true}));
       if (generation !== navigation) return;
       if (["queued", "running"].includes(requested.state)) {
-        updateOrganizeProgress(3, "running", 0, "正在准备翻译…");
+        updateOrganizeProgress(3, "running", "正在准备翻译…");
       }
       const translated = await waitForGeneratedViews(3, ["en", "bilingual"], generation);
       if (!translated) return;
       const composed = await waitForGeneratedViews(4, ["script", "notes"], generation);
       if (!composed) return;
-      updateOrganizeProgress(organizeSteps.length, "done", 0, "整理完成。");
+      updateOrganizeProgress(organizeSteps.length, "done", "整理完成。");
       message("document-message", "整理完成。");
     } catch (error) {
       if (generation !== navigation) return;
       const activeIndex = organizeSteps.findIndex(step => step.dataset.state === "running");
       const index = activeIndex < 0 ? 0 : activeIndex;
-      updateOrganizeProgress(index, "error", 0, `${organizeLabels[index]}失败：${error.message}`);
+      updateOrganizeProgress(index, "error", `${organizeLabels[index]}失败：${error.message}`);
       message("document-message", error.message);
     }
   }
