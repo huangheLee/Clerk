@@ -2024,39 +2024,27 @@
     grip.title = "拖动调整分组顺序";
     grip.setAttribute("aria-hidden", "true");
 
-    // 名称与描述均只读，悬浮显示完整文本；名称右侧「管理」按钮打开管理弹窗进行编辑与删除。
-    const nameInput = node("input");
-    nameInput.type = "text";
-    nameInput.value = group.name;
-    nameInput.maxLength = 40;
-    nameInput.placeholder = "分组名称";
-    nameInput.readOnly = true;
-    nameInput.title = group.name;
-    nameInput.tabIndex = -1;
-    const nameEntry = node("div", "dictionary-entry group-field");
-    nameEntry.append(nameInput);
+    // 名称与描述为纯文本，悬浮显示完整文本；名称右侧「管理」按钮打开管理弹窗进行编辑与删除。
+    const nameText = node("div", "group-field-text", group.name);
+    nameText.title = group.name;
+    const nameEntry = node("div", "group-field");
+    nameEntry.append(nameText);
     const manageButton = node("button", "text-button group-manage", "管理");
     manageButton.type = "button";
     manageButton.title = "管理分组";
     manageButton.setAttribute("aria-label", "管理分组 · " + group.name);
     manageButton.onclick = () => openGroupEditor(group);
-    const descInput = node("input");
-    descInput.type = "text";
-    descInput.value = group.note || "";
-    descInput.maxLength = 500;
-    descInput.placeholder = "选填描述";
-    descInput.readOnly = true;
-    descInput.title = group.note || "";
-    descInput.tabIndex = -1;
-    const descEntry = node("div", "dictionary-entry group-field");
-    descEntry.append(descInput);
+    const descText = node("div", "group-field-text", group.note || "选填描述");
+    if (group.note) descText.title = group.note;
+    const descEntry = node("div", "group-field");
+    descEntry.append(descText);
 
     const label = node("div", "group-name-wrap");
     label.append(grip, nameEntry, manageButton);
     title.append(label);
     row.draggable = taskGroups.length > 1;
     row.onmousedown = event => {
-      row.draggable = taskGroups.length > 1 && !event.target.closest("button, input, .dictionary-entry");
+      row.draggable = taskGroups.length > 1 && !event.target.closest("button, input, .dictionary-entry, .group-field");
     };
     title.scope = "row";
     const description = node("td", "group-description");

@@ -1465,23 +1465,16 @@ a.task-file-name:hover { text-decoration-thickness: 2px; color: var(--green); }
 /* 悬浮名称时右侧显示「管理」按钮 */
 .group-manage { flex: none; opacity: 0; pointer-events: none; }
 .group-name-wrap:hover .group-manage, .group-manage:focus-visible { opacity: 1; pointer-events: auto; }
-.group-field input[type="text"] {
-  width: 100%;
+.group-field-text {
   min-height: 36px;
   padding: 6px 8px;
-  border: 1px solid transparent;
-  border-radius: 8px;
   font-size: 14px;
+  line-height: 24px;
+  overflow: hidden;
   text-overflow: ellipsis;
-  background: transparent;
-  color: var(--ink);
+  white-space: nowrap;
 }
-.group-description .group-field input[type="text"] { color: var(--muted); }
-.group-field input[type="text"]:not([readonly]):focus {
-  outline: none;
-  border-color: var(--green);
-  box-shadow: 0 0 0 3px #14624f1a;
-}
+.group-description .group-field-text { color: var(--muted); }
 .specialized-word-chip {
   display: flex;
   align-items: center;
