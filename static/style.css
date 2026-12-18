@@ -1482,7 +1482,6 @@ a.task-file-name:hover { text-decoration-thickness: 2px; color: var(--green); }
   border-color: var(--green);
   box-shadow: 0 0 0 3px #14624f1a;
 }
-.group-description .group-field:is(:hover, :focus-within) input[readonly] { padding-right: 70px; }
 .specialized-word-chip {
   display: flex;
   align-items: center;

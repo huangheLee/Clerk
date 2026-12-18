@@ -2024,7 +2024,7 @@
     grip.title = "拖动调整分组顺序";
     grip.setAttribute("aria-hidden", "true");
 
-    // 名称只读，悬浮显示「管理」按钮，改名与删除在管理弹窗内；描述仍可悬浮编辑。
+    // 名称与描述均只读，悬浮显示完整文本；名称右侧「管理」按钮打开管理弹窗进行编辑与删除。
     const nameInput = node("input");
     nameInput.type = "text";
     nameInput.value = group.name;
@@ -2045,14 +2045,11 @@
     descInput.value = group.note || "";
     descInput.maxLength = 500;
     descInput.placeholder = "选填描述";
+    descInput.readOnly = true;
+    descInput.title = group.note || "";
+    descInput.tabIndex = -1;
     const descEntry = node("div", "dictionary-entry group-field");
     descEntry.append(descInput);
-    const saveFields = () => changeTaskGroup("edit", {
-      id: group.id, name: nameInput.value.trim(), note: descInput.value.trim(),
-    });
-    attachEntryActions(descEntry, "描述", {
-      save: saveFields, remove: null, optional: true, autoEdit: false, discardEmpty: false,
-    });
 
     const label = node("div", "group-name-wrap");
     label.append(grip, nameEntry, manageButton);
@@ -2309,6 +2306,8 @@
       for (const input of additions) list.insertBefore(createRuleItem(input.dataset.before, input.dataset.after), anchor);
       saveRow(row);
       if (!await groupWrite) throw new Error("保存替换规则失败，请检查后重试。");
+      // 管理弹窗打开时同步其规则列表。
+      if (groupDialog.open && manageGroup?.id === compareExtractGroup.id) renderManageLists(manageGroup);
       message("dictionary-message", `已向「${compareExtractGroup.name}」添加 ${additions.length} 条替换规则。`);
       compareExtractDialog.close();
     } catch (error) {
@@ -2410,6 +2409,9 @@
 
   $("manage-extract").onclick = () => {
     if (manageGroup) openExtraction(manageGroup);
+  };
+  $("manage-compare").onclick = () => {
+    if (manageGroup) openCompareExtraction(manageGroup);
   };
   $("history-group-cancel").onclick = () => groupDialog.close();
   $("group-create").onclick = () => openGroupEditor(null);
