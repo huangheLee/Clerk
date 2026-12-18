@@ -1802,6 +1802,11 @@
 
   function attachEntryActions(item, label, hooks = {}) {
     const inputs = Array.from(item.querySelectorAll("input"));
+    const previews = inputs.map(input => {
+      const preview = node("span", "entry-preview", input.value);
+      input.before(preview);
+      return preview;
+    });
     const persist = hooks.save || (() => saveRow(item.closest("tr")));
     const actions = node("div", "entry-actions");
     const action = (name, path) => {
@@ -1825,9 +1830,19 @@
     let saved = inputs.map(input => input.value);
     function setEditing(editing) {
       actions.hidden = editing;
+      item.classList.toggle("entry-editing", editing);
+      previews.forEach((preview, index) => {
+        preview.hidden = editing;
+        preview.textContent = inputs[index].value;
+        preview.title = inputs[index].value;
+      });
       for (const input of inputs) {
+        input.hidden = !editing;
         input.readOnly = !editing;
         input.title = editing ? "" : input.value;
+        if (input.dataset.role === "before" || input.dataset.role === "after") {
+          input.size = Math.min(28, Math.max(3, [...input.value].length + 1));
+        }
         input.tabIndex = editing ? 0 : -1;
         input.setAttribute("aria-label", input.placeholder);
       }
