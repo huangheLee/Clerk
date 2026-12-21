@@ -1600,8 +1600,8 @@ a.task-file-name:hover { text-decoration-thickness: 2px; color: var(--green); }
 .workflow-prompt-tab:focus-visible, .workflow-prompt-variable:focus-visible { outline: 2px solid var(--green); outline-offset: 1px; }
 .workflow-prompt-editor { min-width: 0; }
 .workflow-prompt-variables { display: grid; align-content: start; gap: 6px; padding: 8px; border: 1px solid var(--line); border-radius: 12px; background: white; }
-.workflow-prompt-variable { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; overflow-wrap: anywhere; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; }
-.workflow-prompt-variable code { color: var(--muted); font: inherit; text-align: right; }
+.workflow-prompt-variable { display: grid; justify-items: start; gap: 2px; overflow-wrap: anywhere; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11px; line-height: 1.35; }
+.workflow-prompt-variable code { color: var(--muted); font: inherit; font-size: 10px; text-align: left; }
 #workflow-prompts-form .workflow-prompt-tools { grid-column: 3; }
 #workflow-templates-form .workflow-prompt-tools { grid-column: 3; }
 .workflow-template-field { display: grid; gap: 8px; }
