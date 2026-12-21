@@ -205,6 +205,8 @@ def process(job):
                 doc = documents.read(db, doc_id)
                 if doc is None:
                     doc = documents.create(db, Path(group["name"]).stem, raw, doc_id, job["id"])
+                doc["saved"] = True
+                documents.save(db, doc)
                 document_versions.enqueue(db, doc)
             group["state"] = "done"
         except asr.ServiceError as exc:

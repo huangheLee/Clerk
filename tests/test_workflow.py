@@ -104,6 +104,7 @@ class WorkflowTest(unittest.TestCase):
         result = self.client.get(url).json
         self.assertEqual(result["state"], "done")
         doc_id = f"{result['id']}-0"
+        self.assertIn(doc_id, {doc["id"] for doc in documents.list_documents()})
         queued = self.client.get(f"/api/documents/{doc_id}/versions")
         self.assertEqual(queued.json["state"], "queued")
         self.assertGreater(result["items"][0]["parts"], 1)
