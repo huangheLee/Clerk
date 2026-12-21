@@ -168,9 +168,11 @@
         </div>
         <div class="dictionary-actions-panel dictionary-prompt-actions" aria-label="提示词操作">
           <button id="workflow-prompts-edit" class="button secondary" type="button">编辑</button>
+          <button id="workflow-prompts-save" class="button primary-small" type="submit" form="workflow-prompts-form" hidden disabled>保存</button>
         </div>
         <div class="dictionary-actions-panel dictionary-template-actions" aria-label="模板操作">
           <button id="workflow-templates-edit" class="button secondary" type="button">编辑</button>
+          <button id="workflow-templates-save" class="button primary-small" type="button" hidden disabled>保存</button>
         </div>
         </div>
         <section id="groups-panel" class="dictionary-tab-panel" role="tabpanel" aria-labelledby="groups-tab">
@@ -224,7 +226,7 @@
                 <button class="workflow-prompt-variable" type="button" data-prompt-variable="{{source_language}}"><span>原文语言</span><code>{{source_language}}</code></button>
                 <button class="workflow-prompt-variable" type="button" data-prompt-variable="{{target_language}}"><span>目标语言</span><code>{{target_language}}</code></button>
               </aside>
-              <div class="workflow-prompts-actions"><p id="workflow-prompts-message" class="meta" role="status" hidden></p><button id="workflow-prompts-save" class="button primary-small" type="submit" hidden disabled>保存</button></div>
+              <div class="workflow-prompts-actions"><p id="workflow-prompts-message" class="meta" role="status" hidden></p></div>
             </div>
           </form>
         </section>
@@ -251,7 +253,7 @@
                 <button class="workflow-prompt-variable" type="button" data-template-variable="{{中文}}">{{中文}}</button>
                 <button class="workflow-prompt-variable" type="button" data-template-variable="{{英文}}">{{英文}}</button>
               </aside>
-              <div class="workflow-prompts-actions"><p id="workflow-templates-message" class="meta" role="status" hidden></p><button id="workflow-templates-save" class="button primary-small" type="button" hidden disabled>保存</button></div>
+              <div class="workflow-prompts-actions"><p id="workflow-templates-message" class="meta" role="status" hidden></p></div>
             </div>
           </div>
         </section>
