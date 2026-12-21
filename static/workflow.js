@@ -2067,6 +2067,7 @@
     const inputs = Array.from(item.querySelectorAll("input, textarea"));
     const previews = inputs.map(input => {
       const preview = node("span", "entry-preview", input.value);
+      if (input.dataset.role) preview.dataset.role = input.dataset.role;
       if (input.classList.contains("specialized-word-explanation")) {
         preview.classList.add("specialized-word-explanation-preview");
       }
@@ -2175,9 +2176,10 @@
   }
 
   // 传入 save 回调时为可编辑条目（管理页面内）；否则为只读预览，悬浮显示完整文本。
-  function createRuleItem(before = "", after = "", save, {sortable = true} = {}) {
+  function createRuleItem(before = "", after = "", save, {sortable = true, tableRow = false} = {}) {
     const item = document.createElement("div");
     item.className = "replacement-rule-item";
+    if (tableRow) item.setAttribute("role", "row");
 
     const inputBefore = document.createElement("input");
     inputBefore.type = "text";
@@ -2196,7 +2198,8 @@
     inputAfter.value = after;
     inputAfter.dataset.role = "after";
 
-    if (save && sortable) item.append(createEntryReorderGrip(), inputBefore, arrow, inputAfter);
+    if (tableRow) item.append(createEntryReorderGrip(), inputBefore, inputAfter);
+    else if (save && sortable) item.append(createEntryReorderGrip(), inputBefore, arrow, inputAfter);
     else item.append(inputBefore, arrow, inputAfter);
     for (const input of [inputBefore, inputAfter]) {
       const resize = () => { input.size = Math.min(28, Math.max(3, [...input.value].length + 1)); };
@@ -2247,8 +2250,11 @@
   }
 
   function addReplacementRule(container, save) {
-    const item = createRuleItem("", "", save);
-    container.insertBefore(item, container.querySelector(":scope > .list-add"));
+    const tableBody = container.id === "manage-rules-list"
+      ? container.querySelector(":scope > .manage-rule-table:last-of-type .manage-rule-table-body")
+      : null;
+    const item = createRuleItem("", "", save, {tableRow: Boolean(tableBody)});
+    (tableBody || container).insertBefore(item, tableBody ? null : container.querySelector(":scope > .list-add"));
     item.querySelector('input[data-role="before"]').focus();
   }
 
@@ -3111,7 +3117,7 @@
     container.addEventListener("dragstart", event => {
       const grip = event.target.closest(".entry-reorder-grip");
       const item = grip?.closest(".dictionary-entry");
-      if (!item || item.parentElement !== container) return;
+      if (!item || !container.contains(item)) return;
       moving = item;
       item.classList.add("reordering");
       event.dataTransfer.effectAllowed = "move";
@@ -3123,7 +3129,7 @@
       event.preventDefault();
       clearTarget();
       const item = event.target.closest(".dictionary-entry");
-      if (!item || item === moving || item.parentElement !== container) return;
+      if (!item || item === moving || !container.contains(item)) return;
       target = item;
       const rect = item.getBoundingClientRect();
       const middleY = rect.top + rect.height / 2;
@@ -3136,10 +3142,11 @@
     container.addEventListener("drop", event => {
       if (!moving) return;
       event.preventDefault();
+      const parent = target?.parentElement || moving.parentElement;
       const anchor = target
         ? target.dataset.reorderDrop === "after" ? target.nextSibling : target
-        : container.querySelector(":scope > .list-add");
-      if (anchor !== moving) container.insertBefore(moving, anchor);
+        : parent.lastElementChild?.classList.contains("list-add") ? parent.lastElementChild : null;
+      if (anchor !== moving) parent.insertBefore(moving, anchor);
       clearTarget();
       managePersist();
     });
@@ -3152,14 +3159,16 @@
       const grip = event.target.closest(".entry-reorder-grip");
       if (!grip || !["ArrowUp", "ArrowDown"].includes(event.key)) return;
       const item = grip.closest(".dictionary-entry");
-      if (!item || item.parentElement !== container) return;
-      const items = [...container.querySelectorAll(":scope > .dictionary-entry")];
+      if (!item || !container.contains(item)) return;
+      const items = container.id === "manage-rules-list"
+        ? [...container.querySelectorAll(".manage-rule-table-body > .dictionary-entry")]
+        : [...item.parentElement.querySelectorAll(":scope > .dictionary-entry")];
       const index = items.indexOf(item);
       const next = items[index + (event.key === "ArrowUp" ? -1 : 1)];
       if (!next) return;
       event.preventDefault();
-      if (event.key === "ArrowUp") container.insertBefore(item, next);
-      else container.insertBefore(next, item);
+      if (event.key === "ArrowUp") next.parentElement.insertBefore(item, next);
+      else next.parentElement.insertBefore(item, next.nextSibling);
       managePersist();
       grip.focus();
     });
@@ -3179,6 +3188,24 @@
     control.onclick = run;
     return control;
   }
+  function createManageRuleTable(entries) {
+    const table = node("div", "manage-rule-table");
+    table.setAttribute("role", "table");
+    const head = node("div", "manage-rule-table-head");
+    head.setAttribute("role", "row");
+    for (const label of ["替换前", "替换后"]) {
+      const cell = node("span", "", label);
+      cell.setAttribute("role", "columnheader");
+      head.append(cell);
+    }
+    const body = node("div", "manage-rule-table-body");
+    body.setAttribute("role", "rowgroup");
+    for (const [before, after] of entries) {
+      body.append(createRuleItem(before, after, managePersist, {tableRow: true}));
+    }
+    table.append(head, body);
+    return table;
+  }
   function renderManageLists(group) {
     const groupData = group ? allGroupsData[group.name] : {words: [], rules: {}};
     const {rules} = groupData;
@@ -3188,7 +3215,13 @@
       addSpecializedWord(manageWordsList, {zh: "", en: ""}, managePersist);
       updateManageMeta();
     }));
-    manageRulesList.replaceChildren(...Object.entries(rules).map(([before, after]) => createRuleItem(before, after, managePersist)));
+    const ruleEntries = Object.entries(rules);
+    const ruleTables = [];
+    for (let index = 0; index < ruleEntries.length; index += 12) {
+      ruleTables.push(createManageRuleTable(ruleEntries.slice(index, index + 12)));
+    }
+    if (!ruleTables.length) ruleTables.push(createManageRuleTable([]));
+    manageRulesList.replaceChildren(...ruleTables);
     manageRulesList.append(manageAddButton("添加规则", () => {
       addReplacementRule(manageRulesList, managePersist);
       updateManageMeta();
