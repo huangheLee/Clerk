@@ -1534,6 +1534,7 @@ a.task-file-name:hover { text-decoration-thickness: 2px; color: var(--green); }
 .prompt-management-help { margin: 0 0 14px; }
 .workflow-prompts-form { display: grid; gap: 16px; max-width: 920px; }
 .workflow-template-field { display: grid; gap: 8px; }
+.workflow-template-field textarea { width: 100%; min-height: 72px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; background: white; color: var(--ink); font: inherit; font-weight: 400; font-size: 14px; line-height: 1.55; resize: vertical; }
 .workflow-template-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .workflow-template-heading strong { font-size: 14px; }
 .workflow-prompt-field { display: grid; gap: 6px; color: var(--ink); font-size: 14px; font-weight: 600; }

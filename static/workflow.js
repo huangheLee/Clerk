@@ -2376,12 +2376,42 @@
     }
   };
 
+  let templateEditing = false;
+  let pendingTemplates = null;
+
+  function renderTemplateView(key, value) {
+    $("workflow-templates-form").querySelector(`[data-template-view="${key}"]`).innerHTML = renderPromptMarkdown(value);
+  }
+
+  // 修改态：标题用文本框，其余字段用语雀编辑器；改动先暂存，底部保存统一提交。
+  function setTemplateEditing(editing) {
+    templateEditing = editing;
+    pendingTemplates = editing ? {...workflowTemplateBaseline} : null;
+    for (const field of $("workflow-templates-form").querySelectorAll("[data-template-key]")) {
+      const key = field.dataset.templateKey;
+      const view = $("workflow-templates-form").querySelector(`[data-template-view="${key}"]`);
+      if (key === "title") {
+        field.hidden = !editing;
+        field.readOnly = !editing;
+        view.hidden = editing;
+        if (editing) field.value = pendingTemplates.title;
+      } else {
+        view.hidden = false;
+        renderTemplateView(key, (pendingTemplates || workflowTemplateBaseline)[key]);
+      }
+    }
+    for (const button of $("workflow-templates-form").querySelectorAll("[data-edit-template]")) button.hidden = !editing;
+    $("workflow-templates-edit").disabled = editing;
+    $("workflow-templates-save").disabled = !editing;
+  }
+
   function fillWorkflowTemplates(templates) {
     workflowTemplateBaseline = Object.fromEntries(workflowTemplateKeys.map(key => [key, templates?.[key] || ""]));
     for (const field of $("workflow-templates-form").querySelectorAll("[data-template-key]")) {
       field.value = workflowTemplateBaseline[field.dataset.templateKey];
-      $("workflow-templates-form").querySelector(`[data-template-view="${field.dataset.templateKey}"]`).innerHTML = renderPromptMarkdown(field.value);
+      renderTemplateView(field.dataset.templateKey, field.value);
     }
+    setTemplateEditing(false);
   }
 
   function closeTemplateEditor() {
@@ -2405,7 +2435,7 @@
     $("template-editor-mount").append(templateEditorHost);
     editor.clear();
     editor.lock(false);
-    const value = workflowTemplateBaseline[key];
+    const value = (pendingTemplates || workflowTemplateBaseline)[key];
     editor.set({id: `template:${key}`, body: value, lake: "", editor_html: renderPromptMarkdown(value)});
     const deadline = Date.now() + 40000;
     while (!editor.canRead() && Date.now() < deadline && activeTemplateKey === key) {
@@ -2425,19 +2455,44 @@
     if (!activeTemplateKey || workflowTemplateSaving) return;
     workflowTemplateSaving = true;
     $("template-editor-save").disabled = true;
-    message("template-editor-status", "正在保存…");
+    message("template-editor-status", "正在读取…");
     try {
       if (!editor.canRead()) throw new Error("语雀编辑器尚未载入完成，请稍后再保存。");
       const snapshot = await editor.read();
-      const templates = {...workflowTemplateBaseline, [activeTemplateKey]: snapshot.body};
-      const result = await api("/api/workflow-templates", json("PUT", {templates, previous: workflowTemplateBaseline}));
-      fillWorkflowTemplates(result.templates);
-      message("workflow-templates-message", "模板已保存。");
+      // 暂存到修改态，由页面底部「保存」统一提交。
+      if (pendingTemplates) {
+        pendingTemplates[activeTemplateKey] = snapshot.body;
+        renderTemplateView(activeTemplateKey, snapshot.body);
+        message("workflow-templates-message", "模板已更新，点击页面底部「保存」生效。");
+      }
       closeTemplateEditor();
     } catch (error) {
       message("template-editor-status", error.message);
       workflowTemplateSaving = false;
       $("template-editor-save").disabled = false;
+    }
+  };
+
+  $("workflow-templates-edit").onclick = () => {
+    message("workflow-templates-message");
+    setTemplateEditing(true);
+  };
+  $("workflow-templates-save").onclick = async () => {
+    if (!templateEditing || workflowTemplateSaving) return;
+    const titleField = $("workflow-templates-form").querySelector('[data-template-key="title"]');
+    const templates = {...pendingTemplates, title: titleField.value};
+    workflowTemplateSaving = true;
+    $("workflow-templates-save").disabled = true;
+    message("workflow-templates-message", "正在保存…");
+    try {
+      const result = await api("/api/workflow-templates", json("PUT", {templates, previous: workflowTemplateBaseline}));
+      fillWorkflowTemplates(result.templates);
+      message("workflow-templates-message", "模板已保存。");
+    } catch (error) {
+      message("workflow-templates-message", error.message);
+    } finally {
+      workflowTemplateSaving = false;
+      $("workflow-templates-save").disabled = !templateEditing;
     }
   };
 
