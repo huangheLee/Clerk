@@ -2187,6 +2187,8 @@ a.task-file-name:hover { text-decoration-thickness: 2px; color: var(--green); }
   white-space: pre-line;
 }
 #doc-reader p { margin: 0 0 0.65em; }
+#doc-reader li > p { margin: 0; }
+#doc-reader li + li { margin-top: 0; }
 #doc-reader pre { white-space: pre-wrap; }
 #doc-reader blockquote { border-inline-start: 3px solid var(--line); padding-inline-start: 1em; }
 
