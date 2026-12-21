@@ -1708,7 +1708,7 @@ a.task-file-name:hover { text-decoration-thickness: 2px; color: var(--green); }
 #manage-words-section > .words-dialog-head, #manage-rules-section > .words-dialog-head { padding: 0; border: 0; background: transparent; }
 .manage-list-head { display: grid; align-items: center; gap: 6px; padding: 0 0 7px; border-bottom: 1px solid var(--line); color: var(--muted); font-size: 12px; font-weight: 600; }
 .manage-words-list-head { grid-template-columns: minmax(7rem, 1fr) minmax(7rem, 1fr) minmax(0, 2fr) 30px; }
-.manage-rules-list-head { grid-template-columns: 16px minmax(0, 1fr) auto minmax(0, 1fr) auto; }
+.manage-rules-list-head { grid-template-columns: 16px minmax(0, 13em) auto minmax(0, 13em) auto; }
 .manage-section-actions { display: flex; flex-wrap: wrap; gap: 6px; }
 #group-transfer-input { width: 100%; min-height: 12rem; resize: vertical; font: 13px/1.6 ui-monospace, SFMono-Regular, Menlo, monospace; }
 #manage-words-list { --entry-width: 164px; height: auto; }
@@ -1766,6 +1766,8 @@ a.task-file-name:hover { text-decoration-thickness: 2px; color: var(--green); }
   grid-template-columns: 16px minmax(0, 13em) auto minmax(0, 13em) auto;
   width: 100%;
   max-width: 100%;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--line);
 }
 #manage-rules-list .replacement-rule-item input { width: 100%; min-width: 0; max-width: 13em; padding-inline: 6px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #manage-rules-list .entry-actions { grid-column: 5; grid-row: 1; margin-left: 0; }
