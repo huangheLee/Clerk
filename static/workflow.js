@@ -2790,9 +2790,13 @@
     if (entries.length) {
       for (const [before, after] of entries) {
         const line = node("div", "config-rule");
-        line.append(node("span", "config-rule-before", before),
+        const beforeText = node("span", "config-rule-before", before);
+        beforeText.title = before;
+        const afterText = node("span", "config-rule-after", after || "（删除）");
+        afterText.title = after || "（删除）";
+        line.append(beforeText,
           node("span", "replacement-rule-arrow", "→"),
-          node("span", "config-rule-after", after || "（删除）"));
+          afterText);
         ruleList.append(line);
       }
     } else {
