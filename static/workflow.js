@@ -2118,7 +2118,7 @@
       previews.forEach((preview, index) => {
         preview.hidden = editing;
         preview.textContent = inputs[index].value;
-        preview.removeAttribute("title");
+        preview.title = inputs[index].value;
       });
       for (const input of inputs) {
         input.hidden = !editing;
