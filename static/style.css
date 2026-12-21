@@ -969,6 +969,16 @@ a.task-file-name:hover { text-decoration-thickness: 2px; color: var(--green); }
 #document-move-dialog { max-width: 26rem; }
 #extract-dialog::backdrop, #directory-dialog::backdrop, #document-action-dialog::backdrop, #document-move-dialog::backdrop, #quick-task-dialog::backdrop, #compare-extract-dialog::backdrop, #group-transfer-dialog::backdrop, #document-history-dialog::backdrop { background: #14292266; }
 #document-history-dialog { width: min(64rem, calc(100% - 24px)); }
+#template-editor-dialog { width: min(1100px, calc(100vw - 24px)); height: min(900px, calc(100dvh - 24px)); max-width: none; padding: 18px; overflow: hidden; }
+#template-editor-dialog::backdrop { background: #14292288; }
+.template-editor-dialog-head { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+.template-editor-dialog-head h2, .template-editor-dialog-head p { margin: 0; }
+#template-editor-mount { height: calc(100% - 100px); overflow-y: auto; }
+#template-editor-dialog #document-editor { display: block; width: 100%; min-height: 100%; margin: 0; }
+#template-editor-dialog .document-title-row, #template-editor-dialog .document-notices,
+#template-editor-dialog #version-preview, #template-editor-dialog #edit-source { display: none !important; }
+#template-editor-dialog #version-panel, #template-editor-dialog #source-writing-area { display: block; height: 100%; }
+#template-editor-dialog #doc-editor { min-height: 620px; }
 .document-history-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; margin-bottom: 14px; }
 .document-history-head h2 { margin: 0; }
 .document-history-head .meta { margin: 4px 0 0; }
@@ -1503,6 +1513,9 @@ a.task-file-name:hover { text-decoration-thickness: 2px; color: var(--green); }
 .dictionary-tab-panel[hidden] { display: none; }
 .prompt-management-help { margin: 0 0 14px; }
 .workflow-prompts-form { display: grid; gap: 16px; max-width: 920px; }
+.workflow-template-field { display: grid; gap: 8px; }
+.workflow-template-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.workflow-template-heading strong { font-size: 14px; }
 .workflow-prompt-field { display: grid; gap: 6px; color: var(--ink); font-size: 14px; font-weight: 600; }
 .workflow-prompt-field textarea { width: 100%; min-height: 92px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; background: white; color: var(--ink); font: inherit; font-weight: 400; font-size: 14px; line-height: 1.55; resize: vertical; }
 /* 提示词只读视图：markdown 分段显示，正文不加粗 */

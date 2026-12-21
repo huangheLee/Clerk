@@ -2224,8 +2224,13 @@
   let workflowPromptSaving = false;
   const workflowTemplateKeys = ["title", "bilingual", "script", "notes"];
   let workflowTemplateBaseline = Object.fromEntries(workflowTemplateKeys.map(key => [key, ""]));
-  let workflowTemplateEditing = false;
   let workflowTemplateSaving = false;
+  let activeTemplateKey = "";
+  let templateEditorWasHidden = true;
+  const templateEditorDialog = $("template-editor-dialog");
+  const templateEditorHost = $("document-editor");
+  const templateEditorHome = document.createComment("document-editor-home");
+  templateEditorHost.before(templateEditorHome);
 
   function selectDictionaryTab(name) {
     for (const [key, tab] of Object.entries(dictionaryTabs)) {
@@ -2280,9 +2285,20 @@
       blocks.push(`<${list.tag}>${list.items.map(item => `<li>${inline(item)}</li>`).join("")}</${list.tag}>`);
       list = null;
     };
-    for (const raw of source.split(/\r?\n/)) {
-      const line = raw.trim();
+    const lines = source.split(/\r?\n/);
+    const tableCells = value => value.trim().replace(/^\|/, "").replace(/\|$/, "").split(/(?<!\\)\|/).map(cell => cell.replace(/\\\|/g, "|").trim());
+    for (let index = 0; index < lines.length; index++) {
+      const line = lines[index].trim();
       if (!line) { flushParagraph(); flushList(); continue; }
+      if (/^\|?\s*:?-{3,}:?\s*(\|\s*:?-{3,}:?\s*)+\|?$/.test(lines[index + 1] || "") && line.includes("|")) {
+        flushParagraph(); flushList();
+        const headers = tableCells(line);
+        index++;
+        const rows = [];
+        while (index + 1 < lines.length && lines[index + 1].trim().includes("|")) rows.push(tableCells(lines[++index]));
+        blocks.push(`<table><thead><tr>${headers.map(cell => `<th>${inline(cell)}</th>`).join("")}</tr></thead><tbody>${rows.map(row => `<tr>${headers.map((_, cell) => `<td>${inline(row[cell] || "")}</td>`).join("")}</tr>`).join("")}</tbody></table>`);
+        continue;
+      }
       const heading = line.match(/^(#{1,6})\s+(.*)$/);
       if (heading) { flushParagraph(); flushList(); blocks.push(`<h4>${inline(heading[2])}</h4>`); continue; }
       const bullet = line.match(/^[-*]\s+(.*)$/);
@@ -2361,47 +2377,62 @@
       field.value = workflowTemplateBaseline[field.dataset.templateKey];
       $("workflow-templates-form").querySelector(`[data-template-view="${field.dataset.templateKey}"]`).innerHTML = renderPromptMarkdown(field.value);
     }
-    setWorkflowTemplateEditing(false);
   }
 
-  function setWorkflowTemplateEditing(editing) {
-    workflowTemplateEditing = editing;
-    for (const field of $("workflow-templates-form").querySelectorAll("[data-template-key]")) {
-      field.readOnly = !editing;
-      field.hidden = !editing;
-      $("workflow-templates-form").querySelector(`[data-template-view="${field.dataset.templateKey}"]`).hidden = editing;
+  function closeTemplateEditor() {
+    if (templateEditorDialog.open) templateEditorDialog.close();
+    editor.clear();
+    templateEditorHost.hidden = templateEditorWasHidden;
+    templateEditorHome.after(templateEditorHost);
+    activeTemplateKey = "";
+    $("template-editor-save").disabled = false;
+    workflowTemplateSaving = false;
+  }
+
+  async function openTemplateEditor(key) {
+    if (!workflowTemplateKeys.includes(key) || templateEditorDialog.open) return;
+    activeTemplateKey = key;
+    templateEditorWasHidden = templateEditorHost.hidden;
+    $("template-editor-title").textContent = `编辑${({title: "标题", bilingual: "双语", script: "讲稿", notes: "笔记"})[key]}模板`;
+    message("template-editor-status", "正在打开语雀编辑器…");
+    templateEditorDialog.showModal();
+    templateEditorHost.hidden = false;
+    $("template-editor-mount").append(templateEditorHost);
+    editor.clear();
+    editor.lock(false);
+    const value = workflowTemplateBaseline[key];
+    editor.set({id: `template:${key}`, body: value, lake: "", editor_html: renderPromptMarkdown(value)});
+    const deadline = Date.now() + 40000;
+    while (!editor.canRead() && Date.now() < deadline && activeTemplateKey === key) {
+      await new Promise(resolve => setTimeout(resolve, 150));
     }
-    $("workflow-templates-edit").disabled = editing || workflowTemplateSaving;
-    $("workflow-templates-save").disabled = !editing || workflowTemplateSaving;
+    if (activeTemplateKey === key) {
+      message("template-editor-status", editor.canRead() ? "" : "编辑器启动较慢，可稍后保存或重新打开。 ");
+    }
   }
 
-  $("workflow-templates-edit").onclick = () => {
-    message("workflow-templates-message");
-    setWorkflowTemplateEditing(true);
-    $("workflow-templates-form").querySelector("[data-template-key]").focus();
-  };
-
-  $("workflow-templates-form").onsubmit = async event => {
-    event.preventDefault();
-    if (!workflowTemplateEditing || workflowTemplateSaving) return;
-    const fields = [...$("workflow-templates-form").querySelectorAll("[data-template-key]")];
-    const templates = Object.fromEntries(fields.map(field => [field.dataset.templateKey, field.value]));
+  for (const button of $("workflow-templates-form").querySelectorAll("[data-edit-template]")) {
+    button.onclick = () => openTemplateEditor(button.dataset.editTemplate);
+  }
+  $("template-editor-cancel").onclick = closeTemplateEditor;
+  templateEditorDialog.oncancel = event => { event.preventDefault(); closeTemplateEditor(); };
+  $("template-editor-save").onclick = async () => {
+    if (!activeTemplateKey || workflowTemplateSaving) return;
     workflowTemplateSaving = true;
-    setWorkflowTemplateEditing(true);
-    fields.forEach(field => { field.disabled = true; });
-    message("workflow-templates-message", "正在保存…");
-    let saved = false;
+    $("template-editor-save").disabled = true;
+    message("template-editor-status", "正在保存…");
     try {
+      if (!editor.canRead()) throw new Error("语雀编辑器尚未载入完成，请稍后再保存。");
+      const snapshot = await editor.read();
+      const templates = {...workflowTemplateBaseline, [activeTemplateKey]: snapshot.body};
       const result = await api("/api/workflow-templates", json("PUT", {templates, previous: workflowTemplateBaseline}));
       fillWorkflowTemplates(result.templates);
       message("workflow-templates-message", "模板已保存。");
-      saved = true;
+      closeTemplateEditor();
     } catch (error) {
-      message("workflow-templates-message", error.message);
-    } finally {
-      fields.forEach(field => { field.disabled = false; });
+      message("template-editor-status", error.message);
       workflowTemplateSaving = false;
-      setWorkflowTemplateEditing(!saved);
+      $("template-editor-save").disabled = false;
     }
   };
 
