@@ -2556,7 +2556,12 @@
   function closeGroupEditor() {
     groupEditorPage.hidden = true;
     dictionaryListPage.hidden = false;
-    manageGroup = null;
+    const selectedGroup = taskGroups.find(group => group.name === dictionaryGroupName) || taskGroups[0] || null;
+    if (selectedGroup) dictionaryGroupName = selectedGroup.name;
+    manageGroup = selectedGroup;
+    renderDictionaryGroupTabs();
+    applyDictionaryGroup();
+    renderManageLists(selectedGroup);
   }
 
   function refreshGroupRow(group) {
