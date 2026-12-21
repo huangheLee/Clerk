@@ -241,7 +241,10 @@ class WorkflowTest(unittest.TestCase):
         merged = self.client.post(url + "/merge-document", headers=self.headers)
         self.assertEqual(merged.status_code, 200, merged.get_data(as_text=True))
         doc_id = merged.json["id"]
-        self.assertEqual(doc_id, f"{job_id}-merged")
+        # 新建文档的 ID 记录在任务里，供跳转使用。
+        self.assertEqual(self.client.get(url).json["merged_doc"], doc_id)
+        with jobs.transaction() as db:
+            self.assertEqual(jobs.load(job_id, db)["merged_doc"], doc_id)
         doc = documents.get(doc_id)
         self.assertIn("## 甲", doc["body"])
         self.assertIn("正文0", doc["body"])

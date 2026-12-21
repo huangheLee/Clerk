@@ -248,9 +248,14 @@ def public_job(job):
     root = jobs.directory(job["id"])
     groups = [{**group, "downloadable": group["state"] == "done" and (root / f"output-{index}.txt").is_file()}
               for index, group in enumerate(job["groups"])]
-    merged = documents.get(f"{job['id']}-merged")
+    merged_id = job.get("merged_doc")
+    merged = documents.get(merged_id) if merged_id else None
+    if merged is None:
+        # 兼容早期按约定 ID 生成的合并文档。
+        merged = documents.get(f"{job['id']}-merged")
+        merged_id = merged["id"] if merged else None
     return {**job, "items": items, "groups": groups,
-            "merged_doc": merged["id"] if merged else None,
+            "merged_doc": merged_id,
             "merge_order": merged.get("merge_order") if merged else None}
 
 

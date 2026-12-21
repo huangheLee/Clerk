@@ -680,16 +680,20 @@ def open_output(job_id, index):
 
 @bp.post("/jobs/<job_id>/merge-document")
 def merge_document(job_id):
-    job = jobs.get(job_id)
-    if job is None or not job["groups"] or any(group["state"] != "done" for group in job["groups"]):
-        abort(409, "转录尚未全部完成。")
-    order = (request.get_json(silent=True) or {}).get("order")
-    if order is not None and (not isinstance(order, list)
-                              or sorted(order) != list(range(len(job["groups"])))):
-        abort(400, "合并顺序无效。")
-    doc_id = f"{job_id}-merged"
     with jobs.transaction() as db:
-        doc = documents.read(db, doc_id)
+        job = jobs.load(job_id, db)
+        if job is None or not job["groups"] or any(group["state"] != "done" for group in job["groups"]):
+            abort(409, "转录尚未全部完成。")
+        order = (request.get_json(silent=True) or {}).get("order")
+        if order is not None and (not isinstance(order, list)
+                                  or sorted(order) != list(range(len(job["groups"])))):
+            abort(400, "合并顺序无效。")
+        # 文档 ID 记录在任务里，供后续跳转；兼容早期按约定 ID 生成的合并文档。
+        doc_id = job.get("merged_doc")
+        doc = documents.read(db, doc_id) if doc_id else None
+        if doc is None:
+            doc_id = f"{job_id}-merged"
+            doc = documents.read(db, doc_id)
         if order is None:
             order = (doc or {}).get("merge_order") or list(range(len(job["groups"])))
         root = jobs.directory(job_id)
@@ -705,13 +709,18 @@ def merge_document(job_id):
             parts.append(f"## {Path(group['name']).stem}\n\n{text}" if len(job["groups"]) > 1 else text)
         body = "\n\n".join(parts)
         if doc is None:
-            doc = documents.create(db, "合并文档", body, doc_id, job_id, format_name="合并")
+            # 拼接文本新建一篇文档，并把文档 ID 记录到任务。
+            doc = documents.create(db, "合并文档", body, None, job_id, format_name="合并")
+            doc_id = doc["id"]
         else:
             # 调整顺序后重建正文，清除编辑器缓存。
             doc.update(body=body, version=doc["version"] + 1)
             doc.pop("lake", None)
         doc["merge_order"] = list(order)
         documents.save(db, doc)
+        if job.get("merged_doc") != doc_id:
+            job["merged_doc"] = doc_id
+            jobs.save(job, db)
         document_versions.enqueue(db, doc)
     return {"id": doc_id, "order": doc["merge_order"]}
 
