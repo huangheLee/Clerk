@@ -113,7 +113,7 @@ fieldset { margin: 0; padding: 0; border: 0; }
   z-index: 2;
   background: white;
   border: 1px solid var(--line);
-  border-radius: 14px 14px 0 0;
+  border-radius: 14px;
   padding: 0 12px;
 }
 #history-scroll, #history-default-filters { display: flex; align-items: center; gap: 4px; }
@@ -211,11 +211,12 @@ fieldset { margin: 0; padding: 0; border: 0; }
   .history-toolbar { position: static; }
 }
 .history-table-wrap:has(#history-list:empty) { display: none; }
+/* 分组 tab 独立成框，与下方表格框分离 */
 .history-table-wrap {
   overflow: hidden;
+  margin-top: 12px;
   border: 1px solid var(--line);
-  border-top: 0;
-  border-radius: 0 0 14px 14px;
+  border-radius: 14px;
   background: white;
 }
 .history-table {
