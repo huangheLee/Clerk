@@ -3106,6 +3106,7 @@
       }
     }
     updateManageMeta();
+    scheduleManageRuleLayout();
   }
   function enableManageReordering(container) {
     let moving = null;
@@ -3211,18 +3212,24 @@
   function manageRuleColumnCount() {
     return Math.max(1, Math.floor((manageRulesList.clientWidth + 12) / 472));
   }
+  function manageRuleTableCount(entryCount) {
+    return Math.min(manageRuleColumnCount(), Math.max(1, Math.floor(entryCount / 10)));
+  }
   function renderManageRuleTables(entries) {
-    const tableCount = Math.min(Math.max(1, entries.length), manageRuleColumnCount());
+    const tableCount = manageRuleTableCount(entries.length);
     const addButton = manageRulesList.querySelector(":scope > .list-add");
     if (manageRulesList.querySelector("input:not([readonly]), textarea:not([readonly])")) {
       pendingManageRuleLayout = true;
       return;
     }
     const tables = [];
+    const baseCount = Math.floor(entries.length / tableCount);
+    const extraRows = entries.length % tableCount;
+    let start = 0;
     for (let column = 0; column < tableCount; column += 1) {
-      const start = Math.floor(column * entries.length / tableCount);
-      const end = Math.floor((column + 1) * entries.length / tableCount);
+      const end = start + baseCount + (column < extraRows ? 1 : 0);
       tables.push(createManageRuleTable(entries.slice(start, end)));
+      start = end;
     }
     manageRulesList.replaceChildren(...tables);
     if (addButton) manageRulesList.append(addButton);
@@ -3250,8 +3257,9 @@
   }
   const scheduleManageRuleLayout = () => {
     const groupData = manageGroup ? allGroupsData[manageGroup.name] : null;
-    if (groupData && manageRuleColumnCount() !== renderedManageRuleColumns) {
-      renderManageRuleTables(Object.entries(groupData.rules));
+    if (groupData) {
+      const entries = Object.entries(groupData.rules);
+      if (manageRuleTableCount(entries.length) !== renderedManageRuleColumns) renderManageRuleTables(entries);
     }
   };
   const manageRuleResizeObserver = new ResizeObserver(scheduleManageRuleLayout);
@@ -3351,7 +3359,8 @@
       if (isWords) {
         manageWordsList.insertBefore(createWordItem(entry, managePersist), manageWordsList.querySelector(":scope > .list-add"));
       } else {
-        manageRulesList.insertBefore(createRuleItem(entry[0], entry[1], managePersist), manageRulesList.querySelector(":scope > .list-add"));
+        const body = manageRulesList.querySelector(":scope > .manage-rule-table:last-of-type .manage-rule-table-body");
+        (body || manageRulesList).append(createRuleItem(entry[0], entry[1], managePersist, {tableRow: Boolean(body)}));
       }
     }
     managePersist();
