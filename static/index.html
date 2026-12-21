@@ -157,7 +157,29 @@
         <section id="groups-panel" class="dictionary-tab-panel" role="tabpanel" aria-labelledby="groups-tab">
         <p id="dictionary-message" role="status" hidden></p>
         <p id="extract-result" class="meta" role="status" hidden></p>
-        <div id="dictionary-form">
+        <section id="manage-words-section" aria-labelledby="manage-words-title">
+          <div class="words-dialog-head">
+            <h3 id="manage-words-title">专有名词 <span id="manage-words-count" class="manage-count"></span></h3>
+            <div class="manage-section-actions">
+              <button type="button" id="manage-words-export" class="button secondary">导出</button>
+              <button type="button" id="manage-words-import" class="button secondary">导入</button>
+              <button type="button" id="manage-extract" class="button secondary">文档提取</button>
+            </div>
+          </div>
+          <div id="manage-words-list" class="specialized-words-list words-dialog-list"></div>
+        </section>
+        <section id="manage-rules-section" aria-labelledby="manage-rules-title">
+          <div class="words-dialog-head">
+            <h3 id="manage-rules-title">替换规则 <span id="manage-rules-count" class="manage-count"></span></h3>
+            <div class="manage-section-actions">
+              <button type="button" id="manage-rules-export" class="button secondary">导出</button>
+              <button type="button" id="manage-rules-import" class="button secondary">导入</button>
+              <button type="button" id="manage-compare" class="button secondary">对照提取</button>
+            </div>
+          </div>
+          <div id="manage-rules-list" class="replacement-rules-list"></div>
+        </section>
+        <div id="dictionary-form" hidden>
           <table class="group-table" aria-label="任务分组">
             <thead>
               <tr>
@@ -210,28 +232,6 @@
               <label for="task-group-note">描述</label>
               <textarea id="task-group-note" rows="2" maxlength="500" placeholder="选填，说明该组适用的任务或词汇"></textarea>
             </div>
-            <section id="manage-words-section" aria-labelledby="manage-words-title">
-              <div class="words-dialog-head">
-                <h3 id="manage-words-title">专有名词 <span id="manage-words-count" class="manage-count"></span></h3>
-                <div class="manage-section-actions">
-                  <button type="button" id="manage-words-export" class="button secondary">导出</button>
-                  <button type="button" id="manage-words-import" class="button secondary">导入</button>
-                  <button type="button" id="manage-extract" class="button secondary">文档提取</button>
-                </div>
-              </div>
-              <div id="manage-words-list" class="specialized-words-list words-dialog-list"></div>
-            </section>
-            <section id="manage-rules-section" aria-labelledby="manage-rules-title">
-              <div class="words-dialog-head">
-                <h3 id="manage-rules-title">替换规则 <span id="manage-rules-count" class="manage-count"></span></h3>
-                <div class="manage-section-actions">
-                  <button type="button" id="manage-rules-export" class="button secondary">导出</button>
-                  <button type="button" id="manage-rules-import" class="button secondary">导入</button>
-                  <button type="button" id="manage-compare" class="button secondary">对照提取</button>
-                </div>
-              </div>
-              <div id="manage-rules-list" class="replacement-rules-list"></div>
-            </section>
             <p id="history-group-error" class="error" role="alert" hidden></p>
             <div class="document-actions directory-dialog-actions">
               <button type="button" id="history-delete-group" class="button group-delete-button" hidden>删除分组</button>

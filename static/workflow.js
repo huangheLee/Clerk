@@ -2022,6 +2022,9 @@
     if (!taskGroups.some(group => group.name === dictionaryGroupName)) dictionaryGroupName = taskGroups[0]?.name || "";
     renderDictionaryGroupTabs();
     applyDictionaryGroup();
+    const selectedGroup = taskGroups.find(group => group.name === dictionaryGroupName) || null;
+    manageGroup = selectedGroup;
+    renderManageLists(selectedGroup);
     refreshWordsDialog();
   }
 
@@ -2038,8 +2041,15 @@
       tab.type = "button"; tab.role = "tab";
       tab.setAttribute("aria-selected", String(group.name === dictionaryGroupName));
       tab.onclick = async () => {
-        dictionaryGroupName = group.name;
         const load = ++dictionaryGroupLoad;
+        if (!await groupWrite) {
+          message("dictionary-message", "当前分组内容未保存，请修正后再切换分组。");
+          return;
+        }
+        if (load !== dictionaryGroupLoad) return;
+        dictionaryGroupName = group.name;
+        manageGroup = group;
+        renderManageLists(group);
         renderDictionaryGroupTabs(); applyDictionaryGroup();
         try {
           const [p, t] = await Promise.all([
