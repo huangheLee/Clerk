@@ -22,6 +22,7 @@
   const locked = () => busy || running();
   const endpoint = () => `/api/documents/${current.id}`;
   const editor = createLakeEditor(copyText);
+  const workflowReadonlyPreview = createLakeReadonlyPreview();
   const json = (method, body) => ({ method, body: JSON.stringify(body), headers: { "Content-Type": "application/json" } });
 
   function renderOutline(body = "", html = "") {
@@ -2296,6 +2297,8 @@
     for (const [key, panel] of Object.entries(dictionaryPanels)) panel.hidden = (key === "groups" ? !["groups", "rules"].includes(name) : key !== name);
     $("groups-panel").classList.toggle("show-rules", name === "rules");
     $("group-create").hidden = false;
+    if (name === "prompts") setWorkflowPromptTab(activeWorkflowPromptKey);
+    if (name === "templates") setWorkflowTemplateTab(activeWorkflowTemplateKey);
   }
 
   for (const [name, tab] of Object.entries(dictionaryTabs)) {
@@ -2376,8 +2379,6 @@
     workflowPromptBaseline = Object.fromEntries(workflowPromptKeys.map(key => [key, prompts?.[key] || ""]));
     for (const field of $("workflow-prompts-form").querySelectorAll("[data-prompt-key]")) {
       field.value = workflowPromptBaseline[field.dataset.promptKey];
-      const view = $("workflow-prompts-form").querySelector(`[data-prompt-view="${field.dataset.promptKey}"]`);
-      view.innerHTML = renderPromptMarkdown(field.value);
     }
     setWorkflowPromptEditing(false);
   }
@@ -2399,6 +2400,10 @@
     $("workflow-prompts-form").querySelectorAll("[data-prompt-variable]").forEach(button => {
       button.disabled = !editing || workflowPromptSaving;
     });
+    if (!editing) {
+      const view = $("workflow-prompts-form").querySelector(`[data-prompt-view="${activeWorkflowPromptKey}"]`);
+      workflowReadonlyPreview.show(view, renderPromptMarkdown(workflowPromptBaseline[activeWorkflowPromptKey]));
+    }
   }
 
   function setWorkflowPromptTab(key, focus = false) {
@@ -2415,6 +2420,10 @@
       field.parentElement.hidden = !active;
       field.hidden = !workflowPromptEditing || !active;
       $("workflow-prompts-form").querySelector(`[data-prompt-view="${field.dataset.promptKey}"]`).hidden = workflowPromptEditing || !active;
+    }
+    if (!workflowPromptEditing) {
+      const view = $("workflow-prompts-form").querySelector(`[data-prompt-view="${key}"]`);
+      workflowReadonlyPreview.show(view, renderPromptMarkdown(workflowPromptBaseline[key]));
     }
   }
 
@@ -2482,7 +2491,8 @@
   let activeWorkflowTemplateKey = "title";
 
   function renderTemplateView(key, value) {
-    $("workflow-templates-form").querySelector(`[data-template-view="${key}"]`).innerHTML = renderPromptMarkdown(value);
+    const view = $("workflow-templates-form").querySelector(`[data-template-view="${key}"]`);
+    workflowReadonlyPreview.show(view, renderPromptMarkdown(value));
   }
 
   function setTemplateEditing(editing) {
@@ -2498,6 +2508,7 @@
     $("workflow-templates-save").hidden = !editing;
     $("workflow-templates-save").disabled = !editing;
     $("workflow-templates-form").querySelectorAll("[data-template-variable]").forEach(button => { button.disabled = !editing; });
+    if (!editing) renderTemplateView(activeWorkflowTemplateKey, workflowTemplateBaseline[activeWorkflowTemplateKey]);
   }
 
   function fillWorkflowTemplates(templates) {
@@ -2518,6 +2529,7 @@
       if (active && focus) tab.focus();
     }
     for (const field of $("workflow-templates-form").querySelectorAll("[data-template-key]")) field.parentElement.hidden = field.dataset.templateKey !== key;
+    if (!templateEditing) renderTemplateView(key, workflowTemplateBaseline[key]);
   }
   $("workflow-template-tabs").addEventListener("click", event => {
     const tab = event.target.closest("[data-template-tab]");

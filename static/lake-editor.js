@@ -540,3 +540,62 @@ function createLakeEditor(copyText) {
 
   return { set, clear, read, lock, warm, syncTitle: sendTitle, setStyle, jumpToHeading, jumpToText, scheduleOutlineRefresh, canRead: () => Boolean(source && (phase === "fallback" || loaded)) };
 }
+
+// A shared, independent Lake frame for read-only workflow prompt and template previews.
+function createLakeReadonlyPreview() {
+  const host = document.createElement("div");
+  host.className = "lake-readonly-preview";
+  const fallback = document.createElement("div");
+  fallback.className = "lake-readonly-fallback";
+  const frame = document.createElement("iframe");
+  frame.className = "lake-frame";
+  frame.title = "语雀格式只读预览";
+  frame.setAttribute("sandbox", "allow-scripts");
+  frame.src = `/editor/lake?v=${LAKE_ASSET_VERSION}`;
+  host.append(fallback, frame);
+  let payload = null;
+  let ready = false;
+  let revision = 0;
+  let currentMarkup = "";
+  let failed = false;
+  const send = (type, data = {}) => frame.contentWindow?.postMessage({channel: "zijing-lake", type, ...data}, "*");
+  const load = () => {
+    if (!ready || !currentMarkup || failed) return;
+    revision += 1;
+    send("lock", {locked: true});
+    send("load", {revision, html: currentMarkup, lake: "", bilingual: false});
+  };
+  window.addEventListener("message", event => {
+    const data = event.data;
+    if (event.source !== frame.contentWindow || event.origin !== "null" || data?.channel !== "zijing-lake") return;
+    if (data.type === "booting") {
+      (payload ? Promise.resolve(payload) : loadLakeAssets()).then(assets => {
+        payload = assets;
+        send("assets", {items: assets.items});
+      }).catch(() => { failed = true; frame.hidden = true; });
+    } else if (data.type === "ready") {
+      ready = true;
+      send("lock", {locked: true});
+      load();
+    } else if (data.type === "size" && data.revision === revision && Number.isInteger(data.height) && data.height > 0) {
+      frame.style.height = `${Math.min(data.height, 16000000)}px`;
+    } else if (data.type === "loaded" && data.revision === revision) {
+      fallback.hidden = true;
+      frame.hidden = false;
+    } else if (data.type === "failed" || (data.type === "error" && data.revision === revision)) {
+      failed = true;
+      frame.hidden = true;
+    }
+  });
+  frame.hidden = true;
+  return {
+    show(container, markup) {
+      currentMarkup = markup || "<p></p>";
+      fallback.innerHTML = currentMarkup;
+      fallback.hidden = false;
+      frame.hidden = true;
+      container.replaceChildren(host);
+      load();
+    },
+  };
+}
