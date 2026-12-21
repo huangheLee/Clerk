@@ -2021,9 +2021,12 @@
   }
 
   function attachEntryActions(item, label, hooks = {}) {
-    const inputs = Array.from(item.querySelectorAll("input"));
+    const inputs = Array.from(item.querySelectorAll("input, textarea"));
     const previews = inputs.map(input => {
       const preview = node("span", "entry-preview", input.value);
+      if (input.classList.contains("specialized-word-explanation")) {
+        preview.classList.add("specialized-word-explanation-preview");
+      }
       input.before(preview);
       return preview;
     });
@@ -2114,6 +2117,7 @@
       if (!actions.contains(event.target) && !item.contains(event.relatedTarget)) finish(false);
     });
     item.onkeydown = event => {
+      if (event.target.matches("textarea") && event.key === "Enter") return;
       if (event.isComposing || inputs[0].readOnly || !["Enter", "Escape"].includes(event.key)) return;
       event.preventDefault();
       const inputIndex = inputs.indexOf(event.target);
@@ -3291,9 +3295,16 @@
     const english = Object.assign(document.createElement("input"), {
       type: "text", className: "specialized-word-english", placeholder: "英文名称", value: pair.en, maxLength: 100,
     });
-    const explanation = Object.assign(document.createElement("input"), {
-      type: "text", className: "specialized-word-explanation", placeholder: "解释", value: pair.explanation || "", maxLength: 300,
+    const explanation = Object.assign(document.createElement("textarea"), {
+      className: "specialized-word-explanation", placeholder: "解释", value: pair.explanation || "", rows: 2,
     });
+    const resizeExplanation = () => {
+      explanation.style.height = "auto";
+      explanation.style.height = `${explanation.scrollHeight}px`;
+    };
+    explanation.addEventListener("input", resizeExplanation);
+    resizeExplanation();
+    requestAnimationFrame(resizeExplanation);
     const fields = node("div", "word-fields");
     fields.append(chinese, english, explanation);
     if (save && sortable) item.append(createEntryReorderGrip(), fields);
