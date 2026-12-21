@@ -1717,7 +1717,8 @@ a.task-file-name:hover { text-decoration-thickness: 2px; color: var(--green); }
 .specialized-words-list .dictionary-entry { display: flex; align-items: center; gap: 5px; }
 #manage-words-list .specialized-word-item { flex: 1; width: auto; }
 .specialized-words-list .entry-preview { flex: 0 1 auto; width: max-content; min-width: 0; max-width: 5em; text-overflow: ellipsis; }
-.specialized-words-list .entry-preview.preview-latin { max-width: calc(10ch + 1em); }
+.specialized-words-list .entry-preview:not(.specialized-word-explanation-preview) { max-width: 10em; }
+.specialized-words-list .dictionary-entry input { max-width: 10em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .specialized-words-list .entry-preview.specialized-word-explanation-preview,
 .specialized-words-list .entry-preview.specialized-word-explanation-preview:hover {
   width: 100%; max-width: none; overflow: visible; text-overflow: clip; white-space: pre-wrap; overflow-wrap: anywhere;
@@ -1725,10 +1726,10 @@ a.task-file-name:hover { text-decoration-thickness: 2px; color: var(--green); }
 .specialized-words-list .entry-preview:hover {
   position: relative;
   z-index: 2;
-  flex: 0 0 auto;
-  width: max-content;
-  max-width: none;
-  overflow: visible;
+  flex: 0 1 auto;
+  width: 10em;
+  max-width: 10em;
+  overflow: hidden;
   background: transparent;
   border: 0;
   box-shadow: none;
@@ -1758,10 +1759,10 @@ a.task-file-name:hover { text-decoration-thickness: 2px; color: var(--green); }
   width: 100%;
   max-width: 100%;
 }
-#manage-rules-list .replacement-rule-item input { width: 100%; min-width: 0; max-width: 28ch; padding-inline: 6px; text-overflow: ellipsis; }
+#manage-rules-list .replacement-rule-item input { width: 100%; min-width: 0; max-width: 10em; padding-inline: 6px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #manage-rules-list .entry-actions { grid-column: 5; grid-row: 1; margin-left: 0; }
 .entry-preview { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-#manage-rules-list .entry-preview { width: 100%; max-width: 28ch; }
+#manage-rules-list .entry-preview { width: 100%; max-width: 10em; }
 .group-table .replacement-rules-list { align-content: start; align-items: start; gap: 6px 8px; }
 .group-table .replacement-rule-item:has(.entry-actions) {
   grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr) auto;
