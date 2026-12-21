@@ -3206,6 +3206,29 @@
     table.append(head, body);
     return table;
   }
+  let renderedManageRuleColumns = 0;
+  let pendingManageRuleLayout = false;
+  function manageRuleColumnCount() {
+    return Math.max(1, Math.floor((manageRulesList.clientWidth + 12) / 472));
+  }
+  function renderManageRuleTables(entries) {
+    const tableCount = Math.min(Math.max(1, entries.length), manageRuleColumnCount());
+    const addButton = manageRulesList.querySelector(":scope > .list-add");
+    if (manageRulesList.querySelector("input:not([readonly]), textarea:not([readonly])")) {
+      pendingManageRuleLayout = true;
+      return;
+    }
+    const tables = [];
+    for (let column = 0; column < tableCount; column += 1) {
+      const start = Math.floor(column * entries.length / tableCount);
+      const end = Math.floor((column + 1) * entries.length / tableCount);
+      tables.push(createManageRuleTable(entries.slice(start, end)));
+    }
+    manageRulesList.replaceChildren(...tables);
+    if (addButton) manageRulesList.append(addButton);
+    renderedManageRuleColumns = tableCount;
+    pendingManageRuleLayout = false;
+  }
   function renderManageLists(group) {
     const groupData = group ? allGroupsData[group.name] : {words: [], rules: {}};
     const {rules} = groupData;
@@ -3216,18 +3239,29 @@
       updateManageMeta();
     }));
     const ruleEntries = Object.entries(rules);
-    const ruleTables = [];
-    for (let index = 0; index < ruleEntries.length; index += 12) {
-      ruleTables.push(createManageRuleTable(ruleEntries.slice(index, index + 12)));
-    }
-    if (!ruleTables.length) ruleTables.push(createManageRuleTable([]));
-    manageRulesList.replaceChildren(...ruleTables);
+    renderedManageRuleColumns = 0;
+    manageRulesList.replaceChildren();
+    renderManageRuleTables(ruleEntries);
     manageRulesList.append(manageAddButton("添加规则", () => {
       addReplacementRule(manageRulesList, managePersist);
       updateManageMeta();
     }));
     updateManageMeta();
   }
+  const scheduleManageRuleLayout = () => {
+    const groupData = manageGroup ? allGroupsData[manageGroup.name] : null;
+    if (groupData && manageRuleColumnCount() !== renderedManageRuleColumns) {
+      renderManageRuleTables(Object.entries(groupData.rules));
+    }
+  };
+  const manageRuleResizeObserver = new ResizeObserver(scheduleManageRuleLayout);
+  manageRuleResizeObserver.observe(manageRulesList);
+  manageRulesList.addEventListener("focusout", () => {
+    if (!pendingManageRuleLayout) return;
+    requestAnimationFrame(() => {
+      if (!manageRulesList.querySelector("input:not([readonly]), textarea:not([readonly])")) scheduleManageRuleLayout();
+    });
+  });
   const groupTransferDialog = $("group-transfer-dialog");
   const groupTransferInput = $("group-transfer-input");
   let groupTransferKind = "words";

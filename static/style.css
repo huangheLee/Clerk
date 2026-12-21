@@ -1768,6 +1768,7 @@ a.task-file-name:hover { text-decoration-thickness: 2px; color: var(--green); }
   border-radius: 10px;
   background: white;
 }
+#manage-rules-list > .list-add { grid-column: 1 / -1; justify-self: start; }
 #manage-rules-list .manage-rule-table-head {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
