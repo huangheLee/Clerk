@@ -1553,7 +1553,6 @@ a.task-file-name:hover { text-decoration-thickness: 2px; color: var(--green); }
 #groups-panel.show-rules #manage-words-section { display: none; }
 #groups-panel:not(.show-rules) #manage-rules-section { display: none; }
 .dictionary-tab-panel[hidden] { display: none; }
-.prompt-management-help { margin: 0 0 14px; }
 .workflow-prompts-form { display: grid; gap: 16px; max-width: 920px; }
 #workflow-prompts-form {
   grid-template-columns: 168px minmax(0, 1fr) 176px;
