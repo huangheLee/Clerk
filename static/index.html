@@ -209,12 +209,11 @@
             <div class="workflow-prompt-tools">
               <button id="workflow-prompts-edit" class="button secondary" type="button">编辑</button>
               <aside class="workflow-prompt-variables" aria-label="插入变量">
-                <strong>插入变量</strong>
-                <button class="workflow-prompt-variable" type="button" data-prompt-variable="{{current_group}}">当前分组</button>
-                <button class="workflow-prompt-variable" type="button" data-prompt-variable="{{proper_nouns}}">专有名词</button>
-                <button class="workflow-prompt-variable" type="button" data-prompt-variable="{{replacement_rules}}">替换规则</button>
-                <button class="workflow-prompt-variable" type="button" data-prompt-variable="{{source_language}}">原文语言</button>
-                <button class="workflow-prompt-variable" type="button" data-prompt-variable="{{target_language}}">目标语言</button>
+                <button class="workflow-prompt-variable" type="button" data-prompt-variable="{{current_group}}"><span>当前分组</span><code>{{current_group}}</code></button>
+                <button class="workflow-prompt-variable" type="button" data-prompt-variable="{{proper_nouns}}"><span>专有名词</span><code>{{proper_nouns}}</code></button>
+                <button class="workflow-prompt-variable" type="button" data-prompt-variable="{{replacement_rules}}"><span>替换规则</span><code>{{replacement_rules}}</code></button>
+                <button class="workflow-prompt-variable" type="button" data-prompt-variable="{{source_language}}"><span>原文语言</span><code>{{source_language}}</code></button>
+                <button class="workflow-prompt-variable" type="button" data-prompt-variable="{{target_language}}"><span>目标语言</span><code>{{target_language}}</code></button>
               </aside>
               <div class="workflow-prompts-actions"><p id="workflow-prompts-message" class="meta" role="status" hidden></p><button id="workflow-prompts-save" class="button primary-small" type="submit" hidden disabled>保存</button></div>
             </div>
