@@ -153,29 +153,25 @@
           <button id="rules-tab" class="dictionary-tab" type="button" role="tab" aria-controls="groups-panel" aria-selected="false" tabindex="-1">替换规则 <span id="rules-tab-count" class="manage-count"></span></button>
           <button id="prompts-tab" class="dictionary-tab" type="button" role="tab" aria-controls="prompts-panel" aria-selected="false" tabindex="-1">提示词配置</button>
           <button id="templates-tab" class="dictionary-tab" type="button" role="tab" aria-controls="templates-panel" aria-selected="false" tabindex="-1">模板配置</button>
+          <div class="dictionary-tab-actions dictionary-word-actions">
+            <button type="button" id="manage-words-export" class="button secondary">导出</button>
+            <button type="button" id="manage-words-import" class="button secondary">导入</button>
+            <button type="button" id="manage-extract" class="button secondary">文档提取</button>
+          </div>
+          <div class="dictionary-tab-actions dictionary-rule-actions">
+            <button type="button" id="manage-rules-export" class="button secondary">导出</button>
+            <button type="button" id="manage-rules-import" class="button secondary">导入</button>
+            <button type="button" id="manage-compare" class="button secondary">对照提取</button>
+          </div>
         </div>
         <section id="groups-panel" class="dictionary-tab-panel" role="tabpanel" aria-labelledby="groups-tab">
         <p id="dictionary-message" role="status" hidden></p>
         <p id="extract-result" class="meta" role="status" hidden></p>
         <section id="manage-words-section" aria-label="专有名词">
-          <div class="words-dialog-head">
-            <div class="manage-section-actions">
-              <button type="button" id="manage-words-export" class="button secondary">导出</button>
-              <button type="button" id="manage-words-import" class="button secondary">导入</button>
-              <button type="button" id="manage-extract" class="button secondary">文档提取</button>
-            </div>
-          </div>
           <div class="manage-list-head manage-words-list-head" role="row"><span role="columnheader">中文专有名词</span><span role="columnheader">英文</span><span role="columnheader">解释</span><span aria-hidden="true"></span></div>
           <div id="manage-words-list" class="specialized-words-list words-dialog-list"></div>
         </section>
         <section id="manage-rules-section" aria-label="替换规则">
-          <div class="words-dialog-head">
-            <div class="manage-section-actions">
-              <button type="button" id="manage-rules-export" class="button secondary">导出</button>
-              <button type="button" id="manage-rules-import" class="button secondary">导入</button>
-              <button type="button" id="manage-compare" class="button secondary">对照提取</button>
-            </div>
-          </div>
           <div class="manage-list-head manage-rules-list-head" role="row"><span role="columnheader">原词</span><span aria-hidden="true"></span><span role="columnheader">替换词</span><span aria-hidden="true"></span></div>
           <div id="manage-rules-list" class="replacement-rules-list"></div>
         </section>
