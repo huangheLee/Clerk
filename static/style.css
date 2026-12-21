@@ -1762,7 +1762,11 @@ a.task-file-name:hover { text-decoration-thickness: 2px; color: var(--green); }
 #group-transfer-input { width: 100%; min-height: 12rem; resize: vertical; font: 13px/1.6 ui-monospace, SFMono-Regular, Menlo, monospace; }
 #manage-words-list { --entry-width: 164px; height: auto; }
 #manage-words-list.words-dialog-list, #manage-rules-list { height: auto; max-height: none; overflow: visible; align-content: start; }
-#manage-words-list { grid-template-columns: minmax(0, 1fr); }
+#manage-words-list {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 560px), 1fr));
+  align-items: start;
+  gap: 12px;
+}
 .specialized-words-list .word-fields { display: grid; grid-template-columns: minmax(7rem, 1fr) minmax(7rem, 1fr) minmax(0, 2fr); align-items: start; gap: 6px; min-width: 0; flex: 1; }
 .specialized-words-list .word-fields input,
 .specialized-words-list .word-fields textarea { width: 100%; min-width: 0; }
@@ -1770,6 +1774,8 @@ a.task-file-name:hover { text-decoration-thickness: 2px; color: var(--green); }
 @media (max-width: 640px) {
   .specialized-words-list .word-fields { grid-template-columns: minmax(0, 1fr); }
   .manage-words-list-head { display: none; }
+  #manage-words-list.words-dialog-list { overflow-x: auto; }
+  #manage-words-list .manage-word-table { min-width: 560px; }
 }
 .specialized-words-list .dictionary-entry { display: flex; align-items: center; gap: 5px; }
 #manage-words-list .specialized-word-item { flex: 1; width: auto; }
@@ -1804,6 +1810,61 @@ a.task-file-name:hover { text-decoration-thickness: 2px; color: var(--green); }
   background: transparent;
   box-shadow: none;
 }
+#manage-words-list .manage-word-table {
+  min-width: 0;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: white;
+}
+#manage-words-list > .list-add { grid-column: 1 / -1; justify-self: start; }
+#manage-words-list .manage-word-table-head {
+  display: grid;
+  grid-template-columns: minmax(0, 11em) minmax(0, 11em) minmax(0, 1fr);
+  gap: 8px;
+  padding: 8px 40px 8px 24px;
+  border-bottom: 1px solid var(--line);
+  color: var(--muted);
+  background: #f7f9f8;
+  font-size: 12px;
+  font-weight: 600;
+  text-align: center;
+}
+#manage-words-list .manage-word-table-body .dictionary-entry {
+  display: grid;
+  align-items: center;
+  min-height: 42px;
+  width: 100%;
+  max-width: 100%;
+  padding: 6px 40px 6px 24px;
+  border-bottom: 1px solid var(--line);
+  border-radius: 0;
+}
+#manage-words-list .manage-word-table-body .dictionary-entry:last-child { border-bottom: 0; }
+#manage-words-list .manage-word-table-body .word-fields {
+  display: grid;
+  grid-template-columns: minmax(0, 11em) minmax(0, 11em) minmax(0, 1fr);
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+}
+#manage-words-list .manage-word-table-body .specialized-word-item[data-word-column="zh"],
+#manage-words-list .manage-word-table-body .entry-preview[data-word-column="zh"] { grid-column: 1; grid-row: 1; }
+#manage-words-list .manage-word-table-body .specialized-word-english[data-word-column="en"],
+#manage-words-list .manage-word-table-body .entry-preview[data-word-column="en"] { grid-column: 2; grid-row: 1; }
+#manage-words-list .manage-word-table-body .specialized-word-explanation[data-word-column="explanation"],
+#manage-words-list .manage-word-table-body .entry-preview[data-word-column="explanation"] { grid-column: 3; grid-row: 1; }
+#manage-words-list .manage-word-table-body .entry-preview {
+  width: 100%;
+  max-width: none;
+  min-height: 30px;
+  padding: 6px 8px;
+  border-radius: 6px;
+  background: #f7f9f8;
+}
+#manage-words-list .manage-word-table-body .entry-reorder-grip { position: absolute; left: 3px; top: 50%; transform: translateY(-50%); }
+#manage-words-list .manage-word-table-body .entry-actions { position: absolute; top: 50%; right: 3px; transform: translateY(-50%); margin: 0; }
+#manage-words-list .manage-word-table-body .specialized-word-explanation-preview { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #manage-rules-list {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 460px), 1fr));

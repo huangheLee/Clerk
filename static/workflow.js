@@ -2068,6 +2068,7 @@
     const previews = inputs.map(input => {
       const preview = node("span", "entry-preview", input.value);
       if (input.dataset.role) preview.dataset.role = input.dataset.role;
+      if (input.dataset.wordColumn) preview.dataset.wordColumn = input.dataset.wordColumn;
       if (input.classList.contains("specialized-word-explanation")) {
         preview.classList.add("specialized-word-explanation-preview");
       }
@@ -3158,6 +3159,7 @@
       }
     }
     updateManageMeta();
+    scheduleManageWordLayout();
     scheduleManageRuleLayout();
   }
   function enableManageReordering(container) {
@@ -3211,8 +3213,8 @@
       if (!grip || !["ArrowUp", "ArrowDown"].includes(event.key)) return;
       const item = grip.closest(".dictionary-entry");
       if (!item || !container.contains(item)) return;
-      const items = container.id === "manage-rules-list"
-        ? [...container.querySelectorAll(".manage-rule-table-body > .dictionary-entry")]
+      const items = ["manage-rules-list", "manage-words-list"].includes(container.id)
+        ? [...container.querySelectorAll(".manage-rule-table-body > .dictionary-entry, .manage-word-table-body > .dictionary-entry")]
         : [...item.parentElement.querySelectorAll(":scope > .dictionary-entry")];
       const index = items.indexOf(item);
       const next = items[index + (event.key === "ArrowUp" ? -1 : 1)];
@@ -3227,7 +3229,7 @@
   enableManageReordering(manageWordsList);
   enableManageReordering(manageRulesList);
   function updateManageMeta() {
-    const words = manageWordsList.querySelectorAll(":scope > .dictionary-entry").length;
+    const words = manageWordsList.querySelectorAll(".specialized-word-item").length;
     const rules = manageRulesList.querySelectorAll(".replacement-rule-item").length;
     $("groups-tab-count").textContent = `（${words}）`;
     $("rules-tab-count").textContent = `（${rules}）`;
@@ -3238,6 +3240,51 @@
     control.title = hint;
     control.onclick = run;
     return control;
+  }
+  function createManageWordTable(entries) {
+    const table = node("div", "manage-word-table");
+    table.setAttribute("role", "table");
+    const head = node("div", "manage-word-table-head");
+    head.setAttribute("role", "row");
+    for (const label of ["中文", "英文", "解释"]) {
+      const cell = node("span", "", label);
+      cell.setAttribute("role", "columnheader");
+      head.append(cell);
+    }
+    const body = node("div", "manage-word-table-body");
+    body.setAttribute("role", "rowgroup");
+    for (const word of entries) body.append(createWordItem(word, managePersist, {tableRow: true}));
+    table.append(head, body);
+    return table;
+  }
+  let renderedManageWordColumns = 0;
+  let pendingManageWordLayout = false;
+  function manageWordColumnCount() {
+    return Math.max(1, Math.floor((manageWordsList.clientWidth + 12) / 572));
+  }
+  function manageWordTableCount(entryCount) {
+    return Math.min(manageWordColumnCount(), Math.max(1, Math.floor(entryCount / 10)));
+  }
+  function renderManageWordTables(entries) {
+    const tableCount = manageWordTableCount(entries.length);
+    const addButton = manageWordsList.querySelector(":scope > .list-add");
+    if (manageWordsList.querySelector("input:not([readonly]), textarea:not([readonly])")) {
+      pendingManageWordLayout = true;
+      return;
+    }
+    const tables = [];
+    const baseCount = Math.floor(entries.length / tableCount);
+    const extraRows = entries.length % tableCount;
+    let start = 0;
+    for (let column = 0; column < tableCount; column += 1) {
+      const end = start + baseCount + (column < extraRows ? 1 : 0);
+      tables.push(createManageWordTable(entries.slice(start, end)));
+      start = end;
+    }
+    manageWordsList.replaceChildren(...tables);
+    if (addButton) manageWordsList.append(addButton);
+    renderedManageWordColumns = tableCount;
+    pendingManageWordLayout = false;
   }
   function createManageRuleTable(entries) {
     const table = node("div", "manage-rule-table");
@@ -3290,7 +3337,9 @@
     const groupData = group ? allGroupsData[group.name] : {words: [], rules: {}};
     const {rules} = groupData;
     const pairs = groupWordPairs(groupData);
-    manageWordsList.replaceChildren(...pairs.map(word => createWordItem(word, managePersist)));
+    renderedManageWordColumns = 0;
+    manageWordsList.replaceChildren();
+    renderManageWordTables(pairs);
     manageWordsList.append(manageAddButton("添加名词", () => {
       addSpecializedWord(manageWordsList, {zh: "", en: ""}, managePersist);
       updateManageMeta();
@@ -3305,6 +3354,21 @@
     }));
     updateManageMeta();
   }
+  const scheduleManageWordLayout = () => {
+    const groupData = manageGroup ? allGroupsData[manageGroup.name] : null;
+    if (groupData) {
+      const pairs = groupWordPairs(groupData);
+      if (manageWordTableCount(pairs.length) !== renderedManageWordColumns) renderManageWordTables(pairs);
+    }
+  };
+  const manageWordResizeObserver = new ResizeObserver(scheduleManageWordLayout);
+  manageWordResizeObserver.observe(manageWordsList);
+  manageWordsList.addEventListener("focusout", () => {
+    if (!pendingManageWordLayout) return;
+    requestAnimationFrame(() => {
+      if (!manageWordsList.querySelector("input:not([readonly]), textarea:not([readonly])")) scheduleManageWordLayout();
+    });
+  });
   const scheduleManageRuleLayout = () => {
     const groupData = manageGroup ? allGroupsData[manageGroup.name] : null;
     if (groupData) {
@@ -3407,7 +3471,8 @@
     }
     for (const entry of additions) {
       if (isWords) {
-        manageWordsList.insertBefore(createWordItem(entry, managePersist), manageWordsList.querySelector(":scope > .list-add"));
+        const body = manageWordsList.querySelector(":scope > .manage-word-table:last-of-type .manage-word-table-body");
+        (body || manageWordsList).append(createWordItem(entry, managePersist, {tableRow: Boolean(body)}));
       } else {
         const body = manageRulesList.querySelector(":scope > .manage-rule-table:last-of-type .manage-rule-table-body");
         (body || manageRulesList).append(createRuleItem(entry[0], entry[1], managePersist, {tableRow: Boolean(body)}));
@@ -3503,7 +3568,7 @@
   }
 
   function collectWordPairs(row) {
-    return [...row.querySelectorAll(":scope > .dictionary-entry")].map(item => ({
+    return [...row.querySelectorAll(".manage-word-table-body > .dictionary-entry, :scope > .dictionary-entry")].map(item => ({
       zh: item.querySelector(".specialized-word-item")?.value.trim() || "",
       en: item.querySelector(".specialized-word-english")?.value.trim() || "",
       explanation: item.querySelector(".specialized-word-explanation")?.value.trim() || "",
@@ -3529,7 +3594,7 @@
   }
 
   // 传入 save 回调时为可编辑条目（管理页面内）；否则为只读预览，悬浮显示完整文本。
-  function createWordItem(word = "", save, {sortable = true} = {}) {
+  function createWordItem(word = "", save, {sortable = true, tableRow = false} = {}) {
     const pair = typeof word === "string"
       ? {zh: word, en: "", explanation: ""}
       : {zh: word?.zh || "", en: word?.en || "", explanation: word?.explanation || ""};
@@ -3543,6 +3608,9 @@
     const explanation = Object.assign(document.createElement("textarea"), {
       className: "specialized-word-explanation", placeholder: "解释", value: pair.explanation || "", rows: 2,
     });
+    chinese.dataset.wordColumn = "zh";
+    english.dataset.wordColumn = "en";
+    explanation.dataset.wordColumn = "explanation";
     const resizeExplanation = () => {
       explanation.style.height = "auto";
       explanation.style.height = `${explanation.scrollHeight}px`;
@@ -3552,7 +3620,10 @@
     requestAnimationFrame(resizeExplanation);
     const fields = node("div", "word-fields");
     fields.append(chinese, english, explanation);
-    if (save && sortable) item.append(createEntryReorderGrip(), fields);
+    if (tableRow) {
+      item.setAttribute("role", "row");
+      item.append(createEntryReorderGrip(), fields);
+    } else if (save && sortable) item.append(createEntryReorderGrip(), fields);
     else item.append(fields);
     if (save) attachEntryActions(item, "专有名词", {
       save,
@@ -3571,9 +3642,12 @@
   }
 
   function addSpecializedWord(container, word = "", save) {
-    const item = createWordItem(word, save);
+    const tableBody = container.id === "manage-words-list"
+      ? container.querySelector(":scope > .manage-word-table:last-of-type .manage-word-table-body")
+      : null;
+    const item = createWordItem(word, save, {tableRow: Boolean(tableBody)});
     // 新词条插在末尾的「＋ 添加」按钮之前，按钮始终保持在最后。
-    container.insertBefore(item, container.querySelector(":scope > .list-add"));
+    (tableBody || container).insertBefore(item, tableBody ? null : container.querySelector(":scope > .list-add"));
     const field = item.querySelector(".specialized-word-item");
     if (!(typeof word === "string" ? word : word?.zh || word?.en)) field?.focus();
     return item;
