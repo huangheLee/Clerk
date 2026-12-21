@@ -1535,6 +1535,8 @@ a.task-file-name:hover { text-decoration-thickness: 2px; color: var(--green); }
 .dictionary-actions-panel { display: none; align-items: center; gap: 6px; grid-column: 3; justify-self: end; padding: 6px 8px; border: 1px solid var(--line); border-radius: 12px; background: #fff; }
 #dictionary-list-page:has(#groups-tab[aria-selected="true"]) .dictionary-word-actions { display: flex; }
 #dictionary-list-page:has(#rules-tab[aria-selected="true"]) .dictionary-rule-actions { display: flex; }
+#dictionary-list-page:has(#prompts-tab[aria-selected="true"]) .dictionary-prompt-actions { display: flex; }
+#dictionary-list-page:has(#templates-tab[aria-selected="true"]) .dictionary-template-actions { display: flex; }
 .dictionary-group-nav { display: flex; align-items: center; justify-content: flex-start; grid-column: 1; justify-self: start; gap: 6px; min-width: 0; }
 .dictionary-group-tabs { display: flex; align-items: center; justify-content: flex-start; gap: 4px; min-width: 0; }
 .dictionary-group-create { display: inline-grid; place-items: center; flex: 0 0 34px; width: 34px; height: 34px; padding: 0; border: 1px solid var(--line); border-radius: 9px; background: #fff; color: var(--green-dark); cursor: pointer; }
