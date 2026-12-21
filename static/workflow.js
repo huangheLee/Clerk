@@ -2314,27 +2314,23 @@
     };
   }
 
-  // 只读视图按 markdown 渲染：标题/列表/段落分明，密集长段按句拆成条目，文本不加粗。
+  // 只读视图按 markdown 渲染；只有源文本明确标记的条目才显示为列表。
   function renderPromptMarkdown(source) {
     const escape = text => text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
     const inline = text => escape(text)
       .replace(/`([^`]+)`/g, (_, code) => `<code>${code}</code>`)
       .replace(/(\{".*\})/g, '<code class="prompt-json">$1</code>')
       .replace(/\{\{\s*([a-z_]+)\s*\}\}/g, (_, name) => `<code class="prompt-var">${name}</code>`)
-      .replace(/\*\*([^*]+)\*\*/g, "$1");
+      .replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>")
+      .replace(/(?<!\*)\*([^*]+)\*(?!\*)/g, "<em>$1</em>");
     const blocks = [];
     let list = null;
     let paragraph = [];
     const flushParagraph = () => {
       if (!paragraph.length) return;
-      const text = paragraph.join("");
+      const text = paragraph.join(" ");
       paragraph = [];
-      const points = text.split(/(?<=[。！？])/).map(part => part.trim()).filter(Boolean);
-      if (points.length > 1 && text.length > 60) {
-        blocks.push(`<ul>${points.map(point => `<li>${inline(point)}</li>`).join("")}</ul>`);
-      } else {
-        blocks.push(`<p>${inline(text)}</p>`);
-      }
+      blocks.push(`<p>${inline(text)}</p>`);
     };
     const flushList = () => {
       if (!list) return;
