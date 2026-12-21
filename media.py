@@ -129,10 +129,12 @@ def segments(source: Path, folder: Path, clip=None):
     start, end = clip.get("start", 0), clip.get("end")
     seek = ["-ss", str(start)] if start else []
     duration = ["-t", str(end - start)] if end is not None else []
+    # QTA is a QuickTime audio container, but its extension is not recognized by FFmpeg.
+    input_format = ["-f", "mov"] if source.suffix.lower() == ".qta" else []
     error = "无法读取音轨，请检查媒体格式、文件完整性和截取时间。"
     run_ffmpeg(
         ["-protocol_whitelist", "file,pipe", "-format_whitelist", MEDIA_FORMATS, *seek,
-         "-i", str(source), *duration, "-map", "0:a:0", "-vn", "-sn", "-dn",
+         *input_format, "-i", str(source), *duration, "-map", "0:a:0", "-vn", "-sn", "-dn",
          "-ac", "1", "-ar", "16000", "-c:a", "libmp3lame", "-b:a", "48k",
          *segment_flags(folder)], error,
     )

@@ -33,7 +33,7 @@ docker compose -f compose.yaml -f compose.public.yaml ps
 3. **整理**。转录完成后，后台默认生成中文、英文、双语、讲稿和笔记。在编辑器底部切换版本。中文或英文原稿会选中对应标签并标注「原稿」。每个版本都能独立编辑和保存，双语稿逐段对照，英文按短段排版。已有文稿打开后会自动补齐，保存正文修改后会重新生成。译稿、讲稿和笔记可按当前版本导出。过去手动生成的独立文档可从「已有整理稿」打开。
 4. **导出**。在编辑区保存到平台后，其他设备可从文档库打开同一份文档。文档库和编辑页左栏共用目录，独立整理稿列在原稿下。点击文档在当前浏览器标签页内打开。「导出文档」标题显示文档名。选择底部的文稿标签后，点击 Word（DOCX）、PDF 或 Markdown 下载该版本。Docker 镜像包含 LibreOffice Writer 和 Noto CJK 字体，用于 Word 和 PDF 输出。
 
-单个媒体默认上限 8 GiB，每批总量上限 16 GiB、最多 100 个来源及片段。上传采用 16 MiB 分片，可在当前页面继续上传。提交后可关闭网页。转录进度和结果可通过当前浏览器的任务记录或任务地址查看。下载链接需直接返回媒体文件，支持重定向。FFmpeg 取第一条音轨，默认每约 4 分钟切分一次，再送到百炼 `qwen-audio-3.0-asr-flash`。可通过 `ASR_SEGMENT_SECONDS` 调整识别段长（1–290 秒）。翻译、纠错和整理默认使用百炼按量计费的 `qwen3.6-plus`，需要为 `TEXT_API_KEY` 单独填写有模型权限的普通百炼 API Key。
+单个媒体默认上限 8 GiB，每批总量上限 16 GiB、最多 100 个来源及片段。上传采用 16 MiB 分片，可在当前页面继续上传。提交后可关闭网页。转录进度和结果可通过当前浏览器的任务记录或任务地址查看。下载链接需直接返回媒体文件，支持重定向。支持 iPhone 语音备忘录导出的 `.qta` QuickTime 音频文件。FFmpeg 取第一条音轨，默认每约 4 分钟切分一次，再送到百炼 `qwen-audio-3.0-asr-flash`。可通过 `ASR_SEGMENT_SECONDS` 调整识别段长（1–290 秒）。翻译、纠错和整理默认使用百炼按量计费的 `qwen3.6-plus`，需要为 `TEXT_API_KEY` 单独填写有模型权限的普通百炼 API Key。
 
 接口参见[百炼 Token Plan 语音识别文档](https://help.aliyun.com/zh/model-studio/token-plan-speech-recognition)和[兼容接口接入示例](https://help.aliyun.com/zh/simple-application-server/use-cases/hermes-agent-third-party-model)。
 

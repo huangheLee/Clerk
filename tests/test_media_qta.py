@@ -1,0 +1,23 @@
+import shutil
+import subprocess
+import tempfile
+import unittest
+from pathlib import Path
+
+import media
+
+
+@unittest.skipUnless(shutil.which("ffmpeg"), "ffmpeg is required")
+class QtaMediaTest(unittest.TestCase):
+    def test_quicktime_audio_container_with_qta_extension_can_be_segmented(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            qta = root / "voice-memo.qta"
+            subprocess.run([
+                "ffmpeg", "-loglevel", "error", "-f", "lavfi", "-i", "sine=frequency=733:duration=2.2",
+                "-c:a", "aac", "-f", "ipod", str(qta),
+            ], check=True)
+            parts_dir = root / "parts"
+            parts_dir.mkdir()
+            parts = media.segments(qta, parts_dir)
+        self.assertTrue(parts)
