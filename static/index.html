@@ -148,8 +148,8 @@
           <button type="button" id="group-create" class="button primary-small" disabled>＋ 新建分组</button>
         </div>
         <div class="dictionary-tabs" role="tablist" aria-label="整理规则管理">
-          <button id="groups-tab" class="dictionary-tab" type="button" role="tab" aria-controls="groups-panel" aria-selected="true">分组管理</button>
-          <button id="prompts-tab" class="dictionary-tab" type="button" role="tab" aria-controls="prompts-panel" aria-selected="false" tabindex="-1">提示词管理</button>
+          <button id="groups-tab" class="dictionary-tab" type="button" role="tab" aria-controls="groups-panel" aria-selected="true">分组配置</button>
+          <button id="prompts-tab" class="dictionary-tab" type="button" role="tab" aria-controls="prompts-panel" aria-selected="false" tabindex="-1">提示词配置</button>
         </div>
         <section id="groups-panel" class="dictionary-tab-panel" role="tabpanel" aria-labelledby="groups-tab">
         <p id="dictionary-message" role="status" hidden></p>
@@ -169,14 +169,14 @@
         <section id="prompts-panel" class="dictionary-tab-panel" role="tabpanel" aria-labelledby="prompts-tab" hidden>
           <p class="meta prompt-management-help">文本框中的内容是各步骤实际使用的完整系统提示词。可用变量：<code>{{current_group}}</code> 当前分组，<code>{{proper_nouns}}</code> 专有名词清单，<code>{{replacement_rules}}</code> 文本替换清单，<code>{{source_language}}</code> 原文语言，<code>{{target_language}}</code> 目标语言。</p>
           <form id="workflow-prompts-form" class="workflow-prompts-form">
-            <label class="workflow-prompt-field"><span>文本纠错</span><textarea data-prompt-key="review" rows="7" maxlength="12000"></textarea></label>
-            <label class="workflow-prompt-field"><span>拆分段落</span><textarea data-prompt-key="split" rows="5" maxlength="12000"></textarea></label>
-            <label class="workflow-prompt-field"><span>提取结构</span><textarea data-prompt-key="structure" rows="5" maxlength="12000"></textarea></label>
-            <label class="workflow-prompt-field"><span>翻译 · 英文</span><textarea data-prompt-key="translation_english" rows="4" maxlength="12000"></textarea></label>
-            <label class="workflow-prompt-field"><span>翻译 · 双语</span><textarea data-prompt-key="translation_bilingual" rows="6" maxlength="12000"></textarea></label>
-            <label class="workflow-prompt-field"><span>成文 · 讲稿</span><textarea data-prompt-key="compose_script" rows="4" maxlength="12000"></textarea></label>
-            <label class="workflow-prompt-field"><span>成文 · 笔记</span><textarea data-prompt-key="compose_notes" rows="4" maxlength="12000"></textarea></label>
-            <div class="workflow-prompts-actions"><button id="workflow-prompts-save" class="button primary-small" type="submit">保存提示词</button><p id="workflow-prompts-message" class="meta" role="status" hidden></p></div>
+            <label class="workflow-prompt-field"><span>文本纠错</span><textarea data-prompt-key="review" rows="7" maxlength="12000" readonly></textarea></label>
+            <label class="workflow-prompt-field"><span>拆分段落</span><textarea data-prompt-key="split" rows="5" maxlength="12000" readonly></textarea></label>
+            <label class="workflow-prompt-field"><span>提取结构</span><textarea data-prompt-key="structure" rows="5" maxlength="12000" readonly></textarea></label>
+            <label class="workflow-prompt-field"><span>翻译 · 英文</span><textarea data-prompt-key="translation_english" rows="4" maxlength="12000" readonly></textarea></label>
+            <label class="workflow-prompt-field"><span>翻译 · 双语</span><textarea data-prompt-key="translation_bilingual" rows="6" maxlength="12000" readonly></textarea></label>
+            <label class="workflow-prompt-field"><span>成文 · 讲稿</span><textarea data-prompt-key="compose_script" rows="4" maxlength="12000" readonly></textarea></label>
+            <label class="workflow-prompt-field"><span>成文 · 笔记</span><textarea data-prompt-key="compose_notes" rows="4" maxlength="12000" readonly></textarea></label>
+            <div class="workflow-prompts-actions"><button id="workflow-prompts-edit" class="button secondary" type="button">修改</button><button id="workflow-prompts-save" class="button primary-small" type="submit" disabled>保存</button><p id="workflow-prompts-message" class="meta" role="status" hidden></p></div>
           </form>
         </section>
         </div>

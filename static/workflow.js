@@ -2216,6 +2216,8 @@
   const dictionaryTabs = {groups: $("groups-tab"), prompts: $("prompts-tab")};
   const workflowPromptKeys = ["review", "split", "structure", "translation_english", "translation_bilingual", "compose_script", "compose_notes"];
   let workflowPromptBaseline = Object.fromEntries(workflowPromptKeys.map(key => [key, ""]));
+  let workflowPromptEditing = false;
+  let workflowPromptSaving = false;
 
   function selectDictionaryTab(name) {
     const prompts = name === "prompts";
@@ -2245,25 +2247,43 @@
     for (const field of $("workflow-prompts-form").querySelectorAll("[data-prompt-key]")) {
       field.value = workflowPromptBaseline[field.dataset.promptKey];
     }
+    setWorkflowPromptEditing(false);
   }
+
+  function setWorkflowPromptEditing(editing) {
+    workflowPromptEditing = editing;
+    for (const field of $("workflow-prompts-form").querySelectorAll("[data-prompt-key]")) field.readOnly = !editing;
+    $("workflow-prompts-edit").disabled = editing || workflowPromptSaving;
+    $("workflow-prompts-save").disabled = !editing || workflowPromptSaving;
+  }
+
+  $("workflow-prompts-edit").onclick = () => {
+    message("workflow-prompts-message");
+    setWorkflowPromptEditing(true);
+    $("workflow-prompts-form").querySelector("[data-prompt-key]").focus();
+  };
 
   $("workflow-prompts-form").onsubmit = async event => {
     event.preventDefault();
-    const button = $("workflow-prompts-save");
+    if (!workflowPromptEditing || workflowPromptSaving) return;
     const fields = [...$("workflow-prompts-form").querySelectorAll("[data-prompt-key]")];
     const prompts = Object.fromEntries(fields.map(field => [field.dataset.promptKey, field.value]));
-    button.disabled = true;
+    workflowPromptSaving = true;
+    setWorkflowPromptEditing(true);
     fields.forEach(field => { field.disabled = true; });
     message("workflow-prompts-message", "正在保存…");
+    let saved = false;
     try {
       const result = await api("/api/workflow-prompts", json("PUT", {prompts, previous: workflowPromptBaseline}));
       fillWorkflowPrompts(result.prompts);
       message("workflow-prompts-message", "提示词已保存。");
+      saved = true;
     } catch (error) {
       message("workflow-prompts-message", error.message);
     } finally {
-      button.disabled = false;
       fields.forEach(field => { field.disabled = false; });
+      workflowPromptSaving = false;
+      setWorkflowPromptEditing(!saved);
     }
   };
 
