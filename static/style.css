@@ -1535,7 +1535,11 @@ a.task-file-name:hover { text-decoration-thickness: 2px; color: var(--green); }
 .dictionary-actions-panel { display: none; align-items: center; gap: 6px; grid-column: 3; justify-self: end; padding: 6px 8px; border: 1px solid var(--line); border-radius: 12px; background: #fff; }
 #dictionary-list-page:has(#groups-tab[aria-selected="true"]) .dictionary-word-actions { display: flex; }
 #dictionary-list-page:has(#rules-tab[aria-selected="true"]) .dictionary-rule-actions { display: flex; }
-.dictionary-group-tabs { display: flex; align-items: center; justify-content: center; flex: 1; gap: 4px; min-width: 0; }
+.dictionary-group-nav { display: flex; align-items: center; justify-content: center; flex: 1; gap: 6px; min-width: 0; }
+.dictionary-group-tabs { display: flex; align-items: center; justify-content: center; gap: 4px; min-width: 0; }
+.dictionary-group-create { display: inline-grid; place-items: center; flex: none; width: 34px; height: 34px; padding: 0; border: 1px solid var(--line); border-radius: 9px; background: #fff; color: var(--green-dark); font: inherit; font-size: 22px; line-height: 1; cursor: pointer; }
+.dictionary-group-create:hover { border-color: var(--green); background: #eaf3ed; }
+.dictionary-group-create:disabled { opacity: .55; cursor: default; }
 .dictionary-group-tab { max-width: 180px; padding: 9px 13px; border: 0; border-bottom: 2px solid transparent; background: transparent; color: var(--muted); font: inherit; cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .dictionary-group-tab[aria-selected="true"] { border-color: var(--green); color: var(--ink); font-weight: 650; }
 .dictionary-tab-panel:not([hidden]) { overflow: hidden; }
