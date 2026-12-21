@@ -2385,24 +2385,23 @@
     $("workflow-templates-form").querySelector(`[data-template-view="${key}"]`).innerHTML = renderPromptMarkdown(value);
   }
 
-  // 修改态：标题用文本框，其余字段用语雀编辑器；改动先暂存，底部保存统一提交。
+  // 所有模板都通过同一个语雀编辑器修改；内容先暂存，底部保存统一提交。
   function setTemplateEditing(editing) {
     templateEditing = editing;
     pendingTemplates = editing ? {...workflowTemplateBaseline} : null;
     for (const field of $("workflow-templates-form").querySelectorAll("[data-template-key]")) {
       const key = field.dataset.templateKey;
       const view = $("workflow-templates-form").querySelector(`[data-template-view="${key}"]`);
-      if (key === "title") {
-        field.hidden = !editing;
-        field.readOnly = !editing;
-        view.hidden = editing;
-        if (editing) field.value = pendingTemplates.title;
-      } else {
-        view.hidden = false;
-        renderTemplateView(key, (pendingTemplates || workflowTemplateBaseline)[key]);
-      }
+      field.value = (pendingTemplates || workflowTemplateBaseline)[key];
+      field.hidden = true;
+      field.readOnly = true;
+      view.hidden = false;
+      view.setAttribute("role", editing ? "button" : "region");
+      view.tabIndex = editing ? 0 : -1;
+      view.setAttribute("aria-label", `${({title: "标题", bilingual: "双语", script: "讲稿", notes: "笔记"})[key]}模板`);
+      view.classList.toggle("template-view-editable", editing);
+      renderTemplateView(key, field.value);
     }
-    for (const button of $("workflow-templates-form").querySelectorAll("[data-edit-template]")) button.hidden = !editing;
     $("workflow-templates-edit").disabled = editing;
     $("workflow-templates-save").disabled = !editing;
   }
@@ -2448,8 +2447,16 @@
     }
   }
 
-  for (const button of $("workflow-templates-form").querySelectorAll("[data-edit-template]")) {
-    button.onclick = () => openTemplateEditor(button.dataset.editTemplate);
+  for (const view of $("workflow-templates-form").querySelectorAll("[data-template-view]")) {
+    const open = () => {
+      if (templateEditing && !workflowTemplateSaving) openTemplateEditor(view.dataset.templateView);
+    };
+    view.onclick = open;
+    view.onkeydown = event => {
+      if (event.isComposing || !["Enter", " "].includes(event.key)) return;
+      event.preventDefault();
+      open();
+    };
   }
   $("template-editor-cancel").onclick = closeTemplateEditor;
   templateEditorDialog.oncancel = event => { event.preventDefault(); closeTemplateEditor(); };
@@ -2478,11 +2485,11 @@
   $("workflow-templates-edit").onclick = () => {
     message("workflow-templates-message");
     setTemplateEditing(true);
+    openTemplateEditor("title");
   };
   $("workflow-templates-save").onclick = async () => {
     if (!templateEditing || workflowTemplateSaving) return;
-    const titleField = $("workflow-templates-form").querySelector('[data-template-key="title"]');
-    const templates = {...pendingTemplates, title: titleField.value};
+    const templates = {...pendingTemplates};
     workflowTemplateSaving = true;
     $("workflow-templates-save").disabled = true;
     message("workflow-templates-message", "正在保存…");
