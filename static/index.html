@@ -324,15 +324,20 @@
         </dialog>
       </section>
       <section id="task" class="task-details" aria-labelledby="task-title" hidden>
-        <div class="card-heading"><h1 id="task-title">转录任务</h1><a href="#history" class="button secondary">返回记录</a></div>
+        <div class="card-heading"><h1 id="task-title">转录详情</h1><a href="#history" class="button secondary">返回记录</a></div>
         <p id="task-message" role="status"></p>
-        <progress id="task-progress" hidden></progress>
         <p id="task-count" class="meta"></p>
         <button id="retry" class="button secondary" type="button" hidden>重试未完成项</button>
-        <h2 class="task-heading">输出文件</h2>
-        <ul id="task-outputs" class="task-list"></ul>
-        <h2 class="task-heading">媒体来源</h2>
-        <ul id="task-sources" class="task-list"></ul>
+        <table class="task-table" aria-labelledby="task-title">
+          <thead>
+            <tr>
+              <th scope="col">音频</th>
+              <th scope="col">文本</th>
+              <th scope="col">操作</th>
+            </tr>
+          </thead>
+          <tbody id="task-rows"></tbody>
+        </table>
       </section>
       <section id="history" class="task-history" aria-labelledby="history-title" hidden>
         <div class="card-heading"><h1 id="history-title">转录任务</h1><button id="history-new-task" type="button" class="button primary-small" aria-haspopup="dialog">新建转录</button></div>

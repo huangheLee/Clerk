@@ -541,13 +541,90 @@ async function renderHistory(generation) {
   }
 }
 
-function taskRow(entry, action, details, download) {
-  const row = node("li", "task-row");
-  const text = node("div");
-  text.append(download ? taskFile(entry.name, download) : node("strong", "", entry.name));
-  if (details) text.append(node("span", "meta", details));
-  if (entry.error) text.append(node("span", "error", entry.error));
-  row.append(text, action || node("span", "meta", states[entry.state]));
+// 详情页单表：每个音频一行，含进度条、对应文本与查看/纠错/重试操作。
+function itemProgress(item) {
+  const bar = node("progress", "task-item-progress");
+  bar.setAttribute("aria-label", `${item.name} 转录进度`);
+  if (item.state === "done") {
+    bar.max = 1;
+    bar.value = 1;
+  } else if (item.state === "running" && item.parts) {
+    bar.max = item.parts;
+    bar.value = Math.max(0, (item.part || 1) - 1);
+  } else if (item.state === "running") {
+    bar.max = 1;
+    bar.removeAttribute("value");
+  } else {
+    bar.max = item.parts || 1;
+    bar.value = item.state === "failed" ? Math.max(0, (item.part || 1) - 1) : 0;
+    if (item.state === "failed") bar.classList.add("failed");
+  }
+  return bar;
+}
+
+function taskMediaRow(job, item, index) {
+  const row = node("tr");
+  const audio = node("td", "task-audio");
+  audio.append(taskFile(item.name, item.downloadable ? `/api/jobs/${job.id}/files/${index}` : ""));
+  audio.append(itemProgress(item));
+  audio.append(node("span", "meta", item.parts ? `${item.part || 0} / ${item.parts} 段 · ${states[item.state]}` : states[item.state]));
+  if (item.error) audio.append(node("span", "error", item.error));
+
+  const text = node("td", "task-text");
+  const outputs = job.groups.map((group, position) => ({group, position}))
+    .filter(({group}) => group.indices.includes(index));
+  if (!outputs.length) text.append(node("span", "meta", "暂无输出"));
+  for (const {group, position} of outputs) {
+    const line = node("div", "task-output-line");
+    line.append(taskFile(group.name, group.downloadable ? `/api/jobs/${job.id}/outputs/${position}` : ""));
+    if (group.indices.length > 1) line.append(node("span", "meta", `合并 ${group.indices.length} 个来源`));
+    if (group.state !== "done") line.append(node("span", "meta", states[group.state]));
+    if (group.error) line.append(node("span", "error", group.error));
+    text.append(line);
+  }
+
+  const actions = node("td", "task-actions");
+  const done = outputs.find(({group}) => group.state === "done");
+  const openOutput = async (button, correct) => {
+    button.disabled = true;
+    try {
+      const doc = await api(`/api/jobs/${job.id}/outputs/${done.position}/document`, { method: "POST" });
+      if (location.hash === `#task=${job.id}`) location.hash = `doc=${doc.id}${correct ? "&correct=1" : ""}`;
+    } catch (error) {
+      message("task-message", error.message);
+    } finally {
+      button.disabled = false;
+    }
+  };
+  const view = node("button", "button secondary", "查看");
+  view.type = "button";
+  view.disabled = !done;
+  view.title = done ? "查看文本文档" : "转录完成后可查看";
+  view.onclick = () => openOutput(view, false);
+  const correct = node("button", "button secondary", "纠错");
+  correct.type = "button";
+  correct.disabled = !done;
+  correct.title = done ? "前往文本纠错" : "转录完成后可纠错";
+  correct.onclick = () => openOutput(correct, true);
+  actions.append(view, correct);
+  if (item.state === "failed") {
+    const retry = node("button", "button secondary", "重试");
+    retry.type = "button";
+    retry.title = "重试本任务中失败的来源";
+    retry.onclick = async () => {
+      retry.disabled = true;
+      try {
+        await api(`/api/jobs/${job.id}/retry`, { method: "POST" });
+        if (location.hash === `#task=${job.id}`) route();
+      } catch (error) {
+        message("task-message", error.message);
+      } finally {
+        retry.disabled = false;
+      }
+    };
+    actions.append(retry);
+  }
+  row.append(audio, text, actions);
   return row;
 }
 
@@ -557,47 +634,8 @@ function renderJob(job) {
   const ready = job.groups.filter((group) => group.state === "done").length;
   message("task-count", `已生成 ${ready} / ${job.groups.length} 份文件`);
   const active = ["queued", "running"].includes(job.state);
-  const progress = $("task-progress");
-  progress.hidden = !active;
-  const segment = job.items.find((item) => item.state === "running" && item.parts);
-  progress.setAttribute("aria-label", "转录进度");
-  if (segment) {
-    progress.max = segment.parts;
-    progress.value = segment.part - 1;
-  } else {
-    progress.removeAttribute("value");
-  }
   $("retry").hidden = !["partial", "failed"].includes(job.state);
-  $("task-outputs").replaceChildren(...job.groups.map((group, index) => {
-    const download = group.downloadable ? `/api/jobs/${job.id}/outputs/${index}` : "";
-    let actions = null;
-    if (group.state === "done") {
-      actions = node("div", "document-actions");
-      const openOutput = async (button, correct) => {
-        button.disabled = true;
-        try {
-          const doc = await api(`/api/jobs/${job.id}/outputs/${index}/document`, { method: "POST" });
-          if (location.hash === `#task=${job.id}`) location.hash = `doc=${doc.id}${correct ? "&correct=1" : ""}`;
-        } catch (error) {
-          message("task-message", error.message);
-        } finally {
-          button.disabled = false;
-        }
-      };
-      const view = node("button", "button secondary", "查看文档");
-      view.type = "button";
-      view.onclick = () => openOutput(view, false);
-      const edit = node("button", "button primary-small", "前往纠错");
-      edit.type = "button";
-      edit.onclick = () => openOutput(edit, true);
-      actions.append(view, edit);
-    }
-    return taskRow(group, actions, group.indices.length > 1 ? `合并 ${group.indices.length} 个来源` : "", download);
-  }));
-  $("task-sources").replaceChildren(...job.items.map((item, index) => taskRow(
-    item, null, item.parts ? `${item.part} / ${item.parts} 段` : "",
-    item.downloadable ? `/api/jobs/${job.id}/files/${index}` : "",
-  )));
+  $("task-rows").replaceChildren(...job.items.map((item, index) => taskMediaRow(job, item, index)));
   return active;
 }
 
@@ -658,10 +696,8 @@ function route() {
     renderHistory(state.poll);
   }
   if (id) {
-    $("task-progress").hidden = true;
     $("retry").hidden = true;
-    $("task-outputs").replaceChildren();
-    $("task-sources").replaceChildren();
+    $("task-rows").replaceChildren();
     message("task-count");
     message("task-message", "正在读取任务…");
     pollJob(id, state.poll);

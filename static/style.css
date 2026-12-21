@@ -91,12 +91,23 @@ fieldset { margin: 0; padding: 0; border: 0; }
 .primary:disabled { color: #f8fcf9; background: #698b7d; }
 .error { color: var(--error); margin-top: 10px; font-size: 14px; overflow-wrap: anywhere; }
 .upload-status { margin-top: 10px; }
-.task-heading { margin: 23px 0 5px; font-size: 17px; }
 #task-message { margin: 8px 0; }
-#task-progress { width: 100%; height: 10px; accent-color: var(--green); }
 #retry { margin-top: 12px; }
-.task-row > div { min-width: 0; }
-.task-row .error { margin-top: 3px; display: block; }
+/* 转录详情单表：音频 / 文本 / 操作 */
+.task-table { width: 100%; border-collapse: collapse; font-size: 14px; margin-top: 12px; }
+.task-table th { padding: 10px 12px; text-align: left; color: var(--muted); font-size: 13px; font-weight: 600; background: #f2f7f4; }
+.task-table th:first-child { width: 38%; }
+.task-table th:nth-child(2) { width: 40%; }
+.task-table td { padding: 12px; border-top: 1px solid var(--line); vertical-align: top; }
+.task-audio .task-file-name { font-weight: 600; }
+.task-item-progress { display: block; width: 100%; max-width: 340px; height: 6px; margin: 8px 0 4px; accent-color: var(--green); }
+.task-item-progress.failed { accent-color: var(--error); }
+.task-audio .meta, .task-output-line .meta { display: block; }
+.task-audio .error, .task-output-line .error { display: block; margin-top: 4px; }
+.task-output-line { display: grid; gap: 2px; }
+.task-output-line + .task-output-line { margin-top: 8px; }
+.task-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.task-actions .button { min-height: 30px; padding: 4px 10px; font-size: 13px; }
 .history-row { width: 100%; display: flex; justify-content: space-between; gap: 12px; align-items: center; padding: 4px 0; }
 .history-row:hover strong { text-decoration: underline; }
 
