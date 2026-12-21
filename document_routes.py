@@ -678,6 +678,30 @@ def open_output(job_id, index):
     return editor_document(doc)
 
 
+@bp.post("/jobs/<job_id>/merge-document")
+def merge_document(job_id):
+    job = jobs.get(job_id)
+    if job is None or not job["groups"] or any(group["state"] != "done" for group in job["groups"]):
+        abort(409, "转录尚未全部完成。")
+    doc_id = f"{job_id}-merged"
+    with jobs.transaction() as db:
+        doc = documents.read(db, doc_id)
+        if doc is None:
+            root = jobs.directory(job_id)
+            parts = []
+            for index, group in enumerate(job["groups"]):
+                path = root / f"output-{index}.txt"
+                if not path.is_file():
+                    path = root / f"raw-{index}.txt"
+                if not path.is_file():
+                    abort(404, "转录文本不存在。")
+                text = path.read_text(encoding="utf-8").strip()
+                parts.append(f"## {Path(group['name']).stem}\n\n{text}" if len(job["groups"]) > 1 else text)
+            doc = documents.create(db, "合并文档", "\n\n".join(parts), doc_id, job_id, format_name="合并")
+        document_versions.enqueue(db, doc)
+    return {"id": doc_id}
+
+
 @bp.get("/documents")
 def library():
     return {"documents": documents.list_documents()}

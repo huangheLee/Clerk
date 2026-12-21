@@ -92,20 +92,24 @@ fieldset { margin: 0; padding: 0; border: 0; }
 .error { color: var(--error); margin-top: 10px; font-size: 14px; overflow-wrap: anywhere; }
 .upload-status { margin-top: 10px; }
 #task-message { margin: 8px 0; }
-#retry { margin-top: 12px; }
-/* 转录详情单表：音频 / 文本 / 操作 */
-.task-table { width: 100%; border-collapse: collapse; font-size: 14px; margin-top: 12px; }
+/* 转录详情单表：音频 / 文本 / 状态 / 操作 */
+.task-table-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px; }
+.task-table { width: 100%; border-collapse: collapse; font-size: 14px; margin-top: 8px; }
 .task-table th { padding: 10px 12px; text-align: left; color: var(--muted); font-size: 13px; font-weight: 600; background: #f2f7f4; }
-.task-table th:first-child { width: 38%; }
-.task-table th:nth-child(2) { width: 40%; }
+.task-table th:first-child { width: 30%; }
+.task-table th:nth-child(2) { width: 34%; }
+.task-table th:nth-child(3) { width: 12%; }
 .task-table td { padding: 12px; border-top: 1px solid var(--line); vertical-align: top; }
 .task-audio .task-file-name { font-weight: 600; }
-.task-item-progress { display: block; width: 100%; max-width: 340px; height: 6px; margin: 8px 0 4px; accent-color: var(--green); }
+.task-item-progress { display: block; width: 100%; max-width: 340px; height: 6px; margin: 4px 0; accent-color: var(--green); }
 .task-item-progress.failed { accent-color: var(--error); }
-.task-audio .meta, .task-output-line .meta { display: block; }
-.task-audio .error, .task-output-line .error { display: block; margin-top: 4px; }
+.task-text .meta, .task-output-line .meta { display: block; }
+.task-output-line .error, .task-status .error { display: block; margin-top: 4px; }
 .task-output-line { display: grid; gap: 2px; }
 .task-output-line + .task-output-line { margin-top: 8px; }
+.task-state { color: var(--muted); }
+.task-state[data-state="done"] { color: var(--green); }
+.task-state[data-state="failed"] { color: var(--error); }
 .task-actions { display: flex; flex-wrap: wrap; gap: 6px; }
 .task-actions .button { min-height: 30px; padding: 4px 10px; font-size: 13px; }
 .history-row { width: 100%; display: flex; justify-content: space-between; gap: 12px; align-items: center; padding: 4px 0; }

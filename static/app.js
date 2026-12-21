@@ -566,22 +566,32 @@ function taskMediaRow(job, item, index) {
   const row = node("tr");
   const audio = node("td", "task-audio");
   audio.append(taskFile(item.name, item.downloadable ? `/api/jobs/${job.id}/files/${index}` : ""));
-  audio.append(itemProgress(item));
-  audio.append(node("span", "meta", item.parts ? `${item.part || 0} / ${item.parts} 段 · ${states[item.state]}` : states[item.state]));
-  if (item.error) audio.append(node("span", "error", item.error));
 
+  // 文本列：转录完成前显示进度条，完成后显示输出文本。
   const text = node("td", "task-text");
   const outputs = job.groups.map((group, position) => ({group, position}))
     .filter(({group}) => group.indices.includes(index));
-  if (!outputs.length) text.append(node("span", "meta", "暂无输出"));
-  for (const {group, position} of outputs) {
-    const line = node("div", "task-output-line");
-    line.append(taskFile(group.name, group.downloadable ? `/api/jobs/${job.id}/outputs/${position}` : ""));
-    if (group.indices.length > 1) line.append(node("span", "meta", `合并 ${group.indices.length} 个来源`));
-    if (group.state !== "done") line.append(node("span", "meta", states[group.state]));
-    if (group.error) line.append(node("span", "error", group.error));
-    text.append(line);
+  if (item.state !== "done") {
+    text.append(itemProgress(item));
+    if (item.parts) text.append(node("span", "meta", `${item.part || 0} / ${item.parts} 段`));
+  } else if (!outputs.length) {
+    text.append(node("span", "meta", "暂无输出"));
+  } else {
+    for (const {group, position} of outputs) {
+      const line = node("div", "task-output-line");
+      line.append(taskFile(group.name, group.downloadable ? `/api/jobs/${job.id}/outputs/${position}` : ""));
+      if (group.indices.length > 1) line.append(node("span", "meta", `合并 ${group.indices.length} 个来源`));
+      if (group.state !== "done") line.append(node("span", "meta", states[group.state]));
+      if (group.error) line.append(node("span", "error", group.error));
+      text.append(line);
+    }
   }
+
+  const status = node("td", "task-status");
+  const badge = node("span", "task-state", states[item.state]);
+  badge.dataset.state = item.state;
+  status.append(badge);
+  if (item.error) status.append(node("span", "error", item.error));
 
   const actions = node("td", "task-actions");
   const done = outputs.find(({group}) => group.state === "done");
@@ -624,7 +634,7 @@ function taskMediaRow(job, item, index) {
     };
     actions.append(retry);
   }
-  row.append(audio, text, actions);
+  row.append(audio, text, status, actions);
   return row;
 }
 
@@ -635,6 +645,7 @@ function renderJob(job) {
   message("task-count", `已生成 ${ready} / ${job.groups.length} 份文件`);
   const active = ["queued", "running"].includes(job.state);
   $("retry").hidden = !["partial", "failed"].includes(job.state);
+  $("merge-document").hidden = job.state !== "done";
   $("task-rows").replaceChildren(...job.items.map((item, index) => taskMediaRow(job, item, index)));
   return active;
 }
@@ -697,6 +708,7 @@ function route() {
   }
   if (id) {
     $("retry").hidden = true;
+    $("merge-document").hidden = true;
     $("task-rows").replaceChildren();
     message("task-count");
     message("task-message", "正在读取任务…");
@@ -715,6 +727,19 @@ $("retry").onclick = async () => {
     message("task-message", error.message);
   } finally {
     $("retry").disabled = false;
+  }
+};
+$("merge-document").onclick = async () => {
+  const id = location.hash.slice(6);
+  const button = $("merge-document");
+  button.disabled = true;
+  try {
+    const result = await api(`/api/jobs/${id}/merge-document`, { method: "POST" });
+    if (location.hash === `#task=${id}`) location.hash = `doc=${result.id}`;
+  } catch (error) {
+    message("task-message", error.message);
+  } finally {
+    button.disabled = false;
   }
 };
 window.addEventListener("hashchange", route);

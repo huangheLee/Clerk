@@ -215,6 +215,41 @@ class WorkflowTest(unittest.TestCase):
                     patch.object(worker, "RECOGNIZE_INTERVAL", 0):
                 self.assertEqual(worker.recognize_parts(job, parts, cache, "a.wav"), text)
 
+    def test_merge_document_combines_finished_outputs_once(self):
+        payload = self.wav.read_bytes()
+        url = self.prepare({
+            "items": [{"kind": "file", "name": f"{name}.wav", "size": len(payload)} for name in ("甲", "乙")],
+            "groups": [{"indices": [0], "name": "甲.txt", "merge_media": False},
+                       {"indices": [1], "name": "乙.txt", "merge_media": False}],
+        })
+        job_id = url.rsplit("/", 1)[-1]
+        for index in range(2):
+            self.put(url + f"/files/{index}", 0, payload)
+        self.client.post(url + "/start", headers=self.headers)
+        # 未全部完成时拒绝合并。
+        self.assertEqual(self.client.post(url + "/merge-document", headers=self.headers).status_code, 409)
+        root = jobs.directory(job_id)
+        with jobs.transaction() as db:
+            job = jobs.load(job_id, db)
+            for item in job["items"]:
+                item.update(state="done", part=1, parts=1)
+            for index, group in enumerate(job["groups"]):
+                group.update(state="done", downloadable=True)
+                (root / f"output-{index}.txt").write_text(f"正文{index}\n", encoding="utf-8")
+            job.update(state="done", message="转录完成")
+            jobs.save(job, db)
+        merged = self.client.post(url + "/merge-document", headers=self.headers)
+        self.assertEqual(merged.status_code, 200, merged.get_data(as_text=True))
+        doc_id = merged.json["id"]
+        self.assertEqual(doc_id, f"{job_id}-merged")
+        doc = documents.get(doc_id)
+        self.assertIn("## 甲", doc["body"])
+        self.assertIn("正文0", doc["body"])
+        self.assertIn("正文1", doc["body"])
+        # 重复点击复用同一篇合并文档。
+        again = self.client.post(url + "/merge-document", headers=self.headers)
+        self.assertEqual(again.json["id"], doc_id)
+
     def test_auth_and_media_url_validation(self):
         with patch.dict("os.environ", {"APP_USER": "asr", "APP_PASSWORD": "local-test-password"}):
             self.assertEqual(self.client.get("/").status_code, 401)
