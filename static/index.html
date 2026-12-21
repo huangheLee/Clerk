@@ -188,15 +188,34 @@
         </div>
         </section>
         <section id="prompts-panel" class="dictionary-tab-panel" role="tabpanel" aria-labelledby="prompts-tab" hidden>
-          <p class="meta prompt-management-help">文本框中的内容是各步骤实际使用的完整系统提示词。可用变量：<code>{{current_group}}</code> 当前分组，<code>{{proper_nouns}}</code> 专有名词清单（翻译提示词含中英文对照），<code>{{replacement_rules}}</code> 文本替换清单，<code>{{source_language}}</code> 原文语言，<code>{{target_language}}</code> 目标语言。</p>
+          <p class="meta prompt-management-help">文本框中的内容是各步骤实际使用的完整系统提示词。点击右侧变量按钮，可将变量插入当前光标位置。</p>
           <form id="workflow-prompts-form" class="workflow-prompts-form">
-            <label class="workflow-prompt-field"><span>文本纠错</span><textarea data-prompt-key="review" rows="7" maxlength="12000" readonly></textarea><div class="prompt-view" data-prompt-view="review"></div></label>
-            <label class="workflow-prompt-field"><span>拆分段落</span><textarea data-prompt-key="split" rows="5" maxlength="12000" readonly></textarea><div class="prompt-view" data-prompt-view="split"></div></label>
-            <label class="workflow-prompt-field"><span>提取结构</span><textarea data-prompt-key="structure" rows="5" maxlength="12000" readonly></textarea><div class="prompt-view" data-prompt-view="structure"></div></label>
-            <label class="workflow-prompt-field"><span>翻译 · 英文</span><textarea data-prompt-key="translation_english" rows="4" maxlength="12000" readonly></textarea><div class="prompt-view" data-prompt-view="translation_english"></div></label>
-            <label class="workflow-prompt-field"><span>翻译 · 双语</span><textarea data-prompt-key="translation_bilingual" rows="6" maxlength="12000" readonly></textarea><div class="prompt-view" data-prompt-view="translation_bilingual"></div></label>
-            <label class="workflow-prompt-field"><span>成文 · 讲稿</span><textarea data-prompt-key="compose_script" rows="4" maxlength="12000" readonly></textarea><div class="prompt-view" data-prompt-view="compose_script"></div></label>
-            <label class="workflow-prompt-field"><span>成文 · 笔记</span><textarea data-prompt-key="compose_notes" rows="4" maxlength="12000" readonly></textarea><div class="prompt-view" data-prompt-view="compose_notes"></div></label>
+            <nav id="workflow-prompt-tabs" class="workflow-prompt-tabs" role="tablist" aria-label="提示词步骤" aria-orientation="vertical">
+              <button class="workflow-prompt-tab" type="button" role="tab" id="prompt-tab-review" aria-controls="prompt-panel-review" data-prompt-tab="review" aria-selected="true">文本纠错</button>
+              <button class="workflow-prompt-tab" type="button" role="tab" id="prompt-tab-split" aria-controls="prompt-panel-split" data-prompt-tab="split" aria-selected="false" tabindex="-1">拆分段落</button>
+              <button class="workflow-prompt-tab" type="button" role="tab" id="prompt-tab-structure" aria-controls="prompt-panel-structure" data-prompt-tab="structure" aria-selected="false" tabindex="-1">提取结构</button>
+              <button class="workflow-prompt-tab" type="button" role="tab" id="prompt-tab-translation-english" aria-controls="prompt-panel-translation_english" data-prompt-tab="translation_english" aria-selected="false" tabindex="-1">翻译 · 英文</button>
+              <button class="workflow-prompt-tab" type="button" role="tab" id="prompt-tab-translation-bilingual" aria-controls="prompt-panel-translation_bilingual" data-prompt-tab="translation_bilingual" aria-selected="false" tabindex="-1">翻译 · 双语</button>
+              <button class="workflow-prompt-tab" type="button" role="tab" id="prompt-tab-compose-script" aria-controls="prompt-panel-compose_script" data-prompt-tab="compose_script" aria-selected="false" tabindex="-1">成文 · 讲稿</button>
+              <button class="workflow-prompt-tab" type="button" role="tab" id="prompt-tab-compose-notes" aria-controls="prompt-panel-compose_notes" data-prompt-tab="compose_notes" aria-selected="false" tabindex="-1">成文 · 笔记</button>
+            </nav>
+            <div class="workflow-prompt-editor">
+              <label id="prompt-panel-review" class="workflow-prompt-field" role="tabpanel" aria-labelledby="prompt-tab-review"><span>文本纠错</span><textarea data-prompt-key="review" rows="18" maxlength="12000" readonly></textarea><div class="prompt-view" data-prompt-view="review"></div></label>
+              <label id="prompt-panel-split" class="workflow-prompt-field" role="tabpanel" aria-labelledby="prompt-tab-split" hidden><span>拆分段落</span><textarea data-prompt-key="split" rows="18" maxlength="12000" readonly></textarea><div class="prompt-view" data-prompt-view="split"></div></label>
+              <label id="prompt-panel-structure" class="workflow-prompt-field" role="tabpanel" aria-labelledby="prompt-tab-structure" hidden><span>提取结构</span><textarea data-prompt-key="structure" rows="18" maxlength="12000" readonly></textarea><div class="prompt-view" data-prompt-view="structure"></div></label>
+              <label id="prompt-panel-translation_english" class="workflow-prompt-field" role="tabpanel" aria-labelledby="prompt-tab-translation-english" hidden><span>翻译 · 英文</span><textarea data-prompt-key="translation_english" rows="18" maxlength="12000" readonly></textarea><div class="prompt-view" data-prompt-view="translation_english"></div></label>
+              <label id="prompt-panel-translation_bilingual" class="workflow-prompt-field" role="tabpanel" aria-labelledby="prompt-tab-translation-bilingual" hidden><span>翻译 · 双语</span><textarea data-prompt-key="translation_bilingual" rows="18" maxlength="12000" readonly></textarea><div class="prompt-view" data-prompt-view="translation_bilingual"></div></label>
+              <label id="prompt-panel-compose_script" class="workflow-prompt-field" role="tabpanel" aria-labelledby="prompt-tab-compose-script" hidden><span>成文 · 讲稿</span><textarea data-prompt-key="compose_script" rows="18" maxlength="12000" readonly></textarea><div class="prompt-view" data-prompt-view="compose_script"></div></label>
+              <label id="prompt-panel-compose_notes" class="workflow-prompt-field" role="tabpanel" aria-labelledby="prompt-tab-compose-notes" hidden><span>成文 · 笔记</span><textarea data-prompt-key="compose_notes" rows="18" maxlength="12000" readonly></textarea><div class="prompt-view" data-prompt-view="compose_notes"></div></label>
+            </div>
+            <aside class="workflow-prompt-variables" aria-label="插入变量">
+              <strong>插入变量</strong>
+              <button class="workflow-prompt-variable" type="button" data-prompt-variable="{{current_group}}">当前分组</button>
+              <button class="workflow-prompt-variable" type="button" data-prompt-variable="{{proper_nouns}}">专有名词</button>
+              <button class="workflow-prompt-variable" type="button" data-prompt-variable="{{replacement_rules}}">替换规则</button>
+              <button class="workflow-prompt-variable" type="button" data-prompt-variable="{{source_language}}">原文语言</button>
+              <button class="workflow-prompt-variable" type="button" data-prompt-variable="{{target_language}}">目标语言</button>
+            </aside>
             <div class="workflow-prompts-actions"><button id="workflow-prompts-edit" class="button secondary" type="button">编辑</button><p id="workflow-prompts-message" class="meta" role="status" hidden></p><button id="workflow-prompts-save" class="button primary-small" type="submit" hidden disabled>保存</button></div>
           </form>
         </section>

@@ -2276,6 +2276,7 @@
   let workflowPromptBaseline = Object.fromEntries(workflowPromptKeys.map(key => [key, ""]));
   let workflowPromptEditing = false;
   let workflowPromptSaving = false;
+  let activeWorkflowPromptKey = workflowPromptKeys[0];
   const workflowTemplateKeys = ["title", "bilingual", "script", "notes"];
   let workflowTemplateBaseline = Object.fromEntries(workflowTemplateKeys.map(key => [key, ""]));
   let workflowTemplateSaving = false;
@@ -2388,9 +2389,11 @@
     workflowPromptEditing = editing;
     for (const field of $("workflow-prompts-form").querySelectorAll("[data-prompt-key]")) {
       field.readOnly = !editing;
-      field.hidden = !editing;
+      const active = field.dataset.promptKey === activeWorkflowPromptKey;
+      field.hidden = !editing || !active;
+      field.parentElement.hidden = !active;
       const view = $("workflow-prompts-form").querySelector(`[data-prompt-view="${field.dataset.promptKey}"]`);
-      view.hidden = editing;
+      view.hidden = editing || !active;
     }
     $("workflow-prompts-edit").hidden = editing;
     $("workflow-prompts-edit").disabled = workflowPromptSaving;
@@ -2398,10 +2401,59 @@
     $("workflow-prompts-save").disabled = !editing || workflowPromptSaving;
   }
 
+  function setWorkflowPromptTab(key, focus = false) {
+    if (!workflowPromptKeys.includes(key)) return;
+    activeWorkflowPromptKey = key;
+    for (const tab of $("workflow-prompt-tabs").querySelectorAll("[data-prompt-tab]")) {
+      const active = tab.dataset.promptTab === key;
+      tab.setAttribute("aria-selected", String(active));
+      tab.tabIndex = active ? 0 : -1;
+      if (active && focus) tab.focus();
+    }
+    for (const field of $("workflow-prompts-form").querySelectorAll("[data-prompt-key]")) {
+      const active = field.dataset.promptKey === key;
+      field.parentElement.hidden = !active;
+      field.hidden = !workflowPromptEditing || !active;
+      $("workflow-prompts-form").querySelector(`[data-prompt-view="${field.dataset.promptKey}"]`).hidden = workflowPromptEditing || !active;
+    }
+  }
+
+  $("workflow-prompt-tabs").addEventListener("click", event => {
+    const tab = event.target.closest("[data-prompt-tab]");
+    if (tab) setWorkflowPromptTab(tab.dataset.promptTab);
+  });
+  $("workflow-prompt-tabs").addEventListener("keydown", event => {
+    const tabs = [...$("workflow-prompt-tabs").querySelectorAll("[data-prompt-tab]")];
+    const index = tabs.indexOf(event.target.closest("[data-prompt-tab]"));
+    if (index < 0) return;
+    const next = event.key === "ArrowDown" ? (index + 1) % tabs.length
+      : event.key === "ArrowUp" ? (index + tabs.length - 1) % tabs.length
+        : event.key === "Home" ? 0 : event.key === "End" ? tabs.length - 1 : -1;
+    if (next >= 0) {
+      event.preventDefault();
+      setWorkflowPromptTab(tabs[next].dataset.promptTab, true);
+    }
+  });
+
+  $("workflow-prompts-form").querySelectorAll("[data-prompt-variable]").forEach(button => {
+    button.onclick = () => {
+      if (workflowPromptSaving) return;
+      const field = $("workflow-prompts-form").querySelector(`[data-prompt-key="${activeWorkflowPromptKey}"]`);
+      if (!workflowPromptEditing) {
+        message("workflow-prompts-message");
+        setWorkflowPromptEditing(true);
+      }
+      field.focus();
+      const start = field.selectionStart ?? field.value.length;
+      const end = field.selectionEnd ?? start;
+      field.setRangeText(button.dataset.promptVariable, start, end, "end");
+    };
+  });
+
   $("workflow-prompts-edit").onclick = () => {
     message("workflow-prompts-message");
     setWorkflowPromptEditing(true);
-    $("workflow-prompts-form").querySelector("[data-prompt-key]").focus();
+    $("workflow-prompts-form").querySelector(`[data-prompt-key="${activeWorkflowPromptKey}"]`).focus();
   };
 
   $("workflow-prompts-form").onsubmit = async event => {
