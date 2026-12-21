@@ -3134,9 +3134,7 @@
       target = item;
       const rect = item.getBoundingClientRect();
       const middleY = rect.top + rect.height / 2;
-      const after = Math.abs(event.clientY - middleY) <= rect.height / 2
-        ? event.clientX > rect.left + rect.width / 2
-        : event.clientY > middleY;
+      const after = event.clientY > middleY;
       item.dataset.reorderDrop = after ? "after" : "before";
       event.dataTransfer.dropEffect = "move";
     });

@@ -1824,8 +1824,8 @@ a.task-file-name:hover { text-decoration-thickness: 2px; color: var(--green); }
 .entry-reorder-grip:active { cursor: grabbing; }
 .dictionary-entry:hover > .entry-reorder-grip, .entry-reorder-grip:focus-visible { opacity: 1; }
 .dictionary-entry.reordering { opacity: .45; }
-#manage-words-list [data-reorder-drop="before"], #manage-rules-list [data-reorder-drop="before"] { box-shadow: inset 2px 0 var(--green); }
-#manage-words-list [data-reorder-drop="after"], #manage-rules-list [data-reorder-drop="after"] { box-shadow: inset -2px 0 var(--green); }
+#manage-words-list [data-reorder-drop="before"], #manage-rules-list [data-reorder-drop="before"] { box-shadow: inset 0 2px var(--green); }
+#manage-words-list [data-reorder-drop="after"], #manage-rules-list [data-reorder-drop="after"] { box-shadow: inset 0 -2px var(--green); }
 @media (any-pointer: coarse) { #manage-words-list .entry-reorder-grip, #manage-rules-list .entry-reorder-grip { opacity: 1; } }
 /* 「＋ 添加」按钮跟随最后一条词条，占一个网格单元 */
 .specialized-words-list .list-add, .replacement-rules-list .list-add {
