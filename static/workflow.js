@@ -2115,8 +2115,9 @@
     item.onkeydown = event => {
       if (event.isComposing || inputs[0].readOnly || !["Enter", "Escape"].includes(event.key)) return;
       event.preventDefault();
-      if (event.key === "Enter" && event.target === inputs[0] && inputs.length > 1) {
-        inputs[1].focus();
+      const inputIndex = inputs.indexOf(event.target);
+      if (event.key === "Enter" && inputIndex >= 0 && inputIndex < inputs.length - 1) {
+        inputs[inputIndex + 1].focus();
         return;
       }
       finish(event.key === "Escape");
@@ -2875,27 +2876,6 @@
   let manageGroup = null;
   const manageWordsList = $("manage-words-list");
   const manageRulesList = $("manage-rules-list");
-  let manageWordLanguage = "zh";
-
-  function setManageWordLanguage(language) {
-    manageWordLanguage = language === "en" ? "en" : "zh";
-    manageWordsList.dataset.language = manageWordLanguage;
-    for (const tab of $("manage-words-section").querySelectorAll("[data-word-language]")) {
-      const selected = tab.dataset.wordLanguage === manageWordLanguage;
-      tab.setAttribute("aria-selected", String(selected));
-      tab.tabIndex = selected ? 0 : -1;
-    }
-  }
-  for (const tab of $("manage-words-section").querySelectorAll("[data-word-language]")) {
-    tab.onclick = () => setManageWordLanguage(tab.dataset.wordLanguage);
-    tab.onkeydown = event => {
-      if (!["ArrowLeft", "ArrowRight"].includes(event.key)) return;
-      event.preventDefault();
-      const next = tab.dataset.wordLanguage === "zh" ? "en" : "zh";
-      setManageWordLanguage(next);
-      $("manage-words-section").querySelector(`[data-word-language="${next}"]`).focus();
-    };
-  }
 
   function managePersist() {
     // 新建分组时尚未入库，词条只留在页面内，随创建请求保存。
@@ -2991,7 +2971,6 @@
     const {rules} = groupData;
     const pairs = groupWordPairs(groupData);
     manageWordsList.replaceChildren(...pairs.map(word => createWordItem(word, managePersist)));
-    setManageWordLanguage(manageWordLanguage);
     manageWordsList.append(manageAddButton("添加名词", () => {
       addSpecializedWord(manageWordsList, {zh: "", en: ""}, managePersist);
       updateManageMeta();
@@ -3011,10 +2990,14 @@
     let lines;
     if (kind === "words") {
       const seen = new Set();
-      const selector = manageWordLanguage === "en" ? ".specialized-word-english" : ".specialized-word-item";
-      lines = [...manageWordsList.querySelectorAll(`:scope > .dictionary-entry ${selector}`)]
-        .map(input => input.value.trim())
-        .filter(value => value && !seen.has(value) && seen.add(value));
+      lines = collectWordPairs(manageWordsList).filter(pair => {
+        const key = `${pair.zh}\u0000${pair.en}`;
+        if (seen.has(key)) return false;
+        seen.add(key);
+        return true;
+      }).map(pair => pair.en || pair.explanation
+        ? `${pair.zh}\t${pair.en}\t${pair.explanation}`
+        : pair.zh);
     } else {
       const rules = new Map();
       for (const item of manageRulesList.querySelectorAll(".replacement-rule-item")) {
@@ -3034,9 +3017,9 @@
     const words = kind === "words";
     $("group-transfer-title").textContent = words ? "导入专有名词" : "导入替换规则";
     $("group-transfer-help").textContent = words
-      ? `每行一条${manageWordLanguage === "en" ? "英文" : "中文"}专有名词；空行和重复项会跳过。`
+      ? "每行一条专有名词；可用“中文<TAB>英文<TAB>解释”导入三项，旧的单列格式按中文导入。"
       : "每行一条替换规则，格式为“原词<TAB>替换词”；空行、格式错误和已存在的原词会跳过。";
-    groupTransferInput.placeholder = words ? `${manageWordLanguage === "en" ? "英文" : "中文"}专有名词，每行一条` : "原词\t替换词，每行一条";
+    groupTransferInput.placeholder = words ? "中文\t英文\t解释，每行一条" : "原词\t替换词，每行一条";
     groupTransferInput.value = "";
     message("group-transfer-error");
     groupTransferDialog.showModal();
@@ -3052,7 +3035,7 @@
     event.preventDefault();
     const isWords = groupTransferKind === "words";
     const existing = new Set(isWords
-      ? [...manageWordsList.querySelectorAll(`:scope > .dictionary-entry ${manageWordLanguage === "en" ? ".specialized-word-english" : ".specialized-word-item"}`)].map(input => input.value.trim()).filter(Boolean)
+      ? collectWordPairs(manageWordsList).map(pair => `${pair.zh}\u0000${pair.en}`)
       : [...manageRulesList.querySelectorAll('.replacement-rule-item input[data-role="before"]')].map(input => input.value.trim()).filter(Boolean));
     const seen = new Set();
     const additions = [];
@@ -3061,9 +3044,15 @@
       const line = raw.trim();
       if (!line) continue;
       if (isWords) {
-        if (existing.has(line) || seen.has(line)) { skipped++; continue; }
-        seen.add(line);
-        additions.push(manageWordLanguage === "en" ? {zh: "", en: line} : {zh: line, en: ""});
+        const fields = raw.split("\t").map(value => value.trim());
+        if (fields.length !== 1 && fields.length !== 3) { skipped++; continue; }
+        const pair = fields.length === 1
+          ? {zh: fields[0], en: "", explanation: ""}
+          : {zh: fields[0], en: fields[1], explanation: fields[2]};
+        const key = `${pair.zh}\u0000${pair.en}`;
+        if ((!pair.zh && !pair.en) || existing.has(key) || seen.has(key)) { skipped++; continue; }
+        seen.add(key);
+        additions.push(pair);
         continue;
       }
       const separator = line.indexOf("\t");
@@ -3178,20 +3167,22 @@
     return [...row.querySelectorAll(":scope > .dictionary-entry")].map(item => ({
       zh: item.querySelector(".specialized-word-item")?.value.trim() || "",
       en: item.querySelector(".specialized-word-english")?.value.trim() || "",
+      explanation: item.querySelector(".specialized-word-explanation")?.value.trim() || "",
     })).filter(pair => pair.zh || pair.en);
   }
 
   function groupWordPairs(groupData) {
     if (Array.isArray(groupData?.word_pairs)) {
-      const pairs = groupData.word_pairs.map(pair => ({zh: pair?.zh || "", en: pair?.en || ""}))
-        .filter(pair => pair.zh || pair.en);
+      const pairs = groupData.word_pairs.map(pair => ({
+        zh: pair?.zh || "", en: pair?.en || "", explanation: pair?.explanation || "",
+      })).filter(pair => pair.zh || pair.en);
       const covered = new Set(pairs.flatMap(pair => [pair.zh, pair.en]).filter(Boolean));
       for (const word of groupData.words || []) {
-        if (word && !covered.has(word)) pairs.push({zh: word, en: ""});
+        if (word && !covered.has(word)) pairs.push({zh: word, en: "", explanation: ""});
       }
       return pairs;
     }
-    return (groupData?.words || []).map(word => ({zh: word, en: ""}));
+    return (groupData?.words || []).map(word => ({zh: word, en: "", explanation: ""}));
   }
 
   function groupWordCount(groupData) {
@@ -3200,7 +3191,9 @@
 
   // 传入 save 回调时为可编辑条目（管理页面内）；否则为只读预览，悬浮显示完整文本。
   function createWordItem(word = "", save, {sortable = true} = {}) {
-    const pair = typeof word === "string" ? {zh: word, en: ""} : {zh: word?.zh || "", en: word?.en || ""};
+    const pair = typeof word === "string"
+      ? {zh: word, en: "", explanation: ""}
+      : {zh: word?.zh || "", en: word?.en || "", explanation: word?.explanation || ""};
     const item = node("div");
     const chinese = Object.assign(document.createElement("input"), {
       type: "text", className: "specialized-word-item", placeholder: "中文专有名词", value: pair.zh, maxLength: 100,
@@ -3208,19 +3201,20 @@
     const english = Object.assign(document.createElement("input"), {
       type: "text", className: "specialized-word-english", placeholder: "英文名称", value: pair.en, maxLength: 100,
     });
-    const chineseCell = node("span", "word-language-cell word-chinese");
-    chineseCell.append(chinese);
-    const englishCell = node("span", "word-language-cell word-english");
-    englishCell.append(english);
-    if (save && sortable) item.append(createEntryReorderGrip(), chineseCell, englishCell);
-    else item.append(chineseCell, englishCell);
+    const explanation = Object.assign(document.createElement("input"), {
+      type: "text", className: "specialized-word-explanation", placeholder: "解释", value: pair.explanation || "", maxLength: 300,
+    });
+    const fields = node("div", "word-fields");
+    fields.append(chinese, english, explanation);
+    if (save && sortable) item.append(createEntryReorderGrip(), fields);
+    else item.append(fields);
     if (save) attachEntryActions(item, "专有名词", {
       save,
-      hasContent: values => values.some(Boolean),
-      focusInput: inputs => inputs[manageWordLanguage === "en" ? 1 : 0],
+      hasContent: values => Boolean(values[0] || values[1]),
+      focusInput: inputs => inputs[0],
     });
     else {
-      for (const input of [chinese, english]) {
+      for (const input of [chinese, english, explanation]) {
         input.readOnly = true;
         input.removeAttribute("title");
         input.tabIndex = -1;
@@ -3234,7 +3228,7 @@
     const item = createWordItem(word, save);
     // 新词条插在末尾的「＋ 添加」按钮之前，按钮始终保持在最后。
     container.insertBefore(item, container.querySelector(":scope > .list-add"));
-    const field = item.querySelector(manageWordLanguage === "en" ? ".specialized-word-english" : ".specialized-word-item");
+    const field = item.querySelector(".specialized-word-item");
     if (!(typeof word === "string" ? word : word?.zh || word?.en)) field?.focus();
     return item;
   }

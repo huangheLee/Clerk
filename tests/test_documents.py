@@ -193,12 +193,16 @@ class DocumentWorkflowTest(unittest.TestCase):
         settings = self.post("/api/task-groups", {
             "action": "create", "name": "翻译术语", "previous": documents.preferences()["task_groups"],
             "words": ["紫荆", "Zijing", "OpenAI"],
-            "word_pairs": [{"zh": "紫荆", "en": "Zijing"}, {"zh": "", "en": "OpenAI"}],
+            "word_pairs": [{"zh": "紫荆", "en": "Zijing", "explanation": "组织名称"},
+                           {"zh": "", "en": "OpenAI", "explanation": "人工智能公司"}],
         })
         group = settings["groups"]["翻译术语"]
         self.assertEqual(group["words"], ["紫荆", "Zijing", "OpenAI"])
-        self.assertEqual(group["word_pairs"], [{"zh": "紫荆", "en": "Zijing"}, {"zh": "", "en": "OpenAI"}])
-        self.assertEqual(documents.translation_glossary(group), "紫荆 → Zijing\nOpenAI")
+        self.assertEqual(group["word_pairs"], [
+            {"zh": "紫荆", "en": "Zijing", "explanation": "组织名称"},
+            {"zh": "", "en": "OpenAI", "explanation": "人工智能公司"},
+        ])
+        self.assertEqual(documents.translation_glossary(group), "紫荆 → Zijing（组织名称）\nOpenAI（人工智能公司）")
         prompt = documents.translation_prompt("translation_english", {
             "source_language": "简体中文", "target_language": "英语",
             "proper_nouns": documents.translation_glossary(group),

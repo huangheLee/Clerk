@@ -160,7 +160,8 @@ def group_word_pairs(group_data):
     pairs = group_data.get("word_pairs") if isinstance(group_data, dict) else None
     if isinstance(pairs, list):
         normalized = [
-            {"zh": pair.get("zh", "").strip(), "en": pair.get("en", "").strip()}
+            {"zh": pair.get("zh", "").strip(), "en": pair.get("en", "").strip(),
+             "explanation": pair.get("explanation", "").strip() if isinstance(pair.get("explanation", ""), str) else ""}
             for pair in pairs if isinstance(pair, dict)
             and isinstance(pair.get("zh", ""), str) and isinstance(pair.get("en", ""), str)
             and (pair.get("zh", "").strip() or pair.get("en", "").strip())
@@ -170,14 +171,18 @@ def group_word_pairs(group_data):
                           if isinstance(word, str) and word.strip() and word.strip() not in covered)
         return normalized
     words = group_data.get("words", []) if isinstance(group_data, dict) else []
-    return [{"zh": word.strip(), "en": ""} for word in words if isinstance(word, str) and word.strip()]
+    return [{"zh": word.strip(), "en": "", "explanation": ""}
+            for word in words if isinstance(word, str) and word.strip()]
 
 
 def translation_glossary(group_data):
-    return "\n".join(
-        f"{pair['zh']} → {pair['en']}" if pair["zh"] and pair["en"] else pair["zh"] or pair["en"]
-        for pair in group_word_pairs(group_data)
-    ) or "（无）"
+    entries = []
+    for pair in group_word_pairs(group_data):
+        name = f"{pair['zh']} → {pair['en']}" if pair["zh"] and pair["en"] else pair["zh"] or pair["en"]
+        if pair.get("explanation"):
+            name += f"（{pair['explanation']}）"
+        entries.append(name)
+    return "\n".join(entries) or "（无）"
 
 
 def translation_prompt(key, variables=None, prompts=None):

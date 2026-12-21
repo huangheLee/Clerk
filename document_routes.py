@@ -73,10 +73,11 @@ def word_entries(words, word_pairs=None):
             abort(400, "专有名词中英文配置格式无效。")
         zh = text_value(pair.get("zh", ""), 240, allow_empty=True).strip()
         en = text_value(pair.get("en", ""), 240, allow_empty=True).strip()
+        explanation = text_value(pair.get("explanation", ""), 1200, allow_empty=True).strip()
         if not (zh or en) or (zh, en) in seen:
             continue
         seen.add((zh, en))
-        pairs.append({"zh": zh, "en": en})
+        pairs.append({"zh": zh, "en": en, "explanation": explanation})
         terms.extend(value for value in (zh, en) if value)
     return list(dict.fromkeys(terms)), pairs
 
@@ -89,9 +90,9 @@ def preserve_word_pairs(previous, words):
         zh = pair["zh"] if pair["zh"] in terms else ""
         en = pair["en"] if pair["en"] in terms else ""
         if zh or en:
-            pairs.append({"zh": zh, "en": en})
+            pairs.append({"zh": zh, "en": en, "explanation": pair.get("explanation", "")})
             covered.update(value for value in (zh, en) if value)
-    pairs.extend({"zh": term, "en": ""} for term in words if term not in covered)
+    pairs.extend({"zh": term, "en": "", "explanation": ""} for term in words if term not in covered)
     return pairs
 
 
@@ -515,7 +516,7 @@ def extract_dictionary():
                 known = {(item.get("zh", ""), item.get("en", "")) for item in settings["groups"][group]["word_pairs"]
                          if isinstance(item, dict)}
                 settings["groups"][group]["word_pairs"].extend(
-                    {"zh": word, "en": ""} for word in added if (word, "") not in known
+                    {"zh": word, "en": "", "explanation": ""} for word in added if (word, "") not in known
                 )
             documents.save_preferences(db, settings)
     return {"settings": settings, "added": len(added), "skipped": len(new) - len(added)}
