@@ -20,6 +20,12 @@ class ServiceError(Exception):
     pass
 
 
+class ProviderError(ServiceError):
+    def __init__(self, status, message):
+        super().__init__(message)
+        self.status = status
+
+
 def api_key():
     return os.getenv("TOKEN_PLAN_API_KEY") or os.getenv("ANTHROPIC_AUTH_TOKEN")
 
@@ -79,7 +85,7 @@ def provider_error(status, payload=None, request_id=None, secret=None):
     if request_id:
         details.append(f"请求 ID {request_id}")
     suffix = f"（{'，'.join(details)}）" if details else ""
-    return ServiceError(f"百炼请求失败{suffix}。{reason}")
+    return ProviderError(status, f"百炼请求失败{suffix}。{reason}")
 
 
 def read_error(exc):
@@ -141,6 +147,26 @@ def recognize(data, audio_format):
 def recognize_file(path):
     data = base64.b64encode(path.read_bytes()).decode("ascii")
     return recognize(f"data:audio/mpeg;base64,{data}", "mp3")
+
+
+def recognize_file_fallback(path):
+    """Use the pay-as-you-go Qwen ASR model when the Token Plan ASR rejects a segment."""
+    url, key, _ = text_settings()
+    data = base64.b64encode(path.read_bytes()).decode("ascii")
+    result = call(url, {
+        "model": "qwen3-asr-flash",
+        "messages": [{"role": "user", "content": [{
+            "type": "input_audio", "input_audio": {"data": f"data:audio/mpeg;base64,{data}"},
+        }]}],
+        "stream": False,
+    }, key)
+    try:
+        content = result["choices"][0]["message"]["content"]
+        if isinstance(content, str):
+            return content.strip()
+    except (KeyError, IndexError, TypeError):
+        pass
+    raise ServiceError("百炼备用 ASR 模型未返回完整的转写结果。")
 
 
 def edit_text(instructions, transcript, json_output=False):

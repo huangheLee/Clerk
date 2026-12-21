@@ -56,7 +56,18 @@ def recognize_part(part):
         if delay > 0:
             time.sleep(delay)
         _recognize_last = time.monotonic()
-    return asr.recognize_file(part)
+    try:
+        text = asr.recognize_file(part)
+    except asr.ProviderError as exc:
+        if exc.status != 400:
+            raise
+        LOGGER.info("Primary ASR rejected segment %s; trying the fallback model", part.name)
+        text = asr.recognize_file_fallback(part)
+    return text if has_usable_text(text) else ""
+
+
+def has_usable_text(text):
+    return isinstance(text, str) and any(character.isalnum() for character in text)
 
 
 def recognize_parts(job, parts, cache, label, item=None):
@@ -90,7 +101,7 @@ def recognize_parts(job, parts, cache, label, item=None):
             for future in futures:
                 future.cancel()
             raise
-    return "\n".join(value for value in texts if value)
+        return "\n".join(value for value in texts if has_usable_text(value))
 
 
 def source_text(job, index):
