@@ -26,6 +26,9 @@ if [ "$(git rev-parse HEAD)" != "$1" ]; then
     exit 1
 fi
 git log -1 --oneline
+install -m 0644 deploy/nginx/asr.zijing.org.cn.conf /etc/nginx/conf.d/asr.zijing.org.cn.conf
+nginx -t
+systemctl reload nginx
 docker compose up -d --build
 docker compose ps
 docker compose exec -T web python - <<'PY'
