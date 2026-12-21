@@ -1638,7 +1638,7 @@ a.task-file-name:hover { text-decoration-thickness: 2px; color: var(--green); }
 .config-rule { display: flex; flex-wrap: wrap; gap: 4px 6px; align-items: baseline; font-size: 14px; overflow-wrap: anywhere; max-width: 100%; }
 .config-rule-before, .config-rule-after {
   display: inline-block;
-  width: 10em;
+  width: 13em;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
