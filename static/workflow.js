@@ -2011,13 +2011,46 @@
   let taskGroups = [];
   let allGroupsData = {};
   let savedGroups = {};
+  let dictionaryGroupName = "";
+  let dictionaryGroupLoad = 0;
 
   function fillDictionary(data) {
     taskGroups = data.task_groups;
     savedGroups = data.groups;
     allGroupsData = {...data.groups};
     $("group-rows").replaceChildren(...taskGroups.map(taskGroupRow));
+    if (!taskGroups.some(group => group.name === dictionaryGroupName)) dictionaryGroupName = taskGroups[0]?.name || "";
+    renderDictionaryGroupTabs();
+    applyDictionaryGroup();
     refreshWordsDialog();
+  }
+
+  function applyDictionaryGroup() {
+    for (const row of groupRows.querySelectorAll("tr[data-group-id]")) {
+      const group = taskGroups.find(item => item.id === row.dataset.groupId);
+      row.hidden = group?.name !== dictionaryGroupName;
+    }
+  }
+  function renderDictionaryGroupTabs() {
+    const host = $("dictionary-group-tabs");
+    host.replaceChildren(...taskGroups.map(group => {
+      const tab = node("button", "dictionary-group-tab", group.name);
+      tab.type = "button"; tab.role = "tab";
+      tab.setAttribute("aria-selected", String(group.name === dictionaryGroupName));
+      tab.onclick = async () => {
+        dictionaryGroupName = group.name;
+        const load = ++dictionaryGroupLoad;
+        renderDictionaryGroupTabs(); applyDictionaryGroup();
+        try {
+          const [p, t] = await Promise.all([
+            api(`/api/workflow-prompts?group=${encodeURIComponent(group.name)}`),
+            api(`/api/workflow-templates?group=${encodeURIComponent(group.name)}`),
+          ]);
+          if (load === dictionaryGroupLoad) { fillWorkflowPrompts(p.prompts); fillWorkflowTemplates(t.templates); }
+        } catch (error) { message("dictionary-message", error.message); }
+      };
+      return tab;
+    }));
   }
 
   function attachEntryActions(item, label, hooks = {}) {
@@ -2221,7 +2254,7 @@
 
   const groupEditorPage = $("history-group-page");
   const dictionaryListPage = $("dictionary-list-page");
-  const dictionaryTabs = {groups: $("groups-tab"), prompts: $("prompts-tab"), templates: $("templates-tab")};
+  const dictionaryTabs = {groups: $("groups-tab"), rules: $("rules-tab"), prompts: $("prompts-tab"), templates: $("templates-tab")};
   const dictionaryPanels = {groups: $("groups-panel"), prompts: $("prompts-panel"), templates: $("templates-panel")};
   const workflowPromptKeys = ["review", "split", "structure", "translation_english", "translation_bilingual", "compose_script", "compose_notes"];
   let workflowPromptBaseline = Object.fromEntries(workflowPromptKeys.map(key => [key, ""]));
@@ -2243,8 +2276,9 @@
       tab.setAttribute("aria-selected", String(selected));
       tab.tabIndex = selected ? 0 : -1;
     }
-    for (const [key, panel] of Object.entries(dictionaryPanels)) panel.hidden = key !== name;
-    $("group-create").hidden = name !== "groups";
+    for (const [key, panel] of Object.entries(dictionaryPanels)) panel.hidden = (key === "groups" ? !["groups", "rules"].includes(name) : key !== name);
+    $("groups-panel").classList.toggle("show-rules", name === "rules");
+    $("group-create").hidden = false;
   }
 
   for (const [name, tab] of Object.entries(dictionaryTabs)) {
@@ -2359,13 +2393,14 @@
     if (!workflowPromptEditing || workflowPromptSaving) return;
     const fields = [...$("workflow-prompts-form").querySelectorAll("[data-prompt-key]")];
     const prompts = Object.fromEntries(fields.map(field => [field.dataset.promptKey, field.value]));
+    const group = dictionaryGroupName;
     workflowPromptSaving = true;
     setWorkflowPromptEditing(true);
     fields.forEach(field => { field.disabled = true; });
     message("workflow-prompts-message", "正在保存…");
     let saved = false;
     try {
-      const result = await api("/api/workflow-prompts", json("PUT", {prompts, previous: workflowPromptBaseline}));
+      const result = await api("/api/workflow-prompts", json("PUT", {group, prompts, previous: workflowPromptBaseline}));
       fillWorkflowPrompts(result.prompts);
       message("workflow-prompts-message", "提示词已保存。");
       saved = true;
@@ -2490,11 +2525,12 @@
   $("workflow-templates-save").onclick = async () => {
     if (!templateEditing || workflowTemplateSaving) return;
     const templates = {...pendingTemplates};
+    const group = dictionaryGroupName;
     workflowTemplateSaving = true;
     $("workflow-templates-save").disabled = true;
     message("workflow-templates-message", "正在保存…");
     try {
-      const result = await api("/api/workflow-templates", json("PUT", {templates, previous: workflowTemplateBaseline}));
+      const result = await api("/api/workflow-templates", json("PUT", {group, templates, previous: workflowTemplateBaseline}));
       fillWorkflowTemplates(result.templates);
       message("workflow-templates-message", "模板已保存。");
     } catch (error) {
@@ -3542,7 +3578,7 @@
     try {
       await ensureTaskGroups();
       const [data, promptData, templateData] = await Promise.all([
-        api("/api/dictionary"), api("/api/workflow-prompts"), api("/api/workflow-templates"),
+        api("/api/dictionary"), api(`/api/workflow-prompts?group=${encodeURIComponent(dictionaryGroupName || "默认")}`), api(`/api/workflow-templates?group=${encodeURIComponent(dictionaryGroupName || "默认")}`),
       ]);
       if (generation !== navigation) return;
       fillDictionary(data);

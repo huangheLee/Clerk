@@ -118,18 +118,22 @@ def dictionary():
 
 @bp.get("/workflow-prompts")
 def workflow_prompts():
-    return {"prompts": documents.preferences().get("workflow_prompts", {})}
+    settings = documents.preferences()
+    group = request.args.get("group", "")
+    return {"prompts": settings.get("workflow_prompts_by_group", {}).get(group, settings.get("workflow_prompts", {}))}
 
 
 @bp.put("/workflow-prompts")
 def update_workflow_prompts():
     data = payload()
     prompts = data.get("prompts")
+    group = text_value(data.get("group", ""), 160, allow_empty=True)
     if not isinstance(prompts, dict) or set(prompts) != set(documents.WORKFLOW_PROMPT_KEYS):
         abort(400, "整理步骤提示词格式无效。")
     with jobs.transaction() as db:
         settings = documents.preferences(db)
-        current = settings.get("workflow_prompts", {})
+        scoped = settings.setdefault("workflow_prompts_by_group", {})
+        current = scoped.get(group, settings.get("workflow_prompts", {})) if group else settings.get("workflow_prompts", {})
         if data.get("previous") != current:
             abort(409, "整理步骤提示词已更新，请重新打开后再保存。")
         normalized = {}
@@ -138,26 +142,33 @@ def update_workflow_prompts():
             if not value:
                 abort(400, "整理步骤提示词不能为空。")
             normalized[key] = value
-        settings["workflow_prompts"] = normalized
+        if group:
+            scoped[group] = normalized
+        else:
+            settings["workflow_prompts"] = normalized
         documents.save_preferences(db, settings)
-        result = settings["workflow_prompts"]
+        result = normalized
     return {"prompts": result}
 
 
 @bp.get("/workflow-templates")
 def workflow_templates():
-    return {"templates": documents.preferences().get("workflow_templates", {})}
+    settings = documents.preferences()
+    group = request.args.get("group", "")
+    return {"templates": settings.get("workflow_templates_by_group", {}).get(group, settings.get("workflow_templates", {}))}
 
 
 @bp.put("/workflow-templates")
 def update_workflow_templates():
     data = payload()
     templates = data.get("templates")
+    group = text_value(data.get("group", ""), 160, allow_empty=True)
     if not isinstance(templates, dict) or set(templates) != set(documents.WORKFLOW_TEMPLATE_KEYS):
         abort(400, "整理模板配置格式无效。")
     with jobs.transaction() as db:
         settings = documents.preferences(db)
-        current = settings.get("workflow_templates", {})
+        scoped = settings.setdefault("workflow_templates_by_group", {})
+        current = scoped.get(group, settings.get("workflow_templates", {})) if group else settings.get("workflow_templates", {})
         if data.get("previous") != current:
             abort(409, "整理模板已更新，请重新打开后再保存。")
         normalized = {}
@@ -169,9 +180,12 @@ def update_workflow_templates():
             if key == "bilingual" and not all(marker in value for marker in ("{{中文}}", "{{英文}}")):
                 abort(400, "双语模板必须包含 {{中文}} 和 {{英文}} 占位符。")
             normalized[key] = value
-        settings["workflow_templates"] = normalized
+        if group:
+            scoped[group] = normalized
+        else:
+            settings["workflow_templates"] = normalized
         documents.save_preferences(db, settings)
-        result = settings["workflow_templates"]
+        result = normalized
     return {"templates": result}
 
 
@@ -242,7 +256,12 @@ def manage_task_groups():
                 if name in ("未分组", "全部任务") or (name != group["name"] and name in contents):
                     abort(400, "分组名已使用，请更换名称。")
                 note = text_value(data.get("note", ""), 2000, allow_empty=True).strip()
+                old_name = group["name"]
                 contents[name] = contents.pop(group["name"], {"words": [], "rules": {}})
+                for field in ("workflow_prompts_by_group", "workflow_templates_by_group"):
+                    scoped = settings.get(field, {})
+                    if old_name != name and old_name in scoped:
+                        scoped[name] = scoped.pop(old_name)
                 if action == "create":
                     # 新建分组时可一并提交专有名词与替换规则，校验与词表保存一致。
                     words, rules = data.get("words", []), data.get("rules", {})
@@ -273,6 +292,8 @@ def manage_task_groups():
                     abort(409, "分组内容已更新，请刷新后确认。")
                 groups.remove(group)
                 del contents[group["name"]]
+                settings.get("workflow_prompts_by_group", {}).pop(group["name"], None)
+                settings.get("workflow_templates_by_group", {}).pop(group["name"], None)
                 db.execute("UPDATE task_group_members SET group_id = '' WHERE group_id = ?", (group["id"],))
             else:
                 abort(400, "无效的分组操作。")
@@ -375,7 +396,10 @@ def update_dictionary():
                 db.execute("UPDATE task_group_members SET group_id = '' WHERE group_id = ?", (group["id"],))
         metadata.extend(new_group(name) for name in validated_groups if name not in settings["groups"])
         result = {"groups": validated_groups, "context_rules": context_rules, "task_groups": metadata,
-                  "workflow_prompts": settings.get("workflow_prompts", {})}
+                  "workflow_prompts": settings.get("workflow_prompts", {}),
+                  "workflow_prompts_by_group": settings.get("workflow_prompts_by_group", {}),
+                  "workflow_templates": settings.get("workflow_templates", {}),
+                  "workflow_templates_by_group": settings.get("workflow_templates_by_group", {})}
         documents.save_preferences(db, result)
     return result
 

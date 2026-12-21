@@ -723,7 +723,7 @@ def text_blocks(text, limit=TEXT_BLOCK):
         start = end
 
 
-def render(text, mode, prompts=None):
+def render(text, mode, prompts=None, templates=None):
     if not text.strip():
         return "（未识别到语音）"
     if mode == "raw":
@@ -771,16 +771,20 @@ def translate(text, language, source_language="", prompts=None, proper_nouns="")
 
 def organize(doc, task):
     body = doc["body"]
-    templates = preferences().get("workflow_templates", {})
-    operations = [(mode, FORMATS[mode], partial(render, body, mode)) for mode in task["modes"]]
+    settings = preferences()
+    with closing(jobs.connection()) as db:
+        selected_group = decision_group(db, doc, settings)
+    group_name = selected_group["name"]
+    prompts = settings.get("workflow_prompts_by_group", {}).get(group_name, settings.get("workflow_prompts", {}))
+    templates = settings.get("workflow_templates_by_group", {}).get(group_name, settings.get("workflow_templates", {}))
+    operations = [(mode, FORMATS[mode], partial(render, body, mode, prompts, templates)) for mode in task["modes"]]
     if task["topics"]:
         operations.append(("topics", "话题拆分", partial(split_topics, body)))
     if task["language"]:
         source_language = LANGUAGES.get(source_view(doc), "原文语言")
-        settings = preferences()
         operations.append(("translation", f"译文（{task['language']}）",
                            partial(translate, body, task["language"], source_language,
-                                   settings.get("workflow_prompts", {}),
+                                   prompts,
                                    translation_glossary(document_group_data(doc, settings)))))
     results = []
     errors = {}
