@@ -1861,7 +1861,7 @@
     });
   }
 
-  async function loadDocument(id, generation) {
+  async function loadDocument(id, generation, autoReview = false) {
     if (generation !== navigation) return;
     try {
       const result = await api(`/api/documents/${id}`);
@@ -1870,6 +1870,7 @@
       const splitView = ["split", "structure"].includes(current?.task?.operation) && current.task.view;
       if (splitView && result.state === "idle" && splitView !== result.source_view) versionEntries.delete(splitView);
       setCurrent(result);
+      if (autoReview) requestReview(true);
       if (splitView && result.state === "idle" && splitView !== result.source_view) refreshVersions();
       if (running()) {
         const name = ({ review: "纠错", split: "拆分段落", structure: "提取结构" })[result.task?.operation] || "整理";
@@ -3488,7 +3489,9 @@
   function workflowRoute() {
     const generation = ++navigation;
     const hash = location.hash.slice(1);
-    const id = /^doc=([a-f0-9]{32}(?:-\d+)?)$/.exec(hash)?.[1];
+    const route = /^doc=([a-f0-9]{32}(?:-\d+)?)(?:&correct=1)?$/.exec(hash);
+    const id = route?.[1];
+    const autoReview = Boolean(route && hash.endsWith("&correct=1"));
     const previous = current;
     // 仅保留本次打开文档的「打开即编辑」标记，清除其余陈旧标记。
     for (const key of [...editOnOpen]) if (key !== id) editOnOpen.delete(key);
@@ -3528,6 +3531,7 @@
       loadReviewGroups(id, generation);
       showControls();
       if (id !== previous?.id) {
+        if (autoReview) editOnOpen.add(id);
         $("doc-title").value = "";
         editor.syncTitle();
         $("review-entries").replaceChildren();
@@ -3536,7 +3540,7 @@
         closeExportMenu();
       }
       message("document-message", "正在读取文档…");
-      loadDocument(id, generation);
+      loadDocument(id, generation, autoReview);
     } else if (hash === "library" || !hash) {
       window.scrollTo(0, 0);
       $("document-editor").hidden = true;

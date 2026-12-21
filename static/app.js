@@ -573,20 +573,24 @@ function renderJob(job) {
     let actions = null;
     if (group.state === "done") {
       actions = node("div", "document-actions");
-      const edit = node("button", "button primary-small", "进入纠错");
-      edit.type = "button";
-      edit.onclick = async () => {
-        edit.disabled = true;
+      const openOutput = async (button, correct) => {
+        button.disabled = true;
         try {
           const doc = await api(`/api/jobs/${job.id}/outputs/${index}/document`, { method: "POST" });
-          if (location.hash === `#task=${job.id}`) location.hash = `doc=${doc.id}`;
+          if (location.hash === `#task=${job.id}`) location.hash = `doc=${doc.id}${correct ? "&correct=1" : ""}`;
         } catch (error) {
           message("task-message", error.message);
         } finally {
-          edit.disabled = false;
+          button.disabled = false;
         }
       };
-      actions.append(edit);
+      const view = node("button", "button secondary", "查看文档");
+      view.type = "button";
+      view.onclick = () => openOutput(view, false);
+      const edit = node("button", "button primary-small", "前往纠错");
+      edit.type = "button";
+      edit.onclick = () => openOutput(edit, true);
+      actions.append(view, edit);
     }
     return taskRow(group, actions, group.indices.length > 1 ? `合并 ${group.indices.length} 个来源` : "", download);
   }));
@@ -622,7 +626,7 @@ function route() {
   const id = /^task=([a-f0-9]{32})$/.exec(destination)?.[1];
   const history = destination === "history";
   const isDictionary = /^dictionary(?:\?manage=[a-f0-9-]+)?$/.test(destination);
-  const isDocument = /^doc=[a-f0-9]{32}(?:-\d+)?$/.test(destination);
+  const isDocument = /^doc=[a-f0-9]{32}(?:-\d+)?(?:&correct=1)?$/.test(destination);
   const taskSection = history || Boolean(id);
   // 工作台已移除：未匹配的地址一律落到文档库首页。
   const isLibrary = !taskSection && !isDictionary && !isDocument;
