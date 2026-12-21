@@ -150,6 +150,7 @@
         <div class="dictionary-tabs" role="tablist" aria-label="整理规则管理">
           <button id="groups-tab" class="dictionary-tab" type="button" role="tab" aria-controls="groups-panel" aria-selected="true">分组配置</button>
           <button id="prompts-tab" class="dictionary-tab" type="button" role="tab" aria-controls="prompts-panel" aria-selected="false" tabindex="-1">提示词配置</button>
+          <button id="templates-tab" class="dictionary-tab" type="button" role="tab" aria-controls="templates-panel" aria-selected="false" tabindex="-1">模板配置</button>
         </div>
         <section id="groups-panel" class="dictionary-tab-panel" role="tabpanel" aria-labelledby="groups-tab">
         <p id="dictionary-message" role="status" hidden></p>
@@ -177,6 +178,16 @@
             <label class="workflow-prompt-field"><span>成文 · 讲稿</span><textarea data-prompt-key="compose_script" rows="4" maxlength="12000" readonly></textarea><div class="prompt-view" data-prompt-view="compose_script"></div></label>
             <label class="workflow-prompt-field"><span>成文 · 笔记</span><textarea data-prompt-key="compose_notes" rows="4" maxlength="12000" readonly></textarea><div class="prompt-view" data-prompt-view="compose_notes"></div></label>
             <div class="workflow-prompts-actions"><button id="workflow-prompts-edit" class="button secondary" type="button">修改</button><button id="workflow-prompts-save" class="button primary-small" type="submit" disabled>保存</button><p id="workflow-prompts-message" class="meta" role="status" hidden></p></div>
+          </form>
+        </section>
+        <section id="templates-panel" class="dictionary-tab-panel" role="tabpanel" aria-labelledby="templates-tab" hidden>
+          <p class="meta prompt-management-help">标题模板支持 <code>{年月日}</code>（如 2026年12月21日）、<code>{标题}</code> 和 <code>{类型}</code> 变量。双语模板使用 <code>{{中文}}</code>、<code>{{英文}}</code> 占位符安排每段中英文的位置；讲稿和笔记模板用于约束生成内容的排版样式，可按需要求使用表格。</p>
+          <form id="workflow-templates-form" class="workflow-prompts-form">
+            <label class="workflow-prompt-field"><span>标题模板</span><textarea data-template-key="title" rows="2" maxlength="12000" readonly></textarea><div class="prompt-view" data-template-view="title"></div></label>
+            <label class="workflow-prompt-field"><span>双语模板</span><textarea data-template-key="bilingual" rows="4" maxlength="12000" readonly></textarea><div class="prompt-view" data-template-view="bilingual"></div></label>
+            <label class="workflow-prompt-field"><span>讲稿模板</span><textarea data-template-key="script" rows="4" maxlength="12000" readonly></textarea><div class="prompt-view" data-template-view="script"></div></label>
+            <label class="workflow-prompt-field"><span>笔记模板</span><textarea data-template-key="notes" rows="4" maxlength="12000" readonly></textarea><div class="prompt-view" data-template-view="notes"></div></label>
+            <div class="workflow-prompts-actions"><button id="workflow-templates-edit" class="button secondary" type="button">修改</button><button id="workflow-templates-save" class="button primary-small" type="submit" disabled>保存</button><p id="workflow-templates-message" class="meta" role="status" hidden></p></div>
           </form>
         </section>
         </div>

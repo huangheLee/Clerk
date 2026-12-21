@@ -4,9 +4,11 @@ import logging
 import re
 import time
 import uuid
+from datetime import datetime
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import closing
 from functools import partial
+from zoneinfo import ZoneInfo
 
 import asr
 import jobs
@@ -77,6 +79,13 @@ DEFAULT_WORKFLOW_PROMPTS = {
         "只整理原文，不新增原文没有的事实。分段输出应便于合并，合并时去重并保留重要细节。"
     ),
 }
+WORKFLOW_TEMPLATE_KEYS = ("title", "bilingual", "script", "notes")
+DEFAULT_WORKFLOW_TEMPLATES = {
+    "title": "{年月日}-{标题}",
+    "bilingual": "{{中文}}\n\n> {{英文}}",
+    "script": "使用连贯的讲稿正文。确有必要时可用 Markdown 表格呈现对照信息或数据。",
+    "notes": "使用 Markdown 标题和列表整理笔记。确有必要时可用 Markdown 表格呈现对照信息或数据。",
+}
 LANGUAGES = {
     "zh": "简体中文", "zh-Hant": "繁体中文", "en": "英语", "ja": "日语",
     "ko": "韩语", "fr": "法语", "de": "德语", "es": "西班牙语",
@@ -123,7 +132,34 @@ def preferences(db=None):
             for name in data["groups"]
         ]
     data["workflow_prompts"] = normalize_workflow_prompts(data.get("workflow_prompts", {}))
+    data["workflow_templates"] = normalize_workflow_templates(data.get("workflow_templates", {}))
     return data
+
+
+def normalize_workflow_templates(templates):
+    if not isinstance(templates, dict):
+        templates = {}
+    return {key: templates.get(key) if isinstance(templates.get(key), str) and templates[key].strip()
+            else DEFAULT_WORKFLOW_TEMPLATES[key] for key in WORKFLOW_TEMPLATE_KEYS}
+
+
+def render_title_template(title, kind, templates=None):
+    templates = normalize_workflow_templates(templates)
+    values = {"年月日": datetime.now(ZoneInfo("Asia/Shanghai")).strftime("%Y年%m月%d日"),
+              "标题": title, "类型": kind}
+    rendered = re.sub(r"\{(年月日|标题|类型)\}", lambda match: values[match.group(1)], templates["title"])
+    return rendered.strip() or f"{title} · {kind}"
+
+
+def with_output_template(prompt, key, templates=None):
+    templates = normalize_workflow_templates(templates)
+    return prompt + "\n\n输出格式模板（遵守其格式要求；模板中的表格可按内容需要使用）：\n" + templates[key]
+
+
+def format_bilingual_pair(chinese, english, templates=None):
+    template = normalize_workflow_templates(templates)["bilingual"]
+    return re.sub(r"\{\{(中文|英文)\}\}",
+                  lambda match: chinese if match.group(1) == "中文" else english, template)
 
 
 def normalize_workflow_prompts(prompts):
@@ -693,17 +729,22 @@ def render(text, mode, prompts=None):
     if mode == "raw":
         return text
     if prompts is None:
-        prompts = preferences().get("workflow_prompts", {})
+        settings = preferences()
+        prompts = settings.get("workflow_prompts", {})
+        templates = settings.get("workflow_templates", {})
+    else:
+        templates = preferences().get("workflow_templates", {})
     blocks = list(text_blocks(text))
     if mode in {"script", "handout"}:
         if mode == "script":
             prompt = render_workflow_prompt("compose_script", {}, prompts)
+            prompt = with_output_template(prompt, "script", templates)
         else:
             prompt = "整理为课堂讲义，用 Markdown 标题与列表组织原文概念、定义、步骤与已有示例。"
             if len(blocks) > 1:
                 prompt += "仅整理当前段落，避免新增开场、结语和重复标题。"
         return "\n\n".join(asr.edit_text(prompt, block) for block in blocks)
-    notes_prompt = render_workflow_prompt("compose_notes", {}, prompts)
+    notes_prompt = with_output_template(render_workflow_prompt("compose_notes", {}, prompts), "notes", templates)
     if len(blocks) == 1:
         return asr.edit_text(notes_prompt, blocks[0])
     summaries = [asr.edit_text(notes_prompt, block) for block in blocks]
@@ -730,6 +771,7 @@ def translate(text, language, source_language="", prompts=None, proper_nouns="")
 
 def organize(doc, task):
     body = doc["body"]
+    templates = preferences().get("workflow_templates", {})
     operations = [(mode, FORMATS[mode], partial(render, body, mode)) for mode in task["modes"]]
     if task["topics"]:
         operations.append(("topics", "话题拆分", partial(split_topics, body)))
@@ -749,7 +791,8 @@ def organize(doc, task):
             if key == "topics":
                 results.extend(value)
             else:
-                results.append({"title": f"{doc['title']} · {label}", "body": value, "kind": label})
+                title = render_title_template(doc["title"], label, templates)
+                results.append({"title": title, "body": value, "kind": label})
         except asr.ServiceError as exc:
             errors[key] = f"{label}生成失败。{exc}"
         except Exception:

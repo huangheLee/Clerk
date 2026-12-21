@@ -75,6 +75,19 @@ class DocumentWorkflowTest(unittest.TestCase):
         self.assertEqual(self.client.get(history).json["members"], {})
         self.assertEqual(documents.preferences()["groups"], {"培训": content})
 
+    def test_workflow_templates_are_configurable_and_applied(self):
+        defaults = self.client.get("/api/workflow-templates").json["templates"]
+        self.assertEqual(defaults["title"], "{年月日}-{标题}")
+        custom = {**defaults, "title": "{年月日}-{标题}-{类型}",
+                  "bilingual": "中文：{{中文}}\nEnglish: {{英文}}", "script": "允许表格", "notes": "使用表格"}
+        saved = self.put("/api/workflow-templates", {"templates": custom, "previous": defaults})["templates"]
+        self.assertEqual(saved, custom)
+        self.assertTrue(documents.render_title_template("Murli", "笔记", saved).endswith("-Murli-笔记"))
+        self.assertEqual(documents.format_bilingual_pair("你好", "Hello", saved), "中文：你好\nEnglish: Hello")
+        self.assertIn("允许表格", documents.with_output_template("讲稿提示", "script", saved))
+        self.assertEqual(self.client.put("/api/workflow-templates", json={"templates": defaults,
+                         "previous": defaults}, headers=self.headers).status_code, 409)
+
     def test_compare_extract_returns_only_exact_grounded_replacement_pairs(self):
         model = {"rules": [
             {"before": "紫金", "after": "紫荆"},

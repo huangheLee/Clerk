@@ -2216,22 +2216,25 @@
 
   const groupEditorPage = $("history-group-page");
   const dictionaryListPage = $("dictionary-list-page");
-  const dictionaryTabs = {groups: $("groups-tab"), prompts: $("prompts-tab")};
+  const dictionaryTabs = {groups: $("groups-tab"), prompts: $("prompts-tab"), templates: $("templates-tab")};
+  const dictionaryPanels = {groups: $("groups-panel"), prompts: $("prompts-panel"), templates: $("templates-panel")};
   const workflowPromptKeys = ["review", "split", "structure", "translation_english", "translation_bilingual", "compose_script", "compose_notes"];
   let workflowPromptBaseline = Object.fromEntries(workflowPromptKeys.map(key => [key, ""]));
   let workflowPromptEditing = false;
   let workflowPromptSaving = false;
+  const workflowTemplateKeys = ["title", "bilingual", "script", "notes"];
+  let workflowTemplateBaseline = Object.fromEntries(workflowTemplateKeys.map(key => [key, ""]));
+  let workflowTemplateEditing = false;
+  let workflowTemplateSaving = false;
 
   function selectDictionaryTab(name) {
-    const prompts = name === "prompts";
     for (const [key, tab] of Object.entries(dictionaryTabs)) {
       const selected = key === name;
       tab.setAttribute("aria-selected", String(selected));
       tab.tabIndex = selected ? 0 : -1;
     }
-    $("groups-panel").hidden = prompts;
-    $("prompts-panel").hidden = !prompts;
-    $("group-create").hidden = prompts;
+    for (const [key, panel] of Object.entries(dictionaryPanels)) panel.hidden = key !== name;
+    $("group-create").hidden = name !== "groups";
   }
 
   for (const [name, tab] of Object.entries(dictionaryTabs)) {
@@ -2239,7 +2242,12 @@
     tab.onkeydown = event => {
       if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
       event.preventDefault();
-      const next = event.key === "Home" || event.key === "ArrowLeft" && name === "prompts" ? "groups" : "prompts";
+      const names = Object.keys(dictionaryTabs);
+      let index = names.indexOf(name);
+      if (event.key === "Home") index = 0;
+      else if (event.key === "End") index = names.length - 1;
+      else index = (index + (event.key === "ArrowRight" ? 1 : -1) + names.length) % names.length;
+      const next = names[index];
       selectDictionaryTab(next);
       dictionaryTabs[next].focus();
     };
@@ -2344,6 +2352,56 @@
       fields.forEach(field => { field.disabled = false; });
       workflowPromptSaving = false;
       setWorkflowPromptEditing(!saved);
+    }
+  };
+
+  function fillWorkflowTemplates(templates) {
+    workflowTemplateBaseline = Object.fromEntries(workflowTemplateKeys.map(key => [key, templates?.[key] || ""]));
+    for (const field of $("workflow-templates-form").querySelectorAll("[data-template-key]")) {
+      field.value = workflowTemplateBaseline[field.dataset.templateKey];
+      $("workflow-templates-form").querySelector(`[data-template-view="${field.dataset.templateKey}"]`).innerHTML = renderPromptMarkdown(field.value);
+    }
+    setWorkflowTemplateEditing(false);
+  }
+
+  function setWorkflowTemplateEditing(editing) {
+    workflowTemplateEditing = editing;
+    for (const field of $("workflow-templates-form").querySelectorAll("[data-template-key]")) {
+      field.readOnly = !editing;
+      field.hidden = !editing;
+      $("workflow-templates-form").querySelector(`[data-template-view="${field.dataset.templateKey}"]`).hidden = editing;
+    }
+    $("workflow-templates-edit").disabled = editing || workflowTemplateSaving;
+    $("workflow-templates-save").disabled = !editing || workflowTemplateSaving;
+  }
+
+  $("workflow-templates-edit").onclick = () => {
+    message("workflow-templates-message");
+    setWorkflowTemplateEditing(true);
+    $("workflow-templates-form").querySelector("[data-template-key]").focus();
+  };
+
+  $("workflow-templates-form").onsubmit = async event => {
+    event.preventDefault();
+    if (!workflowTemplateEditing || workflowTemplateSaving) return;
+    const fields = [...$("workflow-templates-form").querySelectorAll("[data-template-key]")];
+    const templates = Object.fromEntries(fields.map(field => [field.dataset.templateKey, field.value]));
+    workflowTemplateSaving = true;
+    setWorkflowTemplateEditing(true);
+    fields.forEach(field => { field.disabled = true; });
+    message("workflow-templates-message", "正在保存…");
+    let saved = false;
+    try {
+      const result = await api("/api/workflow-templates", json("PUT", {templates, previous: workflowTemplateBaseline}));
+      fillWorkflowTemplates(result.templates);
+      message("workflow-templates-message", "模板已保存。");
+      saved = true;
+    } catch (error) {
+      message("workflow-templates-message", error.message);
+    } finally {
+      fields.forEach(field => { field.disabled = false; });
+      workflowTemplateSaving = false;
+      setWorkflowTemplateEditing(!saved);
     }
   };
 
@@ -3376,12 +3434,13 @@
     message("dictionary-message", "正在读取词表…");
     try {
       await ensureTaskGroups();
-      const [data, promptData] = await Promise.all([
-        api("/api/dictionary"), api("/api/workflow-prompts"),
+      const [data, promptData, templateData] = await Promise.all([
+        api("/api/dictionary"), api("/api/workflow-prompts"), api("/api/workflow-templates"),
       ]);
       if (generation !== navigation) return;
       fillDictionary(data);
       fillWorkflowPrompts(promptData.prompts);
+      fillWorkflowTemplates(templateData.templates);
       groupWrite = Promise.resolve(true);
       $("dictionary-form").inert = false;
       $("group-create").disabled = false;

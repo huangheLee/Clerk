@@ -144,6 +144,36 @@ def update_workflow_prompts():
     return {"prompts": result}
 
 
+@bp.get("/workflow-templates")
+def workflow_templates():
+    return {"templates": documents.preferences().get("workflow_templates", {})}
+
+
+@bp.put("/workflow-templates")
+def update_workflow_templates():
+    data = payload()
+    templates = data.get("templates")
+    if not isinstance(templates, dict) or set(templates) != set(documents.WORKFLOW_TEMPLATE_KEYS):
+        abort(400, "整理模板配置格式无效。")
+    with jobs.transaction() as db:
+        settings = documents.preferences(db)
+        current = settings.get("workflow_templates", {})
+        if data.get("previous") != current:
+            abort(409, "整理模板已更新，请重新打开后再保存。")
+        normalized = {}
+        for key in documents.WORKFLOW_TEMPLATE_KEYS:
+            value = text_value(templates[key], 12000).strip()
+            if not value:
+                abort(400, "整理模板不能为空。")
+            if key == "bilingual" and not all(marker in value for marker in ("{{中文}}", "{{英文}}")):
+                abort(400, "双语模板必须包含 {{中文}} 和 {{英文}} 占位符。")
+            normalized[key] = value
+        settings["workflow_templates"] = normalized
+        documents.save_preferences(db, settings)
+        result = settings["workflow_templates"]
+    return {"templates": result}
+
+
 @bp.get("/task-groups")
 def task_groups():
     with closing(jobs.connection()) as db:

@@ -159,8 +159,9 @@ def translation_units(paragraph):
 
 
 def parallel_text(body, origin, prompts=None, proper_nouns=""):
+    settings = documents.preferences()
     if prompts is None:
-        prompts = documents.preferences().get("workflow_prompts", {})
+        prompts = settings.get("workflow_prompts", {})
     english, chinese, bilingual = [], [], []
     variables = {
         "source_language": documents.LANGUAGES.get(origin, "原文语言"),
@@ -179,7 +180,9 @@ def parallel_text(body, origin, prompts=None, proper_nouns=""):
             for zh, en in aligned_translation(batch, origin, instruction, prompts):
                 chinese.append(zh)
                 english.append(en)
-                bilingual.extend((re.sub(r"\s*\n\s*", " ", zh), "> " + re.sub(r"\s*\n\s*", " ", en)))
+                bilingual.append(documents.format_bilingual_pair(
+                    re.sub(r"\s*\n\s*", " ", zh), re.sub(r"\s*\n\s*", " ", en),
+                    settings.get("workflow_templates", {})))
     return {
         "zh": body if origin == "zh" else "\n\n".join(chinese),
         "en": body if origin == "en" else "\n\n".join(english),
