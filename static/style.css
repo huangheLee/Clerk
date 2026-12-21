@@ -1757,20 +1757,20 @@ a.task-file-name:hover { text-decoration-thickness: 2px; color: var(--green); }
 }
 #manage-rules-list {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 460px), 1fr));
   align-content: start;
   align-items: stretch;
   gap: 8px;
 }
 #manage-rules-list .replacement-rule-item {
-  grid-template-columns: 16px minmax(0, 1fr) auto minmax(0, 1fr) auto;
+  grid-template-columns: 16px minmax(0, 13em) auto minmax(0, 13em) auto;
   width: 100%;
   max-width: 100%;
 }
-#manage-rules-list .replacement-rule-item input { width: 100%; min-width: 0; max-width: 10em; padding-inline: 6px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#manage-rules-list .replacement-rule-item input { width: 100%; min-width: 0; max-width: 13em; padding-inline: 6px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #manage-rules-list .entry-actions { grid-column: 5; grid-row: 1; margin-left: 0; }
 .entry-preview { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-#manage-rules-list .entry-preview { width: 100%; max-width: 10em; }
+#manage-rules-list .entry-preview { width: 100%; max-width: 13em; }
 .group-table .replacement-rules-list { align-content: start; align-items: start; gap: 6px 8px; }
 .group-table .replacement-rule-item:has(.entry-actions) {
   grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr) auto;
