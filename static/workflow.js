@@ -3369,6 +3369,42 @@
     }));
     updateManageMeta();
   }
+  function containmentComponents(entries, valuesFor) {
+    const parents = entries.map((_, index) => index);
+    const find = index => parents[index] === index ? index : (parents[index] = find(parents[index]));
+    const join = (left, right) => { parents[find(left)] = find(right); };
+    const values = entries.map(entry => valuesFor(entry).map(value => value.trim().toLocaleLowerCase()).filter(Boolean));
+    for (let left = 0; left < entries.length; left += 1) {
+      for (let right = left + 1; right < entries.length; right += 1) {
+        if (values[left].some(a => values[right].some(b => a.includes(b) || b.includes(a)))) join(left, right);
+      }
+    }
+    const groups = new Map();
+    entries.forEach((entry, index) => {
+      const root = find(index);
+      if (!groups.has(root)) groups.set(root, []);
+      groups.get(root).push(entry);
+    });
+    return [...groups.values()];
+  }
+  $("manage-words-organize").onclick = async () => {
+    await groupWrite;
+    const pairs = collectWordPairs(manageWordsList);
+    const groups = containmentComponents(pairs, pair => [pair.zh, pair.en]);
+    const sorted = groups.flatMap(group => group.sort((a, b) => `${a.zh} ${a.en}`.localeCompare(`${b.zh} ${b.en}`, "zh-Hans-CN")));
+    renderManageWordTables(sorted);
+    managePersist();
+    await groupWrite;
+  };
+  $("manage-rules-organize").onclick = async () => {
+    await groupWrite;
+    const entries = Object.entries(collectReplacementRules(manageRulesList));
+    const groups = containmentComponents(entries, entry => [entry[1]]);
+    const sorted = groups.flatMap(group => group.sort((a, b) => a[1].localeCompare(b[1], "zh-Hans-CN") || a[0].localeCompare(b[0], "zh-Hans-CN")));
+    renderManageRuleTables(sorted);
+    managePersist();
+    await groupWrite;
+  };
   const scheduleManageWordLayout = () => {
     const groupData = manageGroup ? allGroupsData[manageGroup.name] : null;
     if (groupData) {

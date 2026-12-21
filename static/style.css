@@ -1763,6 +1763,7 @@ a.task-file-name:hover { text-decoration-thickness: 2px; color: var(--green); }
 }
 #manage-words-section[hidden], #manage-rules-section[hidden] { display: none; }
 #manage-words-section h3, #manage-rules-section h3 { margin: 0; font-size: 15px; }
+.manage-list-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .manage-count { color: var(--muted); font-size: 13px; font-weight: 500; }
 .manage-section-actions { display: flex; flex-wrap: wrap; gap: 6px; }
 #group-transfer-input { width: 100%; min-height: 12rem; resize: vertical; font: 13px/1.6 ui-monospace, SFMono-Regular, Menlo, monospace; }
