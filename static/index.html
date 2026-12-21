@@ -221,14 +221,32 @@
           </form>
         </section>
         <section id="templates-panel" class="dictionary-tab-panel" role="tabpanel" aria-labelledby="templates-tab" hidden>
-          <p class="meta prompt-management-help">标题模板支持 <code>{年月日}</code>（如 2026年12月21日）、<code>{标题}</code> 和 <code>{类型}</code> 变量。双语模板使用 <code>{{中文}}</code>、<code>{{英文}}</code> 占位符安排每段中英文的位置；讲稿和笔记模板用于约束生成内容的排版样式，可按需要求使用表格。点击「修改」后，点击任一模板内容即可用语雀编辑器修改。</p>
+          <p class="meta prompt-management-help">标题模板支持 <code>{年月日}</code>（如 2026年12月21日）、<code>{标题}</code> 和 <code>{类型}</code> 变量。双语模板使用 <code>{{中文}}</code>、<code>{{英文}}</code> 占位符安排每段中英文的位置；讲稿和笔记模板用于约束生成内容的排版样式，可按需要使用表格。</p>
           <div id="workflow-templates-form" class="workflow-prompts-form">
-            <section class="workflow-template-field"><div class="workflow-template-heading"><strong>标题模板</strong></div><textarea data-template-key="title" hidden></textarea><div class="prompt-view" data-template-view="title"></div></section>
-            <section class="workflow-template-field"><div class="workflow-template-heading"><strong>双语模板</strong></div><textarea data-template-key="bilingual" hidden></textarea><div class="prompt-view" data-template-view="bilingual"></div></section>
-            <section class="workflow-template-field"><div class="workflow-template-heading"><strong>讲稿模板</strong></div><textarea data-template-key="script" hidden></textarea><div class="prompt-view" data-template-view="script"></div></section>
-            <section class="workflow-template-field"><div class="workflow-template-heading"><strong>笔记模板</strong></div><textarea data-template-key="notes" hidden></textarea><div class="prompt-view" data-template-view="notes"></div></section>
-            <div class="workflow-prompts-actions"><button id="workflow-templates-edit" class="button secondary" type="button">修改</button><button id="workflow-templates-save" class="button primary-small" type="button" disabled>保存</button></div>
-            <p id="workflow-templates-message" class="meta" role="status" hidden></p>
+            <nav id="workflow-template-tabs" class="workflow-prompt-tabs" role="tablist" aria-label="模板类型" aria-orientation="vertical">
+              <button class="workflow-prompt-tab" type="button" role="tab" id="template-tab-title" aria-controls="template-panel-title" data-template-tab="title" aria-selected="true">标题模板</button>
+              <button class="workflow-prompt-tab" type="button" role="tab" id="template-tab-bilingual" aria-controls="template-panel-bilingual" data-template-tab="bilingual" aria-selected="false" tabindex="-1">双语模板</button>
+              <button class="workflow-prompt-tab" type="button" role="tab" id="template-tab-script" aria-controls="template-panel-script" data-template-tab="script" aria-selected="false" tabindex="-1">讲稿模板</button>
+              <button class="workflow-prompt-tab" type="button" role="tab" id="template-tab-notes" aria-controls="template-panel-notes" data-template-tab="notes" aria-selected="false" tabindex="-1">笔记模板</button>
+            </nav>
+            <div class="workflow-prompt-editor">
+              <label id="template-panel-title" class="workflow-prompt-field" role="tabpanel" aria-labelledby="template-tab-title"><textarea aria-label="标题模板" data-template-key="title" rows="18" maxlength="12000" readonly></textarea></label>
+              <label id="template-panel-bilingual" class="workflow-prompt-field" role="tabpanel" aria-labelledby="template-tab-bilingual" hidden><textarea aria-label="双语模板" data-template-key="bilingual" rows="18" maxlength="12000" readonly></textarea></label>
+              <label id="template-panel-script" class="workflow-prompt-field" role="tabpanel" aria-labelledby="template-tab-script" hidden><textarea aria-label="讲稿模板" data-template-key="script" rows="18" maxlength="12000" readonly></textarea></label>
+              <label id="template-panel-notes" class="workflow-prompt-field" role="tabpanel" aria-labelledby="template-tab-notes" hidden><textarea aria-label="笔记模板" data-template-key="notes" rows="18" maxlength="12000" readonly></textarea></label>
+            </div>
+            <div class="workflow-prompt-tools">
+              <button id="workflow-templates-edit" class="button secondary" type="button">编辑</button>
+              <aside class="workflow-prompt-variables" aria-label="插入变量">
+                <strong>插入变量</strong>
+                <button class="workflow-prompt-variable" type="button" data-template-variable="{年月日}">{年月日}</button>
+                <button class="workflow-prompt-variable" type="button" data-template-variable="{标题}">{标题}</button>
+                <button class="workflow-prompt-variable" type="button" data-template-variable="{类型}">{类型}</button>
+                <button class="workflow-prompt-variable" type="button" data-template-variable="{{中文}}">{{中文}}</button>
+                <button class="workflow-prompt-variable" type="button" data-template-variable="{{英文}}">{{英文}}</button>
+              </aside>
+              <div class="workflow-prompts-actions"><p id="workflow-templates-message" class="meta" role="status" hidden></p><button id="workflow-templates-save" class="button primary-small" type="button" hidden disabled>保存</button></div>
+            </div>
           </div>
         </section>
         </div>

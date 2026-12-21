@@ -1559,6 +1559,11 @@ a.task-file-name:hover { text-decoration-thickness: 2px; color: var(--green); }
   align-items: start;
   max-width: none;
 }
+#workflow-templates-form {
+  grid-template-columns: 168px minmax(0, 1fr) 176px;
+  align-items: start;
+  max-width: none;
+}
 .workflow-prompt-tabs, .workflow-prompt-tools {
   position: sticky;
   top: 16px;
@@ -1598,6 +1603,7 @@ a.task-file-name:hover { text-decoration-thickness: 2px; color: var(--green); }
 .workflow-prompt-variables strong { padding: 3px 8px 5px; font-size: 13px; }
 .workflow-prompt-variable { overflow-wrap: anywhere; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; }
 #workflow-prompts-form .workflow-prompt-tools { grid-column: 3; }
+#workflow-templates-form .workflow-prompt-tools { grid-column: 3; }
 .workflow-template-field { display: grid; gap: 8px; }
 .workflow-template-field textarea { width: 100%; min-height: 72px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; background: white; color: var(--ink); font: inherit; font-weight: 400; font-size: 14px; line-height: 1.55; resize: vertical; }
 .workflow-template-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
@@ -1606,6 +1612,7 @@ a.task-file-name:hover { text-decoration-thickness: 2px; color: var(--green); }
 .workflow-template-field .prompt-view.template-view-editable:focus-visible { outline: 2px solid var(--green); outline-offset: 2px; }
 .workflow-prompt-field { display: grid; gap: 6px; color: var(--ink); font-size: 14px; font-weight: 600; }
 .workflow-prompt-field textarea { width: 100%; min-height: min(68vh, 720px); padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; background: white; color: var(--ink); font: inherit; font-weight: 400; font-size: 14px; line-height: 1.55; resize: vertical; }
+.workflow-prompt-field textarea[readonly] { background: #f7f9f8; cursor: default; }
 /* 提示词只读视图：markdown 分段显示，正文不加粗 */
 .prompt-view { display: grid; gap: 8px; min-height: min(68vh, 720px); padding: 10px 14px; border: 1px solid var(--line); border-radius: 8px; background: #f7f9f8; font-size: 14px; font-weight: 400; line-height: 1.7; }
 .prompt-view h4 { margin: 0; font-size: 14px; font-weight: 400; color: var(--green-dark); }
@@ -1623,10 +1630,10 @@ a.task-file-name:hover { text-decoration-thickness: 2px; color: var(--green); }
 #workflow-prompts-form .workflow-prompts-actions #workflow-prompts-save { width: 100%; }
 #workflow-prompts-form .workflow-prompts-actions p { grid-column: 1; text-align: left; }
 @media (max-width: 900px) {
-  #workflow-prompts-form { grid-template-columns: 142px minmax(0, 1fr) 150px; gap: 10px; }
+  #workflow-prompts-form, #workflow-templates-form { grid-template-columns: 142px minmax(0, 1fr) 150px; gap: 10px; }
 }
 @media (max-width: 680px) {
-  #workflow-prompts-form { grid-template-columns: minmax(0, 1fr); }
+  #workflow-prompts-form, #workflow-templates-form { grid-template-columns: minmax(0, 1fr); }
   .workflow-prompt-tabs { position: sticky; top: 0; z-index: 2; display: flex; overflow-x: auto; }
   .workflow-prompt-tab { flex: 0 0 auto; }
   .workflow-prompt-editor, .workflow-prompt-tools { grid-column: 1; }

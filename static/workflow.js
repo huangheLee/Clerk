@@ -2483,40 +2483,71 @@
 
   let templateEditing = false;
   let pendingTemplates = null;
+  let activeWorkflowTemplateKey = "title";
 
   function renderTemplateView(key, value) {
     $("workflow-templates-form").querySelector(`[data-template-view="${key}"]`).innerHTML = renderPromptMarkdown(value);
   }
 
-  // 所有模板都通过同一个语雀编辑器修改；内容先暂存，底部保存统一提交。
   function setTemplateEditing(editing) {
     templateEditing = editing;
     pendingTemplates = editing ? {...workflowTemplateBaseline} : null;
     for (const field of $("workflow-templates-form").querySelectorAll("[data-template-key]")) {
       const key = field.dataset.templateKey;
-      const view = $("workflow-templates-form").querySelector(`[data-template-view="${key}"]`);
       field.value = (pendingTemplates || workflowTemplateBaseline)[key];
-      field.hidden = true;
-      field.readOnly = true;
-      view.hidden = false;
-      view.setAttribute("role", editing ? "button" : "region");
-      view.tabIndex = editing ? 0 : -1;
-      view.setAttribute("aria-label", `${({title: "标题", bilingual: "双语", script: "讲稿", notes: "笔记"})[key]}模板`);
-      view.classList.toggle("template-view-editable", editing);
-      renderTemplateView(key, field.value);
+      field.readOnly = !editing;
+      field.parentElement.hidden = key !== activeWorkflowTemplateKey;
     }
-    $("workflow-templates-edit").disabled = editing;
+    $("workflow-templates-edit").hidden = editing;
+    $("workflow-templates-save").hidden = !editing;
     $("workflow-templates-save").disabled = !editing;
+    $("workflow-templates-form").querySelectorAll("[data-template-variable]").forEach(button => { button.disabled = !editing; });
   }
 
   function fillWorkflowTemplates(templates) {
     workflowTemplateBaseline = Object.fromEntries(workflowTemplateKeys.map(key => [key, templates?.[key] || ""]));
     for (const field of $("workflow-templates-form").querySelectorAll("[data-template-key]")) {
       field.value = workflowTemplateBaseline[field.dataset.templateKey];
-      renderTemplateView(field.dataset.templateKey, field.value);
     }
     setTemplateEditing(false);
   }
+
+  function setWorkflowTemplateTab(key, focus = false) {
+    if (!workflowTemplateKeys.includes(key)) return;
+    activeWorkflowTemplateKey = key;
+    for (const tab of $("workflow-template-tabs").querySelectorAll("[data-template-tab]")) {
+      const active = tab.dataset.templateTab === key;
+      tab.setAttribute("aria-selected", String(active));
+      tab.tabIndex = active ? 0 : -1;
+      if (active && focus) tab.focus();
+    }
+    for (const field of $("workflow-templates-form").querySelectorAll("[data-template-key]")) field.parentElement.hidden = field.dataset.templateKey !== key;
+  }
+  $("workflow-template-tabs").addEventListener("click", event => {
+    const tab = event.target.closest("[data-template-tab]");
+    if (tab) setWorkflowTemplateTab(tab.dataset.templateTab);
+  });
+  $("workflow-template-tabs").addEventListener("keydown", event => {
+    const tabs = [...$("workflow-template-tabs").querySelectorAll("[data-template-tab]")];
+    const index = tabs.indexOf(event.target.closest("[data-template-tab]"));
+    if (index < 0) return;
+    const next = event.key === "ArrowDown" ? (index + 1) % tabs.length : event.key === "ArrowUp" ? (index + tabs.length - 1) % tabs.length : event.key === "Home" ? 0 : event.key === "End" ? tabs.length - 1 : -1;
+    if (next >= 0) { event.preventDefault(); setWorkflowTemplateTab(tabs[next].dataset.templateTab, true); }
+  });
+  $("workflow-templates-form").querySelectorAll("[data-template-variable]").forEach(button => {
+    button.onclick = () => {
+      if (!templateEditing || workflowTemplateSaving) return;
+      const field = $("workflow-templates-form").querySelector(`[data-template-key="${activeWorkflowTemplateKey}"]`);
+      field.focus();
+      const start = field.selectionStart ?? field.value.length;
+      const end = field.selectionEnd ?? start;
+      field.setRangeText(button.dataset.templateVariable, start, end, "end");
+      pendingTemplates[activeWorkflowTemplateKey] = field.value;
+    };
+  });
+  $("workflow-templates-form").querySelectorAll("[data-template-key]").forEach(field => {
+    field.addEventListener("input", () => { if (pendingTemplates) pendingTemplates[field.dataset.templateKey] = field.value; });
+  });
 
   function closeTemplateEditor() {
     if (templateEditorDialog.open) templateEditorDialog.close();
@@ -2550,17 +2581,7 @@
     }
   }
 
-  for (const view of $("workflow-templates-form").querySelectorAll("[data-template-view]")) {
-    const open = () => {
-      if (templateEditing && !workflowTemplateSaving) openTemplateEditor(view.dataset.templateView);
-    };
-    view.onclick = open;
-    view.onkeydown = event => {
-      if (event.isComposing || !["Enter", " "].includes(event.key)) return;
-      event.preventDefault();
-      open();
-    };
-  }
+  // Template values are edited directly in the active textarea.
   $("template-editor-cancel").onclick = closeTemplateEditor;
   templateEditorDialog.oncancel = event => { event.preventDefault(); closeTemplateEditor(); };
   $("template-editor-save").onclick = async () => {
@@ -2588,7 +2609,7 @@
   $("workflow-templates-edit").onclick = () => {
     message("workflow-templates-message");
     setTemplateEditing(true);
-    openTemplateEditor("title");
+    $("workflow-templates-form").querySelector(`[data-template-key="${activeWorkflowTemplateKey}"]`).focus();
   };
   $("workflow-templates-save").onclick = async () => {
     if (!templateEditing || workflowTemplateSaving) return;
