@@ -638,14 +638,20 @@ function taskMediaRow(job, item, index) {
   return row;
 }
 
+let visibleJob = null;
+
 function renderJob(job) {
   remember(job);
+  visibleJob = job;
   message("task-message", job.message);
   const ready = job.groups.filter((group) => group.state === "done").length;
   message("task-count", `已生成 ${ready} / ${job.groups.length} 份文件`);
   const active = ["queued", "running"].includes(job.state);
   $("retry").hidden = !["partial", "failed"].includes(job.state);
-  $("merge-document").hidden = job.state !== "done";
+  const merged = job.state === "done" && Boolean(job.merged_doc);
+  $("merge-document").hidden = job.state !== "done" || merged;
+  $("merge-reorder").hidden = !merged;
+  $("merge-view").hidden = !merged;
   $("task-rows").replaceChildren(...job.items.map((item, index) => taskMediaRow(job, item, index)));
   return active;
 }
@@ -709,6 +715,9 @@ function route() {
   if (id) {
     $("retry").hidden = true;
     $("merge-document").hidden = true;
+    $("merge-reorder").hidden = true;
+    $("merge-view").hidden = true;
+    visibleJob = null;
     $("task-rows").replaceChildren();
     message("task-count");
     message("task-message", "正在读取任务…");
@@ -729,17 +738,79 @@ $("retry").onclick = async () => {
     $("retry").disabled = false;
   }
 };
-$("merge-document").onclick = async () => {
-  const id = location.hash.slice(6);
-  const button = $("merge-document");
-  button.disabled = true;
+// 合并顺序弹窗：上移/下移调整转录先后，确认后合并或更新已合并文档。
+const mergeOrderDialog = $("merge-order-dialog");
+let mergeOrderJob = null;
+let mergeOrderExisting = false;
+let mergeOrder = [];
+
+function renderMergeOrder() {
+  $("merge-order-list").replaceChildren(...mergeOrder.map((position, row) => {
+    const item = node("li", "merge-order-row");
+    item.append(node("span", "merge-order-name", mergeOrderJob.groups[position].name));
+    const up = node("button", "text-button", "上移");
+    up.type = "button";
+    up.disabled = row === 0;
+    up.onclick = () => {
+      [mergeOrder[row - 1], mergeOrder[row]] = [mergeOrder[row], mergeOrder[row - 1]];
+      renderMergeOrder();
+    };
+    const down = node("button", "text-button", "下移");
+    down.type = "button";
+    down.disabled = row === mergeOrder.length - 1;
+    down.onclick = () => {
+      [mergeOrder[row + 1], mergeOrder[row]] = [mergeOrder[row], mergeOrder[row + 1]];
+      renderMergeOrder();
+    };
+    item.append(up, down);
+    return item;
+  }));
+}
+
+function openMergeOrder(job, existing) {
+  mergeOrderJob = job;
+  mergeOrderExisting = existing;
+  mergeOrder = existing && Array.isArray(job.merge_order)
+    ? [...job.merge_order]
+    : job.groups.map((group, index) => index);
+  $("merge-order-title").textContent = existing ? "调整合并顺序" : "合并为一篇文档";
+  $("merge-order-submit").textContent = existing ? "保存顺序" : "合并";
+  renderMergeOrder();
+  message("merge-order-error");
+  mergeOrderDialog.showModal();
+}
+
+$("merge-document").onclick = () => {
+  if (visibleJob) openMergeOrder(visibleJob, false);
+};
+$("merge-reorder").onclick = () => {
+  if (visibleJob) openMergeOrder(visibleJob, true);
+};
+$("merge-view").onclick = () => {
+  if (visibleJob?.merged_doc) location.hash = `doc=${visibleJob.merged_doc}`;
+};
+$("merge-order-cancel").onclick = () => mergeOrderDialog.close();
+$("merge-order-form").onsubmit = async event => {
+  event.preventDefault();
+  if (!mergeOrderJob) return;
+  const submit = $("merge-order-submit");
+  submit.disabled = true;
   try {
-    const result = await api(`/api/jobs/${id}/merge-document`, { method: "POST" });
-    if (location.hash === `#task=${id}`) location.hash = `doc=${result.id}`;
+    const result = await api(`/api/jobs/${mergeOrderJob.id}/merge-document`, {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({order: mergeOrder}),
+    });
+    mergeOrderDialog.close();
+    if (!mergeOrderExisting) {
+      location.hash = `doc=${result.id}`;
+    } else {
+      message("task-message", "合并顺序已更新。");
+      if (location.hash === `#task=${mergeOrderJob.id}`) route();
+    }
   } catch (error) {
-    message("task-message", error.message);
+    message("merge-order-error", error.message);
   } finally {
-    button.disabled = false;
+    submit.disabled = false;
   }
 };
 window.addEventListener("hashchange", route);

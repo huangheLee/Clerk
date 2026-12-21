@@ -249,6 +249,17 @@ class WorkflowTest(unittest.TestCase):
         # 重复点击复用同一篇合并文档。
         again = self.client.post(url + "/merge-document", headers=self.headers)
         self.assertEqual(again.json["id"], doc_id)
+        self.assertEqual(self.client.get(url).json["merged_doc"], doc_id)
+        # 调整顺序后重建正文，非法顺序被拒绝。
+        reordered = self.client.post(url + "/merge-document", headers=self.headers,
+                                     json={"order": [1, 0]})
+        self.assertEqual(reordered.status_code, 200, reordered.get_data(as_text=True))
+        self.assertEqual(reordered.json["order"], [1, 0])
+        body = documents.get(doc_id)["body"]
+        self.assertLess(body.index("## 乙"), body.index("## 甲"))
+        self.assertEqual(self.client.get(url).json["merge_order"], [1, 0])
+        bad = self.client.post(url + "/merge-document", headers=self.headers, json={"order": [0, 0]})
+        self.assertEqual(bad.status_code, 400)
 
     def test_auth_and_media_url_validation(self):
         with patch.dict("os.environ", {"APP_USER": "asr", "APP_PASSWORD": "local-test-password"}):

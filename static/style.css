@@ -112,6 +112,11 @@ fieldset { margin: 0; padding: 0; border: 0; }
 .task-state[data-state="failed"] { color: var(--error); }
 .task-actions { display: flex; flex-wrap: wrap; gap: 6px; }
 .task-actions .button { min-height: 30px; padding: 4px 10px; font-size: 13px; }
+.merge-order-list { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.merge-order-row { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; }
+.merge-order-name { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.merge-order-row .text-button { flex: none; }
+.merge-order-row .text-button:disabled { opacity: .4; }
 .history-row { width: 100%; display: flex; justify-content: space-between; gap: 12px; align-items: center; padding: 4px 0; }
 .history-row:hover strong { text-decoration: underline; }
 

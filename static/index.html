@@ -330,6 +330,8 @@
         <div class="task-table-actions">
           <button id="retry" class="button secondary" type="button" hidden>重试未完成项</button>
           <button id="merge-document" class="button secondary" type="button" hidden>合并为一篇文档</button>
+          <button id="merge-reorder" class="button secondary" type="button" hidden>调整顺序</button>
+          <button id="merge-view" class="button secondary" type="button" hidden>去查看</button>
         </div>
         <table class="task-table" aria-labelledby="task-title">
           <thead>
@@ -680,6 +682,18 @@
         <div class="document-actions directory-dialog-actions">
           <button type="button" id="quick-cancel" class="button secondary">取消</button>
           <button type="submit" id="quick-submit" class="button primary-small">开始转录</button>
+        </div>
+      </form>
+    </dialog>
+    <dialog id="merge-order-dialog" aria-labelledby="merge-order-title">
+      <form id="merge-order-form" class="form-stack">
+        <h2 id="merge-order-title">合并为一篇文档</h2>
+        <p class="meta">调整各转录文本在合并文档中的先后顺序。</p>
+        <ul id="merge-order-list" class="merge-order-list"></ul>
+        <p id="merge-order-error" class="error" role="alert" hidden></p>
+        <div class="document-actions directory-dialog-actions">
+          <button type="button" id="merge-order-cancel" class="button secondary">取消</button>
+          <button type="submit" id="merge-order-submit" class="button primary-small">合并</button>
         </div>
       </form>
     </dialog>

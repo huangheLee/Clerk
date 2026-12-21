@@ -248,7 +248,10 @@ def public_job(job):
     root = jobs.directory(job["id"])
     groups = [{**group, "downloadable": group["state"] == "done" and (root / f"output-{index}.txt").is_file()}
               for index, group in enumerate(job["groups"])]
-    return {**job, "items": items, "groups": groups}
+    merged = documents.get(f"{job['id']}-merged")
+    return {**job, "items": items, "groups": groups,
+            "merged_doc": merged["id"] if merged else None,
+            "merge_order": merged.get("merge_order") if merged else None}
 
 
 @app.post("/api/jobs")
