@@ -2199,8 +2199,7 @@
     inputAfter.value = after;
     inputAfter.dataset.role = "after";
 
-    if (tableRow) item.append(createEntryReorderGrip(), inputBefore, inputAfter);
-    else if (save && sortable) item.append(createEntryReorderGrip(), inputBefore, arrow, inputAfter);
+    if (tableRow || (save && sortable)) item.append(createEntryReorderGrip(), inputBefore, arrow, inputAfter);
     else item.append(inputBefore, arrow, inputAfter);
     for (const input of [inputBefore, inputAfter]) {
       const resize = () => { input.size = Math.min(28, Math.max(3, [...input.value].length + 1)); };
@@ -3311,7 +3310,7 @@
     table.setAttribute("role", "table");
     const head = node("div", "manage-rule-table-head");
     head.setAttribute("role", "row");
-    for (const label of ["替换前", "替换后"]) {
+    for (const label of ["替换前", "", "替换后"]) {
       const cell = node("span", "", label);
       cell.setAttribute("role", "columnheader");
       head.append(cell);

@@ -1823,7 +1823,8 @@ a.task-file-name:hover { text-decoration-thickness: 2px; color: var(--green); }
   border-radius: 10px;
   background: white;
 }
-#manage-words-list > .list-add { grid-column: 1 / -1; justify-self: start; }
+/* 添加按钮位于最后一个续表下方的新一行 */
+#manage-words-list > .list-add { grid-column: -2 / -1; justify-self: start; }
 #manage-words-list .manage-word-table-head {
   display: grid;
   grid-template-columns: minmax(0, 11em) minmax(0, 11em) minmax(0, 1fr);
@@ -1885,10 +1886,10 @@ a.task-file-name:hover { text-decoration-thickness: 2px; color: var(--green); }
   border-radius: 10px;
   background: white;
 }
-#manage-rules-list > .list-add { grid-column: 1 / -1; justify-self: start; }
+#manage-rules-list > .list-add { grid-column: -2 / -1; justify-self: start; }
 #manage-rules-list .manage-rule-table-head {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
   gap: 8px;
   padding: 8px 40px 8px 24px;
   border-bottom: 1px solid var(--line);
@@ -1899,7 +1900,7 @@ a.task-file-name:hover { text-decoration-thickness: 2px; color: var(--green); }
 }
 #manage-rules-list .manage-rule-table-body .replacement-rule-item {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
   align-items: center;
   gap: 8px;
   min-height: 42px;
@@ -1912,8 +1913,9 @@ a.task-file-name:hover { text-decoration-thickness: 2px; color: var(--green); }
 #manage-rules-list .manage-rule-table-body .replacement-rule-item:last-child { border-bottom: 0; }
 #manage-rules-list .manage-rule-table-body .replacement-rule-item > input[data-role="before"],
 #manage-rules-list .manage-rule-table-body .replacement-rule-item > .entry-preview[data-role="before"] { grid-column: 1; grid-row: 1; }
+#manage-rules-list .manage-rule-table-body .replacement-rule-item > .replacement-rule-arrow { grid-column: 2; grid-row: 1; font-size: 14px; }
 #manage-rules-list .manage-rule-table-body .replacement-rule-item > input[data-role="after"],
-#manage-rules-list .manage-rule-table-body .replacement-rule-item > .entry-preview[data-role="after"] { grid-column: 2; grid-row: 1; }
+#manage-rules-list .manage-rule-table-body .replacement-rule-item > .entry-preview[data-role="after"] { grid-column: 3; grid-row: 1; }
 #manage-rules-list .manage-rule-table-body .replacement-rule-item input { width: 100%; min-width: 0; max-width: 11em; padding-inline: 6px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #manage-rules-list .manage-rule-table-body .entry-reorder-grip { position: absolute; left: 3px; top: 50%; transform: translateY(-50%); }
 #manage-rules-list .manage-rule-table-body .entry-actions { position: absolute; top: 50%; right: 3px; transform: translateY(-50%); margin: 0; }
