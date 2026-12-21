@@ -1748,10 +1748,6 @@ a.task-file-name:hover { text-decoration-thickness: 2px; color: var(--green); }
   display: grid;
   gap: 8px;
   min-width: 0;
-  padding: 12px;
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  background: #fafbfa;
 }
 #manage-words-section[hidden], #manage-rules-section[hidden] { display: none; }
 #manage-words-section h3, #manage-rules-section h3 { margin: 0; font-size: 15px; }
