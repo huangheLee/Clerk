@@ -2242,17 +2242,74 @@
     };
   }
 
+  // 只读视图按 markdown 渲染：标题/列表/段落分明，密集长段按句拆成条目，文本不加粗。
+  function renderPromptMarkdown(source) {
+    const escape = text => text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+    const inline = text => escape(text)
+      .replace(/`([^`]+)`/g, (_, code) => `<code>${code}</code>`)
+      .replace(/(\{".*\})/g, '<code class="prompt-json">$1</code>')
+      .replace(/\{\{\s*([a-z_]+)\s*\}\}/g, (_, name) => `<code class="prompt-var">${name}</code>`)
+      .replace(/\*\*([^*]+)\*\*/g, "$1");
+    const blocks = [];
+    let list = null;
+    let paragraph = [];
+    const flushParagraph = () => {
+      if (!paragraph.length) return;
+      const text = paragraph.join("");
+      paragraph = [];
+      const points = text.split(/(?<=[。！？])/).map(part => part.trim()).filter(Boolean);
+      if (points.length > 1 && text.length > 60) {
+        blocks.push(`<ul>${points.map(point => `<li>${inline(point)}</li>`).join("")}</ul>`);
+      } else {
+        blocks.push(`<p>${inline(text)}</p>`);
+      }
+    };
+    const flushList = () => {
+      if (!list) return;
+      blocks.push(`<${list.tag}>${list.items.map(item => `<li>${inline(item)}</li>`).join("")}</${list.tag}>`);
+      list = null;
+    };
+    for (const raw of source.split(/\r?\n/)) {
+      const line = raw.trim();
+      if (!line) { flushParagraph(); flushList(); continue; }
+      const heading = line.match(/^(#{1,6})\s+(.*)$/);
+      if (heading) { flushParagraph(); flushList(); blocks.push(`<h4>${inline(heading[2])}</h4>`); continue; }
+      const bullet = line.match(/^[-*]\s+(.*)$/);
+      const ordered = line.match(/^\d+[.、]\s*(.*)$/);
+      if (bullet || ordered) {
+        flushParagraph();
+        const tag = ordered ? "ol" : "ul";
+        if (!list || list.tag !== tag) { flushList(); list = {tag, items: []}; }
+        list.items.push((bullet || ordered)[1]);
+        continue;
+      }
+      flushList();
+      if (/^\{\{\s*[a-z_]+\s*\}\}$/.test(line)) { flushParagraph(); blocks.push(`<p>${inline(line)}</p>`); continue; }
+      paragraph.push(line);
+    }
+    flushParagraph();
+    flushList();
+    return blocks.join("");
+  }
+
   function fillWorkflowPrompts(prompts) {
     workflowPromptBaseline = Object.fromEntries(workflowPromptKeys.map(key => [key, prompts?.[key] || ""]));
     for (const field of $("workflow-prompts-form").querySelectorAll("[data-prompt-key]")) {
       field.value = workflowPromptBaseline[field.dataset.promptKey];
+      const view = $("workflow-prompts-form").querySelector(`[data-prompt-view="${field.dataset.promptKey}"]`);
+      view.innerHTML = renderPromptMarkdown(field.value);
     }
     setWorkflowPromptEditing(false);
   }
 
   function setWorkflowPromptEditing(editing) {
     workflowPromptEditing = editing;
-    for (const field of $("workflow-prompts-form").querySelectorAll("[data-prompt-key]")) field.readOnly = !editing;
+    for (const field of $("workflow-prompts-form").querySelectorAll("[data-prompt-key]")) {
+      field.readOnly = !editing;
+      field.hidden = !editing;
+      const view = $("workflow-prompts-form").querySelector(`[data-prompt-view="${field.dataset.promptKey}"]`);
+      view.hidden = editing;
+    }
     $("workflow-prompts-edit").disabled = editing || workflowPromptSaving;
     $("workflow-prompts-save").disabled = !editing || workflowPromptSaving;
   }

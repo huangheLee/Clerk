@@ -1504,7 +1504,15 @@ a.task-file-name:hover { text-decoration-thickness: 2px; color: var(--green); }
 .prompt-management-help { margin: 0 0 14px; }
 .workflow-prompts-form { display: grid; gap: 16px; max-width: 920px; }
 .workflow-prompt-field { display: grid; gap: 6px; color: var(--ink); font-size: 14px; font-weight: 600; }
-.workflow-prompt-field textarea { width: 100%; min-height: 92px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; background: white; color: var(--ink); font: inherit; font-size: 14px; line-height: 1.55; resize: vertical; }
+.workflow-prompt-field textarea { width: 100%; min-height: 92px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; background: white; color: var(--ink); font: inherit; font-weight: 400; font-size: 14px; line-height: 1.55; resize: vertical; }
+/* 提示词只读视图：markdown 分段显示，正文不加粗 */
+.prompt-view { display: grid; gap: 8px; padding: 10px 14px; border: 1px solid var(--line); border-radius: 8px; background: #f7f9f8; font-size: 14px; font-weight: 400; line-height: 1.7; }
+.prompt-view h4 { margin: 0; font-size: 14px; font-weight: 400; color: var(--green-dark); }
+.prompt-view p, .prompt-view ul, .prompt-view ol { margin: 0; }
+.prompt-view ul, .prompt-view ol { padding-left: 20px; display: grid; gap: 4px; }
+.prompt-view code { padding: 1px 5px; border-radius: 5px; background: #e8efe9; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12.5px; }
+.prompt-view .prompt-var { background: var(--pale); color: var(--green-dark); }
+.prompt-view .prompt-json { overflow-wrap: anywhere; }
 .workflow-prompt-field textarea[readonly] { background: #f7f9f8; cursor: default; }
 .workflow-prompt-field textarea:focus { border-color: var(--green); outline: 2px solid rgb(0 185 107 / 15%); }
 .workflow-prompts-actions { display: flex; align-items: center; gap: 12px; }
