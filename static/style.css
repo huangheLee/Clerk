@@ -1690,14 +1690,14 @@ a.task-file-name:hover { text-decoration-thickness: 2px; color: var(--green); }
 .manage-count { color: var(--muted); font-size: 13px; font-weight: 500; }
 #manage-words-section > .words-dialog-head, #manage-rules-section > .words-dialog-head { padding: 0; border: 0; background: transparent; }
 .manage-list-head { display: grid; align-items: center; gap: 6px; padding: 0 0 7px; border-bottom: 1px solid var(--line); color: var(--muted); font-size: 12px; font-weight: 600; }
-.manage-words-list-head { grid-template-columns: minmax(8rem, .7fr) minmax(8rem, .7fr) minmax(20rem, 2fr) 30px; }
+.manage-words-list-head { grid-template-columns: minmax(7rem, 1fr) minmax(7rem, 1fr) minmax(0, 2fr) 30px; }
 .manage-rules-list-head { grid-template-columns: 16px minmax(0, 1fr) auto minmax(0, 1fr) auto; }
 .manage-section-actions { display: flex; flex-wrap: wrap; gap: 6px; }
 #group-transfer-input { width: 100%; min-height: 12rem; resize: vertical; font: 13px/1.6 ui-monospace, SFMono-Regular, Menlo, monospace; }
 #manage-words-list { --entry-width: 164px; height: auto; }
 #manage-words-list.words-dialog-list, #manage-rules-list { height: auto; max-height: none; overflow: visible; align-content: start; }
 #manage-words-list { grid-template-columns: minmax(0, 1fr); }
-.specialized-words-list .word-fields { display: grid; grid-template-columns: minmax(8rem, .7fr) minmax(8rem, .7fr) minmax(20rem, 2fr); align-items: start; gap: 6px; min-width: 0; flex: 1; }
+.specialized-words-list .word-fields { display: grid; grid-template-columns: minmax(7rem, 1fr) minmax(7rem, 1fr) minmax(0, 2fr); align-items: start; gap: 6px; min-width: 0; flex: 1; }
 .specialized-words-list .word-fields input,
 .specialized-words-list .word-fields textarea { width: 100%; min-width: 0; }
 .specialized-word-explanation { min-height: 42px; resize: vertical; line-height: 1.45; white-space: pre-wrap; overflow-wrap: anywhere; }
