@@ -57,6 +57,7 @@ DEFAULT_WORKFLOW_PROMPTS = {
     ),
     "translation_english": (
         "完整翻译为{{target_language}}，保留段落、数字、专名和 Markdown 格式。"
+        "专有名词中英文对照（只填写一侧时沿用原词，不自行猜测另一侧写法）：\n{{proper_nouns}}\n"
         "若原文已经是英文，保留英文原文。不要增删原文信息。"
     ),
     "translation_bilingual": (
@@ -64,6 +65,7 @@ DEFAULT_WORKFLOW_PROMPTS = {
         "输入是原文段落组成的 JSON 数组。按原顺序逐一对应，每段返回一个对象，不能合并或遗漏。"
         "保留原文内容、数字、专名和 Markdown 格式。英语原文保留在 en 中。"
         "相邻片段可能属于同一句话，结合上下文翻译。每个字段只写对应片段的译文，禁止在字段内另起段落。"
+        "专有名词中英文对照（只填写一侧时沿用原词，不自行猜测另一侧写法）：\n{{proper_nouns}}\n"
         "本稿原文语言为{{source_language}}。当只要求一种目标语言时，只输出该语言的纯文本译文，不要 JSON。"
     ),
     "compose_script": (
@@ -151,6 +153,50 @@ def render_workflow_prompt(key, variables=None, prompts=None):
         template = DEFAULT_WORKFLOW_PROMPTS[key]
     values = variables or {}
     return re.sub(r"{{\s*([a-z_]+)\s*}}", lambda match: str(values.get(match.group(1), match.group(0))), template)
+
+
+def group_word_pairs(group_data):
+    """Read bilingual proper-noun entries, migrating legacy flat terms in memory."""
+    pairs = group_data.get("word_pairs") if isinstance(group_data, dict) else None
+    if isinstance(pairs, list):
+        normalized = [
+            {"zh": pair.get("zh", "").strip(), "en": pair.get("en", "").strip()}
+            for pair in pairs if isinstance(pair, dict)
+            and isinstance(pair.get("zh", ""), str) and isinstance(pair.get("en", ""), str)
+            and (pair.get("zh", "").strip() or pair.get("en", "").strip())
+        ]
+        covered = {value for pair in normalized for value in (pair["zh"], pair["en"]) if value}
+        normalized.extend({"zh": word, "en": ""} for word in group_data.get("words", [])
+                          if isinstance(word, str) and word.strip() and word.strip() not in covered)
+        return normalized
+    words = group_data.get("words", []) if isinstance(group_data, dict) else []
+    return [{"zh": word.strip(), "en": ""} for word in words if isinstance(word, str) and word.strip()]
+
+
+def translation_glossary(group_data):
+    return "\n".join(
+        f"{pair['zh']} → {pair['en']}" if pair["zh"] and pair["en"] else pair["zh"] or pair["en"]
+        for pair in group_word_pairs(group_data)
+    ) or "（无）"
+
+
+def translation_prompt(key, variables=None, prompts=None):
+    values = dict(variables or {})
+    template_set = prompts if isinstance(prompts, dict) else DEFAULT_WORKFLOW_PROMPTS
+    template = template_set.get(key, DEFAULT_WORKFLOW_PROMPTS[key])
+    glossary = values.get("proper_nouns", "")
+    rendered = render_workflow_prompt(key, values, prompts)
+    # Older saved full prompts predate this variable. Keep translations using the glossary after upgrade.
+    if glossary and not re.search(r"{{\s*proper_nouns\s*}}", template):
+        rendered += "\n\n专有名词中英文对照（只填写一侧时沿用原词，不自行猜测另一侧写法）：\n" + glossary
+    return rendered
+
+
+def document_group_data(doc, settings=None):
+    settings = settings or preferences()
+    with closing(jobs.connection()) as db:
+        group = decision_group(db, doc, settings)
+    return settings.get("groups", {}).get(group["name"], {}) if group else {}
 
 
 def save_preferences(db, data):
@@ -666,12 +712,13 @@ def render(text, mode, prompts=None):
     return asr.edit_text(notes_prompt, "\n\n".join(summaries))
 
 
-def translate(text, language, source_language="", prompts=None):
+def translate(text, language, source_language="", prompts=None, proper_nouns=""):
     if prompts is None:
         prompts = preferences().get("workflow_prompts", {})
     key = "translation_english" if language == LANGUAGES["en"] else "translation_bilingual"
-    prompt = render_workflow_prompt(key, {
+    prompt = translation_prompt(key, {
         "source_language": source_language or "原文语言", "target_language": language,
+        "proper_nouns": proper_nouns,
     }, prompts)
     return "\n\n".join(asr.edit_text(prompt, block) for block in text_blocks(text))
 
@@ -683,8 +730,11 @@ def organize(doc, task):
         operations.append(("topics", "话题拆分", partial(split_topics, body)))
     if task["language"]:
         source_language = LANGUAGES.get(source_view(doc), "原文语言")
+        settings = preferences()
         operations.append(("translation", f"译文（{task['language']}）",
-                           partial(translate, body, task["language"], source_language)))
+                           partial(translate, body, task["language"], source_language,
+                                   settings.get("workflow_prompts", {}),
+                                   translation_glossary(document_group_data(doc, settings)))))
     results = []
     errors = {}
 

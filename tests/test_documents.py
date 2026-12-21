@@ -189,6 +189,29 @@ class DocumentWorkflowTest(unittest.TestCase):
                                        "words": ["紫荆"], "rules": {"紫荆花": "紫荆"}}, status=400)
         self.assertEqual(documents.preferences()["task_groups"], previous)
 
+    def test_group_proper_nouns_store_bilingual_translation_pairs(self):
+        settings = self.post("/api/task-groups", {
+            "action": "create", "name": "翻译术语", "previous": documents.preferences()["task_groups"],
+            "words": ["紫荆", "Zijing", "OpenAI"],
+            "word_pairs": [{"zh": "紫荆", "en": "Zijing"}, {"zh": "", "en": "OpenAI"}],
+        })
+        group = settings["groups"]["翻译术语"]
+        self.assertEqual(group["words"], ["紫荆", "Zijing", "OpenAI"])
+        self.assertEqual(group["word_pairs"], [{"zh": "紫荆", "en": "Zijing"}, {"zh": "", "en": "OpenAI"}])
+        self.assertEqual(documents.translation_glossary(group), "紫荆 → Zijing\nOpenAI")
+        prompt = documents.translation_prompt("translation_english", {
+            "source_language": "简体中文", "target_language": "英语",
+            "proper_nouns": documents.translation_glossary(group),
+        })
+        self.assertIn("紫荆 → Zijing", prompt)
+        self.assertIn("OpenAI", prompt)
+        group_id = next(item["id"] for item in settings["task_groups"] if item["name"] == "翻译术语")
+        saved = self.put("/api/dictionary", {
+            "group_id": group_id, "previous": group,
+            "groups": {"翻译术语": {"words": group["words"], "rules": {}}},
+        })
+        self.assertEqual(saved["groups"]["翻译术语"]["word_pairs"], group["word_pairs"])
+
     def test_dictionary_save_rejects_rules_containing_group_words(self):
         previous = documents.preferences()["task_groups"]
         settings = self.post("/api/task-groups", {"action": "create", "name": "课程", "previous": previous})

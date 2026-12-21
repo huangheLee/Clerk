@@ -167,7 +167,7 @@
         </div>
         </section>
         <section id="prompts-panel" class="dictionary-tab-panel" role="tabpanel" aria-labelledby="prompts-tab" hidden>
-          <p class="meta prompt-management-help">文本框中的内容是各步骤实际使用的完整系统提示词。可用变量：<code>{{current_group}}</code> 当前分组，<code>{{proper_nouns}}</code> 专有名词清单，<code>{{replacement_rules}}</code> 文本替换清单，<code>{{source_language}}</code> 原文语言，<code>{{target_language}}</code> 目标语言。</p>
+          <p class="meta prompt-management-help">文本框中的内容是各步骤实际使用的完整系统提示词。可用变量：<code>{{current_group}}</code> 当前分组，<code>{{proper_nouns}}</code> 专有名词清单（翻译提示词含中英文对照），<code>{{replacement_rules}}</code> 文本替换清单，<code>{{source_language}}</code> 原文语言，<code>{{target_language}}</code> 目标语言。</p>
           <form id="workflow-prompts-form" class="workflow-prompts-form">
             <label class="workflow-prompt-field"><span>文本纠错</span><textarea data-prompt-key="review" rows="7" maxlength="12000" readonly></textarea><div class="prompt-view" data-prompt-view="review"></div></label>
             <label class="workflow-prompt-field"><span>拆分段落</span><textarea data-prompt-key="split" rows="5" maxlength="12000" readonly></textarea><div class="prompt-view" data-prompt-view="split"></div></label>
@@ -199,6 +199,10 @@
             <section id="manage-words-section" aria-labelledby="manage-words-title">
               <div class="words-dialog-head">
                 <h3 id="manage-words-title">专有名词 <span id="manage-words-count" class="manage-count"></span></h3>
+                <div class="manage-word-tabs" role="tablist" aria-label="专有名词语言">
+                  <button type="button" class="manage-word-tab" role="tab" data-word-language="zh" aria-selected="true">中文</button>
+                  <button type="button" class="manage-word-tab" role="tab" data-word-language="en" aria-selected="false" tabindex="-1">英文</button>
+                </div>
                 <div class="manage-section-actions">
                   <button type="button" id="manage-words-export" class="button secondary">导出</button>
                   <button type="button" id="manage-words-import" class="button secondary">导入</button>

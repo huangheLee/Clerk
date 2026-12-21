@@ -158,7 +158,7 @@ def translation_units(paragraph):
         yield paragraph
 
 
-def parallel_text(body, origin, prompts=None):
+def parallel_text(body, origin, prompts=None, proper_nouns=""):
     if prompts is None:
         prompts = documents.preferences().get("workflow_prompts", {})
     english, chinese, bilingual = [], [], []
@@ -167,10 +167,10 @@ def parallel_text(body, origin, prompts=None):
         "target_language": documents.LANGUAGES["en"],
     }
     instruction = "\n\n".join((
-        documents.render_workflow_prompt("translation_bilingual", {
-            **variables, "target_language": "英语和简体中文",
+        documents.translation_prompt("translation_bilingual", {
+            **variables, "target_language": "英语和简体中文", "proper_nouns": proper_nouns,
         }, prompts),
-        documents.render_workflow_prompt("translation_english", variables, prompts),
+        documents.translation_prompt("translation_english", {**variables, "proper_nouns": proper_nouns}, prompts),
     ))
     for block in documents.blocks(body, limit=2400):
         paragraphs = [unit for part in block.splitlines() for unit in translation_units(part.strip())]
@@ -190,14 +190,19 @@ def parallel_text(body, origin, prompts=None):
 def generate(doc, source, completed):
     body = doc["body"]
     origin = documents.source_view(doc)
-    prompts = documents.preferences().get("workflow_prompts", {})
+    with closing(jobs.connection()) as db:
+        settings = documents.preferences(db)
+        group = documents.decision_group(db, doc, settings)
+        group_data = settings.get("groups", {}).get(group["name"], {})
+    prompts = settings.get("workflow_prompts", {})
+    proper_nouns = documents.translation_glossary(group_data)
     if origin in LABELS:
         completed[origin] = body
     errors = {}
     operations = {}
     with ThreadPoolExecutor(max_workers=3) as pool:
         if not all(view in completed for view in ("zh", "en", "bilingual")):
-            operations[pool.submit(parallel_text, body, origin, prompts)] = "bilingual"
+            operations[pool.submit(parallel_text, body, origin, prompts, proper_nouns)] = "bilingual"
         for view in ("script", "notes"):
             if view not in completed:
                 operations[pool.submit(documents.render, body, view)] = view

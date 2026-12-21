@@ -1643,7 +1643,15 @@ a.task-file-name:hover { text-decoration-thickness: 2px; color: var(--green); }
 }
 .manage-section-actions { display: flex; flex-wrap: wrap; gap: 6px; }
 #group-transfer-input { width: 100%; min-height: 12rem; resize: vertical; font: 13px/1.6 ui-monospace, SFMono-Regular, Menlo, monospace; }
-#manage-words-list { --entry-width: 164px; height: auto; max-height: min(32dvh, 300px); }
+#manage-words-list { --entry-width: 164px; height: auto; }
+#manage-words-list.words-dialog-list, #manage-rules-list { height: auto; max-height: none; overflow: visible; align-content: start; }
+.manage-word-tabs { display: inline-flex; gap: 2px; padding: 2px; border-radius: 7px; background: #f0f3f1; }
+.manage-word-tab { border: 0; border-radius: 5px; padding: 4px 9px; background: transparent; color: var(--muted); font: inherit; font-size: 13px; cursor: pointer; }
+.manage-word-tab[aria-selected="true"] { background: #fff; color: var(--ink); box-shadow: 0 1px 2px #18221c12; }
+#manage-words-list[data-language="zh"] .word-english,
+#manage-words-list[data-language="en"] .word-chinese { display: none; }
+.specialized-words-list .word-language-cell { min-width: 0; flex: 1; }
+.specialized-words-list .word-language-cell input { width: 100%; }
 .specialized-words-list .dictionary-entry { display: flex; align-items: center; gap: 5px; }
 #manage-words-list .specialized-word-item { flex: 1; width: auto; }
 .specialized-words-list .entry-preview { flex: 0 1 auto; width: max-content; min-width: 0; max-width: 5em; text-overflow: ellipsis; }
@@ -1678,7 +1686,6 @@ a.task-file-name:hover { text-decoration-thickness: 2px; color: var(--green); }
   align-content: start;
   align-items: stretch;
   gap: 8px;
-  max-height: min(32dvh, 300px);
 }
 #manage-rules-list .replacement-rule-item {
   grid-template-columns: 16px minmax(0, 1fr) auto minmax(0, 1fr) auto;

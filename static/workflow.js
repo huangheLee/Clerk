@@ -2047,6 +2047,7 @@
     item.classList.add("dictionary-entry");
 
     let saved = inputs.map(input => input.value);
+    const hasContent = values => hooks.hasContent ? hooks.hasContent(values) : Boolean(values[0]);
     let invalidRefocusPending = false;
     function rejectInvalidEdit() {
       if (!hooks.validate) return false;
@@ -2085,8 +2086,8 @@
       if (inputs[0].readOnly) return;
       if (!cancel && rejectInvalidEdit()) return;
       const values = inputs.map(input => input.value.trim());
-      if (cancel || (!values[0] && !hooks.optional)) {
-        if (!saved[0] && hooks.discardEmpty !== false) return item.remove();
+      if (cancel || (!hasContent(values) && !hooks.optional)) {
+        if (!hasContent(saved) && hooks.discardEmpty !== false) return item.remove();
         inputs.forEach((input, index) => { input.value = saved[index]; });
       } else {
         inputs.forEach((input, index) => { input.value = values[index]; });
@@ -2100,8 +2101,9 @@
 
     edit.onclick = () => {
       setEditing(true);
-      inputs[0].focus();
-      inputs[0].select();
+      const focus = hooks.focusInput?.(inputs) || inputs[0];
+      focus.focus();
+      focus.select();
     };
     if (remove) remove.onclick = hooks.remove || (() => { item.remove(); persist(); });
     if (hooks.validate) inputs[0].addEventListener("blur", () => {
@@ -2120,7 +2122,7 @@
       finish(event.key === "Escape");
       event.target.blur();
     };
-    setEditing(hooks.autoEdit === false ? false : !saved[0]);
+    setEditing(hooks.autoEdit === false ? false : !hasContent(saved));
   }
 
   // 传入 save 回调时为可编辑条目（管理页面内）；否则为只读预览，悬浮显示完整文本。
@@ -2414,10 +2416,14 @@
           const contents = {
             words: [...(data.groups[group.name]?.words || [])],
             rules: {...(data.groups[group.name]?.rules || {})},
+            word_pairs: groupWordPairs(data.groups[group.name]),
           };
           if (kind === "word") {
             if (!contents.words.includes(values[0])) contents.words.push(values[0]);
-            if (contents.words.length > 300) throw new Error("每组最多添加 300 个专有名词。");
+            if (!contents.word_pairs.some(pair => pair.zh === values[0] || pair.en === values[0])) {
+              contents.word_pairs.push({zh: values[0], en: ""});
+            }
+            if (contents.word_pairs.length > 300) throw new Error("每组最多添加 300 个专有名词。");
           } else {
             const conflict = ruleWordConflicts(contents.words, {[values[0]]: values[1]})[0];
             if (conflict) throw new Error(conflictText(conflict));
@@ -2459,6 +2465,7 @@
   // 新建分组时收集页面内词条与规则；存在冲突则高亮并阻止提交。
   function collectNewGroupEntries() {
     const words = collectSpecializedWords(manageWordsList);
+    const word_pairs = collectWordPairs(manageWordsList);
     const rules = collectReplacementRules(manageRulesList);
     const conflicts = ruleWordConflicts(words, rules);
     if (conflicts.length) {
@@ -2466,16 +2473,19 @@
       showConflictNotice("history-group-error", conflictText(conflicts[0]));
       return null;
     }
-    return {words, rules};
+    return {words, word_pairs, rules};
   }
 
-  function saveRow(row, words, rules) {
+  function saveRow(row, words, rules, wordPairs) {
     const group = taskGroups.find(item => item.id === row.dataset.groupId);
     const {name, id} = group;
     const contents = {
       words: words ?? [...allGroupsData[name].words],
       rules: rules ?? {...allGroupsData[name].rules},
     };
+    if (wordPairs !== undefined || Array.isArray(allGroupsData[name].word_pairs)) {
+      contents.word_pairs = wordPairs ?? groupWordPairs(allGroupsData[name]);
+    }
     const conflicts = ruleWordConflicts(contents.words, contents.rules);
     if (conflicts.length) {
       markRuleConflicts(conflicts);
@@ -2865,12 +2875,34 @@
   let manageGroup = null;
   const manageWordsList = $("manage-words-list");
   const manageRulesList = $("manage-rules-list");
+  let manageWordLanguage = "zh";
+
+  function setManageWordLanguage(language) {
+    manageWordLanguage = language === "en" ? "en" : "zh";
+    manageWordsList.dataset.language = manageWordLanguage;
+    for (const tab of $("manage-words-section").querySelectorAll("[data-word-language]")) {
+      const selected = tab.dataset.wordLanguage === manageWordLanguage;
+      tab.setAttribute("aria-selected", String(selected));
+      tab.tabIndex = selected ? 0 : -1;
+    }
+  }
+  for (const tab of $("manage-words-section").querySelectorAll("[data-word-language]")) {
+    tab.onclick = () => setManageWordLanguage(tab.dataset.wordLanguage);
+    tab.onkeydown = event => {
+      if (!["ArrowLeft", "ArrowRight"].includes(event.key)) return;
+      event.preventDefault();
+      const next = tab.dataset.wordLanguage === "zh" ? "en" : "zh";
+      setManageWordLanguage(next);
+      $("manage-words-section").querySelector(`[data-word-language="${next}"]`).focus();
+    };
+  }
 
   function managePersist() {
     // 新建分组时尚未入库，词条只留在页面内，随创建请求保存。
     if (manageGroup) {
       const live = groupRows.querySelector(`tr[data-group-id="${manageGroup.id}"]`);
-      if (live && saveRow(live, collectSpecializedWords(manageWordsList), collectReplacementRules(manageRulesList)) !== false) {
+      if (live && saveRow(live, collectSpecializedWords(manageWordsList), collectReplacementRules(manageRulesList),
+        collectWordPairs(manageWordsList)) !== false) {
         refreshGroupRow(manageGroup);
       }
     }
@@ -2942,7 +2974,7 @@
   enableManageReordering(manageWordsList);
   enableManageReordering(manageRulesList);
   function updateManageMeta() {
-    const words = manageWordsList.querySelectorAll(".specialized-word-item").length;
+    const words = manageWordsList.querySelectorAll(":scope > .dictionary-entry").length;
     const rules = manageRulesList.querySelectorAll(".replacement-rule-item").length;
     $("manage-words-count").textContent = `（${words}）`;
     $("manage-rules-count").textContent = `（${rules}）`;
@@ -2955,10 +2987,13 @@
     return control;
   }
   function renderManageLists(group) {
-    const {words, rules} = group ? allGroupsData[group.name] : {words: [], rules: {}};
-    manageWordsList.replaceChildren(...words.map(word => createWordItem(word, managePersist)));
+    const groupData = group ? allGroupsData[group.name] : {words: [], rules: {}};
+    const {rules} = groupData;
+    const pairs = groupWordPairs(groupData);
+    manageWordsList.replaceChildren(...pairs.map(word => createWordItem(word, managePersist)));
+    setManageWordLanguage(manageWordLanguage);
     manageWordsList.append(manageAddButton("添加名词", () => {
-      addSpecializedWord(manageWordsList, "", managePersist);
+      addSpecializedWord(manageWordsList, {zh: "", en: ""}, managePersist);
       updateManageMeta();
     }));
     manageRulesList.replaceChildren(...Object.entries(rules).map(([before, after]) => createRuleItem(before, after, managePersist)));
@@ -2976,7 +3011,8 @@
     let lines;
     if (kind === "words") {
       const seen = new Set();
-      lines = [...manageWordsList.querySelectorAll(".specialized-word-item")]
+      const selector = manageWordLanguage === "en" ? ".specialized-word-english" : ".specialized-word-item";
+      lines = [...manageWordsList.querySelectorAll(`:scope > .dictionary-entry ${selector}`)]
         .map(input => input.value.trim())
         .filter(value => value && !seen.has(value) && seen.add(value));
     } else {
@@ -2998,9 +3034,9 @@
     const words = kind === "words";
     $("group-transfer-title").textContent = words ? "导入专有名词" : "导入替换规则";
     $("group-transfer-help").textContent = words
-      ? "每行一条专有名词；空行和重复项会跳过。"
+      ? `每行一条${manageWordLanguage === "en" ? "英文" : "中文"}专有名词；空行和重复项会跳过。`
       : "每行一条替换规则，格式为“原词<TAB>替换词”；空行、格式错误和已存在的原词会跳过。";
-    groupTransferInput.placeholder = words ? "专有名词，每行一条" : "原词\t替换词，每行一条";
+    groupTransferInput.placeholder = words ? `${manageWordLanguage === "en" ? "英文" : "中文"}专有名词，每行一条` : "原词\t替换词，每行一条";
     groupTransferInput.value = "";
     message("group-transfer-error");
     groupTransferDialog.showModal();
@@ -3016,7 +3052,7 @@
     event.preventDefault();
     const isWords = groupTransferKind === "words";
     const existing = new Set(isWords
-      ? [...manageWordsList.querySelectorAll(".specialized-word-item")].map(input => input.value.trim()).filter(Boolean)
+      ? [...manageWordsList.querySelectorAll(`:scope > .dictionary-entry ${manageWordLanguage === "en" ? ".specialized-word-english" : ".specialized-word-item"}`)].map(input => input.value.trim()).filter(Boolean)
       : [...manageRulesList.querySelectorAll('.replacement-rule-item input[data-role="before"]')].map(input => input.value.trim()).filter(Boolean));
     const seen = new Set();
     const additions = [];
@@ -3027,7 +3063,7 @@
       if (isWords) {
         if (existing.has(line) || seen.has(line)) { skipped++; continue; }
         seen.add(line);
-        additions.push(line);
+        additions.push(manageWordLanguage === "en" ? {zh: "", en: line} : {zh: line, en: ""});
         continue;
       }
       const separator = line.indexOf("\t");
@@ -3096,7 +3132,7 @@
     };
     $("history-delete-group").onclick = () => {
       const contents = allGroupsData[group.name];
-      if (confirm(`删除「${group.name}」及其 ${contents.words.length} 个专有名词、${Object.keys(contents.rules).length} 条替换规则？该组任务会移至未分组。`)) {
+      if (confirm(`删除「${group.name}」及其 ${groupWordCount(contents)} 个专有名词、${Object.keys(contents.rules).length} 条替换规则？该组任务会移至未分组。`)) {
         changeTaskGroup("delete", {id: group.id, contents});
       }
     };
@@ -3135,34 +3171,60 @@
   $("group-create").onclick = () => openGroupEditor(null);
 
   function collectSpecializedWords(row) {
-    const inputs = row.querySelectorAll(".specialized-word-item");
-    const words = [];
-    for (const input of inputs) {
-      const value = input.value.trim();
-      if (value) {
-        words.push(value);
+    return [...new Set(collectWordPairs(row).flatMap(pair => [pair.zh, pair.en]).filter(Boolean))];
+  }
+
+  function collectWordPairs(row) {
+    return [...row.querySelectorAll(":scope > .dictionary-entry")].map(item => ({
+      zh: item.querySelector(".specialized-word-item")?.value.trim() || "",
+      en: item.querySelector(".specialized-word-english")?.value.trim() || "",
+    })).filter(pair => pair.zh || pair.en);
+  }
+
+  function groupWordPairs(groupData) {
+    if (Array.isArray(groupData?.word_pairs)) {
+      const pairs = groupData.word_pairs.map(pair => ({zh: pair?.zh || "", en: pair?.en || ""}))
+        .filter(pair => pair.zh || pair.en);
+      const covered = new Set(pairs.flatMap(pair => [pair.zh, pair.en]).filter(Boolean));
+      for (const word of groupData.words || []) {
+        if (word && !covered.has(word)) pairs.push({zh: word, en: ""});
       }
+      return pairs;
     }
-    return words;
+    return (groupData?.words || []).map(word => ({zh: word, en: ""}));
+  }
+
+  function groupWordCount(groupData) {
+    return groupWordPairs(groupData).length;
   }
 
   // 传入 save 回调时为可编辑条目（管理页面内）；否则为只读预览，悬浮显示完整文本。
   function createWordItem(word = "", save, {sortable = true} = {}) {
-    const input = document.createElement("input");
-    input.type = "text";
-    input.className = "specialized-word-item";
-    input.placeholder = "专有名词";
-    input.value = word;
-    input.maxLength = 100;
-
+    const pair = typeof word === "string" ? {zh: word, en: ""} : {zh: word?.zh || "", en: word?.en || ""};
     const item = node("div");
-    if (save && sortable) item.append(createEntryReorderGrip(), input);
-    else item.append(input);
-    if (save) attachEntryActions(item, "专有名词", {save});
+    const chinese = Object.assign(document.createElement("input"), {
+      type: "text", className: "specialized-word-item", placeholder: "中文专有名词", value: pair.zh, maxLength: 100,
+    });
+    const english = Object.assign(document.createElement("input"), {
+      type: "text", className: "specialized-word-english", placeholder: "英文名称", value: pair.en, maxLength: 100,
+    });
+    const chineseCell = node("span", "word-language-cell word-chinese");
+    chineseCell.append(chinese);
+    const englishCell = node("span", "word-language-cell word-english");
+    englishCell.append(english);
+    if (save && sortable) item.append(createEntryReorderGrip(), chineseCell, englishCell);
+    else item.append(chineseCell, englishCell);
+    if (save) attachEntryActions(item, "专有名词", {
+      save,
+      hasContent: values => values.some(Boolean),
+      focusInput: inputs => inputs[manageWordLanguage === "en" ? 1 : 0],
+    });
     else {
-      input.readOnly = true;
-      input.removeAttribute("title");
-      input.tabIndex = -1;
+      for (const input of [chinese, english]) {
+        input.readOnly = true;
+        input.removeAttribute("title");
+        input.tabIndex = -1;
+      }
       item.classList.add("dictionary-entry");
     }
     return item;
@@ -3172,7 +3234,8 @@
     const item = createWordItem(word, save);
     // 新词条插在末尾的「＋ 添加」按钮之前，按钮始终保持在最后。
     container.insertBefore(item, container.querySelector(":scope > .list-add"));
-    if (!word) item.querySelector("input").focus();
+    const field = item.querySelector(manageWordLanguage === "en" ? ".specialized-word-english" : ".specialized-word-item");
+    if (!(typeof word === "string" ? word : word?.zh || word?.en)) field?.focus();
     return item;
   }
 
@@ -3285,12 +3348,12 @@
           fillDictionary(result.settings);
           added += result.added;
           skipped += result.skipped;
-          if (allGroupsData[group].words.length >= 300) break;
+          if (groupWordCount(allGroupsData[group]) >= 300) break;
         } catch (error) {
           errors.push(`${source.name}：${error.message}`);
         }
       }
-      const full = allGroupsData[group].words.length >= 300;
+      const full = groupWordCount(allGroupsData[group]) >= 300;
       const summary = `已向「${group}」添加 ${added} 个专有名词。` +
         (full ? "分组已满，已停止提取。" : "") + (skipped ? `另有 ${skipped} 个新词未添加。` : "");
       message("extract-result", summary);

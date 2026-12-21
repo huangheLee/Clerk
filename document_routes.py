@@ -54,6 +54,47 @@ def text_value(value, limit, allow_empty=False):
     return value
 
 
+def word_entries(words, word_pairs=None):
+    """Validate bilingual proper-noun entries while keeping the legacy flat words list."""
+    if not isinstance(words, list):
+        abort(400, "每组最多 300 个专有名词条目。")
+    if word_pairs is None:
+        if len(words) > 300:
+            abort(400, "每组最多 300 个专有名词条目。")
+        terms = [text_value(word, 240).strip() for word in words]
+        return list(dict.fromkeys(terms)), None
+    if len(words) > 600 or not isinstance(word_pairs, list) or len(word_pairs) > 300:
+        abort(400, "每组最多 300 个专有名词条目。")
+    pairs = []
+    seen = set()
+    terms = []
+    for pair in word_pairs:
+        if not isinstance(pair, dict):
+            abort(400, "专有名词中英文配置格式无效。")
+        zh = text_value(pair.get("zh", ""), 240, allow_empty=True).strip()
+        en = text_value(pair.get("en", ""), 240, allow_empty=True).strip()
+        if not (zh or en) or (zh, en) in seen:
+            continue
+        seen.add((zh, en))
+        pairs.append({"zh": zh, "en": en})
+        terms.extend(value for value in (zh, en) if value)
+    return list(dict.fromkeys(terms)), pairs
+
+
+def preserve_word_pairs(previous, words):
+    terms = set(words)
+    pairs = []
+    covered = set()
+    for pair in documents.group_word_pairs(previous):
+        zh = pair["zh"] if pair["zh"] in terms else ""
+        en = pair["en"] if pair["en"] in terms else ""
+        if zh or en:
+            pairs.append({"zh": zh, "en": en})
+            covered.update(value for value in (zh, en) if value)
+    pairs.extend({"zh": term, "en": ""} for term in words if term not in covered)
+    return pairs
+
+
 def editor_document(doc):
     visible = {key: value for key, value in doc.items() if key != "yuque"}
     visible["source_view"] = documents.source_view(doc)
@@ -173,15 +214,16 @@ def manage_task_groups():
                 if action == "create":
                     # 新建分组时可一并提交专有名词与替换规则，校验与词表保存一致。
                     words, rules = data.get("words", []), data.get("rules", {})
-                    if not isinstance(words, list) or len(words) > 300:
-                        abort(400, f"分组「{name}」的常用词最多 300 条。")
+                    unique_words, word_pairs = word_entries(words, data.get("word_pairs"))
                     if not isinstance(rules, dict) or len(rules) > 300:
                         abort(400, f"分组「{name}」的固定替换最多 300 条。")
                     contents[name] = {
-                        "words": list(dict.fromkeys(text_value(word, 240).strip() for word in words)),
+                        "words": unique_words,
                         "rules": {text_value(term, 720).strip(): text_value(value, 720, allow_empty=True)
                                   for term, value in rules.items()},
                     }
+                    if word_pairs is not None:
+                        contents[name]["word_pairs"] = word_pairs
                     conflict = rule_word_conflict(contents[name]["words"], contents[name]["rules"])
                     if conflict:
                         abort(400, f"替换规则「{conflict[0]}」的替换前文本包含专有名词「{conflict[1]}」，请修改后再保存。")
@@ -258,22 +300,24 @@ def update_dictionary():
         
         words = group_data.get("words", [])
         rules = group_data.get("rules", {})
-        
-        if not isinstance(words, list) or len(words) > 300:
-            abort(400, f"分组「{name}」的常用词最多 300 条。")
+        unique_words, word_pairs = word_entries(words, group_data.get("word_pairs"))
         if not isinstance(rules, dict) or len(rules) > 300:
             abort(400, f"分组「{name}」的固定替换最多 300 条。")
-        
-        unique_words = list(dict.fromkeys(text_value(word, 240).strip() for word in words))
         validated_rules = {text_value(term, 720).strip(): text_value(value, 720, allow_empty=True)
                           for term, value in rules.items()}
         conflict = rule_word_conflict(unique_words, validated_rules)
         if conflict:
             abort(400, f"替换规则「{conflict[0]}」的替换前文本包含专有名词「{conflict[1]}」，请修改后再保存。")
         validated_groups[name] = {"words": unique_words, "rules": validated_rules}
+        if word_pairs is not None:
+            validated_groups[name]["word_pairs"] = word_pairs
     
     with jobs.transaction() as db:
         settings = documents.preferences(db)
+        for name, group_data in validated_groups.items():
+            previous_group = settings["groups"].get(name, {})
+            if "word_pairs" not in group_data and isinstance(previous_group.get("word_pairs"), list):
+                group_data["word_pairs"] = preserve_word_pairs(previous_group, group_data["words"])
         if "group_id" in data:
             group = next((g for g in settings["task_groups"] if g["id"] == data["group_id"]), None)
             if not group or list(validated_groups) != [group["name"]]:
@@ -438,7 +482,9 @@ def extract_dictionary():
     settings = documents.preferences()
     if not matches(settings):
         abort(409, "分组已变更，请刷新后重试。")
-    if len(settings["groups"][group]["words"]) >= 300:
+    group_data = settings["groups"][group]
+    count = len(group_data["word_pairs"]) if isinstance(group_data.get("word_pairs"), list) else len(group_data["words"])
+    if count >= 300:
         return {"settings": settings, "added": 0, "skipped": 0}
     if uploads:
         body = upload_body(uploads[0])
@@ -460,9 +506,17 @@ def extract_dictionary():
         words = settings["groups"][group]["words"]
         existing = set(words)
         new = [word for word in names if word not in existing]
-        added = new[:max(0, 300 - len(words))]
+        pair_count = len(settings["groups"][group]["word_pairs"]) if isinstance(
+            settings["groups"][group].get("word_pairs"), list) else len(words)
+        added = new[:max(0, 300 - pair_count)]
         if added:
             words.extend(added)
+            if isinstance(settings["groups"][group].get("word_pairs"), list):
+                known = {(item.get("zh", ""), item.get("en", "")) for item in settings["groups"][group]["word_pairs"]
+                         if isinstance(item, dict)}
+                settings["groups"][group]["word_pairs"].extend(
+                    {"zh": word, "en": ""} for word in added if (word, "") not in known
+                )
             documents.save_preferences(db, settings)
     return {"settings": settings, "added": len(added), "skipped": len(new) - len(added)}
 
