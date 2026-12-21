@@ -2342,7 +2342,9 @@
       const view = $("workflow-prompts-form").querySelector(`[data-prompt-view="${field.dataset.promptKey}"]`);
       view.hidden = editing;
     }
-    $("workflow-prompts-edit").disabled = editing || workflowPromptSaving;
+    $("workflow-prompts-edit").hidden = editing;
+    $("workflow-prompts-edit").disabled = workflowPromptSaving;
+    $("workflow-prompts-save").hidden = !editing;
     $("workflow-prompts-save").disabled = !editing || workflowPromptSaving;
   }
 
