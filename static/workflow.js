@@ -2118,12 +2118,12 @@
       previews.forEach((preview, index) => {
         preview.hidden = editing;
         preview.textContent = inputs[index].value;
-        preview.title = inputs[index].value;
+        preview.removeAttribute("title");
       });
       for (const input of inputs) {
         input.hidden = !editing;
         input.readOnly = !editing;
-        input.title = editing ? "" : input.value;
+        input.removeAttribute("title");
         if (input.dataset.role === "before" || input.dataset.role === "after") {
           input.size = Math.min(28, Math.max(3, [...input.value].length + 1));
         }
@@ -2226,7 +2226,7 @@
     else {
       for (const input of [inputBefore, inputAfter]) {
         input.readOnly = true;
-        input.title = input.value;
+        input.removeAttribute("title");
         input.tabIndex = -1;
       }
       item.classList.add("dictionary-entry");

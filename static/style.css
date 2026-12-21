@@ -1796,12 +1796,15 @@ a.task-file-name:hover { text-decoration-thickness: 2px; color: var(--green); }
   position: relative;
   z-index: 2;
   flex: 0 1 auto;
-  width: 11em;
-  max-width: 11em;
-  overflow: hidden;
-  background: transparent;
-  border: 0;
-  box-shadow: none;
+  width: max-content;
+  max-width: min(70vw, 48rem);
+  overflow: visible;
+  text-overflow: clip;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  background: inherit;
+  border-color: inherit;
+  box-shadow: inherit;
 }
 .specialized-words-list .entry-actions {
   position: static;
@@ -1921,6 +1924,19 @@ a.task-file-name:hover { text-decoration-thickness: 2px; color: var(--green); }
 #manage-rules-list .manage-rule-table-body .entry-actions { position: absolute; top: 50%; right: 3px; transform: translateY(-50%); margin: 0; }
 .entry-preview { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #manage-rules-list .manage-rule-table-body .entry-preview { width: 100%; max-width: 11em; }
+#manage-rules-list .manage-rule-table-body .entry-preview:hover {
+  position: relative;
+  z-index: 2;
+  width: max-content;
+  max-width: min(70vw, 48rem);
+  overflow: visible;
+  text-overflow: clip;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  background: inherit;
+  border-color: inherit;
+  box-shadow: inherit;
+}
 .group-table .replacement-rules-list { align-content: start; align-items: start; gap: 6px 8px; }
 .group-table .replacement-rule-item:has(.entry-actions) {
   grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr) auto;
