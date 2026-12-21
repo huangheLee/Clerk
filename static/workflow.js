@@ -3160,8 +3160,8 @@
   function updateManageMeta() {
     const words = manageWordsList.querySelectorAll(":scope > .dictionary-entry").length;
     const rules = manageRulesList.querySelectorAll(".replacement-rule-item").length;
-    $("manage-words-count").textContent = `（${words}）`;
-    $("manage-rules-count").textContent = `（${rules}）`;
+    $("groups-tab-count").textContent = `（${words}）`;
+    $("rules-tab-count").textContent = `（${rules}）`;
   }
   function manageAddButton(hint, run) {
     const control = node("button", "text-button list-add", "＋ 添加");
