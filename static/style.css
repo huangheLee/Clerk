@@ -1531,7 +1531,7 @@ a.task-file-name:hover { text-decoration-thickness: 2px; color: var(--green); }
 .dictionary-tab { position: relative; padding: 9px 13px; border: 0; border-radius: 8px; background: transparent; color: var(--muted); text-align: left; font: inherit; white-space: nowrap; cursor: pointer; }
 .dictionary-tab[aria-selected="true"] { background: #eaf3ed; }
 .dictionary-tab[aria-selected="true"] { color: var(--ink); font-weight: 650; }
-.dictionary-tab[aria-selected="true"]::after { position: absolute; top: 8px; bottom: 8px; left: 0; width: 3px; border-radius: 0 3px 3px 0; background: var(--green); content: ""; }
+.dictionary-tab[aria-selected="true"]::after { position: absolute; right: 0; bottom: 0; left: 0; height: 3px; border-radius: 0 0 8px 8px; background: var(--green); content: ""; }
 .dictionary-actions-panel { display: none; align-items: center; gap: 6px; grid-column: 3; justify-self: end; padding: 6px 8px; border: 1px solid var(--line); border-radius: 12px; background: #fff; }
 #dictionary-list-page:has(#groups-tab[aria-selected="true"]) .dictionary-word-actions { display: flex; }
 #dictionary-list-page:has(#rules-tab[aria-selected="true"]) .dictionary-rule-actions { display: flex; }
