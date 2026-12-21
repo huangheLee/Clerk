@@ -2341,7 +2341,8 @@
     const tableCells = value => value.trim().replace(/^\|/, "").replace(/\|$/, "").split(/(?<!\\)\|/).map(cell => cell.replace(/\\\|/g, "|").trim());
     for (let index = 0; index < lines.length; index++) {
       const line = lines[index].trim();
-      if (!line) { flushParagraph(); flushList(); continue; }
+      if (!line) { flushParagraph(); continue; }
+      if (/^[-*]\s*$/.test(line) || /^\d+[.、]\s*$/.test(line)) continue;
       if (/^\|?\s*:?-{3,}:?\s*(\|\s*:?-{3,}:?\s*)+\|?$/.test(lines[index + 1] || "") && line.includes("|")) {
         flushParagraph(); flushList();
         const headers = tableCells(line);

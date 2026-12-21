@@ -1617,10 +1617,6 @@ a.task-file-name:hover { text-decoration-thickness: 2px; color: var(--green); }
 .workflow-prompt-field textarea[readonly] { background: #f7f9f8; cursor: default; }
 /* 提示词只读视图：markdown 分段显示，正文不加粗 */
 .prompt-view { display: grid; gap: 8px; min-height: min(68vh, 720px); padding: 10px 14px; border: 1px solid var(--line); border-radius: 8px; background: #f7f9f8; font-size: 14px; font-weight: 400; line-height: 1.7; }
-#prompt-panel-compose_notes .prompt-view { display: block; }
-#prompt-panel-compose_notes .prompt-view > * { margin-block: 0 4px; }
-#prompt-panel-compose_notes .prompt-view ul, #prompt-panel-compose_notes .prompt-view ol { display: block; padding-left: 20px; }
-#prompt-panel-compose_notes .prompt-view li { margin-block: 0 2px; }
 .prompt-view h4 { margin: 0; font-size: 14px; font-weight: 400; color: var(--green-dark); }
 .prompt-view p, .prompt-view ul, .prompt-view ol { margin: 0; }
 .prompt-view ul, .prompt-view ol { padding-left: 20px; display: grid; gap: 4px; }
