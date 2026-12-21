@@ -2400,6 +2400,9 @@
     $("workflow-prompts-edit").disabled = workflowPromptSaving;
     $("workflow-prompts-save").hidden = !editing;
     $("workflow-prompts-save").disabled = !editing || workflowPromptSaving;
+    $("workflow-prompts-form").querySelectorAll("[data-prompt-variable]").forEach(button => {
+      button.disabled = !editing || workflowPromptSaving;
+    });
   }
 
   function setWorkflowPromptTab(key, focus = false) {
@@ -2438,12 +2441,8 @@
 
   $("workflow-prompts-form").querySelectorAll("[data-prompt-variable]").forEach(button => {
     button.onclick = () => {
-      if (workflowPromptSaving) return;
+      if (!workflowPromptEditing || workflowPromptSaving) return;
       const field = $("workflow-prompts-form").querySelector(`[data-prompt-key="${activeWorkflowPromptKey}"]`);
-      if (!workflowPromptEditing) {
-        message("workflow-prompts-message");
-        setWorkflowPromptEditing(true);
-      }
       field.focus();
       const start = field.selectionStart ?? field.value.length;
       const end = field.selectionEnd ?? start;

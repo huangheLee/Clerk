@@ -1587,6 +1587,7 @@ a.task-file-name:hover { text-decoration-thickness: 2px; color: var(--green); }
   background: #eaf3ed;
   color: var(--green-dark);
 }
+.workflow-prompt-variable:disabled { opacity: .5; cursor: not-allowed; }
 .workflow-prompt-tab:focus-visible, .workflow-prompt-variable:focus-visible { outline: 2px solid var(--green); outline-offset: 1px; }
 .workflow-prompt-editor { min-width: 0; }
 .workflow-prompt-variables strong { padding: 3px 8px 5px; font-size: 13px; }
@@ -1611,10 +1612,10 @@ a.task-file-name:hover { text-decoration-thickness: 2px; color: var(--green); }
 .workflow-prompt-field textarea:focus { border-color: var(--green); outline: 2px solid rgb(0 185 107 / 15%); }
 .workflow-prompts-actions { display: flex; align-items: center; gap: 12px; }
 .workflow-prompts-actions p { margin: 0; }
-#workflow-prompts-form .workflow-prompts-actions { display: grid; grid-template-columns: 1fr auto 1fr; }
-#workflow-prompts-form .workflow-prompts-actions #workflow-prompts-edit { grid-column: 1; justify-self: start; }
-#workflow-prompts-form .workflow-prompts-actions #workflow-prompts-save { grid-column: 3; justify-self: end; }
-#workflow-prompts-form .workflow-prompts-actions p { grid-column: 2; text-align: center; }
+#workflow-prompts-form .workflow-prompts-actions { display: grid; grid-column: 1; grid-template-columns: minmax(0, 1fr); gap: 8px; }
+#workflow-prompts-form .workflow-prompts-actions #workflow-prompts-save { width: 100%; }
+#workflow-prompts-form .workflow-prompts-actions p { grid-column: 1; text-align: left; }
+.workflow-prompt-variables #workflow-prompts-edit { width: 100%; }
 @media (max-width: 900px) {
   #workflow-prompts-form { grid-template-columns: 142px minmax(0, 1fr) 150px; gap: 10px; }
 }
@@ -1625,7 +1626,7 @@ a.task-file-name:hover { text-decoration-thickness: 2px; color: var(--green); }
   .workflow-prompt-editor, .workflow-prompt-variables, #workflow-prompts-form .workflow-prompts-actions { grid-column: 1; }
   .workflow-prompt-variables { position: static; grid-template-columns: minmax(0, 1fr); }
   .workflow-prompt-variables strong { padding-inline: 0; }
-  #workflow-prompts-form .workflow-prompts-actions { grid-template-columns: 1fr auto 1fr; }
+  #workflow-prompts-form .workflow-prompts-actions { grid-template-columns: minmax(0, 1fr); }
 }
 #dictionary-form { overflow-x: auto; border: 1px solid var(--line); border-radius: 14px; }
 .group-table {
