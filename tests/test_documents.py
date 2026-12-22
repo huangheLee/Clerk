@@ -1100,6 +1100,7 @@ class DocumentWorkflowTest(unittest.TestCase):
             self.assertEqual(frame.status_code, 200)
             policy = frame.headers["Content-Security-Policy"]
             self.assertIn("sandbox allow-scripts", policy)
+            self.assertIn("img-src data: blob: https: http:;", policy)
             self.assertIn("connect-src https://collect.alipay.com", policy)
             self.assertIn("frame-ancestors 'self'", policy)
             markup = frame.get_data(as_text=True)

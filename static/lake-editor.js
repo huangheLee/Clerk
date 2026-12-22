@@ -2,7 +2,7 @@
 
 // Keep in sync with lake_assets.BROWSER_VERSION; the frame markup and the asset
 // URLs are cached as immutable, so both must change together.
-const LAKE_ASSET_VERSION = "6";
+const LAKE_ASSET_VERSION = "7";
 // The editor frame is sandboxed, which gives it an opaque origin the browser will
 // not cache anything for. The parent page fetches these once per load, where the
 // HTTP cache does apply, and posts the bytes to the frame. Order is load order.

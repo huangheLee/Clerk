@@ -61,7 +61,7 @@ def headers(response):
         response.headers["Content-Security-Policy"] = (
             "sandbox allow-scripts; default-src 'none'; frame-ancestors 'self'; "
             "connect-src https://collect.alipay.com; object-src 'none'; base-uri 'none'; form-action 'none'; "
-            "img-src data: blob:; "
+            "img-src data: blob: https: http:; "
             "font-src data: https://at.alicdn.com https://gw.alipayobjects.com/os/bmw-prod/; "
             "style-src 'self' 'unsafe-inline'; "
             "script-src 'self' blob:"
