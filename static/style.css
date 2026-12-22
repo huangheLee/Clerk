@@ -69,6 +69,13 @@ h3 { font-size: 15px; }
   cursor: nwse-resize; touch-action: none; border-bottom-right-radius: 12px;
   background: linear-gradient(135deg, transparent 55%, #a4beaf 55%); }
 .workbench-resize:hover { background: linear-gradient(135deg, transparent 55%, var(--green) 55%); }
+/* 四条边的缩放热区（避开角部手柄） */
+.workbench-edge { position: absolute; touch-action: none; }
+.workbench-edge:hover { background: rgba(20, 98, 79, .14); }
+.workbench-edge-n { top: 0; left: 10px; right: 10px; height: 6px; cursor: ns-resize; }
+.workbench-edge-s { bottom: 0; left: 10px; right: 10px; height: 6px; cursor: ns-resize; }
+.workbench-edge-e { right: 0; top: 10px; bottom: 10px; width: 6px; cursor: ew-resize; }
+.workbench-edge-w { left: 0; top: 10px; bottom: 10px; width: 6px; cursor: ew-resize; }
 /* 工作台宽页面：最大化利用屏幕宽度 */
 body:has(#library:not([hidden])) main.shell { width: calc(100% - 32px); }
 body:has(#library:not([hidden])) .library-content { width: 100%; padding-inline: clamp(12px, 2vw, 24px); }

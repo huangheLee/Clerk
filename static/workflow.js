@@ -816,6 +816,66 @@
     return { x: 0, y: maxY + 10 };
   }
 
+  // 边/角缩放：edges 含 n/s/e/w 对应拖动哪条边；左/上边移动时保持对边不动。
+  function attachWorkbenchResize(card, widget, handle, edges) {
+    handle.onpointerdown = (event) => {
+      if (event.button !== 0) return;
+      event.preventDefault();
+      event.stopPropagation();
+      const startX = event.clientX, startY = event.clientY;
+      const origin = { x: card.offsetLeft, y: card.offsetTop, w: card.offsetWidth, h: card.offsetHeight };
+      const minW = widget.type === "zone" ? 240 : 160;
+      const minH = widget.type === "zone" ? 120 : 80;
+      const others = workbenchRects(widget.id);
+      let current = { ...origin }, moved = false;
+      handle.setPointerCapture(event.pointerId);
+      const move = (moveEvent) => {
+        const dx = Math.round((moveEvent.clientX - startX) / 10) * 10;
+        const dy = Math.round((moveEvent.clientY - startY) / 10) * 10;
+        const next = { ...current };
+        if (edges.includes("e")) next.w = Math.max(minW, origin.w + dx);
+        if (edges.includes("s")) next.h = Math.max(minH, origin.h + dy);
+        if (edges.includes("w")) {
+          next.w = Math.max(minW, origin.w - dx);
+          next.x = Math.max(0, origin.x + origin.w - next.w);
+          next.w = origin.x + origin.w - next.x;
+        }
+        if (edges.includes("n")) {
+          next.h = Math.max(minH, origin.h - dy);
+          next.y = Math.max(0, origin.y + origin.h - next.h);
+          next.h = origin.y + origin.h - next.y;
+        }
+        const candidates = [next];
+        // 右下角双向受阻时退化为单轴缩放。
+        if (edges === "se") {
+          candidates.push({ ...current, w: next.w }, { ...current, h: next.h });
+        }
+        const fit = candidates.find((candidate) => workbenchFits(candidate, others));
+        if (!fit) return;
+        moved = true;
+        current = fit;
+        widget.x = fit.x;
+        widget.y = fit.y;
+        widget.w = fit.w;
+        widget.h = fit.h;
+        card.style.left = fit.x + "px";
+        card.style.top = fit.y + "px";
+        card.style.width = fit.w + "px";
+        card.style.height = fit.h + "px";
+        sizeWorkbench();
+      };
+      const finish = () => {
+        handle.removeEventListener("pointermove", move);
+        handle.removeEventListener("pointerup", finish);
+        handle.removeEventListener("pointercancel", finish);
+        if (moved) saveWorkbench();
+      };
+      handle.addEventListener("pointermove", move);
+      handle.addEventListener("pointerup", finish);
+      handle.addEventListener("pointercancel", finish);
+    };
+  }
+
   function workbenchWidgetCard(widget, inZone = false) {
     const card = node("section", "workbench-widget" + (widget.type === "zone" ? " workbench-zone" : "")
       + (inZone ? " workbench-child" : "") + (widget.color ? ` wb-c-${widget.color}` : ""));
@@ -873,46 +933,17 @@
       body.append(table);
     }
     card.append(body);
-    // 右下角手柄：拖拽调整宽高（10px 吸附，不与其他组件重叠）。
+    // 四条边与右下角手柄均可拖拽调整宽高（10px 吸附，不与其他组件重叠）。
     if (!inZone) {
+      for (const edge of ["n", "s", "e", "w"]) {
+        const strip = node("div", `workbench-edge workbench-edge-${edge}`);
+        strip.title = "拖动边框调整大小";
+        attachWorkbenchResize(card, widget, strip, edge);
+        card.append(strip);
+      }
       const grip = node("div", "workbench-resize");
       grip.title = "拖动调整大小";
-      grip.onpointerdown = (event) => {
-        if (event.button !== 0) return;
-        event.preventDefault();
-        event.stopPropagation();
-        const startX = event.clientX, startY = event.clientY;
-        const originW = card.offsetWidth, originH = card.offsetHeight;
-        const minW = widget.type === "zone" ? 240 : 160;
-        const minH = widget.type === "zone" ? 120 : 80;
-        const others = workbenchRects(widget.id);
-        let curW = originW, curH = originH, moved = false;
-        grip.setPointerCapture(event.pointerId);
-        const move = (moveEvent) => {
-          const wantW = Math.max(minW, Math.round((originW + moveEvent.clientX - startX) / 10) * 10);
-          const wantH = Math.max(minH, Math.round((originH + moveEvent.clientY - startY) / 10) * 10);
-          const base = { x: card.offsetLeft, y: card.offsetTop };
-          if (workbenchFits({ ...base, w: wantW, h: wantH }, others)) { curW = wantW; curH = wantH; }
-          else if (workbenchFits({ ...base, w: wantW, h: curH }, others)) curW = wantW;
-          else if (workbenchFits({ ...base, w: curW, h: wantH }, others)) curH = wantH;
-          else return;
-          moved = true;
-          widget.w = curW;
-          widget.h = curH;
-          card.style.width = curW + "px";
-          card.style.height = curH + "px";
-          sizeWorkbench();
-        };
-        const finish = () => {
-          grip.removeEventListener("pointermove", move);
-          grip.removeEventListener("pointerup", finish);
-          grip.removeEventListener("pointercancel", finish);
-          if (moved) saveWorkbench();
-        };
-        grip.addEventListener("pointermove", move);
-        grip.addEventListener("pointerup", finish);
-        grip.addEventListener("pointercancel", finish);
-      };
+      attachWorkbenchResize(card, widget, grip, "se");
       card.append(grip);
     }
     // 自由拖拽：画布卡片按 10px 吸附移动；非区块卡片可拖入区块归组，区块内卡片可排序或拖出画布。
