@@ -253,17 +253,78 @@ const quickDialog = $("quick-task-dialog");
 let quickItems = [];
 let quickBusy = false;
 let quickDraft = null;
-// 上传与链接为同一单选组的两个选项，提交时只取当前方式的来源。
+// 上传 / 链接 / 扫码上传为同一单选组的三个选项，提交时只取当前方式的来源。
 const quickModeInputs = [...quickDialog.querySelectorAll('input[name="quick-source-mode"]')];
 const quickMode = () => quickModeInputs.find((input) => input.checked).value;
+let quickScanToken = "";
+let quickScanItems = [];
+let quickScanTimer = null;
+
+function renderQuickScanList() {
+  $("quick-scan-list").hidden = !quickScanItems.length;
+  $("quick-scan-list").replaceChildren(...quickScanItems.map((item) => {
+    const row = node("li", "source-row");
+    const info = node("div");
+    info.append(node("strong", "", item.name),
+      node("span", "meta", item.done ? `${displaySize(item.size)} · 上传完成` : `${displaySize(item.uploaded)} / ${displaySize(item.size)}`));
+    row.append(info, node("span", "meta", item.done ? "✓" : "上传中"));
+    return row;
+  }));
+}
+
+async function pollQuickScan() {
+  if (!quickScanToken || quickMode() !== "scan" || !quickDialog.open) return;
+  try {
+    const data = await api(`/api/upload-sessions/${quickScanToken}`);
+    quickScanItems = data.items;
+    renderQuickScanList();
+  } catch (error) {
+    message("quick-error", error.message);
+    stopQuickScan();
+  }
+}
+
+function stopQuickScan() {
+  clearInterval(quickScanTimer);
+  quickScanTimer = null;
+}
+
+function cleanupQuickScan() {
+  stopQuickScan();
+  if (quickScanToken) {
+    api(`/api/upload-sessions/${quickScanToken}`, { method: "DELETE" }).catch(() => {});
+  }
+  quickScanToken = "";
+  quickScanItems = [];
+  renderQuickScanList();
+}
+
+async function startQuickScan() {
+  if (quickScanToken) return;
+  try {
+    const session = await api("/api/upload-sessions", { method: "POST" });
+    quickScanToken = session.token;
+    $("quick-qr").src = `/api/upload-sessions/${quickScanToken}/qr.svg?url=${encodeURIComponent(`${location.origin}/m/${quickScanToken}`)}`;
+    stopQuickScan();
+    quickScanTimer = setInterval(pollQuickScan, 2000);
+    pollQuickScan();
+  } catch (error) {
+    message("quick-error", error.message);
+  }
+}
+
 function updateQuickMode() {
-  const link = quickMode() === "link";
-  $("quick-upload-pane").hidden = link;
-  $("quick-link-pane").hidden = !link;
+  const mode = quickMode();
+  $("quick-upload-pane").hidden = mode !== "upload";
+  $("quick-link-pane").hidden = mode !== "link";
+  $("quick-scan-pane").hidden = mode !== "scan";
   quickDraft = null;
   message("quick-error");
+  if (mode === "scan") startQuickScan();
+  else stopQuickScan();
 }
 for (const input of quickModeInputs) input.onchange = updateQuickMode;
+quickDialog.addEventListener("close", cleanupQuickScan);
 
 function renderQuickList() {
   $("quick-list").hidden = !quickItems.length;
@@ -319,6 +380,7 @@ function addQuickFiles(files) {
 async function openQuickTask() {
   quickItems = [];
   quickDraft = null;
+  cleanupQuickScan();
   quickModeInputs[0].checked = true;
   updateQuickMode();
   $("quick-file").value = "";
@@ -344,6 +406,29 @@ async function openQuickTask() {
 async function submitQuick(event) {
   event.preventDefault();
   if (quickBusy) return;
+  if (quickMode() === "scan") {
+    if (!quickScanItems.some((item) => item.done)) {
+      message("quick-error", "请先用手机扫码上传音视频。");
+      return;
+    }
+    quickLocked(true);
+    try {
+      const draft = await api(`/api/upload-sessions/${quickScanToken}/commit`, { method: "POST" });
+      await assignTask(draft.id, $("quick-group").value);
+      const job = await api(`/api/jobs/${draft.id}/start`, { method: "POST" });
+      remember(job);
+      quickDialog.close();
+      message("quick-status");
+      const target = `task=${job.id}`;
+      if (location.hash === `#${target}`) route();
+      else location.hash = target;
+    } catch (error) {
+      message("quick-error", error.message || "提交失败，请重试。");
+    } finally {
+      quickLocked(false);
+    }
+    return;
+  }
   let items;
   if (quickMode() === "link") {
     try {

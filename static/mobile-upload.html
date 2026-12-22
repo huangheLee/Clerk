@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f4f7f5">
+  <title>上传音视频</title>
+  <link rel="stylesheet" href="/static/mobile-upload.css">
+</head>
+<body>
+  <main>
+    <h1>上传音视频</h1>
+    <p class="meta">选择手机上的视频或音频，上传完成后回到电脑端开始转录。上传期间请保持本页打开。</p>
+    <label class="pick" for="file">
+      <strong>选择视频或音频</strong>
+      <span>可多选，支持 MP3、M4A、WAV、MP4、MOV 等</span>
+      <input id="file" type="file" accept="audio/*,video/*,.mkv,.m4a,.flac,.wmv,.wma,.avi,.ts,.opus,.amr" multiple>
+    </label>
+    <ul id="list"></ul>
+    <p id="fatal" hidden></p>
+  </main>
+  <script defer src="/static/mobile-upload.js"></script>
+</body>
+</html>

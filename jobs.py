@@ -24,10 +24,21 @@ def initialize():
         db.execute("""CREATE TABLE IF NOT EXISTS jobs (
             id TEXT PRIMARY KEY, state TEXT NOT NULL, created REAL NOT NULL, data TEXT NOT NULL
         )""")
+        db.execute("""CREATE TABLE IF NOT EXISTS upload_sessions (
+            token TEXT PRIMARY KEY, created REAL NOT NULL, data TEXT NOT NULL
+        )""")
 
 
 def directory(job_id):
     return DATA / job_id
+
+
+def session_directory(token):
+    return DATA / "upload-sessions" / token
+
+
+def session_source_path(token, index):
+    return session_directory(token) / f"source-{index}"
 
 
 def source_path(job_id, index):

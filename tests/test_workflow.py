@@ -264,6 +264,49 @@ class WorkflowTest(unittest.TestCase):
         bad = self.client.post(url + "/merge-document", headers=self.headers, json={"order": [0, 0]})
         self.assertEqual(bad.status_code, 400)
 
+    def test_mobile_scan_upload_session_feeds_job(self):
+        payload = self.wav.read_bytes()
+        created = self.client.post("/api/upload-sessions", headers=self.headers)
+        self.assertEqual(created.status_code, 201, created.get_data(as_text=True))
+        token = created.json["token"]
+        # 手机端页面无需登录态即可打开。
+        page = self.client.get(f"/m/{token}")
+        self.assertEqual(page.status_code, 200)
+        self.assertIn("上传音视频".encode(), page.data)
+        qr = self.client.get(f"/api/upload-sessions/{token}/qr.svg?url=http://example.com/m/{token}",
+                             headers=self.headers)
+        self.assertEqual(qr.status_code, 200)
+        self.assertEqual(qr.mimetype, "image/svg+xml")
+        item = self.client.post(f"/m/{token}/items", json={"name": "手机录音.m4a", "size": len(payload)})
+        self.assertEqual(item.status_code, 200, item.get_data(as_text=True))
+        index = item.json["index"]
+        half = len(payload) // 2
+        first = self.client.put(f"/m/{token}/files/{index}", data=payload[:half],
+                                headers={"Upload-Offset": "0"})
+        self.assertEqual(first.status_code, 200, first.get_data(as_text=True))
+        # 偏移不符时返回当前进度供续传。
+        mismatch = self.client.put(f"/m/{token}/files/{index}", data=payload[half:],
+                                   headers={"Upload-Offset": "0"})
+        self.assertEqual(mismatch.status_code, 409)
+        self.assertEqual(mismatch.json["offset"], half)
+        second = self.client.put(f"/m/{token}/files/{index}", data=payload[half:],
+                                 headers={"Upload-Offset": str(half)})
+        self.assertEqual(second.status_code, 200)
+        status = self.client.get(f"/api/upload-sessions/{token}", headers=self.headers).json
+        self.assertTrue(status["items"][0]["done"])
+        # 未上传完成不能提交；完成后提交生成任务并拷贝源文件。
+        empty = self.client.post("/api/upload-sessions", headers=self.headers).json["token"]
+        self.assertEqual(self.client.post(f"/api/upload-sessions/{empty}/commit",
+                                          headers=self.headers).status_code, 400)
+        committed = self.client.post(f"/api/upload-sessions/{token}/commit", headers=self.headers)
+        self.assertEqual(committed.status_code, 201, committed.get_data(as_text=True))
+        job = committed.json
+        self.assertEqual(job["items"][0]["name"], "手机录音.m4a")
+        self.assertTrue(job["items"][0]["downloadable"])
+        self.assertEqual(jobs.source_path(job["id"], 0).read_bytes(), payload)
+        self.assertEqual(self.client.get(f"/api/upload-sessions/{token}",
+                                         headers=self.headers).status_code, 404)
+
     def test_auth_and_media_url_validation(self):
         with patch.dict("os.environ", {"APP_USER": "asr", "APP_PASSWORD": "local-test-password"}):
             self.assertEqual(self.client.get("/").status_code, 401)

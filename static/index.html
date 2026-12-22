@@ -704,6 +704,7 @@
           <legend class="sr-only">来源方式</legend>
           <label><input type="radio" name="quick-source-mode" value="upload" checked> 上传</label>
           <label><input type="radio" name="quick-source-mode" value="link"> 链接</label>
+          <label><input type="radio" name="quick-source-mode" value="scan"> 扫码上传</label>
         </fieldset>
         <div id="quick-upload-pane" class="quick-source-pane">
           <label id="quick-dropzone" class="dropzone" for="quick-file">
@@ -717,6 +718,13 @@
         <div id="quick-link-pane" class="quick-source-pane" hidden>
           <label class="field-label" for="quick-urls">下载直链（每行一条）</label>
           <textarea id="quick-urls" rows="4" placeholder="https://example.com/audio.mp3"></textarea>
+        </div>
+        <div id="quick-scan-pane" class="quick-source-pane" hidden>
+          <div class="quick-scan-box">
+            <img id="quick-qr" alt="手机上传二维码" width="180" height="180">
+            <p class="meta">用手机扫码，选择手机上的视频或音频上传；上传完成后回到此处开始转录。</p>
+          </div>
+          <ul id="quick-scan-list" class="sources-list" hidden></ul>
         </div>
         <div>
           <label class="field-label" for="quick-group">任务分组（可选）</label>

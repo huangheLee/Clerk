@@ -3,3 +3,4 @@ gunicorn==23.0.0
 markdown-it-py==3.0.0
 PyMuPDF==1.28.2
 Pillow==11.2.1
+segno==1.6.1

@@ -1,13 +1,19 @@
 """Web interface and resumable media intake."""
 import hmac
+import io
+import json
 import os
 import re
+import shutil
+import time
 import unicodedata
+import uuid
 from contextlib import closing
 from pathlib import Path
-from urllib.parse import unquote
+from urllib.parse import unquote, urlsplit
 
-from flask import Flask, abort, jsonify, request, send_file, send_from_directory
+import segno
+from flask import Flask, Response, abort, jsonify, request, send_file, send_from_directory
 
 import asr
 import document_routes
@@ -26,7 +32,8 @@ app.register_blueprint(document_routes.bp)
 
 @app.before_request
 def authenticate():
-    if request.endpoint in {"health", "lake_editor", "lake_asset"} or request.path in {
+    if request.endpoint in {"health", "lake_editor", "lake_asset",
+                            "mobile_upload_page", "mobile_upload_item", "mobile_upload_chunk"} or request.path in {
         "/static/lake-frame.js", "/static/lake-frame.css", "/static/lake-boot.js", "/static/paragraphs.js",
         "/static/app.webmanifest", "/static/icon-192.png", "/static/icon-512.png",
     }:
@@ -331,6 +338,155 @@ def upload(job_id, index):
             handle.flush()
             os.fsync(handle.fileno())
     return {"offset": current + length}
+
+
+SESSION_TTL = 3600
+
+
+def session_or_404(db, token):
+    if not re.fullmatch(r"[a-f0-9]{32}", token):
+        abort(404, "上传会话不存在。")
+    row = db.execute("SELECT data FROM upload_sessions WHERE token = ?", (token,)).fetchone()
+    if row is None:
+        abort(404, "上传会话已过期，请重新扫码。")
+    return json.loads(row[0])
+
+
+def purge_sessions(db):
+    cutoff = time.time() - SESSION_TTL
+    for token, in db.execute("SELECT token FROM upload_sessions WHERE created < ?", (cutoff,)).fetchall():
+        shutil.rmtree(jobs.session_directory(token), ignore_errors=True)
+        db.execute("DELETE FROM upload_sessions WHERE token = ?", (token,))
+
+
+def session_uploaded(token, index):
+    path = jobs.session_source_path(token, index)
+    return path.stat().st_size if path.exists() else 0
+
+
+@app.post("/api/upload-sessions")
+def create_upload_session():
+    token = uuid.uuid4().hex
+    with jobs.transaction() as db:
+        purge_sessions(db)
+        db.execute("INSERT INTO upload_sessions VALUES (?, ?, ?)",
+                   (token, time.time(), json.dumps({"items": []})))
+    jobs.session_directory(token).mkdir(parents=True, exist_ok=True)
+    return {"token": token}, 201
+
+
+@app.get("/api/upload-sessions/<token>")
+def upload_session_status(token):
+    with jobs.transaction() as db:
+        purge_sessions(db)
+        session = session_or_404(db, token)
+    return {"items": [{**item, "uploaded": session_uploaded(token, index),
+                       "done": session_uploaded(token, index) == item["size"]}
+                      for index, item in enumerate(session["items"])]}
+
+
+@app.delete("/api/upload-sessions/<token>")
+def delete_upload_session(token):
+    with jobs.transaction() as db:
+        session_or_404(db, token)
+        db.execute("DELETE FROM upload_sessions WHERE token = ?", (token,))
+    shutil.rmtree(jobs.session_directory(token), ignore_errors=True)
+    return {"deleted": True}
+
+
+@app.get("/api/upload-sessions/<token>/qr.svg")
+def upload_session_qr(token):
+    with jobs.transaction() as db:
+        session_or_404(db, token)
+    url = request.args.get("url", "")
+    parsed = urlsplit(url)
+    if parsed.scheme not in {"http", "https"} or not parsed.netloc or len(url) > 2048:
+        abort(400, "二维码地址无效。")
+    buffer = io.BytesIO()
+    segno.make(url, error="m").save(buffer, kind="svg", scale=4, border=2,
+                                    dark="#172922", light="#ffffff")
+    return Response(buffer.getvalue(), mimetype="image/svg+xml")
+
+
+@app.get("/m/<token>")
+def mobile_upload_page(token):
+    if not re.fullmatch(r"[a-f0-9]{32}", token):
+        abort(404)
+    return send_from_directory(app.static_folder, "mobile-upload.html")
+
+
+@app.post("/m/<token>/items")
+def mobile_upload_item(token):
+    with jobs.transaction() as db:
+        session = session_or_404(db, token)
+        data = request.get_json(silent=True) or {}
+        size = data.get("size")
+        if type(size) is not int or not 0 < size <= jobs.FILE_LIMIT:
+            abort(413, "文件为空或超过单文件大小限制。")
+        if len(session["items"]) >= jobs.FILE_COUNT:
+            abort(400, f"每批最多添加 {jobs.FILE_COUNT} 个来源。")
+        if sum(item["size"] for item in session["items"]) + size > jobs.JOB_LIMIT:
+            abort(413, "本批媒体总大小超过限制。")
+        index = len(session["items"])
+        session["items"].append({"name": filename(data.get("name"), f"媒体 {index + 1}"), "size": size})
+        db.execute("UPDATE upload_sessions SET data = ? WHERE token = ?",
+                   (json.dumps(session, ensure_ascii=False), token))
+    return {"index": index}
+
+
+@app.put("/m/<token>/files/<int:index>")
+def mobile_upload_chunk(token, index):
+    length = request.content_length or 0
+    offset = request.headers.get("Upload-Offset", "")
+    if not length or length > jobs.UPLOAD_CHUNK or not re.fullmatch(r"[0-9]{1,12}", offset):
+        abort(400, "上传分片无效。")
+    payload = request.get_data(cache=False)
+    if len(payload) != length:
+        abort(400, "上传分片不完整。")
+    with jobs.transaction() as db:
+        session = session_or_404(db, token)
+        if index >= len(session["items"]):
+            abort(409, "该文件无法继续上传。")
+        current = session_uploaded(token, index)
+        if current != int(offset):
+            return jsonify(offset=current), 409
+        if current + length > session["items"][index]["size"]:
+            abort(413, "上传大小超过申报大小。")
+        path = jobs.session_source_path(token, index)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        with path.open("ab") as handle:
+            handle.write(payload)
+            handle.flush()
+            os.fsync(handle.fileno())
+    return {"offset": current + length}
+
+
+@app.post("/api/upload-sessions/<token>/commit")
+def commit_upload_session(token):
+    if not asr.api_key():
+        abort(503, "服务端尚未配置百炼 API Key。")
+    with jobs.transaction() as db:
+        session = session_or_404(db, token)
+        if not session["items"]:
+            abort(400, "请先用手机扫码上传音视频。")
+        for index, item in enumerate(session["items"]):
+            if session_uploaded(token, index) != item["size"]:
+                abort(409, "仍有文件未上传完成。")
+        definition = {
+            "items": [{"kind": "file", "name": item["name"], "size": item["size"], "start": 0, "end": None}
+                      for item in session["items"]],
+            "groups": [{"indices": [index], "name": "", "merge_media": False}
+                       for index in range(len(session["items"]))],
+        }
+        items, groups, options = build_plan(definition)
+    # jobs.create 自带事务，不能嵌套在外层写事务内。
+    job = jobs.create(items, groups, options)
+    for index in range(len(items)):
+        shutil.copyfile(jobs.session_source_path(token, index), jobs.source_path(job["id"], index))
+    with jobs.transaction() as db:
+        db.execute("DELETE FROM upload_sessions WHERE token = ?", (token,))
+    shutil.rmtree(jobs.session_directory(token), ignore_errors=True)
+    return public_job(job), 201
 
 
 @app.post("/api/jobs/<job_id>/start")

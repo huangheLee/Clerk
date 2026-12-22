@@ -1,0 +1,21 @@
+* { box-sizing: border-box; }
+    body { margin: 0; background: #f4f7f5; color: #172922; line-height: 1.5;
+      font-family: "Inter", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif; }
+    main { max-width: 560px; margin: 0 auto; padding: 24px 16px 48px; }
+    h1 { font-size: 22px; margin: 0 0 6px; }
+    p.meta { color: #53675f; font-size: 13px; margin: 0 0 16px; }
+    label.pick { display: grid; place-items: center; gap: 6px; min-height: 132px; padding: 16px;
+      border: 1.5px dashed #a4beaf; border-radius: 12px; background: #fff; text-align: center; cursor: pointer; }
+    label.pick strong { font-size: 16px; }
+    label.pick span { color: #53675f; font-size: 13px; }
+    input[type="file"] { position: absolute; width: 1px; height: 1px; opacity: 0; }
+    ul { list-style: none; margin: 16px 0 0; padding: 0; display: grid; gap: 10px; }
+    li { background: #fff; border: 1px solid #dfe8e2; border-radius: 10px; padding: 10px 12px; }
+    li .name { font-size: 14px; font-weight: 600; overflow-wrap: anywhere; }
+    li .state { color: #53675f; font-size: 12px; margin-top: 2px; }
+    li .state.error { color: #a3352e; }
+    li .state.done { color: #14624f; }
+    progress { display: block; width: 100%; height: 6px; margin-top: 6px; accent-color: #14624f; }
+    button.retry { margin-top: 6px; padding: 4px 10px; border: 1px solid #d4e0d8; border-radius: 8px;
+      background: #fff; color: #0e4a3c; font-size: 13px; }
+    #fatal { color: #a3352e; font-size: 14px; margin-top: 14px; }
