@@ -17,7 +17,7 @@
       <button id="new-category" class="add-category" type="button">＋ 新建分组</button>
     </div>
     <div class="heading category-heading"><h2 id="category-name"></h2><div><button id="rename-category" type="button">重命名</button><button id="delete-category" type="button" class="danger">删除分组</button></div></div>
-    <div class="table-wrap"><table class="activities-table"><thead><tr><th>标题</th><th>海报图</th><th>报名人数</th><th>活动场地</th><th>活动日期</th><th>活动时间</th></tr></thead><tbody id="activities"></tbody></table></div>
+    <div class="table-wrap"><table class="activities-table"><thead><tr><th>标题</th><th>海报图</th><th>报名人数</th><th>活动场地</th><th>活动日期</th><th>活动时间</th><th>价格</th><th>收款人</th></tr></thead><tbody id="activities"></tbody></table></div>
     <p id="activities-empty" class="muted" hidden>这个分组还没有活动，点击“新增活动”开始。</p>
   </section>
   <section id="detail-page" hidden>
@@ -43,6 +43,10 @@
       <div class="form-row">
         <label>活动日期<input id="edit-date" type="date"></label>
         <label>活动时间<input id="edit-time" type="time"></label>
+      </div>
+      <div class="form-row">
+        <label>价格（元）<input id="edit-price" type="number" min="0" max="1000000" step="0.01" placeholder="留空表示未设置"></label>
+        <label>收款人<input id="edit-payee" maxlength="100" placeholder="例如：张老师"></label>
       </div>
       <label>招募文案<textarea id="edit-copy" rows="7" maxlength="20000"></textarea></label>
       <label>海报<input id="poster-file" type="file" accept="image/*"><span id="poster-preview"></span></label>

@@ -66,12 +66,18 @@ function renderActivities(items) {
     const venue = element('td', item.venue || '—');
     const date = element('td', item.date || '—');
     const clock = element('td', item.time || '—');
-    row.append(name, poster, count, venue, date, clock); return row;
+    const price = element('td', formatPrice(item.price));
+    const payee = element('td', item.payee || '—');
+    row.append(name, poster, count, venue, date, clock, price, payee); return row;
   });
   $('activities').replaceChildren(...rows);
   $('activities-empty').hidden = items.length > 0;
   $('activities-empty').textContent = state.category
     ? '这个分组还没有活动，点击“新增活动”开始。' : '还没有分组，点击“新建分组”开始。';
+}
+function formatPrice(value) {
+  if (value === null || value === undefined || value === '') return '—';
+  return '¥' + (Number.isInteger(value) ? value : Number(value).toFixed(2));
 }
 function renderDetail(item) {
   $('detail-title').textContent = item.title;
@@ -81,6 +87,8 @@ function renderDetail(item) {
     ['活动场地', item.venue || '—'],
     ['活动日期', item.date || '—'],
     ['活动时间', item.time || '—'],
+    ['价格', formatPrice(item.price)],
+    ['收款人', item.payee || '—'],
   ].map(([label, value]) => {
     const group = element('div');
     group.append(element('dt', label), element('dd', value));
@@ -167,6 +175,8 @@ function renderForm() {
   $('edit-venue').value = item?.venue || '';
   $('edit-date').value = item?.date || '';
   $('edit-time').value = item?.time || '';
+  $('edit-price').value = item?.price ?? '';
+  $('edit-payee').value = item?.payee || '';
   $('edit-copy').value = item?.copy || '';
   state.poster = item?.poster || null; state.photos = [...(item?.photos || [])]; state.videos = [...(item?.videos || [])];
   for (const kind of ['poster','photos','videos']) renderAssets(kind);
@@ -209,6 +219,7 @@ $('activity-form').onsubmit = async event => {
     const attendees = [...$('attendee-editor').children].map(row => Object.fromEntries([...row.querySelectorAll('input')].map(input => [input.dataset.field, input.value])));
     const data = {category_id: $('edit-category').value, title: $('edit-name').value, copy: $('edit-copy').value,
       venue: $('edit-venue').value.trim(), date: $('edit-date').value, time: $('edit-time').value,
+      price: $('edit-price').value === '' ? null : Number($('edit-price').value), payee: $('edit-payee').value.trim(),
       poster: state.poster, photos: state.photos, videos: state.videos, attendees};
     const item = await api(state.editing ? `/api/activities/${state.editing.id}` : '/api/activities', json(state.editing ? 'PUT' : 'POST', data));
     location.hash = `activity=${item.id}`; if (state.editing?.id === item.id) route();
