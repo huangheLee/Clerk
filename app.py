@@ -22,6 +22,7 @@ import segno
 from flask import Flask, Response, abort, jsonify, request, send_file, send_from_directory
 
 import asr
+import activities
 import document_routes
 import documents
 import jobs
@@ -35,7 +36,14 @@ app.config["MAX_CONTENT_LENGTH"] = jobs.UPLOAD_CHUNK
 MAX_METADATA = 1024 * 1024
 jobs.initialize()
 documents.initialize()
+activities.initialize()
 app.register_blueprint(document_routes.bp)
+app.register_blueprint(activities.bp)
+
+
+@app.get('/activities')
+def activities_page():
+    return send_from_directory(app.static_folder, 'activities.html')
 
 
 @app.before_request

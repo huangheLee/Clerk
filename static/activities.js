@@ -1,0 +1,159 @@
+"use strict";
+const $ = id => document.getElementById(id);
+const state = {categories: [], category: null, activity: null, editing: null, poster: null, photos: [], videos: []};
+const assetUrl = id => `/api/activity-assets/${id}`;
+function element(tag, text, className) { const node = document.createElement(tag); if (text !== undefined) node.textContent = text; if (className) node.className = className; return node; }
+function notice(text = '') { $('notice').textContent = text; $('notice').hidden = !text; }
+async function api(path, options = {}) {
+  const response = await fetch(path, {...options, headers: {'X-ASR-Request': '1', ...options.headers}});
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(data.error || `请求失败（${response.status}）`);
+  return data;
+}
+function json(method, data) { return {method, headers: {'Content-Type': 'application/json'}, body: JSON.stringify(data)}; }
+async function loadCategories() { state.categories = (await api('/api/activity-categories')).items; }
+function show(section) { for (const id of ['categories-page','category-page','detail-page','edit-page']) $(id).hidden = id !== section; notice(); }
+async function route() {
+  const hash = location.hash.slice(1);
+  try {
+    await loadCategories();
+    if (!hash) { show('categories-page'); renderCategories(); return; }
+    if (hash.startsWith('category=')) {
+      const id = hash.slice(9);
+      state.category = state.categories.find(item => item.id === id);
+      if (!state.category) throw new Error('类别不存在。');
+      show('category-page'); $('category-name').textContent = state.category.name;
+      renderActivities((await api(`/api/activity-categories/${id}/activities`)).items); return;
+    }
+    if (hash.startsWith('activity=')) {
+      state.activity = await api(`/api/activities/${hash.slice(9)}`);
+      show('detail-page'); renderDetail(state.activity); return;
+    }
+    if (hash === 'new' || hash.startsWith('edit=')) {
+      state.editing = hash === 'new' ? null : await api(`/api/activities/${hash.slice(5)}`);
+      show('edit-page'); renderForm(); return;
+    }
+    location.hash = '';
+  } catch (error) { notice(error.message); }
+}
+function renderCategories() {
+  const cards = state.categories.map(category => {
+    const a = element('a', undefined, 'card'); a.href = `#category=${category.id}`;
+    a.append(element('strong', category.name), element('span', `${category.count} 个活动`, 'muted')); return a;
+  });
+  $('categories').replaceChildren(...(cards.length ? cards : [element('p', '还没有类别，点击“新增类别”开始。', 'muted')]));
+}
+function renderActivities(items) {
+  const cards = items.map(item => {
+    const a = element('a', undefined, 'card'); a.href = `#activity=${item.id}`;
+    if (item.poster) { const img = element('img'); img.src = assetUrl(item.poster); img.alt = ''; a.append(img); }
+    a.append(element('strong', item.title)); return a;
+  });
+  $('activities').replaceChildren(...(cards.length ? cards : [element('p', '这个类别还没有活动。', 'muted')]));
+}
+function renderDetail(item) {
+  $('detail-title').textContent = item.title;
+  $('detail-back').href = `#category=${item.category_id}`;
+  $('detail-copy').textContent = item.copy || '暂无招募文案';
+  const poster = $('detail-poster'); poster.hidden = !item.poster; if (item.poster) poster.src = assetUrl(item.poster);
+  $('detail-photos').replaceChildren(...item.photos.map(id => { const img = element('img'); img.src = assetUrl(id); img.alt = '现场照片'; img.loading = 'lazy'; return img; }));
+  $('detail-videos').replaceChildren(...item.videos.map(id => { const video = element('video'); video.src = assetUrl(id); video.controls = true; video.preload = 'metadata'; return video; }));
+  $('detail-attendees').replaceChildren(...item.attendees.map(person => {
+    const row = element('tr'); for (const key of ['name','career','note']) row.append(element('td', person[key])); return row;
+  }));
+}
+function renderAssets(kind) {
+  const ids = kind === 'poster' ? state.poster ? [state.poster] : [] : state[kind];
+  const parent = $(`${kind}-preview`);
+  parent.replaceChildren(...ids.map(id => {
+    const row = element('span', undefined, 'asset-row');
+    const link = element('a', id.slice(0, 8)); link.href = assetUrl(id); link.target = '_blank';
+    const remove = element('button', '移除'); remove.type = 'button';
+    remove.onclick = () => { if (kind === 'poster') state.poster = null; else state[kind] = state[kind].filter(value => value !== id); renderAssets(kind); };
+    row.append(link, remove); return row;
+  }));
+}
+function addAttendee(person = {}) {
+  const row = element('div', undefined, 'attendee-row');
+  for (const [key, placeholder] of [['name','名字'],['career','职业'],['note','备注']]) {
+    const input = element('input'); input.dataset.field = key; input.placeholder = placeholder; input.value = person[key] || ''; if (key === 'name') input.required = true; row.append(input);
+  }
+  const remove = element('button', '移除'); remove.type = 'button'; remove.onclick = () => row.remove(); row.append(remove);
+  $('attendee-editor').append(row);
+}
+function renderForm() {
+  const item = state.editing;
+  $('edit-title').textContent = item ? '编辑活动' : '新建活动';
+  $('edit-back').href = item ? `#activity=${item.id}` : `#category=${state.category?.id || state.categories[0]?.id || ''}`;
+  $('edit-category').replaceChildren(...state.categories.map(category => {
+    const option = element('option', category.name); option.value = category.id; return option;
+  }));
+  $('edit-category').value = item?.category_id || state.category?.id || state.categories[0]?.id || '';
+  $('edit-name').value = item?.title || '';
+  $('edit-copy').value = item?.copy || '';
+  state.poster = item?.poster || null; state.photos = [...(item?.photos || [])]; state.videos = [...(item?.videos || [])];
+  for (const kind of ['poster','photos','videos']) renderAssets(kind);
+  $('attendee-editor').replaceChildren(); (item?.attendees || []).forEach(addAttendee);
+}
+async function uploadFile(file, kind, onProgress) {
+  const record = await api('/api/activity-assets', json('POST', {name: file.name, size: file.size, kind}));
+  let offset = record.offset;
+  while (offset < file.size) {
+    const end = Math.min(offset + 16 * 1024 * 1024, file.size);
+    const response = await api(assetUrl(record.id), {method: 'PUT', headers: {'Upload-Offset': String(offset)}, body: file.slice(offset, end)});
+    if (response.offset !== end) throw new Error('附件上传进度异常。');
+    offset = end; onProgress(offset, file.size);
+  }
+  return record.id;
+}
+async function pickAssets(kind, input) {
+  const files = Array.from(input.files); input.value = '';
+  if (!files.length) return;
+  input.disabled = true;
+  try {
+    for (const file of files) {
+      notice(`正在上传 ${file.name}`);
+      const id = await uploadFile(file, kind === 'videos' ? 'video' : 'image', (done, total) => notice(`正在上传 ${file.name} ${Math.floor(done / total * 100)}%`));
+      if (kind === 'poster') state.poster = id; else state[kind].push(id);
+      renderAssets(kind);
+    }
+    notice('附件上传完成，请保存活动。');
+  } catch (error) { notice(error.message); }
+  finally { input.disabled = false; }
+}
+$('poster-file').onchange = event => pickAssets('poster', event.target);
+$('photos-file').onchange = event => pickAssets('photos', event.target);
+$('videos-file').onchange = event => pickAssets('videos', event.target);
+$('add-attendee').onclick = () => addAttendee();
+$('activity-form').onsubmit = async event => {
+  event.preventDefault();
+  const submit = $('save-activity'); submit.disabled = true;
+  try {
+    const attendees = [...$('attendee-editor').children].map(row => Object.fromEntries([...row.querySelectorAll('input')].map(input => [input.dataset.field, input.value])));
+    const data = {category_id: $('edit-category').value, title: $('edit-name').value, copy: $('edit-copy').value,
+      poster: state.poster, photos: state.photos, videos: state.videos, attendees};
+    const item = await api(state.editing ? `/api/activities/${state.editing.id}` : '/api/activities', json(state.editing ? 'PUT' : 'POST', data));
+    location.hash = `activity=${item.id}`; if (state.editing?.id === item.id) route();
+  } catch (error) { notice(error.message); }
+  finally { submit.disabled = false; }
+};
+$('new-category').onclick = async () => {
+  const name = prompt('类别名称'); if (!name?.trim()) return;
+  try { const item = await api('/api/activity-categories', json('POST', {name})); location.hash = `category=${item.id}`; } catch (error) { notice(error.message); }
+};
+$('rename-category').onclick = async () => {
+  const name = prompt('新类别名称', state.category.name); if (!name?.trim()) return;
+  try { await api(`/api/activity-categories/${state.category.id}`, json('PATCH', {name})); route(); } catch (error) { notice(error.message); }
+};
+$('delete-category').onclick = async () => {
+  if (!confirm(`删除类别“${state.category.name}”？`)) return;
+  try { await api(`/api/activity-categories/${state.category.id}`, {method: 'DELETE'}); location.hash = ''; route(); } catch (error) { notice(error.message); }
+};
+$('new-activity').onclick = () => { location.hash = 'new'; };
+$('edit-activity').onclick = () => { location.hash = `edit=${state.activity.id}`; };
+$('delete-activity').onclick = async () => {
+  if (!confirm(`删除活动“${state.activity.title}”？`)) return;
+  try { const category = state.activity.category_id; await api(`/api/activities/${state.activity.id}`, {method: 'DELETE'}); location.hash = `category=${category}`; } catch (error) { notice(error.message); }
+};
+window.addEventListener('hashchange', route);
+route();

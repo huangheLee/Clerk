@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>线下活动 · 紫荆工作台</title>
+<link rel="stylesheet" href="/static/activities.css">
+<script defer src="/static/activities.js"></script>
+</head>
+<body>
+<header><a href="/">← 工作台</a><strong>线下活动</strong></header>
+<main>
+  <div id="notice" role="status" hidden></div>
+  <section id="categories-page">
+    <div class="heading"><h1>活动类别</h1><button id="new-category" type="button">新增类别</button></div>
+    <div id="categories" class="cards"></div>
+  </section>
+  <section id="category-page" hidden>
+    <a href="/activities" class="back">← 全部类别</a>
+    <div class="heading"><h1 id="category-name"></h1><div><button id="rename-category" type="button">重命名</button><button id="delete-category" type="button" class="danger">删除类别</button><button id="new-activity" type="button">新增活动</button></div></div>
+    <div id="activities" class="cards"></div>
+  </section>
+  <section id="detail-page" hidden>
+    <a id="detail-back" href="#" class="back">← 返回类别</a>
+    <div class="heading"><h1 id="detail-title"></h1><div><button id="edit-activity" type="button">编辑</button><button id="delete-activity" type="button" class="danger">删除活动</button></div></div>
+    <img id="detail-poster" class="poster" alt="活动海报" hidden>
+    <h2>招募文案</h2><p id="detail-copy" class="copy"></p>
+    <h2>现场照片</h2><div id="detail-photos" class="gallery"></div>
+    <h2>报名清单</h2><div class="table-wrap"><table><thead><tr><th>名字</th><th>职业</th><th>备注</th></tr></thead><tbody id="detail-attendees"></tbody></table></div>
+    <h2>视频</h2><div id="detail-videos" class="gallery"></div>
+  </section>
+  <section id="edit-page" hidden>
+    <a id="edit-back" href="#" class="back">← 返回</a>
+    <h1 id="edit-title">新建活动</h1>
+    <form id="activity-form">
+      <label>类别<select id="edit-category" required></select></label>
+      <label>标题<input id="edit-name" maxlength="200" required></label>
+      <label>招募文案<textarea id="edit-copy" rows="7" maxlength="20000"></textarea></label>
+      <label>海报<input id="poster-file" type="file" accept="image/*"><span id="poster-preview"></span></label>
+      <label>现场照片<input id="photos-file" type="file" accept="image/*" multiple><span id="photos-preview"></span></label>
+      <label>视频<input id="videos-file" type="file" accept="video/*" multiple><span id="videos-preview"></span></label>
+      <div class="heading"><h2>报名清单</h2><button id="add-attendee" type="button">添加报名人</button></div>
+      <div id="attendee-editor"></div>
+      <div class="form-actions"><button id="save-activity" type="submit">保存活动</button></div>
+    </form>
+  </section>
+</main>
+</body>
+</html>
