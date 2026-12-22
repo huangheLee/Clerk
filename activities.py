@@ -136,7 +136,9 @@ def validate_data(db, data):
         note = person.get('note', '')
         if not isinstance(career, str) or len(career) > 100 or not isinstance(note, str) or len(note) > 1000:
             abort(400, '报名信息过长。')
-        clean.append({'name': name, 'career': career.strip(), 'note': note.strip()})
+        clean.append({'name': name, 'career': career.strip(), 'note': note.strip(),
+                      'confirmed': person.get('confirmed', False) is True,
+                      'paid': person.get('paid', False) is True})
     return (data['category_id'], title, copy, poster, json.dumps(photos), json.dumps(videos), json.dumps(clean))
 
 

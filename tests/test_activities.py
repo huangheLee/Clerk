@@ -46,13 +46,17 @@ class ActivitiesTest(unittest.TestCase):
         video = self.request('POST', '/api/activity-assets', json={'name': '现场.mov', 'kind': 'video', 'size': 3}).json['id']
         self.request('PUT', f'/api/activity-assets/{video}', data=b'mov', headers={**self.headers, 'Upload-Offset': '0'})
         data = {'category_id': category, 'title': '冬日活动', 'copy': '欢迎参加\n请报名', 'poster': poster,
-                'photos': [poster], 'videos': [video], 'attendees': [{'name': '小李', 'career': '教师', 'note': '带朋友'}]}
+                'photos': [poster], 'videos': [video], 'attendees': [{'name': '小李', 'career': '教师', 'note': '带朋友', 'confirmed': True, 'paid': False}]}
         created = self.request('POST', '/api/activities', json=data)
         self.assertEqual(created.status_code, 201, created.json)
         key = created.json['id']
         self.assertEqual(self.request('GET', f'/api/activity-categories/{category}/activities').json['items'][0]['title'], '冬日活动')
         self.assertEqual(self.request('GET', f'/api/activities/{key}').json['attendees'][0]['note'], '带朋友')
+        self.assertEqual(self.request('GET', f'/api/activities/{key}').json['attendees'][0]['confirmed'], True)
+        data['attendees'][0]['paid'] = True
+        self.assertTrue(self.request('PUT', f'/api/activities/{key}', json=data).json['attendees'][0]['paid'])
         self.assertEqual(self.request('DELETE', f'/api/activity-categories/{category}').status_code, 409)
+        data['title'] = '春日活动'
         data['title'] = '春日活动'
         self.assertEqual(self.request('PUT', f'/api/activities/{key}', json=data).json['title'], '春日活动')
         self.assertEqual(self.request('DELETE', f'/api/activities/{key}').status_code, 200)

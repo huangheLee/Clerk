@@ -75,8 +75,26 @@ function renderDetail(item) {
   const poster = $('detail-poster'); poster.hidden = !item.poster; if (item.poster) poster.src = assetUrl(item.poster);
   $('detail-photos').replaceChildren(...item.photos.map(id => { const img = element('img'); img.src = assetUrl(id); img.alt = '现场照片'; img.loading = 'lazy'; return img; }));
   $('detail-videos').replaceChildren(...item.videos.map(id => { const video = element('video'); video.src = assetUrl(id); video.controls = true; video.preload = 'metadata'; return video; }));
-  $('detail-attendees').replaceChildren(...item.attendees.map(person => {
-    const row = element('tr'); for (const key of ['name','career','note']) row.append(element('td', person[key])); return row;
+  $('detail-attendees').replaceChildren(...item.attendees.map((person, index) => {
+    const row = element('tr');
+    for (const key of ['name','career','note']) row.append(element('td', person[key]));
+    for (const key of ['confirmed','paid']) {
+      const cell = element('td');
+      const input = element('input'); input.type = 'checkbox'; input.checked = Boolean(person[key]);
+      input.setAttribute('aria-label', `${person.name}${key === 'confirmed' ? '已确认' : '已缴费'}`);
+      input.onchange = async () => {
+        const previous = state.activity.attendees[index][key];
+        state.activity.attendees[index][key] = input.checked;
+        input.disabled = true;
+        try {
+          const updated = await api(`/api/activities/${state.activity.id}`, json('PUT', state.activity));
+          state.activity = updated;
+        } catch (error) { input.checked = previous; state.activity.attendees[index][key] = previous; notice(error.message); }
+        finally { input.disabled = false; }
+      };
+      cell.append(input); row.append(cell);
+    }
+    return row;
   }));
 }
 function renderAssets(kind) {
@@ -172,5 +190,8 @@ $('delete-activity').onclick = async () => {
   if (!confirm(`删除活动“${state.activity.title}”？`)) return;
   try { const category = state.activity.category_id; await api(`/api/activities/${state.activity.id}`, {method: 'DELETE'}); location.hash = `category=${category}`; } catch (error) { notice(error.message); }
 };
+$('show-attendees').onclick = () => $('attendees-dialog').showModal();
+$('close-attendees').onclick = () => $('attendees-dialog').close();
+$('print-attendees').onclick = () => window.print();
 window.addEventListener('hashchange', route);
 route();
