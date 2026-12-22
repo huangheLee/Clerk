@@ -506,6 +506,8 @@ def mobile_upload_chunk(token, index):
     offset = request.headers.get("Upload-Offset", "")
     if not length or length > jobs.UPLOAD_CHUNK or not re.fullmatch(r"[0-9]{1,12}", offset):
         abort(400, "上传分片无效。")
+    # 校验与计数在短事务内完成；流式收 body 期间不持有 SQLite 写锁，
+    # 否则慢速上传会阻塞电脑端轮询等其它写请求，表现为进度卡住。
     with jobs.transaction() as db:
         session = session_or_404(db, token)
         touch_session(db, token)
@@ -516,25 +518,27 @@ def mobile_upload_chunk(token, index):
             return jsonify(offset=current), 409
         if current + length > session["items"][index]["size"]:
             abort(413, "上传大小超过申报大小。")
-        path = jobs.session_source_path(token, index)
-        path.parent.mkdir(parents=True, exist_ok=True)
-        # 边收边写：电脑端轮询磁盘即可看到与手机发送几乎同步的进度。
-        received = 0
-        with path.open("ab") as handle:
-            while received < length:
-                block = request.stream.read(min(256 * 1024, length - received))
-                if not block:
-                    break
-                handle.write(block)
-                received += len(block)
+    path = jobs.session_source_path(token, index)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    # 边收边写：电脑端轮询磁盘即可看到与手机发送几乎同步的进度。
+    received = 0
+    with path.open("ab") as handle:
+        while received < length:
+            block = request.stream.read(min(256 * 1024, length - received))
+            if not block:
+                break
+            handle.write(block)
+            received += len(block)
+        handle.flush()
+        if received != length:
+            handle.truncate(current)
             handle.flush()
-            if received != length:
-                handle.truncate(current)
-                handle.flush()
-                abort(400, "上传分片不完整。")
-            # 仅末片 fsync：减少慢盘停顿。
-            if current + length == session["items"][index]["size"]:
-                os.fsync(handle.fileno())
+            abort(400, "上传分片不完整。")
+        # 仅末片 fsync：减少慢盘停顿。
+        if current + length == session["items"][index]["size"]:
+            os.fsync(handle.fileno())
+    with jobs.transaction() as db:
+        touch_session(db, token)
     return {"offset": current + length}
 
 

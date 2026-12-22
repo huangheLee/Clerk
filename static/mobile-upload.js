@@ -13,6 +13,17 @@ function formatSize(bytes) {
 
 const list = document.getElementById("list");
 const fatal = document.getElementById("fatal");
+const debugLog = document.getElementById("debug-log");
+
+// 开发阶段排查日志：打印在进度条下方的日志面板。
+function log(message) {
+  const now = new Date();
+  const stamp = now.toTimeString().slice(0, 8) + "." + String(now.getMilliseconds()).padStart(3, "0");
+  debugLog.append(`${stamp} ${message}\n`);
+  while (debugLog.childNodes.length > 400) debugLog.removeChild(debugLog.firstChild);
+  debugLog.scrollTop = debugLog.scrollHeight;
+}
+log(`页面加载 token=${token.slice(0, 8)}… ua=${navigator.userAgent.slice(0, 60)}`);
 const picker = document.getElementById("file");
 const pickLabel = document.querySelector("label.pick");
 const doneBanner = document.getElementById("done-banner");
@@ -101,10 +112,18 @@ function sendChunk(file, index, offset, entry, onSent) {
     xhr.open("PUT", `/m/${token}/files/${index}`);
     xhr.setRequestHeader("Upload-Offset", String(offset));
     xhr.timeout = 180000;
+    let lastLog = 0;
     xhr.upload.onprogress = event => {
-      if (event.lengthComputable) onSent(offset + event.loaded);
+      if (!event.lengthComputable) return;
+      onSent(offset + event.loaded);
+      const now = Date.now();
+      if (now - lastLog > 1000) {
+        lastLog = now;
+        log(`分片发送中 offset=${offset} 已发=${event.loaded}/${event.total}`);
+      }
     };
     xhr.onload = () => {
+      log(`分片响应 offset=${offset} status=${xhr.status} body=${xhr.responseText.slice(0, 80)}`);
       if (xhr.status === 409) {
         try { resolve({resync: JSON.parse(xhr.responseText).offset}); } catch (error) { reject(new Error("续传偏移无效。")); }
         return;
@@ -117,8 +136,9 @@ function sendChunk(file, index, offset, entry, onSent) {
       }
       try { resolve({offset: JSON.parse(xhr.responseText).offset}); } catch (error) { reject(new Error("上传响应无效。")); }
     };
-    xhr.onerror = () => reject(new Error("网络中断，正在重试…"));
-    xhr.ontimeout = () => reject(new Error("上传超时，正在重试…"));
+    xhr.onerror = () => { log(`分片网络错误 offset=${offset} readyState=${xhr.readyState}`); reject(new Error("网络中断，正在重试…")); };
+    xhr.ontimeout = () => { log(`分片超时 offset=${offset}`); reject(new Error("上传超时，正在重试…")); };
+    log(`分片开始 offset=${offset} size=${Math.min(CHUNK, file.size - offset)}`);
     xhr.send(file.slice(offset, offset + CHUNK));
   });
 }
@@ -138,6 +158,7 @@ async function upload(file, entry, index) {
       });
       if (!created.ok) throw new Error((await created.json().catch(() => null))?.error || `申报失败（${created.status}）`);
       index = (await created.json()).index;
+      log(`申报成功 name=${file.name} size=${file.size} index=${index}`);
     }
     while (acked < file.size) {
       let attempt = 0;
@@ -157,6 +178,7 @@ async function upload(file, entry, index) {
           break;
         } catch (error) {
           attempt += 1;
+          log(`分片失败 offset=${acked} 第${attempt}次重试：${error.message}`);
           if (attempt > CHUNK_RETRIES) throw error;
           entry.state.className = "state";
           entry.state.textContent = `${error.message}（第 ${attempt} 次重试）`;
@@ -165,8 +187,10 @@ async function upload(file, entry, index) {
       }
     }
     finished += 1;
+    log(`文件完成 name=${file.name} size=${file.size}`);
     paint(entry, file, file.size, true);
   } catch (error) {
+    log(`文件失败 name=${file.name}：${error.message}`);
     entry.state.className = "state error";
     entry.state.textContent = error.message || "上传失败，请重试";
     const retry = document.createElement("button");
