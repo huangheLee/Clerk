@@ -50,7 +50,17 @@
 </main>
 <dialog id="attendees-dialog" aria-labelledby="attendees-title">
   <div class="attendees-dialog-head"><h1 id="attendees-title">报名清单</h1><div><button id="print-attendees" type="button">打印</button><button id="close-attendees" class="danger" type="button">关闭</button></div></div>
-  <div class="table-wrap"><table class="attendees-table"><thead><tr><th>名字</th><th>职业</th><th>备注</th><th>已确认</th><th>已缴费</th></tr></thead><tbody id="detail-attendees"></tbody></table></div>
+  <div class="attendees-actions"><button id="add-attendee-detail" type="button">添加报名人</button></div>
+  <div class="table-wrap"><table class="attendees-table"><thead><tr><th>名字</th><th>职业</th><th>备注</th><th>已确认</th><th>已缴费</th><th class="attendee-action-col">操作</th></tr></thead><tbody id="detail-attendees"></tbody></table></div>
+</dialog>
+<dialog id="attendee-editor-dialog" aria-labelledby="attendee-editor-title">
+  <form id="attendee-editor-form" method="dialog">
+    <h2 id="attendee-editor-title">添加报名人</h2>
+    <label>名字<input id="attendee-name" maxlength="100" required></label>
+    <label>职业<input id="attendee-career" maxlength="100"></label>
+    <label>备注<textarea id="attendee-note" maxlength="1000"></textarea></label>
+    <div class="attendee-editor-actions"><button id="attendee-editor-cancel" class="danger" type="button">取消</button><button type="submit">保存</button></div>
+  </form>
 </dialog>
 </body>
 </html>

@@ -94,8 +94,32 @@ function renderDetail(item) {
       };
       cell.append(input); row.append(cell);
     }
+    const actions = element('td', undefined, 'attendee-row-actions');
+    const edit = element('button', '编辑'); edit.type = 'button';
+    edit.onclick = () => openAttendeeEditor(index);
+    const remove = element('button', '删除'); remove.type = 'button'; remove.className = 'danger';
+    remove.onclick = async () => {
+      if (!confirm(`删除报名人“${person.name}”？`)) return;
+      const next = state.activity.attendees.filter((_, position) => position !== index);
+      try { state.activity = await saveAttendees(next); renderDetail(state.activity); }
+      catch (error) { notice(error.message); }
+    };
+    actions.append(edit, remove); row.append(actions);
     return row;
   }));
+}
+async function saveAttendees(attendees) {
+  return api(`/api/activities/${state.activity.id}`, json('PUT', {...state.activity, attendees}));
+}
+let editingAttendee = null;
+function openAttendeeEditor(index = null) {
+  editingAttendee = index;
+  const person = index === null ? {} : state.activity.attendees[index];
+  $('attendee-editor-title').textContent = index === null ? '添加报名人' : '编辑报名人';
+  $('attendee-name').value = person.name || '';
+  $('attendee-career').value = person.career || '';
+  $('attendee-note').value = person.note || '';
+  $('attendee-editor-dialog').showModal();
 }
 function renderAssets(kind) {
   const ids = kind === 'poster' ? state.poster ? [state.poster] : [] : state[kind];
@@ -193,5 +217,21 @@ $('delete-activity').onclick = async () => {
 $('show-attendees').onclick = () => $('attendees-dialog').showModal();
 $('close-attendees').onclick = () => $('attendees-dialog').close();
 $('print-attendees').onclick = () => window.print();
+$('add-attendee-detail').onclick = () => openAttendeeEditor();
+$('attendee-editor-cancel').onclick = () => $('attendee-editor-dialog').close();
+$('attendee-editor-form').onsubmit = async event => {
+  event.preventDefault();
+  const person = {name: $('attendee-name').value.trim(), career: $('attendee-career').value.trim(),
+    note: $('attendee-note').value.trim(), confirmed: false, paid: false};
+  const attendees = [...state.activity.attendees];
+  if (editingAttendee === null) attendees.push(person);
+  else attendees[editingAttendee] = {...attendees[editingAttendee], ...person};
+  const submit = $('attendee-editor-form').querySelector('[type=submit]'); submit.disabled = true;
+  try {
+    state.activity = await saveAttendees(attendees);
+    $('attendee-editor-dialog').close(); renderDetail(state.activity);
+  } catch (error) { notice(error.message); }
+  finally { submit.disabled = false; }
+};
 window.addEventListener('hashchange', route);
 route();

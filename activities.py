@@ -139,6 +139,8 @@ def validate_data(db, data):
         clean.append({'name': name, 'career': career.strip(), 'note': note.strip(),
                       'confirmed': person.get('confirmed', False) is True,
                       'paid': person.get('paid', False) is True})
+    if len({person['name'] for person in clean}) > 1000:
+        abort(400, '报名清单无效。')
     return (data['category_id'], title, copy, poster, json.dumps(photos), json.dumps(videos), json.dumps(clean))
 
 
