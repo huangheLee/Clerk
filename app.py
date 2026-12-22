@@ -14,6 +14,7 @@ import time
 import unicodedata
 import uuid
 from contextlib import closing
+from functools import lru_cache
 from pathlib import Path
 from urllib.parse import parse_qs, unquote, urlsplit
 
@@ -83,7 +84,8 @@ def headers(response):
             "style-src 'self' 'unsafe-inline'; "
             "script-src 'self' blob:"
         )
-    if request.path.startswith("/api/"):
+    # 首帧缩略图内容不可变，允许浏览器缓存；其余 API 一律 no-store。
+    if request.path.startswith("/api/") and request.endpoint != "source_cover":
         response.headers["Cache-Control"] = "no-store"
     return response
 
@@ -261,6 +263,12 @@ def downloadable_source(job, index):
     return None
 
 
+@lru_cache(maxsize=1024)
+def output_chars(path, stamp):
+    # stamp=(mtime_ns, size)：输出文件不可变，按文件签名缓存字数，避免轮询重复读盘。
+    return sum(not character.isspace() for character in Path(path).read_text(encoding="utf-8"))
+
+
 def public_job(job):
     items = []
     for index, item in enumerate(job["items"]):
@@ -270,8 +278,15 @@ def public_job(job):
             visible["uploaded"] = uploaded(job["id"], index)
         items.append(visible)
     root = jobs.directory(job["id"])
-    groups = [{**group, "downloadable": group["state"] == "done" and (root / f"output-{index}.txt").is_file()}
-              for index, group in enumerate(job["groups"])]
+    groups = []
+    for index, group in enumerate(job["groups"]):
+        path = root / f"output-{index}.txt"
+        visible = {**group, "downloadable": group["state"] == "done" and path.is_file()}
+        if visible["downloadable"] and "chars" not in visible:
+            # 兼容旧任务：完成时未记录字数的，读取时计算。
+            stat = path.stat()
+            visible["chars"] = output_chars(str(path), (stat.st_mtime_ns, stat.st_size))
+        groups.append(visible)
     merged_id = job.get("merged_doc")
     merged = documents.get(merged_id) if merged_id else None
     if merged is None:
@@ -329,6 +344,56 @@ def download_source(job_id, index):
                          mimetype=mimetypes.guess_type(name)[0] or "video/mp4", max_age=0)
     return send_file(path, as_attachment=True, download_name=name,
                      mimetype="application/octet-stream", max_age=0)
+
+
+def ready_source(job, index):
+    if index >= len(job["items"]):
+        abort(404, "媒体文件不存在。")
+    path = downloadable_source(job, index)
+    if path is None:
+        abort(404, "媒体文件尚未就绪。")
+    return path
+
+
+@app.get("/api/jobs/<job_id>/files/<int:index>/meta")
+def source_meta(job_id, index):
+    # 时长与是否视频：ffprobe 探测一次后按文件大小缓存，供详情页媒体列展示。
+    job = job_or_404(jobs.get(job_id))
+    path = ready_source(job, index)
+    real = job["items"][index].get("copy_of", index)
+    size = path.stat().st_size
+    cache = jobs.directory(job_id) / f"probe-{real}.json"
+    try:
+        saved = json.loads(cache.read_text(encoding="utf-8"))
+        if saved.get("size") == size:
+            return jsonify(saved)
+    except (OSError, ValueError):
+        pass
+    try:
+        duration, video = media.probe(path)
+    except asr.ServiceError as exc:
+        abort(404, str(exc))
+    payload = {"size": size, "duration": duration, "video": video}
+    try:
+        cache.write_text(json.dumps(payload), encoding="utf-8")
+    except OSError:
+        pass
+    return jsonify(payload)
+
+
+@app.get("/api/jobs/<job_id>/files/<int:index>/cover")
+def source_cover(job_id, index):
+    # 视频首帧缩略图：生成一次后落盘复用。
+    job = job_or_404(jobs.get(job_id))
+    path = ready_source(job, index)
+    real = job["items"][index].get("copy_of", index)
+    cache = jobs.directory(job_id) / f"cover-{real}.jpg"
+    if not cache.is_file():
+        try:
+            media.cover(path, cache)
+        except asr.ServiceError as exc:
+            abort(404, str(exc))
+    return send_file(cache, mimetype="image/jpeg", max_age=86400)
 
 
 @app.delete("/api/jobs/<job_id>")

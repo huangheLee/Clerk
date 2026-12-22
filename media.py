@@ -1,6 +1,7 @@
 """Bounded direct-media downloads and audio segmentation."""
 import http.client
 import ipaddress
+import json
 import os
 import socket
 import subprocess
@@ -108,15 +109,49 @@ def download(url, path, byte_limit):
         temporary.unlink(missing_ok=True)
 
 
-def run_ffmpeg(arguments, error):
+def run_ffmpeg(arguments, error, timeout=None):
     try:
         subprocess.run(
             ["ffmpeg", "-hide_banner", "-loglevel", "error", "-nostdin", "-y", *arguments],
             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-            timeout=int(os.getenv("FFMPEG_TIMEOUT", "21600")), check=True,
+            timeout=timeout or int(os.getenv("FFMPEG_TIMEOUT", "21600")), check=True,
         )
     except (OSError, subprocess.SubprocessError):
         raise ServiceError(error) from None
+
+
+def probe(source: Path):
+    """读取时长（秒）与是否含视频轨；音频内嵌封面不算视频。"""
+    try:
+        result = subprocess.run(
+            ["ffprobe", "-v", "error", "-show_entries",
+             "format=duration:stream=codec_type:stream_disposition=attached_pic",
+             "-of", "json", str(source)],
+            capture_output=True, text=True, timeout=60, check=True,
+        )
+        data = json.loads(result.stdout)
+        duration = float(data.get("format", {}).get("duration") or 0)
+    except (OSError, subprocess.SubprocessError, ValueError, TypeError):
+        raise ServiceError("无法读取媒体信息，请检查文件格式。") from None
+    video = any(stream.get("codec_type") == "video"
+                and not stream.get("disposition", {}).get("attached_pic")
+                for stream in data.get("streams", []))
+    return duration, video
+
+
+def cover(source: Path, target: Path):
+    """提取视频首帧缩略图；先写临时文件再原子替换，避免并发请求互相覆盖。"""
+    temporary = target.with_name(f".{target.name}.{os.getpid()}.tmp.jpg")
+    try:
+        run_ffmpeg(
+            ["-protocol_whitelist", "file,pipe", "-format_whitelist", MEDIA_FORMATS,
+             "-i", str(source), "-map", "0:v:0", "-frames:v", "1",
+             "-vf", "scale=320:-2", "-q:v", "5", str(temporary)],
+            "无法提取视频首帧。", timeout=60,
+        )
+        temporary.replace(target)
+    finally:
+        temporary.unlink(missing_ok=True)
 
 
 def segment_flags(folder):

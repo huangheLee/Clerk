@@ -211,6 +211,7 @@ def process(job):
                 translated = "\n\n".join(asr.edit_text(prompt, block) for block in documents.text_blocks(original))
                 result = f"原文\n\n{original}\n\n译文（{language}）\n\n{translated}"
             atomic_text(root / f"output-{index}.txt", result + "\n")
+            group["chars"] = sum(not character.isspace() for character in result)
             with jobs.transaction() as db:
                 doc_id = f"{job['id']}-{index}"
                 doc = documents.read(db, doc_id)

@@ -917,6 +917,27 @@ function itemProgress(item) {
   return bar;
 }
 
+// 媒体元信息（时长/是否视频）按任务+序号缓存，轮询重绘不重复探测。
+const taskMetaCache = new Map();
+
+function taskMediaMeta(job, index) {
+  const key = `${job.id}:${index}`;
+  if (!taskMetaCache.has(key)) {
+    taskMetaCache.set(key, api(`/api/jobs/${job.id}/files/${index}/meta`).catch(() => null));
+  }
+  return taskMetaCache.get(key);
+}
+
+function formatDuration(seconds) {
+  const total = Math.max(0, Math.round(seconds));
+  const hours = Math.floor(total / 3600);
+  const minutes = Math.floor((total % 3600) / 60);
+  const rest = String(total % 60).padStart(2, "0");
+  return hours
+    ? `${hours}:${String(minutes).padStart(2, "0")}:${rest}`
+    : `${minutes}:${rest}`;
+}
+
 // 文件名点击预览；悬浮右侧出现下载按钮。
 function taskFileLine(name, url, onPreview) {
   const line = node("div", "task-file-line");
@@ -1001,8 +1022,33 @@ $("delete-task-confirm").onclick = async () => {
 function taskMediaRow(job, item, index) {
   const row = node("tr");
   const audio = node("td", "task-audio");
-  audio.append(taskFileLine(item.name, item.downloadable ? `/api/jobs/${job.id}/files/${index}` : "",
+  const media = node("div", "task-media");
+  const info = node("div", "task-media-info");
+  info.append(taskFileLine(item.name, item.downloadable ? `/api/jobs/${job.id}/files/${index}` : "",
     () => openMediaPreview(job, index, item.name)));
+  // 媒体列：时长 · 大小；视频另显示首帧缩略图（异步探测后补齐）。
+  const sizeText = item.size ? `大小 ${displaySize(item.size)}` : "";
+  const meta = node("span", "meta task-media-meta", sizeText);
+  meta.hidden = !sizeText;
+  info.append(meta);
+  media.append(info);
+  audio.append(media);
+  if (item.downloadable) {
+    taskMediaMeta(job, index).then((probe) => {
+      if (!probe) return;
+      const durationText = probe.duration ? `时长 ${formatDuration(probe.duration)}` : "";
+      meta.textContent = [durationText, sizeText].filter(Boolean).join(" · ");
+      meta.hidden = !meta.textContent;
+      if (probe.video) {
+        const cover = node("img", "task-cover");
+        cover.src = `/api/jobs/${job.id}/files/${index}/cover`;
+        cover.alt = "";
+        cover.loading = "lazy";
+        cover.onerror = () => cover.remove();
+        media.prepend(cover);
+      }
+    });
+  }
 
   // 文本列：转录完成前显示进度条，完成后显示输出文本。
   const text = node("td", "task-text");
@@ -1018,6 +1064,9 @@ function taskMediaRow(job, item, index) {
       const line = node("div", "task-output-line");
       line.append(taskFileLine(group.name, group.downloadable ? `/api/jobs/${job.id}/outputs/${position}` : "",
         () => openTextPreview(job, position, group.name)));
+      if (group.state === "done" && Number.isFinite(group.chars)) {
+        line.append(node("span", "meta", `字数 ${group.chars.toLocaleString("zh-CN")}`));
+      }
       if (group.indices.length > 1) line.append(node("span", "meta", `合并 ${group.indices.length} 个来源`));
       if (group.state !== "done") line.append(node("span", "meta", states[group.state]));
       if (group.error) line.append(node("span", "error", group.error));

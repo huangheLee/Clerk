@@ -113,6 +113,12 @@ fieldset { margin: 0; padding: 0; border: 0; }
 .task-file-line { min-height: 30px; }
 .task-state { display: inline-flex; align-items: center; min-height: 30px; }
 .task-audio .task-file-name { font-weight: 600; }
+/* 媒体列：视频首帧缩略图 + 文件名 + 时长/大小 */
+.task-media { display: flex; align-items: flex-start; gap: 10px; min-width: 0; }
+.task-media-info { flex: 1; min-width: 0; display: grid; gap: 2px; justify-items: start; }
+.task-cover { flex: none; width: 76px; height: 48px; object-fit: cover; border-radius: 6px; background: #eef9f4; }
+.task-media-meta { font-size: 12px; }
+.task-media-meta[hidden] { display: none; }
 .task-item-progress { display: block; width: 100%; max-width: 340px; height: 6px; margin: 4px 0; accent-color: var(--green); }
 .task-item-progress.failed { accent-color: var(--error); }
 .task-text .meta, .task-output-line .meta { display: block; }
