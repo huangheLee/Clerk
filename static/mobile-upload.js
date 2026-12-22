@@ -29,6 +29,9 @@ function log(message) {
 log(`页面加载 token=${token.slice(0, 8)}… ua=${navigator.userAgent.slice(0, 60)}`);
 
 let uploading = 0;
+let halted = false;
+const activeXhrs = new Set();
+let pollTimer = null;
 let finished = 0;
 let failed = 0;
 let selected = 0;
@@ -177,6 +180,9 @@ function sendSlot(entry, slot) {
   return new Promise((resolve, reject) => {
     const start = slot * SLOT;
     const xhr = new XMLHttpRequest();
+    activeXhrs.add(xhr);
+    const forget = () => activeXhrs.delete(xhr);
+    xhr.addEventListener("loadend", forget);
     xhr.open("PUT", `/m/${token}/files/${entry.index}`);
     xhr.setRequestHeader("Upload-Offset", String(start));
     xhr.timeout = 180000;
@@ -243,7 +249,50 @@ function pump() {
   }
 }
 
+function halt(message) {
+  if (halted) return;
+  halted = true;
+  clearInterval(pollTimer);
+  for (const xhr of activeXhrs) xhr.abort();
+  activeXhrs.clear();
+  queue.length = 0;
+  uploading = 0;
+  for (const entry of entries) {
+    if (!entry.done) {
+      entry.state.className = "state error";
+      entry.state.textContent = "上传已终止";
+    }
+  }
+  syncPicker();
+  document.getElementById("halt-message").textContent = message;
+  document.getElementById("halt-overlay").hidden = false;
+  log(`上传终止：${message}`);
+}
+
+// 心跳巡检：电脑端弹窗关闭/刷新（心跳停止）或会话作废时终止本页上传。
+function startPoll() {
+  clearInterval(pollTimer);
+  pollTimer = setInterval(async () => {
+    if (halted) return;
+    // 已全部完成（含失败待重试除外）则无需终止：完成态不受电脑端离开影响。
+    const unfinished = entries.some(entry => !entry.done);
+    if (!unfinished && uploading === 0) return;
+    try {
+      const response = await fetch(`/m/${token}/status`);
+      if (!response.ok) {
+        halt("上传会话已结束或过期，请在电脑端重新扫码上传。");
+        return;
+      }
+      const data = await response.json();
+      if (data.desktop_alive === false) {
+        halt("电脑端页面已关闭或刷新，本次上传已终止。请在电脑端重新生成二维码并扫码上传。");
+      }
+    } catch (error) { /* 网络抖动忽略，下次巡检再判 */ }
+  }, 4000);
+}
+
 async function upload(file, entry, index) {
+  if (halted) return;
   uploading += 1;
   syncPicker();
   updateTitle();
@@ -298,6 +347,7 @@ async function upload(file, entry, index) {
 }
 
 picker.onchange = event => {
+  if (halted) return;
   fatal.hidden = true;
   doneBanner.hidden = true;
   for (const file of event.target.files) {
@@ -362,4 +412,5 @@ fetch(`/m/${token}/status`).then(response => response.ok ? response.json() : nul
     showFatal("检测到未完成的上传：重新选择相同文件即可从断点续传。");
     fatal.style.color = "#0e4a3c";
   }
+  startPoll();
 }).catch(() => {});

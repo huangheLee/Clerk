@@ -25,6 +25,26 @@
     <p id="done-banner" hidden>✅ 全部上传完成，正在尝试自动关闭本页…</p>
     <p id="fatal" hidden></p>
   </main>
+  <div id="halt-overlay" hidden>
+    <div class="expired-card">
+      <div class="expired-icon" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="12" r="9"/><path d="M12 8v5M12 16.5v.5"/>
+        </svg>
+      </div>
+      <h1>上传已终止</h1>
+      <p id="halt-message" class="meta"></p>
+      <button id="rescan" class="rescan-button" type="button">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2M7 12h10"/>
+        </svg>
+        打开相机扫新码
+      </button>
+      <video id="scan-video" hidden playsinline muted></video>
+      <p id="scan-hint" class="meta">也可用系统相机扫描电脑端「扫码上传」界面的新二维码。</p>
+    </div>
+  </div>
   <script defer src="/static/mobile-upload.js"></script>
+  <script defer src="/static/mobile-scan.js"></script>
 </body>
 </html>

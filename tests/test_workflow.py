@@ -328,6 +328,14 @@ class WorkflowTest(unittest.TestCase):
         self.assertEqual(again.json["received"], len(payload))
         status = self.client.get(f"/api/upload-sessions/{token}", headers=self.headers).json
         self.assertTrue(status["items"][0]["done"])
+        # 心跳：电脑端存活时手机端可继续；关闭/刷新心跳后手机端据此终止。
+        beat = self.client.post(f"/api/upload-sessions/{token}/beat", headers=self.headers)
+        self.assertTrue(beat.json["alive"])
+        self.assertTrue(self.client.get(f"/m/{token}/status").json["desktop_alive"])
+        closed = self.client.post(f"/api/upload-sessions/{token}/beat", headers=self.headers,
+                                  json={"closed": True})
+        self.assertFalse(closed.json["alive"])
+        self.assertFalse(self.client.get(f"/m/{token}/status").json["desktop_alive"])
         # 未上传完成不能提交；完成后提交生成任务并拷贝源文件。
         empty = self.client.post("/api/upload-sessions", headers=self.headers).json["token"]
         # 同一网络并发会话数受限（已有 2 个，再建 3 个到上限）。

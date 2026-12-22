@@ -326,10 +326,31 @@ async function pollQuickScan() {
   }
 }
 
+let quickScanBeatTimer = null;
+
 function stopQuickScan() {
   clearInterval(quickScanTimer);
   quickScanTimer = null;
+  clearInterval(quickScanBeatTimer);
+  quickScanBeatTimer = null;
 }
+
+function startQuickScanBeat() {
+  clearInterval(quickScanBeatTimer);
+  const beat = () => {
+    if (quickScanToken) api(`/api/upload-sessions/${quickScanToken}/beat`, { method: "POST" }).catch(() => {});
+  };
+  beat();
+  quickScanBeatTimer = setInterval(beat, 5000);
+}
+
+// 页面刷新/离开时通知服务端：手机端据此终止上传并提示重新扫码。
+window.addEventListener("pagehide", () => {
+  if (quickScanToken && navigator.sendBeacon) {
+    navigator.sendBeacon(`/api/upload-sessions/${quickScanToken}/beat`,
+      new Blob([JSON.stringify({closed: true})], {type: "application/json"}));
+  }
+});
 
 function cleanupQuickScan() {
   stopQuickScan();
@@ -353,6 +374,7 @@ async function startQuickScan() {
     $("quick-qr").src = `/api/upload-sessions/${quickScanToken}/qr.svg?url=${encodeURIComponent(`${location.origin}/m/${quickScanToken}?t=${quickScanTicket}`)}`;
     stopQuickScan();
     quickScanTimer = setInterval(pollQuickScan, 1200);
+    startQuickScanBeat();
     pollQuickScan();
   } catch (error) {
     message("quick-error", error.message);

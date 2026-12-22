@@ -412,7 +412,8 @@ def new_session(db, address):
     ticket = uuid.uuid4().hex
     now = time.time()
     db.execute("INSERT INTO upload_sessions VALUES (?, ?, ?)",
-               (token, now, json.dumps({"items": [], "ip": address, "ticket": ticket, "touched": now})))
+               (token, now, json.dumps({"items": [], "ip": address, "ticket": ticket,
+                                        "touched": now, "beat": now})))
     jobs.session_directory(token).mkdir(parents=True, exist_ok=True)
     return token, ticket
 
@@ -437,6 +438,30 @@ def renew_upload_session(token):
     return {"token": new_token, "ticket": ticket}, 201
 
 
+DESKTOP_BEAT_WINDOW = 20
+
+
+def desktop_alive(session):
+    # 电脑端弹窗每 5 秒心跳；关闭/刷新后心跳停止，手机端据此终止上传。
+    return not session.get("closed") and time.time() - session.get("beat", 0) < DESKTOP_BEAT_WINDOW
+
+
+@app.post("/api/upload-sessions/<token>/beat")
+def upload_session_beat(token):
+    closed = bool((request.get_json(silent=True) or {}).get("closed"))
+    with jobs.transaction() as db:
+        session = session_or_404(db, token)
+        now = time.time()
+        session["touched"] = now
+        if closed:
+            session["closed"] = True
+        else:
+            session["beat"] = now
+        db.execute("UPDATE upload_sessions SET data = ? WHERE token = ?",
+                   (json.dumps(session, ensure_ascii=False), token))
+    return {"alive": desktop_alive(session)}
+
+
 @app.get("/api/upload-sessions/<token>")
 def upload_session_status(token):
     with jobs.transaction() as db:
@@ -444,6 +469,7 @@ def upload_session_status(token):
         session = session_or_404(db, token)
         touch_session(db, token)
     return {"scanned": bool(session.get("scanned")),
+            "desktop_alive": desktop_alive(session),
             "items": [{**item, "uploaded": session_received(token, session, index),
                        "done": session_received(token, session, index) == item["size"]}
                       for index, item in enumerate(session["items"])]}
@@ -462,7 +488,8 @@ def mobile_upload_status(token):
     with jobs.transaction() as db:
         session = session_or_404(db, token)
         touch_session(db, token)
-    return {"items": [{"index": index, "name": item["name"], "size": item["size"],
+    return {"desktop_alive": desktop_alive(session),
+            "items": [{"index": index, "name": item["name"], "size": item["size"],
                        "received": session_received(token, session, index),
                        "ranges": item.get("ranges", [])}
                       for index, item in enumerate(session["items"])]}

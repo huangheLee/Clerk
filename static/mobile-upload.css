@@ -30,6 +30,9 @@
       background: #eef7f2; color: #0e4a3c; font-size: 14px; font-weight: 600; }
     #expired-banner { margin-top: 16px; padding: 12px 14px; border: 1px solid #e5c8c4; border-radius: 10px;
       background: #fbe9e7; color: #a3352e; font-size: 14px; font-weight: 600; }
+    #halt-overlay { position: fixed; inset: 0; z-index: 10; display: grid; place-items: center;
+      padding: 24px 16px; background: rgba(23, 41, 34, .45); backdrop-filter: blur(2px); }
+    #halt-overlay[hidden] { display: none; }
     .expired-main { display: grid; place-items: center; min-height: 100dvh; padding: 24px 16px; }
     .expired-card { width: 100%; max-width: 420px; display: grid; justify-items: center; gap: 12px;
       padding: 28px 22px; border: 1px solid #dfe8e2; border-radius: 16px; background: #fff; text-align: center; }
