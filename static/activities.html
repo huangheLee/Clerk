@@ -11,13 +11,14 @@
 <main>
   <div id="notice" role="status" hidden></div>
   <section id="categories-page">
-    <div class="heading"><h1>活动类别</h1><button id="new-category" type="button">新增类别</button></div>
-    <div id="categories" class="cards"></div>
-  </section>
-  <section id="category-page" hidden>
-    <a href="/activities" class="back">← 全部类别</a>
-    <div class="heading"><h1 id="category-name"></h1><div><button id="rename-category" type="button">重命名</button><button id="delete-category" type="button" class="danger">删除类别</button><button id="new-activity" type="button">新增活动</button></div></div>
-    <div id="activities" class="cards"></div>
+    <div class="heading"><h1>线下活动</h1><button id="new-activity" type="button">新增活动</button></div>
+    <div class="category-toolbar" aria-label="活动分组">
+      <div id="categories" class="category-tabs" role="group" aria-label="活动类别"></div>
+      <button id="new-category" class="add-category" type="button">＋ 新建分组</button>
+    </div>
+    <div class="heading category-heading"><h2 id="category-name"></h2><div><button id="rename-category" type="button">重命名</button><button id="delete-category" type="button" class="danger">删除分组</button></div></div>
+    <div class="table-wrap"><table class="activities-table"><thead><tr><th>活动</th><th>更新时间</th></tr></thead><tbody id="activities"></tbody></table></div>
+    <p id="activities-empty" class="muted" hidden>这个分组还没有活动，点击“新增活动”开始。</p>
   </section>
   <section id="detail-page" hidden>
     <a id="detail-back" href="#" class="back">← 返回类别</a>

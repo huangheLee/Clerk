@@ -13,18 +13,26 @@ async function api(path, options = {}) {
 }
 function json(method, data) { return {method, headers: {'Content-Type': 'application/json'}, body: JSON.stringify(data)}; }
 async function loadCategories() { state.categories = (await api('/api/activity-categories')).items; }
-function show(section) { for (const id of ['categories-page','category-page','detail-page','edit-page']) $(id).hidden = id !== section; notice(); }
+function show(section) { for (const id of ['categories-page','detail-page','edit-page']) $(id).hidden = id !== section; notice(); }
+let routeVersion = 0;
 async function route() {
+  const version = ++routeVersion;
   const hash = location.hash.slice(1);
   try {
     await loadCategories();
-    if (!hash) { show('categories-page'); renderCategories(); return; }
-    if (hash.startsWith('category=')) {
-      const id = hash.slice(9);
-      state.category = state.categories.find(item => item.id === id);
-      if (!state.category) throw new Error('类别不存在。');
-      show('category-page'); $('category-name').textContent = state.category.name;
-      renderActivities((await api(`/api/activity-categories/${id}/activities`)).items); return;
+    if (version !== routeVersion) return;
+    if (!hash || hash.startsWith('category=')) {
+      const selected = hash ? hash.slice(9) : state.categories[0]?.id;
+      state.category = state.categories.find(item => item.id === selected) || null;
+      if (hash && !state.category) throw new Error('类别不存在。');
+      show('categories-page');
+      renderCategories();
+      $('category-name').textContent = state.category?.name || '暂无分组';
+      for (const id of ['rename-category', 'delete-category', 'new-activity']) $(id).disabled = !state.category;
+      const items = state.category
+        ? (await api(`/api/activity-categories/${state.category.id}/activities`)).items : [];
+      if (version !== routeVersion) return;
+      renderActivities(items); return;
     }
     if (hash.startsWith('activity=')) {
       state.activity = await api(`/api/activities/${hash.slice(9)}`);
@@ -38,19 +46,27 @@ async function route() {
   } catch (error) { notice(error.message); }
 }
 function renderCategories() {
-  const cards = state.categories.map(category => {
-    const a = element('a', undefined, 'card'); a.href = `#category=${category.id}`;
-    a.append(element('strong', category.name), element('span', `${category.count} 个活动`, 'muted')); return a;
+  const tabs = state.categories.map(category => {
+    const a = element('a', undefined, 'category-tab'); a.href = `#category=${category.id}`;
+    a.setAttribute('aria-current', category.id === state.category?.id ? 'page' : 'false');
+    a.append(element('span', category.name), element('small', String(category.count))); return a;
   });
-  $('categories').replaceChildren(...(cards.length ? cards : [element('p', '还没有类别，点击“新增类别”开始。', 'muted')]));
+  $('categories').replaceChildren(...tabs);
 }
 function renderActivities(items) {
-  const cards = items.map(item => {
-    const a = element('a', undefined, 'card'); a.href = `#activity=${item.id}`;
-    if (item.poster) { const img = element('img'); img.src = assetUrl(item.poster); img.alt = ''; a.append(img); }
-    a.append(element('strong', item.title)); return a;
+  const rows = items.map(item => {
+    const row = element('tr');
+    const name = element('td');
+    const a = element('a', undefined, 'activity-link'); a.href = `#activity=${item.id}`;
+    if (item.poster) { const img = element('img'); img.src = assetUrl(item.poster); img.alt = ''; img.loading = 'lazy'; a.append(img); }
+    a.append(element('strong', item.title)); name.append(a);
+    const date = element('td', new Date(item.updated * 1000).toLocaleString('zh-CN'), 'muted');
+    row.append(name, date); return row;
   });
-  $('activities').replaceChildren(...(cards.length ? cards : [element('p', '这个类别还没有活动。', 'muted')]));
+  $('activities').replaceChildren(...rows);
+  $('activities-empty').hidden = items.length > 0;
+  $('activities-empty').textContent = state.category
+    ? '这个分组还没有活动，点击“新增活动”开始。' : '还没有分组，点击“新建分组”开始。';
 }
 function renderDetail(item) {
   $('detail-title').textContent = item.title;
