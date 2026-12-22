@@ -694,17 +694,6 @@ $("quick-file").onchange = (event) => { addQuickFiles(event.target.files); event
 $("quick-urls").addEventListener("input", () => { quickDraft = null; });
 quickDialog.addEventListener("cancel", (event) => { if (quickBusy) event.preventDefault(); });
 
-function historyFile(name, path) {
-  const file = taskFile(name, path);
-  if (path) {
-    file.insertAdjacentHTML("beforeend", `<svg viewBox="0 0 24 24" aria-hidden="true" fill="none"
-      stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-      <path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/>
-    </svg>`);
-  }
-  return file;
-}
-
 function historyTask(entry, job, groupId) {
   const card = node("tr", "history-task-card");
   const header = node("td", "history-task-header");
@@ -756,7 +745,8 @@ function historyTask(entry, job, groupId) {
   const endpoint = "/api/jobs/" + entry.id;
   items.forEach((item, index) => {
     const line = node("li");
-    line.append(historyFile(item.name, item.downloadable ? endpoint + "/files/" + index : ""));
+    line.append(taskFileLine(item.name, item.downloadable ? endpoint + "/files/" + index : "",
+      () => openMediaPreview(job, index, item.name)));
     if (!item.downloadable && job.state === "done") line.append(node("span", "history-file-note", "源文件不可下载"));
     mediaList.append(line);
   });
@@ -766,7 +756,8 @@ function historyTask(entry, job, groupId) {
   const outputs = node("ul", "history-file-list");
   groups.forEach((group, index) => {
     const line = node("li");
-    line.append(historyFile(group.name, group.downloadable ? endpoint + "/outputs/" + index : ""));
+    line.append(taskFileLine(group.name, group.downloadable ? endpoint + "/outputs/" + index : "",
+      () => openTextPreview(job, index, group.name)));
     outputs.append(line);
   });
   text.append(outputs);
@@ -777,11 +768,21 @@ function historyTask(entry, job, groupId) {
   badge.dataset.state = job?.state || "unknown";
   status.append(badge);
 
-  const actions = node("td", "history-actions");
-  const link = node("a", "history-detail", "查看任务");
-  link.href = "#task=" + entry.id;
-  actions.append(link);
-  card.append(media, text, status, groupCell, actions, header);
+  // 操作列移除：整行点击进详情（交互元素除外）。
+  const openDetail = () => { location.hash = "task=" + entry.id; };
+  card.addEventListener("click", (event) => {
+    if (event.target.closest("button, a, select, input")) return;
+    openDetail();
+  });
+  card.tabIndex = 0;
+  card.addEventListener("keydown", (event) => {
+    if (event.target !== card) return;
+    if (event.key === "Enter" || event.key === " ") {
+      event.preventDefault();
+      openDetail();
+    }
+  });
+  card.append(media, text, status, groupCell, header);
   return card;
 }
 
