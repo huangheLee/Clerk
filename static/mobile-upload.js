@@ -22,7 +22,7 @@ const list = document.getElementById("list");
 const fatal = document.getElementById("fatal");
 const picker = document.getElementById("file");
 const pickLabel = document.querySelector("label.pick");
-const doneBanner = document.getElementById("done-banner");
+const doneDialog = document.getElementById("done-dialog");
 const debugLog = document.getElementById("debug-log");
 
 // 开发阶段排查日志：打印在进度条下方的日志面板。
@@ -58,8 +58,8 @@ function syncPicker() {
 
 function updateTitle() {
   if (uploading > 0) {
-    const sent = entries.reduce((sum, entry) => sum + entry.sent, 0);
-    const pct = totalBytes ? Math.floor(sent / totalBytes * 100) : 0;
+    const received = entries.reduce((sum, entry) => sum + entry.received, 0);
+    const pct = totalBytes ? Math.floor(received / totalBytes * 100) : 0;
     document.title = `⏫ ${pct}% 上传中`;
   } else if (selected && failed > 0 && finished + failed === selected) {
     document.title = "⚠️ 部分上传失败";
@@ -70,21 +70,30 @@ function updateTitle() {
   }
 }
 
+let doneShown = false;
+// 上传完成：弹出完成弹窗并结束巡检——手机端使命结束，电脑端后续操作不再同步到本页。
 function maybeFinish() {
   updateTitle();
   syncPicker();
   if (!selected || uploading > 0 || failed > 0 || !entries.every(entry => entry.done)) return;
-  doneBanner.hidden = false;
-  // 页签提醒后尝试自动关闭；浏览器不允许关闭非脚本打开的页签时保留提示横幅。
-  const tryClose = () => { try { window.close(); } catch (error) { /* 浏览器拒绝关闭 */ } };
-  tryClose();
-  setTimeout(tryClose, 1500);
+  if (doneShown) return;
+  doneShown = true;
+  clearInterval(pollTimer);
+  pollTimer = null;
+  for (const xhr of activeXhrs) xhr.abort();
+  activeXhrs.clear();
+  queue.length = 0;
+  doneDialog.showModal();
+}
+document.getElementById("done-close-page").onclick = () => {
+  try { window.close(); } catch (error) { /* 浏览器拒绝关闭 */ }
   setTimeout(() => {
     if (!window.closed) {
-      doneBanner.textContent = "✅ 全部上传完成，请关闭本页回到电脑端开始转录。";
+      document.getElementById("done-hint").textContent = "浏览器不允许自动关闭，请手动关闭本页。";
     }
-  }, 2500);
-}
+  }, 300);
+};
+document.getElementById("done-stay").onclick = () => doneDialog.close();
 
 function showFatal(text) {
   fatal.hidden = false;
@@ -183,18 +192,17 @@ function applyCover(entry, data) {
   }
 }
 
+// 进度以服务端确认接收的字节为准（与电脑端一致），不含在途未确认字节。
 function paint(entry) {
-  const sent = Math.min(entry.received + [...entry.slots.values()]
-    .filter(slot => !slot.acked).reduce((sum, slot) => sum + slot.sent, 0), entry.size);
-  entry.sent = sent;
+  const received = Math.min(entry.received, entry.size);
   entry.bar.max = entry.size;
-  entry.bar.value = sent;
-  if (sent >= entry.size && entry.done) {
+  entry.bar.value = received;
+  if (received >= entry.size && entry.done) {
     entry.state.className = "state done";
     entry.state.textContent = `上传完成 · 总大小 ${formatSize(entry.size)}`;
   } else {
     entry.state.className = "state";
-    entry.state.textContent = `上传中 ${Math.floor(sent / entry.size * 100)}% · 已上传 ${formatSize(sent)} / 总大小 ${formatSize(entry.size)}`;
+    entry.state.textContent = `上传中 ${Math.floor(received / entry.size * 100)}% · 确认接收 ${formatSize(received)} / 总大小 ${formatSize(entry.size)}`;
   }
 }
 
@@ -213,10 +221,6 @@ function sendSlot(entry, slot) {
     let lastLog = 0;
     xhr.upload.onprogress = event => {
       if (!event.lengthComputable) return;
-      const record = entry.slots.get(slot);
-      record.sent = event.loaded;
-      paint(entry);
-      updateTitle();
       const now = Date.now();
       if (now - lastLog > 1000) {
         lastLog = now;
@@ -320,6 +324,14 @@ function startPoll() {
       }
       haltGrace = 0;
       const data = await response.json();
+      // 以服务端确认接收进度刷新本页进度（与电脑端同源）。
+      data.items.forEach((item, i) => {
+        if (entries[i] && !entries[i].done) {
+          entries[i].received = Math.max(entries[i].received, item.received);
+          paint(entries[i]);
+        }
+      });
+      updateTitle();
       // 电脑端已提交：以服务端状态为准收尾（末片确认丢失/重传也不误报终止）。
       if (data.committed) {
         data.items.forEach((item, i) => {
@@ -401,7 +413,6 @@ async function upload(file, entry, index) {
 picker.onchange = event => {
   if (halted) return;
   fatal.hidden = true;
-  doneBanner.hidden = true;
   for (const file of event.target.files) {
     if (!file.size) { showFatal("存在空文件，请重新选择。"); continue; }
     selected += 1;

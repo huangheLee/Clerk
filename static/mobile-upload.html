@@ -22,7 +22,6 @@
       <summary>上传日志（排查用）<button id="copy-log" type="button">复制</button></summary>
       <pre id="debug-log"></pre>
     </details>
-    <p id="done-banner" hidden>✅ 全部上传完成，正在尝试自动关闭本页…</p>
     <p id="fatal" hidden></p>
   </main>
   <div id="halt-overlay" hidden>
@@ -51,6 +50,22 @@
       <p id="scan-hint" class="meta">也可用系统相机扫描电脑端「扫码上传」界面的新二维码。</p>
     </div>
   </div>
+  <dialog id="done-dialog" aria-labelledby="done-title">
+    <div class="expired-card">
+      <div class="done-icon" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M4 12.5l5 5L20 6.5"/>
+        </svg>
+      </div>
+      <h1 id="done-title">上传完成</h1>
+      <p class="meta">全部音视频已被服务器确认接收，手机端使命结束；电脑端后续操作不再同步到本页。</p>
+      <p id="done-hint" class="meta"></p>
+      <div class="scan-controls">
+        <button id="done-close-page" class="button primary-small" type="button">关闭本页</button>
+        <button id="done-stay" class="button secondary" type="button">知道了</button>
+      </div>
+    </div>
+  </dialog>
   <script defer src="/static/mobile-upload.js"></script>
   <script defer src="/static/vendor/jsqr.js"></script>
   <script defer src="/static/mobile-scan.js"></script>
