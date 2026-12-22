@@ -4,6 +4,7 @@ import hashlib
 import hmac
 import io
 import json
+import mimetypes
 import os
 import re
 import shutil
@@ -320,8 +321,25 @@ def download_source(job_id, index):
     path = downloadable_source(job, index)
     if path is None:
         abort(404, "媒体文件不可下载。")
-    return send_file(path, as_attachment=True, download_name=job["items"][index]["name"],
+    name = job["items"][index]["name"]
+    if request.args.get("preview"):
+        # 页内预览：按扩展名给正确 MIME 且 inline，供 video/audio 标签播放。
+        return send_file(path, as_attachment=False, download_name=name,
+                         mimetype=mimetypes.guess_type(name)[0] or "video/mp4", max_age=0)
+    return send_file(path, as_attachment=True, download_name=name,
                      mimetype="application/octet-stream", max_age=0)
+
+
+@app.delete("/api/jobs/<job_id>")
+def delete_job(job_id):
+    # 删除任务记录与媒体文件；已生成的文档（含合并文档）不受影响。
+    with jobs.transaction() as db:
+        job = job_or_404(jobs.load(job_id, db))
+        if job["state"] in {"queued", "running"}:
+            abort(409, "任务正在进行中，请完成或失败后再删除。")
+        db.execute("DELETE FROM jobs WHERE id = ?", (job_id,))
+    shutil.rmtree(jobs.directory(job_id), ignore_errors=True)
+    return {"deleted": True}
 
 
 @app.put("/api/jobs/<job_id>/files/<int:index>")

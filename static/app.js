@@ -837,10 +837,82 @@ function itemProgress(item) {
   return bar;
 }
 
+// 文件名点击预览；悬浮右侧出现下载按钮。
+function taskFileLine(name, url, onPreview) {
+  const line = node("div", "task-file-line");
+  const label = node("button", "task-file-name task-preview-name", name);
+  label.type = "button";
+  label.title = url ? `预览 ${name}` : name;
+  label.disabled = !url;
+  label.onclick = onPreview;
+  line.append(label);
+  if (url) {
+    const download = node("a", "task-download", "下载");
+    download.href = url;
+    download.download = name;
+    download.title = `下载 ${name}`;
+    download.setAttribute("aria-label", `下载 ${name}`);
+    line.append(download);
+  }
+  return line;
+}
+
+const taskPreviewDialog = $("task-preview-dialog");
+
+function openMediaPreview(job, index, name) {
+  $("task-preview-title").textContent = name;
+  const video = document.createElement("video");
+  video.controls = true;
+  video.playsInline = true;
+  video.preload = "metadata";
+  video.src = `/api/jobs/${job.id}/files/${index}?preview=1`;
+  $("task-preview-body").replaceChildren(video);
+  taskPreviewDialog.showModal();
+}
+
+async function openTextPreview(job, position, name) {
+  $("task-preview-title").textContent = name;
+  const pre = node("pre", "task-preview-text", "正在加载…");
+  $("task-preview-body").replaceChildren(pre);
+  taskPreviewDialog.showModal();
+  try {
+    const response = await fetch(`/api/jobs/${job.id}/outputs/${position}`);
+    if (!response.ok) throw new Error(`加载失败（${response.status}）`);
+    pre.textContent = await response.text();
+  } catch (error) {
+    pre.textContent = error.message;
+  }
+}
+$("task-preview-close").onclick = () => taskPreviewDialog.close();
+taskPreviewDialog.onclose = () => {
+  const video = $("task-preview-body").querySelector("video");
+  if (video) video.pause();
+};
+
+$("delete-task").onclick = async () => {
+  const job = visibleJob;
+  if (!job) return;
+  if (!confirm(`删除任务「${job.items[0]?.name || job.id}」及其媒体文件？已生成的文档（含合并文档）不会被删除。`)) return;
+  const button = $("delete-task");
+  button.disabled = true;
+  try {
+    await api(`/api/jobs/${job.id}`, { method: "DELETE" });
+    try {
+      localStorage.setItem(historyKey, JSON.stringify(readHistory().filter(entry => entry.id !== job.id)));
+    } catch (error) { /* 本地历史可选 */ }
+    location.hash = "history";
+  } catch (error) {
+    message("task-message", error.message);
+  } finally {
+    button.disabled = false;
+  }
+};
+
 function taskMediaRow(job, item, index) {
   const row = node("tr");
   const audio = node("td", "task-audio");
-  audio.append(taskFile(item.name, item.downloadable ? `/api/jobs/${job.id}/files/${index}` : ""));
+  audio.append(taskFileLine(item.name, item.downloadable ? `/api/jobs/${job.id}/files/${index}` : "",
+    () => openMediaPreview(job, index, item.name)));
 
   // 文本列：转录完成前显示进度条，完成后显示输出文本。
   const text = node("td", "task-text");
@@ -854,7 +926,8 @@ function taskMediaRow(job, item, index) {
   } else {
     for (const {group, position} of outputs) {
       const line = node("div", "task-output-line");
-      line.append(taskFile(group.name, group.downloadable ? `/api/jobs/${job.id}/outputs/${position}` : ""));
+      line.append(taskFileLine(group.name, group.downloadable ? `/api/jobs/${job.id}/outputs/${position}` : "",
+        () => openTextPreview(job, position, group.name)));
       if (group.indices.length > 1) line.append(node("span", "meta", `合并 ${group.indices.length} 个来源`));
       if (group.state !== "done") line.append(node("span", "meta", states[group.state]));
       if (group.error) line.append(node("span", "error", group.error));

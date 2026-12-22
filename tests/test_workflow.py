@@ -459,6 +459,32 @@ class WorkflowTest(unittest.TestCase):
                                     data={"file": (io.BytesIO(b"not an image"), "x.png")})
         self.assertEqual(rejected.status_code, 400)
 
+    def test_job_delete_keeps_documents_and_preview_mime(self):
+        payload = self.wav.read_bytes()
+        url = self.prepare({"items": [{"kind": "file", "name": "a.wav", "size": len(payload)}]})
+        job_id = url.rsplit("/", 1)[-1]
+        self.put(url + "/files/0", 0, payload)
+        self.client.post(url + "/start", headers=self.headers)
+        with patch.object(asr, "recognize_file", return_value="转录正文"):
+            worker.process(jobs.claim())
+        preview = self.client.get(url + "/files/0?preview=1")
+        self.assertEqual(preview.status_code, 200)
+        self.assertNotEqual(preview.mimetype, "application/octet-stream")
+        self.assertIn("inline", preview.headers.get("Content-Disposition", ""))
+        merged = self.client.post(url + "/merge-document", headers=self.headers)
+        self.assertEqual(merged.status_code, 200, merged.get_data(as_text=True))
+        doc_id = merged.json["id"]
+        deleted = self.client.delete(url, headers=self.headers)
+        self.assertEqual(deleted.status_code, 200, deleted.get_data(as_text=True))
+        self.assertEqual(self.client.get(url).status_code, 404)
+        # 已合并文档不受任务删除影响。
+        self.assertIsNotNone(documents.get(doc_id))
+        # 进行中的任务禁止删除。
+        running = self.prepare({"items": [{"kind": "file", "name": "b.wav", "size": len(payload)}]})
+        self.put(running + "/files/0", 0, payload)
+        self.client.post(running + "/start", headers=self.headers)
+        self.assertEqual(self.client.delete(running, headers=self.headers).status_code, 409)
+
     def test_auth_and_media_url_validation(self):
         with patch.dict("os.environ", {"APP_USER": "asr", "APP_PASSWORD": "local-test-password"}):
             self.assertEqual(self.client.get("/").status_code, 401)

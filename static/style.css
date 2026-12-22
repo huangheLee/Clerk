@@ -117,6 +117,24 @@ fieldset { margin: 0; padding: 0; border: 0; }
 .task-output-line .error, .task-status .error { display: block; margin-top: 4px; }
 .task-output-line { display: grid; gap: 2px; }
 .task-output-line + .task-output-line { margin-top: 8px; }
+/* 文件名点击预览；悬浮右侧出现下载按钮 */
+.task-file-line { display: flex; align-items: center; gap: 8px; min-width: 0; }
+button.task-file-name { background: none; border: 0; padding: 0; font: inherit; text-align: left;
+  cursor: pointer; color: var(--green-dark); text-decoration: underline; text-underline-offset: 3px;
+  overflow-wrap: anywhere; }
+button.task-file-name:hover:not(:disabled) { text-decoration-thickness: 2px; color: var(--green); }
+button.task-file-name:disabled { color: var(--muted); text-decoration: none; cursor: default; }
+.task-download { flex: none; opacity: 0; pointer-events: none; font-size: 12px; color: var(--green-dark);
+  border: 1px solid var(--line); border-radius: 6px; padding: 2px 8px; background: white; text-decoration: none; }
+.task-file-line:hover .task-download, .task-download:focus-visible { opacity: 1; pointer-events: auto; }
+.task-download:hover { background: var(--pale); }
+.task-delete { color: var(--error); border-color: #e5c8c4; }
+.task-delete:hover:not(:disabled) { background: #fbe9e7; border-color: var(--error); }
+#task-preview-dialog { width: min(56rem, calc(100% - 24px)); }
+.task-preview-body video { width: 100%; max-height: 70dvh; border-radius: 10px; background: #000; }
+.task-preview-text { margin: 0; padding: 12px 14px; max-height: 65dvh; overflow: auto;
+  border: 1px solid var(--line); border-radius: 10px; background: #f7f9f8;
+  font: 13px/1.7 ui-monospace, SFMono-Regular, Menlo, monospace; white-space: pre-wrap; overflow-wrap: anywhere; }
 .task-state { color: var(--muted); }
 .task-state[data-state="done"] { color: var(--green); }
 .task-state[data-state="failed"] { color: var(--error); }
@@ -987,7 +1005,7 @@ a.task-file-name:hover { text-decoration-thickness: 2px; color: var(--green); }
 }
 .directory-branch[aria-expanded="true"]::after { transform: rotate(45deg); }
 
-#extract-dialog, #directory-dialog, #document-action-dialog, #document-move-dialog, #quick-task-dialog, #compare-extract-dialog, #group-transfer-dialog, #document-history-dialog {
+#extract-dialog, #directory-dialog, #document-action-dialog, #document-move-dialog, #quick-task-dialog, #compare-extract-dialog, #group-transfer-dialog, #document-history-dialog, #task-preview-dialog {
   width: min(38rem, calc(100% - 24px));
   max-height: calc(100dvh - 24px);
   padding: clamp(14px, 4vw, 24px);
@@ -997,7 +1015,7 @@ a.task-file-name:hover { text-decoration-thickness: 2px; color: var(--green); }
   color: var(--ink);
 }
 #document-move-dialog { max-width: 26rem; }
-#extract-dialog::backdrop, #directory-dialog::backdrop, #document-action-dialog::backdrop, #document-move-dialog::backdrop, #quick-task-dialog::backdrop, #compare-extract-dialog::backdrop, #group-transfer-dialog::backdrop, #document-history-dialog::backdrop { background: #14292266; }
+#extract-dialog::backdrop, #directory-dialog::backdrop, #document-action-dialog::backdrop, #document-move-dialog::backdrop, #quick-task-dialog::backdrop, #compare-extract-dialog::backdrop, #group-transfer-dialog::backdrop, #document-history-dialog::backdrop, #task-preview-dialog::backdrop { background: #14292266; }
 #document-history-dialog { width: min(64rem, calc(100% - 24px)); }
 #template-editor-dialog { width: min(1100px, calc(100vw - 24px)); height: min(900px, calc(100dvh - 24px)); max-width: none; padding: 18px; overflow: hidden; }
 #template-editor-dialog::backdrop { background: #14292288; }

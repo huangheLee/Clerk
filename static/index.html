@@ -377,6 +377,7 @@
           <button id="merge-document" class="button secondary" type="button" hidden>合并为一篇文档</button>
           <button id="merge-reorder" class="button secondary" type="button" hidden>调整顺序</button>
           <button id="merge-view" class="button secondary" type="button" hidden>去查看</button>
+          <button id="delete-task" class="button secondary task-delete" type="button">删除任务</button>
         </div>
         <table class="task-table" aria-labelledby="task-title">
           <thead>
@@ -695,6 +696,16 @@
           </div>
         </fieldset>
       </form>
+    </dialog>
+
+    <dialog id="task-preview-dialog" aria-labelledby="task-preview-title">
+      <div class="form-stack">
+        <div class="words-dialog-head">
+          <h2 id="task-preview-title">预览</h2>
+          <button type="button" id="task-preview-close" class="button secondary">关闭</button>
+        </div>
+        <div id="task-preview-body" class="task-preview-body"></div>
+      </div>
     </dialog>
 
     <dialog id="quick-task-dialog" aria-labelledby="quick-task-title">
