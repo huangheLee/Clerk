@@ -758,21 +758,56 @@
     return anchor;
   }
 
-  function workbenchWidgetCard(widget) {
-    const card = node("section", "workbench-widget");
+  function workbenchId() {
+    return (crypto.randomUUID ? crypto.randomUUID() : Math.random().toString(16).slice(2) + Date.now().toString(16)).replace(/-/g, "");
+  }
+
+  function findWorkbenchWidget(id) {
+    for (let index = 0; index < workbenchWidgets.length; index++) {
+      const widget = workbenchWidgets[index];
+      if (widget.id === id) return { widget, parent: workbenchWidgets, index };
+      if (widget.type === "zone") {
+        const childIndex = widget.children.findIndex((child) => child.id === id);
+        if (childIndex >= 0) return { widget: widget.children[childIndex], parent: widget.children, index: childIndex };
+      }
+    }
+    return null;
+  }
+
+  function removeWorkbenchWidget(id) {
+    const found = findWorkbenchWidget(id);
+    return found ? found.parent.splice(found.index, 1)[0] : null;
+  }
+
+  function countWorkbenchWidgets() {
+    return workbenchWidgets.reduce((sum, widget) => sum + 1 + (widget.type === "zone" ? widget.children.length : 0), 0);
+  }
+
+  function clearWorkbenchDropHints() {
+    for (const el of $("workbench").querySelectorAll(".drop-target, .drop-before, .drop-after")) {
+      el.classList.remove("drop-target", "drop-before", "drop-after");
+    }
+  }
+
+  function workbenchWidgetCard(widget, inZone = false) {
+    const card = node("section", "workbench-widget" + (widget.type === "zone" ? " workbench-zone" : "")
+      + (inZone ? " workbench-child" : "") + (widget.color ? ` wb-c-${widget.color}` : ""));
+    card.dataset.widget = widget.id;
     const head = node("div", "workbench-head");
-    head.title = "按住拖动，位置按 10px 网格吸附";
+    head.title = inZone ? "按住拖动：区块内排序、拖入其他区块或拖出到画布" : "按住拖动，位置按 10px 网格吸附；拖入区块可归组";
     head.append(node("h2", "", widget.type === "recent" ? "最近编辑" : widget.title));
-    if (widget.type === "table") {
+    if (widget.type !== "recent") {
       const actions = node("div", "workbench-actions");
       const edit = node("button", "text-button", "编辑");
       edit.type = "button";
-      edit.onclick = () => openWorkbenchEditor(widget);
+      edit.onclick = () => widget.type === "zone" ? openWorkbenchZoneEditor(widget) : openWorkbenchEditor(widget);
       const remove = node("button", "text-button", "删除");
       remove.type = "button";
       remove.onclick = () => {
         workbenchDeleting = widget.id;
-        $("workbench-delete-message").textContent = `删除表格「${widget.title}」？其中的超链接将一并移除。`;
+        $("workbench-delete-message").textContent = widget.type === "zone"
+          ? `删除区块「${widget.title}」？区块内的卡片将移回画布。`
+          : `删除表格「${widget.title}」？其中的超链接将一并移除。`;
         workbenchDeleteDialog.showModal();
       };
       actions.append(edit, remove);
@@ -787,46 +822,110 @@
         list.append(...docs.map((doc) => libraryItem(doc)));
         card.append(list);
       }
+    } else if (widget.type === "zone") {
+      const body = node("div", "workbench-zone-body");
+      body.append(...widget.children.map((child) => workbenchWidgetCard(child, true)));
+      if (!widget.children.length) body.append(node("p", "meta workbench-zone-hint", "把卡片拖到这里归组"));
+      card.append(body);
     } else {
       const table = node("table", "workbench-table");
       const body = node("tbody");
-      for (const row of widget.rows) {
-        const tr = node("tr");
+      widget.rows.forEach((row, rowIndex) => {
+        const rowColor = widget.row_colors?.[rowIndex];
+        const tr = node("tr", rowColor ? `wb-c-${rowColor}` : "");
         for (const cell of row) {
           const td = node("td");
           td.append(workbenchLink(cell));
           tr.append(td);
         }
         body.append(tr);
-      }
+      });
       table.append(body);
       card.append(table);
     }
-    // 自由拖拽：按住标题移动到任意位置，坐标按 10px 网格吸附，松手即保存。
+    // 自由拖拽：画布卡片按 10px 吸附移动；非区块卡片可拖入区块归组，区块内卡片可排序或拖出画布。
     head.onpointerdown = (event) => {
-      if (event.button !== 0 || event.target.closest("button, a, input")) return;
+      if (event.button !== 0 || event.target.closest("button, a, input, select")) return;
       event.preventDefault();
+      const cardRect = card.getBoundingClientRect();
+      const grabX = event.clientX - cardRect.left, grabY = event.clientY - cardRect.top;
       const startX = event.clientX, startY = event.clientY;
       const originX = widget.x || 0, originY = widget.y || 0;
-      let moved = false;
+      let moved = false, hoverZone = null, hoverChild = null, hoverBefore = false;
       head.setPointerCapture(event.pointerId);
       const move = (moveEvent) => {
         const dx = moveEvent.clientX - startX, dy = moveEvent.clientY - startY;
         if (!moved && Math.abs(dx) < 3 && Math.abs(dy) < 3) return;
-        moved = true;
-        card.classList.add("dragging");
-        widget.x = Math.max(0, Math.round((originX + dx) / 10) * 10);
-        widget.y = Math.max(0, Math.round((originY + dy) / 10) * 10);
-        card.style.left = widget.x + "px";
-        card.style.top = widget.y + "px";
-        sizeWorkbench();
+        if (!moved) {
+          moved = true;
+          card.classList.add("dragging");
+          card.style.pointerEvents = "none";
+        }
+        if (inZone) {
+          card.style.transform = `translate(${dx}px, ${dy}px)`;
+        } else {
+          widget.x = Math.max(0, Math.round((originX + dx) / 10) * 10);
+          widget.y = Math.max(0, Math.round((originY + dy) / 10) * 10);
+          card.style.left = widget.x + "px";
+          card.style.top = widget.y + "px";
+          sizeWorkbench();
+        }
+        clearWorkbenchDropHints();
+        hoverZone = null;
+        hoverChild = null;
+        if (widget.type === "zone") return;
+        const under = document.elementFromPoint(moveEvent.clientX, moveEvent.clientY);
+        const zoneEl = under && under.closest(".workbench-zone");
+        if (!zoneEl || zoneEl === card) return;
+        hoverZone = zoneEl.dataset.widget;
+        zoneEl.classList.add("drop-target");
+        const childEl = under.closest(".workbench-child");
+        if (childEl && childEl !== card && zoneEl.contains(childEl)) {
+          hoverChild = childEl.dataset.widget;
+          const rect = childEl.getBoundingClientRect();
+          hoverBefore = moveEvent.clientY < rect.top + rect.height / 2;
+          childEl.classList.add(hoverBefore ? "drop-before" : "drop-after");
+        }
       };
-      const finish = () => {
+      const finish = (upEvent) => {
         head.removeEventListener("pointermove", move);
         head.removeEventListener("pointerup", finish);
         head.removeEventListener("pointercancel", finish);
         card.classList.remove("dragging");
-        if (moved) saveWorkbench();
+        card.style.pointerEvents = "";
+        card.style.transform = "";
+        clearWorkbenchDropHints();
+        if (!moved) return;
+        if (upEvent.type === "pointercancel") {
+          widget.x = originX;
+          widget.y = originY;
+          renderWorkbench();
+          return;
+        }
+        if (hoverZone) {
+          const zone = findWorkbenchWidget(hoverZone)?.widget;
+          if (zone && (zone.children.some((child) => child.id === widget.id) || zone.children.length < 10)) {
+            const movedWidget = removeWorkbenchWidget(widget.id);
+            delete movedWidget.x;
+            delete movedWidget.y;
+            let index = zone.children.length;
+            if (hoverChild) {
+              const childIndex = zone.children.findIndex((child) => child.id === hoverChild);
+              if (childIndex >= 0) index = hoverBefore ? childIndex : childIndex + 1;
+            }
+            zone.children.splice(index, 0, movedWidget);
+          } else {
+            message("library-message", "区块内最多 10 个卡片。");
+          }
+        } else if (inZone) {
+          const wrap = $("workbench");
+          const rect = wrap.getBoundingClientRect();
+          const movedWidget = removeWorkbenchWidget(widget.id);
+          movedWidget.x = Math.max(0, Math.round((upEvent.clientX - rect.left + wrap.scrollLeft - grabX) / 10) * 10);
+          movedWidget.y = Math.max(0, Math.round((upEvent.clientY - rect.top - grabY) / 10) * 10);
+          workbenchWidgets.push(movedWidget);
+        }
+        saveWorkbench();
       };
       head.addEventListener("pointermove", move);
       head.addEventListener("pointerup", finish);
@@ -883,14 +982,20 @@
 
   function openWorkbenchEditor(widget) {
     workbenchDraft = widget
-      ? { id: widget.id, title: widget.title, rows: widget.rows.map((row) => row.map((cell) => ({ ...cell }))) }
-      : { id: (crypto.randomUUID ? crypto.randomUUID() : Math.random().toString(16).slice(2) + Date.now().toString(16)).replace(/-/g, ""),
-          title: "", rows: [[{ text: "", url: "" }], [{ text: "", url: "" }]] };
+      ? { id: widget.id, title: widget.title, color: widget.color || "",
+          rows: widget.rows.map((row) => row.map((cell) => ({ ...cell }))),
+          rowColors: widget.rows.map((_, index) => widget.row_colors?.[index] || "") }
+      : { id: workbenchId(), title: "", color: "",
+          rows: [[{ text: "", url: "" }], [{ text: "", url: "" }]], rowColors: ["", ""] };
     $("workbench-name").value = workbenchDraft.title;
+    $("workbench-color").value = workbenchDraft.color;
     message("workbench-error");
     renderWorkbenchEditor();
     workbenchDialog.showModal();
   }
+
+  const WORKBENCH_COLOR_OPTIONS = [["", "底色"], ["gray", "灰"], ["red", "红"], ["orange", "橙"],
+    ["yellow", "黄"], ["green", "绿"], ["blue", "蓝"], ["purple", "紫"]];
 
   function renderWorkbenchEditor() {
     const wrap = $("workbench-cells");
@@ -920,6 +1025,7 @@
       delRow.disabled = workbenchDraft.rows.length <= 1;
       delRow.onclick = () => {
         workbenchDraft.rows.splice(rowIndex, 1);
+        workbenchDraft.rowColors.splice(rowIndex, 1);
         renderWorkbenchEditor();
       };
       line.append(delRow);
@@ -940,13 +1046,32 @@
         box.append(text, url);
         line.append(box);
       }
+      const rowColor = node("select", "workbench-row-color");
+      for (const [value, label] of WORKBENCH_COLOR_OPTIONS) rowColor.add(new Option(label, value));
+      rowColor.value = workbenchDraft.rowColors[rowIndex];
+      rowColor.title = "本行底色";
+      rowColor.onchange = () => { workbenchDraft.rowColors[rowIndex] = rowColor.value; };
+      line.append(rowColor);
       wrap.append(line);
     });
   }
 
-  $("workbench-add").onclick = () => openWorkbenchEditor(null);
+  const workbenchAddMenu = $("workbench-add-menu");
+  $("workbench-add").onclick = (event) => {
+    event.stopPropagation();
+    workbenchAddMenu.hidden = !workbenchAddMenu.hidden;
+    $("workbench-add").setAttribute("aria-expanded", String(!workbenchAddMenu.hidden));
+  };
+  document.addEventListener("click", (event) => {
+    if (event.target.closest(".workbench-add-wrap")) return;
+    workbenchAddMenu.hidden = true;
+    $("workbench-add").setAttribute("aria-expanded", "false");
+  });
+  $("workbench-add-table").onclick = () => { workbenchAddMenu.hidden = true; openWorkbenchEditor(null); };
+  $("workbench-add-zone").onclick = () => { workbenchAddMenu.hidden = true; openWorkbenchZoneEditor(null); };
   $("workbench-add-row").onclick = () => {
     workbenchDraft.rows.push(workbenchDraft.rows[0].map(() => ({ text: "", url: "" })));
+    workbenchDraft.rowColors.push("");
     renderWorkbenchEditor();
   };
   $("workbench-add-col").onclick = () => {
@@ -975,16 +1100,83 @@
         }
       }
     }
-    const widget = { id: workbenchDraft.id, type: "table", title, rows: workbenchDraft.rows };
-    const index = workbenchWidgets.findIndex((item) => item.id === widget.id);
-    if (index >= 0) workbenchWidgets[index] = widget;
-    else workbenchWidgets.push(widget);
+    const widget = { id: workbenchDraft.id, type: "table", title, rows: workbenchDraft.rows,
+      row_colors: workbenchDraft.rowColors };
+    const color = $("workbench-color").value;
+    if (color) widget.color = color;
+    const found = findWorkbenchWidget(widget.id);
+    if (found) {
+      if (Number.isFinite(found.widget.x)) { widget.x = found.widget.x; widget.y = found.widget.y; }
+      found.parent[found.index] = widget;
+    } else {
+      if (countWorkbenchWidgets() >= 30) {
+        message("workbench-error", "工作台组件最多 30 个（含区块内卡片）。");
+        return;
+      }
+      workbenchWidgets.push(widget);
+    }
     workbenchDialog.close();
     await saveWorkbench();
   };
+
+  // 区块：标题 + 底色的容器，卡片拖入归组、拖出回画布。
+  let workbenchZoneDraft = null;
+  const workbenchZoneDialog = $("workbench-zone-dialog");
+
+  function openWorkbenchZoneEditor(widget) {
+    workbenchZoneDraft = widget
+      ? { id: widget.id, title: widget.title, color: widget.color || "", children: widget.children }
+      : { id: workbenchId(), title: "", color: "", children: [] };
+    $("workbench-zone-name").value = workbenchZoneDraft.title;
+    $("workbench-zone-color").value = workbenchZoneDraft.color;
+    message("workbench-zone-error");
+    workbenchZoneDialog.showModal();
+  }
+
+  $("workbench-zone-cancel").onclick = () => workbenchZoneDialog.close();
+  $("workbench-zone-form").onsubmit = async (event) => {
+    event.preventDefault();
+    if (!workbenchWidgets) {
+      message("workbench-zone-error", "工作台尚未加载完成，请稍候重试。");
+      return;
+    }
+    const title = $("workbench-zone-name").value.trim();
+    if (!title) {
+      message("workbench-zone-error", "请填写区块标题。");
+      return;
+    }
+    const widget = { id: workbenchZoneDraft.id, type: "zone", title, children: workbenchZoneDraft.children };
+    const color = $("workbench-zone-color").value;
+    if (color) widget.color = color;
+    const found = findWorkbenchWidget(widget.id);
+    if (found) {
+      if (Number.isFinite(found.widget.x)) { widget.x = found.widget.x; widget.y = found.widget.y; }
+      found.parent[found.index] = widget;
+    } else {
+      if (countWorkbenchWidgets() >= 30) {
+        message("workbench-zone-error", "工作台组件最多 30 个（含区块内卡片）。");
+        return;
+      }
+      workbenchWidgets.push(widget);
+    }
+    workbenchZoneDialog.close();
+    await saveWorkbench();
+  };
+
   $("workbench-delete-cancel").onclick = () => workbenchDeleteDialog.close();
   $("workbench-delete-confirm").onclick = async () => {
-    workbenchWidgets = workbenchWidgets.filter((item) => item.id !== workbenchDeleting);
+    const found = findWorkbenchWidget(workbenchDeleting);
+    if (found) {
+      // 删除区块不删内容：其中的卡片移回画布自动摆放。
+      if (found.widget.type === "zone") {
+        for (const child of found.widget.children) {
+          delete child.x;
+          delete child.y;
+          workbenchWidgets.push(child);
+        }
+      }
+      found.parent.splice(found.index, 1);
+    }
     workbenchDeleteDialog.close();
     await saveWorkbench();
   };

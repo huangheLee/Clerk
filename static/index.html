@@ -137,9 +137,15 @@
       <section id="library" class="library-content" aria-labelledby="library-title" hidden>
         <div class="card-heading">
           <h1 id="library-title">工作台</h1>
-          <button type="button" id="workbench-add" class="quick-cancel-x" aria-label="添加表格" title="添加表格">
-            <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
-          </button>
+          <div class="workbench-add-wrap">
+            <button type="button" id="workbench-add" class="quick-cancel-x" aria-label="添加组件" title="添加组件" aria-haspopup="true" aria-expanded="false">
+              <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+            </button>
+            <div id="workbench-add-menu" class="workbench-add-menu" hidden>
+              <button type="button" id="workbench-add-table">表格</button>
+              <button type="button" id="workbench-add-zone">区块</button>
+            </div>
+          </div>
         </div>
         <div id="workbench" class="workbench"></div>
         <h2 class="workbench-section-title">全部文档</h2>
@@ -723,6 +729,12 @@
         <h2 id="workbench-table-title">编辑表格</h2>
         <label class="field-label" for="workbench-name">表格标题</label>
         <input id="workbench-name" type="text" maxlength="60" placeholder="快捷入口">
+        <label class="field-label" for="workbench-color">卡片底色</label>
+        <select id="workbench-color" class="workbench-color-select">
+          <option value="">默认（白）</option><option value="gray">灰</option><option value="red">红</option>
+          <option value="orange">橙</option><option value="yellow">黄</option><option value="green">绿</option>
+          <option value="blue">蓝</option><option value="purple">紫</option>
+        </select>
         <div id="workbench-cells" class="workbench-cells"></div>
         <div class="capture-controls">
           <button type="button" id="workbench-add-row" class="button secondary">添加行</button>
@@ -732,6 +744,25 @@
         <p id="workbench-error" class="error" role="alert" hidden></p>
         <div class="document-actions directory-dialog-actions">
           <button type="button" id="workbench-cancel" class="button secondary">取消</button>
+          <button type="submit" class="button primary-small">保存</button>
+        </div>
+      </form>
+    </dialog>
+    <dialog id="workbench-zone-dialog" aria-labelledby="workbench-zone-title">
+      <form id="workbench-zone-form" class="form-stack">
+        <h2 id="workbench-zone-title">编辑区块</h2>
+        <label class="field-label" for="workbench-zone-name">区块标题</label>
+        <input id="workbench-zone-name" type="text" maxlength="60" placeholder="例如：常用工具">
+        <label class="field-label" for="workbench-zone-color">区块底色</label>
+        <select id="workbench-zone-color" class="workbench-color-select">
+          <option value="">默认（白）</option><option value="gray">灰</option><option value="red">红</option>
+          <option value="orange">橙</option><option value="yellow">黄</option><option value="green">绿</option>
+          <option value="blue">蓝</option><option value="purple">紫</option>
+        </select>
+        <p class="meta">把卡片拖进区块即可归组；拖出区块回到画布。</p>
+        <p id="workbench-zone-error" class="error" role="alert" hidden></p>
+        <div class="document-actions directory-dialog-actions">
+          <button type="button" id="workbench-zone-cancel" class="button secondary">取消</button>
           <button type="submit" class="button primary-small">保存</button>
         </div>
       </form>

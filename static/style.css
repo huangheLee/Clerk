@@ -64,6 +64,31 @@ h3 { font-size: 15px; }
 .workbench-widget { position: absolute; width: 320px; box-sizing: border-box; background: white;
   border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; min-width: 0; }
 .workbench-widget.dragging { opacity: .9; z-index: 5; box-shadow: 0 8px 20px rgba(23, 41, 34, .18); }
+/* 区块容器与区内卡片 */
+.workbench-zone { width: 360px; min-height: 110px; }
+.workbench-zone-body { display: grid; gap: 8px; }
+.workbench-zone-hint { margin: 0; text-align: center; padding: 14px 0; }
+.workbench-child { position: static; width: auto; }
+.workbench-child.dragging { position: relative; z-index: 10; }
+.workbench-zone.drop-target { outline: 2px dashed var(--green); outline-offset: 2px; }
+.workbench-child.drop-before { box-shadow: 0 -3px 0 0 var(--green); }
+.workbench-child.drop-after { box-shadow: 0 3px 0 0 var(--green); }
+/* 底色色板：卡片、区块、表格行共用（置于组件底色规则之后以覆盖默认白底） */
+.wb-c-gray { background: #f1f4f2; }
+.wb-c-red { background: #fbe9e7; }
+.wb-c-orange { background: #fdf0e2; }
+.wb-c-yellow { background: #faf5df; }
+.wb-c-green { background: #eaf5ee; }
+.wb-c-blue { background: #e8f0fb; }
+.wb-c-purple { background: #f2ecf9; }
+.workbench-add-wrap { position: relative; }
+.workbench-add-menu { position: absolute; right: 0; top: 36px; z-index: 20; display: grid; min-width: 120px;
+  background: white; border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 6px 18px rgba(23, 41, 34, .12); overflow: hidden; }
+.workbench-add-menu[hidden] { display: none; }
+.workbench-add-menu button { padding: 9px 16px; background: none; border: 0; text-align: left; cursor: pointer; font-size: 14px; }
+.workbench-add-menu button:hover { background: var(--pale); }
+.workbench-color-select { max-width: 200px; }
+.workbench-row-color { flex: none; width: 76px; }
 .workbench-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px;
   cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; }
 .workbench-widget.dragging .workbench-head { cursor: grabbing; }

@@ -199,58 +199,86 @@ def task_groups():
         return result
 
 
-def workbench_widgets(data):
-    """校验工作台布局：最近编辑组件 + 自定义超链接表格，顺序即展示顺序。"""
-    widgets = data.get("widgets")
-    if not isinstance(widgets, list) or not 1 <= len(widgets) <= 30:
-        abort(400, "工作台组件数量无效。")
-    def with_position(entry, source):
+WORKBENCH_COLORS = ("", "gray", "red", "orange", "yellow", "green", "blue", "purple")
+
+
+def workbench_color(value):
+    if not isinstance(value, str) or value not in WORKBENCH_COLORS:
+        abort(400, "底色无效。")
+    return value
+
+
+def workbench_widget(widget, seen, top=True):
+    """校验单个组件：最近编辑 / 超链接表格 / 区块（可含子卡片，禁止嵌套区块）。"""
+    if not isinstance(widget, dict):
+        abort(400, "工作台组件格式无效。")
+    wid = widget.get("id")
+    if not isinstance(wid, str) or not wid.isascii() or not 1 <= len(wid) <= 64 or wid in seen:
+        abort(400, "工作台组件标识无效。")
+    seen.add(wid)
+    if len(seen) > 30:
+        abort(400, "工作台组件数量无效（含区块内卡片最多 30 个）。")
+    kind = widget.get("type")
+    if kind not in ("recent", "table", "zone") or (kind == "zone" and not top):
+        abort(400, "工作台组件类型无效。")
+    entry = {"id": wid, "type": kind}
+    color = workbench_color(widget.get("color", ""))
+    if color:
+        entry["color"] = color
+    if kind == "table":
+        entry["title"] = text_value(widget.get("title", ""), 240).strip()
+        rows = widget.get("rows")
+        if not isinstance(rows, list) or not 1 <= len(rows) <= 50:
+            abort(400, "表格行数无效（1-50 行）。")
+        clean_rows = []
+        for row in rows:
+            if not isinstance(row, list) or not 1 <= len(row) <= 8:
+                abort(400, "表格列数无效（1-8 列）。")
+            clean = []
+            for cell in row:
+                if not isinstance(cell, dict):
+                    abort(400, "表格单元格格式无效。")
+                text = text_value(cell.get("text", ""), 480, allow_empty=True).strip()
+                url = text_value(cell.get("url", ""), 6144, allow_empty=True).strip()
+                if url and not url.startswith(("https://", "http://", "#")):
+                    abort(400, "超链接仅支持 http(s) 链接或 # 开头的页内地址。")
+                clean.append({"text": text, "url": url})
+            clean_rows.append(clean)
+        entry["rows"] = clean_rows
+        row_colors = widget.get("row_colors")
+        if row_colors is not None:
+            if not isinstance(row_colors, list) or len(row_colors) != len(rows):
+                abort(400, "行底色数量与行数不一致。")
+            entry["row_colors"] = [workbench_color(value) for value in row_colors]
+    elif kind == "zone":
+        entry["title"] = text_value(widget.get("title", ""), 240).strip()
+        children = widget.get("children", [])
+        if not isinstance(children, list) or len(children) > 10:
+            abort(400, "区块内卡片数量无效（最多 10 个）。")
+        entry["children"] = [workbench_widget(child, seen, top=False) for child in children]
+    if top:
         # 自由画布坐标（10px 网格吸附在客户端完成）；旧布局无坐标时由前端自动摆放。
         for key in ("x", "y"):
-            value = source.get(key)
+            value = widget.get(key)
             if value is None:
                 continue
             if type(value) is not int or not 0 <= value <= 20000:
                 abort(400, "工作台组件位置无效。")
             entry[key] = value
-        return entry
+    return entry
 
-    result, seen, recent = [], set(), 0
-    for widget in widgets:
-        if not isinstance(widget, dict):
-            abort(400, "工作台组件格式无效。")
-        wid = widget.get("id")
-        if not isinstance(wid, str) or not wid.isascii() or not 1 <= len(wid) <= 64 or wid in seen:
-            abort(400, "工作台组件标识无效。")
-        seen.add(wid)
-        if widget.get("type") == "recent":
-            recent += 1
-            if recent > 1:
-                abort(400, "最近编辑组件只能有一个。")
-            result.append(with_position({"id": wid, "type": "recent"}, widget))
-        elif widget.get("type") == "table":
-            title = text_value(widget.get("title", ""), 240).strip()
-            rows = widget.get("rows")
-            if not isinstance(rows, list) or not 1 <= len(rows) <= 50:
-                abort(400, "表格行数无效（1-50 行）。")
-            clean_rows = []
-            for row in rows:
-                if not isinstance(row, list) or not 1 <= len(row) <= 8:
-                    abort(400, "表格列数无效（1-8 列）。")
-                clean = []
-                for cell in row:
-                    if not isinstance(cell, dict):
-                        abort(400, "表格单元格格式无效。")
-                    text = text_value(cell.get("text", ""), 480, allow_empty=True).strip()
-                    url = text_value(cell.get("url", ""), 6144, allow_empty=True).strip()
-                    if url and not url.startswith(("https://", "http://", "#")):
-                        abort(400, "超链接仅支持 http(s) 链接或 # 开头的页内地址。")
-                    clean.append({"text": text, "url": url})
-                clean_rows.append(clean)
-            result.append(with_position({"id": wid, "type": "table", "title": title, "rows": clean_rows}, widget))
-        else:
-            abort(400, "工作台组件类型无效。")
-    if not recent:
+
+def workbench_has_recent(widgets):
+    return any(w["type"] == "recent" or workbench_has_recent(w.get("children", [])) for w in widgets)
+
+
+def workbench_widgets(data):
+    widgets = data.get("widgets")
+    if not isinstance(widgets, list) or not 1 <= len(widgets) <= 30:
+        abort(400, "工作台组件数量无效。")
+    seen = set()
+    result = [workbench_widget(widget, seen) for widget in widgets]
+    if not workbench_has_recent(result):
         result.insert(0, {"id": "recent", "type": "recent"})
     return result
 
