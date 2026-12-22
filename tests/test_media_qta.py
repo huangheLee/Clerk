@@ -20,4 +20,11 @@ class QtaMediaTest(unittest.TestCase):
             parts_dir = root / "parts"
             parts_dir.mkdir()
             parts = media.segments(qta, parts_dir)
+            # 扫码上传落盘时使用无扩展名的 source-0，仍须能识别相同音频。
+            uploaded = root / "source-0"
+            shutil.copyfile(qta, uploaded)
+            upload_parts_dir = root / "uploaded-parts"
+            upload_parts_dir.mkdir()
+            upload_parts = media.segments(uploaded, upload_parts_dir)
         self.assertTrue(parts)
+        self.assertTrue(upload_parts)

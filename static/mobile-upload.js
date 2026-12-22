@@ -22,7 +22,9 @@ function formatSize(bytes) {
 const list = document.getElementById("list");
 const fatal = document.getElementById("fatal");
 const picker = document.getElementById("file");
+const memoPicker = document.getElementById("memo-file");
 const pickLabel = document.querySelector("label.pick");
+const memoLabel = document.querySelector("label.pick-files");
 const doneDialog = document.getElementById("done-dialog");
 const debugLog = document.getElementById("debug-log");
 
@@ -54,7 +56,9 @@ window.addEventListener("beforeunload", event => {
 function syncPicker() {
   const busy = uploading > 0;
   picker.disabled = busy;
+  memoPicker.disabled = busy;
   pickLabel.classList.toggle("disabled", busy);
+  memoLabel.classList.toggle("disabled", busy);
 }
 
 function updateTitle() {
@@ -417,7 +421,7 @@ async function upload(file, entry, index) {
   }
 }
 
-picker.onchange = event => {
+function selectFiles(event) {
   if (halted) return;
   fatal.hidden = true;
   for (const file of event.target.files) {
@@ -447,7 +451,9 @@ picker.onchange = event => {
   event.target.value = "";
   updateTitle();
   syncPicker();
-};
+}
+picker.onchange = selectFiles;
+memoPicker.onchange = selectFiles;
 
 // 上传日志一键复制（Clipboard API 优先，降级 execCommand）。
 const copyButton = document.getElementById("copy-log");
