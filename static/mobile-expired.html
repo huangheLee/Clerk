@@ -9,10 +9,26 @@
   <title>二维码已失效</title>
 </head>
 <body>
-  <main>
-    <h1>二维码已失效</h1>
-    <p class="meta">每个二维码仅可扫描一次，扫描后即过期。</p>
-    <div id="expired-banner">请回到电脑端，在「扫码上传」界面点击「重新生成二维码」，再扫描新的二维码上传。</div>
+  <main class="expired-main">
+    <div class="expired-card">
+      <div class="expired-icon" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/>
+          <rect x="3" y="14" width="7" height="7" rx="1.5"/><path d="M14 14h3v3h-3zM20 14h1M14 20h1M18 18h3v3h-3z"/>
+        </svg>
+      </div>
+      <h1>二维码已失效</h1>
+      <p class="meta">每个二维码仅可扫描一次，扫描后即过期；会话结束或超时后链接也会失效。</p>
+      <button id="rescan" class="rescan-button" type="button">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2M7 12h10"/>
+        </svg>
+        打开相机扫新码
+      </button>
+      <video id="scan-video" hidden playsinline muted></video>
+      <p id="scan-hint" class="meta">请回到电脑端，在「扫码上传」界面点击「重新生成二维码」，再用本页相机或系统相机扫描新码。</p>
+    </div>
   </main>
+  <script defer src="/static/mobile-scan.js"></script>
 </body>
 </html>

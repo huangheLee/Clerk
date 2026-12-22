@@ -373,9 +373,30 @@ def touch_session(db, token):
                (time.time(), token))
 
 
-def session_uploaded(token, index):
-    path = jobs.session_source_path(token, index)
-    return path.stat().st_size if path.exists() else 0
+def item_ranges(item):
+    # 兼容早期顺序追加的会话：无 ranges 时按磁盘已有字节视为连续区间。
+    if "ranges" in item:
+        return item["ranges"]
+    return [[0, item.get("uploaded_legacy", 0)]] if item.get("uploaded_legacy") else []
+
+
+def merge_ranges(ranges, start, end):
+    merged = []
+    for s, e in sorted(ranges + [[start, end]]):
+        if merged and s <= merged[-1][1]:
+            merged[-1][1] = max(merged[-1][1], e)
+        else:
+            merged.append([s, e])
+    return merged
+
+
+def session_received(token, session, index):
+    item = session["items"][index]
+    if "ranges" not in item:
+        path = jobs.session_source_path(token, index)
+        legacy = path.stat().st_size if path.exists() else 0
+        item["ranges"] = [[0, legacy]] if legacy else []
+    return sum(e - s for s, e in item["ranges"])
 
 
 def new_session(db, address):
@@ -422,8 +443,27 @@ def upload_session_status(token):
         session = session_or_404(db, token)
         touch_session(db, token)
     return {"scanned": bool(session.get("scanned")),
-            "items": [{**item, "uploaded": session_uploaded(token, index),
-                       "done": session_uploaded(token, index) == item["size"]}
+            "items": [{**item, "uploaded": session_received(token, session, index),
+                       "done": session_received(token, session, index) == item["size"]}
+                      for index, item in enumerate(session["items"])]}
+
+
+@app.errorhandler(404)
+def not_found(error):
+    # 手机端链接失效统一展示样式化提示页，而非 Flask 默认错误页。
+    if request.path.startswith("/m/"):
+        return send_from_directory(app.static_folder, "mobile-expired.html"), 404
+    return error
+
+
+@app.get("/m/<token>/status")
+def mobile_upload_status(token):
+    with jobs.transaction() as db:
+        session = session_or_404(db, token)
+        touch_session(db, token)
+    return {"items": [{"index": index, "name": item["name"], "size": item["size"],
+                       "received": session_received(token, session, index),
+                       "ranges": item.get("ranges", [])}
                       for index, item in enumerate(session["items"])]}
 
 
@@ -458,7 +498,10 @@ def mobile_upload_page(token):
         abort(404)
     resume = None
     with jobs.transaction() as db:
-        session = session_or_404(db, token)
+        row = db.execute("SELECT data FROM upload_sessions WHERE token = ?", (token,)).fetchone()
+        if row is None:
+            return send_from_directory(app.static_folder, "mobile-expired.html"), 410
+        session = json.loads(row[0])
         touch_session(db, token)
         cookie = request.cookies.get(f"mres_{token}")
         if session.get("resume") and cookie and hmac.compare_digest(cookie, session["resume"]):
@@ -494,7 +537,8 @@ def mobile_upload_item(token):
         if sum(item["size"] for item in session["items"]) + size > jobs.JOB_LIMIT:
             abort(413, "本批媒体总大小超过限制。")
         index = len(session["items"])
-        session["items"].append({"name": filename(data.get("name"), f"媒体 {index + 1}"), "size": size})
+        session["items"].append({"name": filename(data.get("name"), f"媒体 {index + 1}"),
+                                 "size": size, "ranges": []})
         db.execute("UPDATE upload_sessions SET data = ? WHERE token = ?",
                    (json.dumps(session, ensure_ascii=False), token))
     return {"index": index}
@@ -506,40 +550,60 @@ def mobile_upload_chunk(token, index):
     offset = request.headers.get("Upload-Offset", "")
     if not length or length > jobs.UPLOAD_CHUNK or not re.fullmatch(r"[0-9]{1,12}", offset):
         abort(400, "上传分片无效。")
-    # 校验与计数在短事务内完成；流式收 body 期间不持有 SQLite 写锁，
-    # 否则慢速上传会阻塞电脑端轮询等其它写请求，表现为进度卡住。
+    # 区间分片：允许乱序/并行上传与幂等重传；校验在短事务内完成，
+    # 流式收 body 期间不持有 SQLite 写锁，避免阻塞电脑端轮询。
+    start = int(offset)
     with jobs.transaction() as db:
         session = session_or_404(db, token)
         touch_session(db, token)
         if index >= len(session["items"]):
             abort(409, "该文件无法继续上传。")
-        current = session_uploaded(token, index)
-        if current != int(offset):
-            return jsonify(offset=current), 409
-        if current + length > session["items"][index]["size"]:
+        size = session["items"][index]["size"]
+        if start >= size or start + length > size:
             abort(413, "上传大小超过申报大小。")
     path = jobs.session_source_path(token, index)
     path.parent.mkdir(parents=True, exist_ok=True)
-    # 边收边写：电脑端轮询磁盘即可看到与手机发送几乎同步的进度。
+    # 边收边按偏移落盘：电脑端轮询即可看到与手机发送几乎同步的进度。
     received = 0
-    with path.open("ab") as handle:
+    last_flush = time.monotonic()
+    fd = os.open(path, os.O_CREAT | os.O_RDWR, 0o600)
+    try:
         while received < length:
             block = request.stream.read(min(256 * 1024, length - received))
             if not block:
                 break
-            handle.write(block)
+            os.pwrite(fd, block, start + received)
             received += len(block)
-        handle.flush()
+            # 每秒把已收区间登记一次：慢速网络下电脑端进度也平滑推进，而非整片跳变。
+            if time.monotonic() - last_flush >= 1:
+                last_flush = time.monotonic()
+                with jobs.transaction() as db:
+                    session = session_or_404(db, token)
+                    item = session["items"][index]
+                    if "ranges" not in item:
+                        session_received(token, session, index)
+                    item["ranges"] = merge_ranges(item["ranges"], start, start + received)
+                    db.execute("UPDATE upload_sessions SET data = ? WHERE token = ?",
+                               (json.dumps(session, ensure_ascii=False), token))
         if received != length:
-            handle.truncate(current)
-            handle.flush()
             abort(400, "上传分片不完整。")
-        # 仅末片 fsync：减少慢盘停顿。
-        if current + length == session["items"][index]["size"]:
-            os.fsync(handle.fileno())
+    finally:
+        os.close(fd)
     with jobs.transaction() as db:
+        session = session_or_404(db, token)
         touch_session(db, token)
-    return {"offset": current + length}
+        item = session["items"][index]
+        if "ranges" not in item:
+            session_received(token, session, index)
+        item["ranges"] = merge_ranges(item["ranges"], start, start + length)
+        total = sum(e - s for s, e in item["ranges"])
+        db.execute("UPDATE upload_sessions SET data = ? WHERE token = ?",
+                   (json.dumps(session, ensure_ascii=False), token))
+    # 收齐才 fsync：减少慢盘停顿。
+    if total == size:
+        with path.open("rb") as handle:
+            os.fsync(handle.fileno())
+    return {"offset": start + length, "received": total}
 
 
 IMAGE_LIMIT = 20 * 1024 * 1024
@@ -618,7 +682,7 @@ def commit_upload_session(token):
         if not session["items"]:
             abort(400, "请先用手机扫码上传音视频。")
         for index, item in enumerate(session["items"]):
-            if session_uploaded(token, index) != item["size"]:
+            if session_received(token, session, index) != item["size"]:
                 abort(409, "仍有文件未上传完成。")
         definition = {
             "items": [{"kind": "file", "name": item["name"], "size": item["size"], "start": 0, "end": None}

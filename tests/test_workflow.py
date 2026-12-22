@@ -293,7 +293,7 @@ class WorkflowTest(unittest.TestCase):
         self.assertEqual(renewed.status_code, 201, renewed.get_data(as_text=True))
         self.assertEqual(self.client.get(f"/api/upload-sessions/{token}",
                                          headers=self.headers).status_code, 404)
-        self.assertEqual(other.get(f"/m/{token}").status_code, 404)
+        self.assertEqual(other.get(f"/m/{token}").status_code, 410)
         token = renewed.json["token"]
         self.assertEqual(other.get(f"/m/{token}?t={renewed.json['ticket']}").status_code, 200)
         qr = self.client.get(f"/api/upload-sessions/{token}/qr.svg?url=http://localhost/m/{token}",
@@ -310,17 +310,22 @@ class WorkflowTest(unittest.TestCase):
         self.assertEqual(item.status_code, 200, item.get_data(as_text=True))
         index = item.json["index"]
         half = len(payload) // 2
+        # 区间分片支持乱序/并行：先传后半段再传前半段。
+        second = self.client.put(f"/m/{token}/files/{index}", data=payload[half:],
+                                 headers={"Upload-Offset": str(half)})
+        self.assertEqual(second.status_code, 200, second.get_data(as_text=True))
+        self.assertEqual(second.json["received"], len(payload) - half)
+        mobile_status = self.client.get(f"/m/{token}/status").json
+        self.assertEqual(mobile_status["items"][0]["received"], len(payload) - half)
+        self.assertEqual(mobile_status["items"][0]["ranges"], [[half, len(payload)]])
         first = self.client.put(f"/m/{token}/files/{index}", data=payload[:half],
                                 headers={"Upload-Offset": "0"})
         self.assertEqual(first.status_code, 200, first.get_data(as_text=True))
-        # 偏移不符时返回当前进度供续传。
-        mismatch = self.client.put(f"/m/{token}/files/{index}", data=payload[half:],
-                                   headers={"Upload-Offset": "0"})
-        self.assertEqual(mismatch.status_code, 409)
-        self.assertEqual(mismatch.json["offset"], half)
-        second = self.client.put(f"/m/{token}/files/{index}", data=payload[half:],
-                                 headers={"Upload-Offset": str(half)})
-        self.assertEqual(second.status_code, 200)
+        self.assertEqual(first.json["received"], len(payload))
+        # 幂等重传不重复计数。
+        again = self.client.put(f"/m/{token}/files/{index}", data=payload[:half],
+                                headers={"Upload-Offset": "0"})
+        self.assertEqual(again.json["received"], len(payload))
         status = self.client.get(f"/api/upload-sessions/{token}", headers=self.headers).json
         self.assertTrue(status["items"][0]["done"])
         # 未上传完成不能提交；完成后提交生成任务并拷贝源文件。
