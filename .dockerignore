@@ -1,6 +1,7 @@
 **
 !requirements.txt
 !app.py
+!activities.py
 !asr.py
 !jobs.py
 !media.py
