@@ -309,7 +309,7 @@ function renderQuickScanList() {
 function renderQuickScanState(scanned) {
   quickScanScanned = Boolean(scanned);
   const badge = $("quick-scan-state");
-  badge.textContent = scanned ? "已扫码 · 二维码已失效" : "等待扫码";
+  badge.textContent = scanned ? "已扫码" : "等待扫码";
   badge.classList.toggle("scanned", Boolean(scanned));
   // 二维码一次性：扫描后失效，点「重新上传」刷新二维码。
   $("quick-qr").classList.toggle("expired", Boolean(scanned));
