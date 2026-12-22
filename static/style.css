@@ -58,11 +58,13 @@ h3 { font-size: 15px; }
 .dropzone:hover, .dropzone.dragging { border-color: var(--green); background: #eaf7ef; }
 .dropzone strong { font-size: 16px; }
 .quick-source-pane { display: grid; gap: 10px; min-width: 0; }
-/* 工作台：最近编辑 + 自定义链接表格，组件可拖拽排序 */
-.workbench { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 12px; margin: 4px 0 20px; align-items: start; }
-.workbench-widget { background: white; border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; min-width: 0; }
+/* 工作台：最近编辑 + 自定义链接表格；纵向瀑布流排布，卡片按列紧凑堆叠，拖拽插入到目标卡片前/后 */
+.workbench { columns: 320px; column-gap: 12px; margin: 4px 0 20px; }
+.workbench-widget { background: white; border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px;
+  min-width: 0; margin-bottom: 12px; break-inside: avoid; -webkit-column-break-inside: avoid; }
 .workbench-widget.dragging { opacity: .5; }
-.workbench-widget.drop-target { outline: 2px dashed var(--green); outline-offset: 2px; }
+.workbench-widget.drop-before { box-shadow: 0 -3px 0 0 var(--green); }
+.workbench-widget.drop-after { box-shadow: 0 3px 0 0 var(--green); }
 .workbench-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; cursor: grab; }
 .workbench-head h2 { margin: 0; font-size: 15px; overflow-wrap: anywhere; }
 .workbench-actions { display: flex; gap: 6px; flex: none; }

@@ -812,27 +812,57 @@
     card.ondragend = () => {
       workbenchDrag = null;
       card.classList.remove("dragging");
+      for (const el of $("workbench").querySelectorAll(".drop-before, .drop-after")) {
+        el.classList.remove("drop-before", "drop-after");
+      }
+    };
+    // 按指针落在目标卡片的上/下半区，决定插入到其前面还是后面。
+    const dropBefore = (event) => {
+      const rect = card.getBoundingClientRect();
+      return event.clientY < rect.top + rect.height / 2;
     };
     card.ondragover = (event) => {
       if (!workbenchDrag || workbenchDrag === widget.id) return;
       event.preventDefault();
       event.dataTransfer.dropEffect = "move";
-      card.classList.add("drop-target");
+      const before = dropBefore(event);
+      card.classList.toggle("drop-before", before);
+      card.classList.toggle("drop-after", !before);
     };
-    card.ondragleave = () => card.classList.remove("drop-target");
+    card.ondragleave = () => card.classList.remove("drop-before", "drop-after");
     card.ondrop = (event) => {
       event.preventDefault();
-      card.classList.remove("drop-target");
+      event.stopPropagation();
+      const before = dropBefore(event);
+      card.classList.remove("drop-before", "drop-after");
       if (!workbenchDrag || workbenchDrag === widget.id) return;
       const from = workbenchWidgets.findIndex((item) => item.id === workbenchDrag);
-      const to = workbenchWidgets.findIndex((item) => item.id === widget.id);
-      if (from < 0 || to < 0) return;
+      if (from < 0) return;
       const [moved] = workbenchWidgets.splice(from, 1);
+      let to = workbenchWidgets.findIndex((item) => item.id === widget.id);
+      if (to < 0) return;
+      if (!before) to += 1;
       workbenchWidgets.splice(to, 0, moved);
       saveWorkbench();
     };
     return card;
   }
+
+  // 拖到组件之外的空白处：放到末尾。
+  $("workbench").ondragover = (event) => {
+    if (!workbenchDrag) return;
+    event.preventDefault();
+    event.dataTransfer.dropEffect = "move";
+  };
+  $("workbench").ondrop = (event) => {
+    if (!workbenchDrag) return;
+    event.preventDefault();
+    const from = workbenchWidgets.findIndex((item) => item.id === workbenchDrag);
+    if (from < 0) return;
+    const [moved] = workbenchWidgets.splice(from, 1);
+    workbenchWidgets.push(moved);
+    saveWorkbench();
+  };
 
   function renderWorkbench() {
     if (!workbenchWidgets) return;
