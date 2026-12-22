@@ -66,9 +66,7 @@ function renderActivities(items) {
     const venue = element('td', item.venue || '—');
     const date = element('td', item.date || '—');
     const clock = element('td', item.time || '—');
-    const price = element('td', formatPrice(item.price));
-    const payee = element('td', item.payee || '—');
-    row.append(name, poster, count, venue, date, clock, price, payee); return row;
+    row.append(name, poster, count, venue, date, clock); return row;
   });
   $('activities').replaceChildren(...rows);
   $('activities-empty').hidden = items.length > 0;
@@ -87,7 +85,7 @@ function renderDetail(item) {
     ['活动场地', item.venue || '—'],
     ['活动日期', item.date || '—'],
     ['活动时间', item.time || '—'],
-    ['价格', formatPrice(item.price)],
+    ['报名费', formatPrice(item.price)],
     ['收款人', item.payee || '—'],
   ].map(([label, value]) => {
     const group = element('div');

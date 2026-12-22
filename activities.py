@@ -164,13 +164,13 @@ def validate_data(db, data):
         price = None
     else:
         if isinstance(price, bool):
-            abort(400, '价格无效。')
+            abort(400, '报名费无效。')
         try:
             price = float(price)
         except (TypeError, ValueError):
-            abort(400, '价格无效。')
+            abort(400, '报名费无效。')
         if not 0 <= price <= 1000000:
-            abort(400, '价格应在 0 到 1000000 之间。')
+            abort(400, '报名费应在 0 到 1000000 之间。')
         price = round(price, 2)
     payee = data.get('payee') or ''
     if not isinstance(payee, str) or len(payee) > 100 or '\x00' in payee:
