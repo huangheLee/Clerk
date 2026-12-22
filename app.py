@@ -537,8 +537,8 @@ def renew_upload_session(token):
     return session_payload(new_token, ticket), 201
 
 
-# 心跳 2s 一次：容忍 1-3 次失败（网络抖动），连续 4 次失败（8s）+2s 在途余量后才判定中断。
-DESKTOP_BEAT_WINDOW = 10
+# 心跳 2s 一次：容忍 1-2 次失败（网络抖动），连续 3 次失败（6s）+2s 在途余量后才判定中断。
+DESKTOP_BEAT_WINDOW = 8
 
 
 def upload_sign_key():
@@ -575,7 +575,7 @@ def mobile_guard(token):
 
 
 def desktop_alive(session):
-    # 电脑端弹窗每 5 秒心跳；关闭/刷新/手动中断后心跳停止，手机端据此终止上传。
+    # 电脑端弹窗每 2 秒心跳；关闭/刷新/手动中断后心跳停止，手机端据此终止上传。
     return not session.get("closed") and time.time() - session.get("beat", 0) < DESKTOP_BEAT_WINDOW
 
 
