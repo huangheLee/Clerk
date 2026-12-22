@@ -309,7 +309,9 @@ function startPoll() {
       }
       const data = await response.json();
       if (data.desktop_alive === false) {
-        halt("电脑端页面已关闭或刷新，本次上传已终止。请在电脑端重新生成二维码并扫码上传。");
+        halt(data.closed_reason === "abort"
+          ? "电脑端已手动中断本次上传。请在电脑端重新生成二维码并扫码上传。"
+          : "电脑端页面已关闭或刷新，本次上传已终止。请在电脑端重新生成二维码并扫码上传。");
       }
     } catch (error) { /* 网络抖动忽略，下次巡检再判 */ }
   }, 4000);

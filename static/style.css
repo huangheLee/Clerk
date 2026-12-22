@@ -1127,6 +1127,12 @@ a.task-file-name:hover { text-decoration-thickness: 2px; color: var(--green); }
 #quick-task-dialog #quick-error { margin: 0; font-size: 13px; }
 #quick-task-dialog .directory-dialog-actions { margin-top: 2px; justify-content: flex-end; gap: 10px; }
 #quick-task-dialog .directory-dialog-actions .button { min-height: 38px; }
+/* 弹窗底栏：左下角来源切换，右下角操作按钮 */
+.quick-footer { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.quick-footer .compare-source-modes { margin: 0; flex: 0 1 auto; }
+.quick-footer .directory-dialog-actions { margin-top: 0; }
+.quick-abort { color: var(--error); border-color: #e5c8c4; }
+.quick-abort:hover:not(:disabled) { background: #fbe9e7; border-color: var(--error); }
 /* 新建转录任务弹窗的任务分组下拉框 */
 #quick-group {
   appearance: none;

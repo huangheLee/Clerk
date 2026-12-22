@@ -444,7 +444,8 @@ def renew_upload_session(token):
     return session_payload(new_token, ticket), 201
 
 
-DESKTOP_BEAT_WINDOW = 20
+# 心跳 5s 一次：容忍 1-3 次失败（网络抖动），连续 4 次失败（20s）+2s 在途余量后才判定中断。
+DESKTOP_BEAT_WINDOW = 22
 
 
 def upload_sign_key():
@@ -481,19 +482,21 @@ def mobile_guard(token):
 
 
 def desktop_alive(session):
-    # 电脑端弹窗每 5 秒心跳；关闭/刷新后心跳停止，手机端据此终止上传。
+    # 电脑端弹窗每 5 秒心跳；关闭/刷新/手动中断后心跳停止，手机端据此终止上传。
     return not session.get("closed") and time.time() - session.get("beat", 0) < DESKTOP_BEAT_WINDOW
 
 
 @app.post("/api/upload-sessions/<token>/beat")
 def upload_session_beat(token):
-    closed = bool((request.get_json(silent=True) or {}).get("closed"))
+    body = request.get_json(silent=True) or {}
+    closed = bool(body.get("closed"))
     with jobs.transaction() as db:
         session = session_or_404(db, token)
         now = time.time()
         session["touched"] = now
         if closed:
             session["closed"] = True
+            session["closed_reason"] = body.get("reason") or "leave"
         else:
             session["beat"] = now
         db.execute("UPDATE upload_sessions SET data = ? WHERE token = ?",
@@ -509,6 +512,7 @@ def upload_session_status(token):
         touch_session(db, token)
     return {"scanned": bool(session.get("scanned")),
             "desktop_alive": desktop_alive(session),
+            "closed_reason": session.get("closed_reason"),
             "items": [{**item, "uploaded": session_received(token, session, index),
                        "done": session_received(token, session, index) == item["size"]}
                       for index, item in enumerate(session["items"])]}
@@ -529,6 +533,7 @@ def mobile_upload_status(token):
         session = session_or_404(db, token)
         touch_session(db, token)
     return {"desktop_alive": desktop_alive(session),
+            "closed_reason": session.get("closed_reason"),
             "items": [{"index": index, "name": item["name"], "size": item["size"],
                        "received": session_received(token, session, index),
                        "ranges": item.get("ranges", [])}

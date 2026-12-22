@@ -291,6 +291,7 @@ function renderQuickScanList() {
     const uploaded = quickScanItems.reduce((sum, item) => sum + item.uploaded, 0);
     total.textContent = `共 ${quickScanItems.length} 个文件 · 总大小 ${displaySize(size)} · 已上传 ${displaySize(uploaded)}`;
   }
+  syncModeLock();
 }
 
 function renderQuickScanState(scanned) {
@@ -308,6 +309,7 @@ async function renewQuickScan() {
     const session = await api(`/api/upload-sessions/${quickScanToken}/renew`, { method: "POST" });
     quickScanToken = session.token;
     quickScanTicket = session.ticket;
+    quickScanAborted = false;
     quickScanItems = [];
     renderQuickScanList();
     renderQuickScanState(false);
@@ -366,6 +368,8 @@ function cleanupQuickScan() {
   quickScanToken = "";
   quickScanTicket = "";
   quickScanItems = [];
+  quickScanAborted = false;
+  quickAborted = false;
   renderQuickScanState(false);
   renderQuickScanList();
 }
@@ -376,6 +380,7 @@ async function startQuickScan() {
     const session = await api("/api/upload-sessions", { method: "POST" });
     quickScanToken = session.token;
     quickScanTicket = session.ticket;
+    quickScanAborted = false;
     renderQuickScanState(false);
     $("quick-qr").src = `/api/upload-sessions/${quickScanToken}/qr.svg?url=${encodeURIComponent(`${location.origin}/m/${quickScanToken}?t=${quickScanTicket}&e=${session.exp}&s=${session.sig}`)}`;
     stopQuickScan();
@@ -387,6 +392,22 @@ async function startQuickScan() {
   }
 }
 
+let quickScanAborted = false;
+let quickAborted = false;
+
+// 上传进行中锁定来源切换与显示「中断」按钮。
+function uploadingActive() {
+  if (quickBusy) return true;
+  if (quickMode() === "scan") return !quickScanAborted && quickScanItems.some((item) => !item.done);
+  return false;
+}
+
+function syncModeLock() {
+  const locked = uploadingActive();
+  for (const input of quickModeInputs) input.disabled = locked || quickBusy;
+  $("quick-abort").hidden = !locked;
+}
+
 function updateQuickMode() {
   const mode = quickMode();
   $("quick-upload-pane").hidden = mode !== "upload";
@@ -396,6 +417,7 @@ function updateQuickMode() {
   message("quick-error");
   if (mode === "scan") startQuickScan();
   else stopQuickScan();
+  syncModeLock();
 }
 for (const input of quickModeInputs) input.onchange = updateQuickMode;
 quickDialog.addEventListener("close", cleanupQuickScan);
@@ -427,7 +449,29 @@ function quickLocked(locked) {
   $("quick-submit").disabled = locked;
   $("quick-submit").textContent = locked ? "正在提交…" : "开始转录";
   renderQuickList();
+  syncModeLock();
 }
+
+// 手动中断：扫码会话通知服务端关闭（手机端巡检后终止）；本地上传置中断标志停循环。
+async function abortQuickUpload() {
+  if (quickMode() === "scan" && quickScanToken) {
+    await api(`/api/upload-sessions/${quickScanToken}/beat`, {
+      method: "POST", headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({closed: true, reason: "abort"}),
+    }).catch(() => {});
+    quickScanAborted = true;
+    stopQuickScan();
+    $("quick-scan-state").textContent = "已中断";
+    $("quick-scan-state").classList.remove("scanned");
+    $("quick-qr").classList.add("expired");
+    $("quick-scan-renew").hidden = false;
+    message("quick-status", "已中断手机上传，可重新生成二维码再扫。");
+  } else {
+    quickAborted = true;
+  }
+  syncModeLock();
+}
+$("quick-abort").onclick = abortQuickUpload;
 
 function addQuickFiles(files) {
   if (quickBusy) return;
@@ -480,6 +524,7 @@ async function openQuickTask() {
 async function submitQuick(event) {
   event.preventDefault();
   if (quickBusy) return;
+  quickAborted = false;
   if (quickMode() === "scan") {
     if (!quickScanItems.some((item) => item.done)) {
       message("quick-error", "请先用手机扫码上传音视频。");
@@ -547,8 +592,10 @@ async function submitQuick(event) {
     const total = quickItems.reduce((sum, item) => sum + item.file.size, 0);
     let completed = 0;
     for (const [index, item] of quickItems.entries()) {
+      if (quickAborted) throw new Error("已中断上传。");
       let offset = draft.items[index].uploaded || 0;
       while (offset < item.file.size) {
+        if (quickAborted) throw new Error("已中断上传。");
         message("quick-status", `上传中 ${Math.floor((completed + offset) / total * 100)}% · ${item.name}`);
         ({ offset } = await uploadPiece(`${url}/files/${index}`, item.file, offset, completed, total, "quick-status"));
       }

@@ -700,12 +700,6 @@
     <dialog id="quick-task-dialog" aria-labelledby="quick-task-title">
       <form id="quick-task-form" class="form-stack">
         <h2 id="quick-task-title">新建转录任务</h2>
-        <fieldset class="compare-source-modes">
-          <legend class="sr-only">来源方式</legend>
-          <label><input type="radio" name="quick-source-mode" value="upload" checked> 上传</label>
-          <label><input type="radio" name="quick-source-mode" value="link"> 链接</label>
-          <label><input type="radio" name="quick-source-mode" value="scan"> 扫码上传</label>
-        </fieldset>
         <div id="quick-upload-pane" class="quick-source-pane">
           <label id="quick-dropzone" class="dropzone" for="quick-file">
             <span class="upload-symbol" aria-hidden="true"><i></i></span>
@@ -737,9 +731,18 @@
         </div>
         <p id="quick-status" class="meta" role="status" hidden></p>
         <p id="quick-error" class="error" role="alert" hidden></p>
-        <div class="document-actions directory-dialog-actions">
-          <button type="button" id="quick-cancel" class="button secondary">取消</button>
-          <button type="submit" id="quick-submit" class="button primary-small">开始转录</button>
+        <div class="quick-footer">
+          <fieldset class="compare-source-modes">
+            <legend class="sr-only">来源方式</legend>
+            <label><input type="radio" name="quick-source-mode" value="upload" checked> 上传</label>
+            <label><input type="radio" name="quick-source-mode" value="link"> 链接</label>
+            <label><input type="radio" name="quick-source-mode" value="scan"> 扫码上传</label>
+          </fieldset>
+          <div class="document-actions directory-dialog-actions">
+            <button type="button" id="quick-abort" class="button secondary quick-abort" hidden>中断</button>
+            <button type="button" id="quick-cancel" class="button secondary">取消</button>
+            <button type="submit" id="quick-submit" class="button primary-small">开始转录</button>
+          </div>
         </div>
       </form>
     </dialog>
