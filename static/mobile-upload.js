@@ -202,14 +202,14 @@ function paint(entry) {
     entry.state.className = "state done";
     entry.state.textContent = `上传完成 · 总大小 ${formatSize(entry.size)}`;
   } else {
-    // 左侧接收大小 / 总大小，右侧「上传中 N%」，与电脑端一致。
+    // 左侧「上传中 N%」，右侧接收大小 / 总大小，与电脑端一致。
     entry.state.className = "state uploading";
-    const receivedText = document.createElement("span");
-    receivedText.textContent = `接收 ${formatSize(received)} / 总大小 ${formatSize(entry.size)}`;
     const pct = document.createElement("span");
     pct.className = "pct";
     pct.textContent = `上传中 ${Math.floor(received / entry.size * 100)}%`;
-    entry.state.replaceChildren(receivedText, pct);
+    const receivedText = document.createElement("span");
+    receivedText.textContent = `接收 ${formatSize(received)} / 总大小 ${formatSize(entry.size)}`;
+    entry.state.replaceChildren(pct, receivedText);
   }
 }
 

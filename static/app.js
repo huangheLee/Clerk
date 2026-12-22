@@ -278,14 +278,14 @@ function renderQuickScanList() {
       line.append(thumb);
     }
     const info = node("div", "scan-info");
-    // 文案与手机端一致：左侧接收大小 / 总大小，右侧「上传中 N%」。
+    // 文案与手机端一致：左侧「上传中 N%」，右侧接收大小 / 总大小。
     info.append(node("strong", "", item.name));
     if (item.done) {
       info.append(node("span", "meta", `上传完成 · 总大小 ${displaySize(item.size)}`));
     } else {
       const metaLine = node("div", "meta scan-meta-line");
-      metaLine.append(node("span", "", `接收 ${displaySize(item.uploaded)} / 总大小 ${displaySize(item.size)}`),
-        node("span", "scan-pct", `上传中 ${Math.floor(item.uploaded / item.size * 100)}%`));
+      metaLine.append(node("span", "scan-pct", `上传中 ${Math.floor(item.uploaded / item.size * 100)}%`),
+        node("span", "", `接收 ${displaySize(item.uploaded)} / 总大小 ${displaySize(item.size)}`));
       info.append(metaLine);
     }
     line.append(info);
@@ -476,13 +476,10 @@ function renderQuickList() {
     bar.value = upload?.uploaded || 0;
     bar.setAttribute("aria-label", `${item.name} 上传进度`);
     info.append(bar);
-    const statusMeta = node("span", "meta", upload?.status === "done" ? "上传完成"
+    info.append(node("span", "meta", upload?.status === "done" ? "上传完成"
       : upload?.status === "failed" ? `上传失败：${upload.error}`
       : upload?.status === "uploading" ? `上传中 ${Math.floor((upload.uploaded / item.file.size) * 100)}%`
-      : "等待上传");
-    // 「上传中 N%」居右，与扫码上传一致。
-    if (upload?.status === "uploading") statusMeta.classList.add("align-right");
-    info.append(statusMeta);
+      : "等待上传"));
     const actions = node("div", "scan-controls");
     if (upload?.status === "failed") {
       const retry = node("button", "text-button", "重试");

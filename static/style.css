@@ -1226,7 +1226,6 @@ a.task-file-name:hover { text-decoration-thickness: 2px; color: var(--green); }
 .scan-info { flex: 1; min-width: 0; display: grid; gap: 2px; }
 .scan-meta-line { display: flex; justify-content: space-between; gap: 8px; }
 .scan-pct { flex: none; }
-.align-right { text-align: right; }
 .scan-info strong { display: block; overflow-wrap: anywhere; font-size: 14px; }
 .scan-info .meta { font-size: 12px; }
 /* 弹窗内上传进度条：通铺圆角胶囊 + 绿色渐变 */
