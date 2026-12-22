@@ -253,6 +253,10 @@ const quickDialog = $("quick-task-dialog");
 let quickItems = [];
 let quickBusy = false;
 let quickDraft = null;
+let quickDraftKey = "";
+let quickUploads = new Map();
+let quickUploading = 0;
+let quickLinkCount = 0;
 // 上传 / 链接 / 扫码上传为同一单选组的三个选项，提交时只取当前方式的来源。
 const quickModeInputs = [...quickDialog.querySelectorAll('input[name="quick-source-mode"]')];
 const quickMode = () => quickModeInputs.find((input) => input.checked).value;
@@ -403,9 +407,17 @@ let quickAborted = false;
 
 // 上传进行中锁定来源切换与显示「中断」按钮。
 function uploadingActive() {
-  if (quickBusy) return true;
+  if (quickBusy || quickUploading > 0) return true;
   if (quickMode() === "scan") return !quickScanAborted && quickScanItems.some((item) => !item.done);
   return false;
+}
+
+// 所有模式：媒体未就绪（未上传完成/无有效链接/扫码未收齐）不允许开始转录。
+function mediaReady() {
+  const mode = quickMode();
+  if (mode === "scan") return quickScanItems.length > 0 && quickScanItems.every((item) => item.done);
+  if (mode === "link") return quickLinkCount > 0;
+  return quickItems.length > 0 && quickItems.every((_, i) => quickUploads.get(i)?.status === "done");
 }
 
 function syncModeLock() {
@@ -415,11 +427,8 @@ function syncModeLock() {
   syncSubmitState();
 }
 
-// 视频上传完成前（扫码未收齐/未开始）「开始转录」置灰不可点。
 function syncSubmitState() {
-  const scanPending = quickMode() === "scan"
-    && !(quickScanItems.length && quickScanItems.every((item) => item.done));
-  $("quick-submit").disabled = quickBusy || scanPending;
+  $("quick-submit").disabled = quickBusy || !mediaReady();
 }
 
 function updateQuickMode() {
@@ -438,22 +447,107 @@ quickDialog.addEventListener("close", cleanupQuickScan);
 
 function renderQuickList() {
   $("quick-list").hidden = !quickItems.length;
-  $("quick-list").replaceChildren(...quickItems.map((item) => {
-    const row = node("li", "source-row");
-    const info = node("div");
+  $("quick-list").replaceChildren(...quickItems.map((item, index) => {
+    const row = node("li", "source-row quick-file-row");
+    const info = node("div", "scan-info");
     info.append(node("strong", "", item.name), node("span", "meta", displaySize(item.file.size)));
+    const upload = quickUploads.get(index);
+    const bar = node("progress", "scan-progress");
+    bar.max = item.file.size;
+    bar.value = upload?.uploaded || 0;
+    bar.setAttribute("aria-label", `${item.name} 上传进度`);
+    info.append(bar);
+    info.append(node("span", "meta", upload?.status === "done" ? "上传完成"
+      : upload?.status === "failed" ? `上传失败：${upload.error}`
+      : upload?.status === "uploading" ? `上传中 ${Math.floor((upload.uploaded / item.file.size) * 100)}%`
+      : "等待上传"));
+    const actions = node("div", "scan-controls");
+    if (upload?.status === "failed") {
+      const retry = node("button", "text-button", "重试");
+      retry.type = "button";
+      retry.onclick = () => uploadFile(index);
+      actions.append(retry);
+    }
     const remove = node("button", "text-button", "移除");
     remove.type = "button";
-    remove.disabled = quickBusy;
+    remove.disabled = quickBusy || quickUploading > 0;
     remove.setAttribute("aria-label", `移除 ${item.name}`);
     remove.onclick = () => {
-      quickItems = quickItems.filter((candidate) => candidate !== item);
+      quickItems = quickItems.filter((_, i) => i !== index);
       quickDraft = null;
+      quickDraftKey = "";
+      quickUploads = new Map();
       renderQuickList();
+      syncModeLock();
+      ensureDraftAndUpload();
     };
-    row.append(info, remove);
+    actions.append(remove);
+    row.append(info, actions);
     return row;
   }));
+}
+
+// 选择文件后即创建草稿并后台上传；上传完成前「开始转录」置灰。
+async function ensureDraftAndUpload() {
+  if (quickBusy || quickMode() !== "upload" || !quickItems.length) return;
+  const key = quickItems.map((item) => `${item.name}:${item.file.size}`).join("|");
+  if (!quickDraft || quickDraftKey !== key) {
+    try {
+      const definition = {
+        items: quickItems.map((item) => ({ kind: "file", name: item.name, size: item.file.size, start: 0, end: null })),
+        groups: quickItems.map((_, index) => ({ indices: [index], name: "", merge_media: false })),
+      };
+      const draft = await api("/api/jobs", {
+        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(definition),
+      });
+      quickDraft = draft.id;
+      quickDraftKey = key;
+      quickUploads = new Map();
+    } catch (error) {
+      message("quick-error", error.message);
+      return;
+    }
+  }
+  uploadNext();
+}
+
+function uploadNext() {
+  if (quickBusy || quickUploading > 0 || quickMode() !== "upload" || !quickDialog.open) return;
+  const index = quickItems.findIndex((_, i) => {
+    const upload = quickUploads.get(i);
+    return !upload || (upload.status !== "done" && upload.status !== "uploading");
+  });
+  if (index >= 0) uploadFile(index);
+}
+
+async function uploadFile(index) {
+  const item = quickItems[index];
+  if (!item || !quickDraft) return;
+  const upload = { status: "uploading", uploaded: quickUploads.get(index)?.uploaded || 0, error: "" };
+  quickUploads.set(index, upload);
+  quickUploading += 1;
+  renderQuickList();
+  syncModeLock();
+  try {
+    let offset = upload.uploaded;
+    while (offset < item.file.size) {
+      if (quickAborted || !quickDialog.open) throw new Error("已中断上传。");
+      ({ offset } = await uploadPiece(`/api/jobs/${quickDraft}/files/${index}`, item.file, offset, offset, item.file.size, "quick-status"));
+      upload.uploaded = offset;
+      renderQuickList();
+    }
+    upload.status = "done";
+    message("quick-status");
+  } catch (error) {
+    upload.status = "failed";
+    upload.error = error.message;
+    message("quick-status");
+  } finally {
+    quickUploading -= 1;
+    renderQuickList();
+    syncModeLock();
+    uploadNext();
+  }
 }
 
 function quickLocked(locked) {
@@ -564,13 +658,21 @@ function addQuickFiles(files) {
   }
   quickItems = all;
   quickDraft = null;
+  quickDraftKey = "";
+  quickUploads = new Map();
   message("quick-error");
   renderQuickList();
+  syncModeLock();
+  ensureDraftAndUpload();
 }
 
 async function openQuickTask() {
   quickItems = [];
   quickDraft = null;
+  quickDraftKey = "";
+  quickUploads = new Map();
+  quickLinkCount = 0;
+  quickAborted = false;
   cleanupQuickScan();
   quickModeInputs[0].checked = true;
   updateQuickMode();
@@ -601,88 +703,39 @@ async function submitQuick(event) {
   event.preventDefault();
   if (quickBusy) return;
   quickAborted = false;
-  if (quickMode() === "scan") {
-    if (!quickScanItems.some((item) => item.done)) {
-      message("quick-error", "请先用手机扫码上传音视频。");
-      return;
-    }
-    quickLocked(true);
-    try {
-      const draft = await api(`/api/upload-sessions/${quickScanToken}/commit`, { method: "POST" });
-      await assignTask(draft.id, $("quick-group").value);
-      const job = await api(`/api/jobs/${draft.id}/start`, { method: "POST" });
-      remember(job);
-      quickDialog.close();
-      message("quick-status");
-      const target = `task=${job.id}`;
-      if (location.hash === `#${target}`) route();
-      else location.hash = target;
-    } catch (error) {
-      message("quick-error", error.message || "提交失败，请重试。");
-    } finally {
-      quickLocked(false);
-    }
-    return;
-  }
-  let items;
-  if (quickMode() === "link") {
-    try {
-      items = parseMediaLinks($("quick-urls").value.trim(), 0);
-    } catch (error) {
-      message("quick-error", error.message);
-      return;
-    }
-  } else {
-    items = [...quickItems];
-    if (!items.length) {
-      message("quick-error", "请添加音视频文件。");
-      return;
-    }
-  }
-  if (items.length > state.limits.file_count) {
-    message("quick-error", `每批最多添加 ${state.limits.file_count} 个来源。`);
+  if (!mediaReady()) {
+    message("quick-error", quickMode() === "scan" ? "请先用手机扫码上传音视频。"
+      : quickMode() === "link" ? "请输入有效的下载直链。"
+      : "请等待音视频上传完成后再开始转录。");
     return;
   }
   message("quick-error");
   quickLocked(true);
   try {
-    let draft = null;
-    if (quickDraft) {
-      draft = await api(`/api/jobs/${quickDraft}`).catch(() => null);
-      if (draft && (draft.state !== "draft" || draft.items.length !== items.length)) draft = null;
-    }
-    if (!draft) {
+    let draftId = quickDraft;
+    if (quickMode() === "scan") {
+      const committed = await api(`/api/upload-sessions/${quickScanToken}/commit`, { method: "POST" });
+      draftId = committed.id;
+    } else if (quickMode() === "link") {
+      const links = parseMediaLinks($("quick-urls").value.trim(), 0);
       const definition = {
-        items: items.map((item) => ({
-          ...(item.file ? { kind: "file", name: item.name, size: item.file.size } : { kind: "link", url: item.url }),
-          start: 0, end: null,
-        })),
-        groups: items.map((item, index) => ({ indices: [index], name: "", merge_media: false })),
+        items: links.map((link) => ({ kind: "link", url: link.url, start: 0, end: null })),
+        groups: links.map((_, index) => ({ indices: [index], name: "", merge_media: false })),
       };
-      draft = await api("/api/jobs", {
+      const draft = await api("/api/jobs", {
         method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(definition),
       });
-      quickDraft = draft.id;
+      draftId = draft.id;
     }
-    const url = `/api/jobs/${draft.id}`;
-    const total = quickItems.reduce((sum, item) => sum + item.file.size, 0);
-    let completed = 0;
-    for (const [index, item] of quickItems.entries()) {
-      if (quickAborted) throw new Error("已中断上传。");
-      let offset = draft.items[index].uploaded || 0;
-      while (offset < item.file.size) {
-        if (quickAborted) throw new Error("已中断上传。");
-        message("quick-status", `上传中 ${Math.floor((completed + offset) / total * 100)}% · ${item.name}`);
-        ({ offset } = await uploadPiece(`${url}/files/${index}`, item.file, offset, completed, total, "quick-status"));
-      }
-      completed += item.file.size;
-    }
-    await assignTask(draft.id, $("quick-group").value);
-    const job = await api(`${url}/start`, { method: "POST" });
+    if (!draftId) throw new Error("任务创建失败，请重试。");
+    await assignTask(draftId, $("quick-group").value);
+    const job = await api(`/api/jobs/${draftId}/start`, { method: "POST" });
     remember(job);
     quickDialog.close();
     quickItems = [];
     quickDraft = null;
+    quickDraftKey = "";
+    quickUploads = new Map();
     message("quick-status");
     const target = `task=${job.id}`;
     if (location.hash === `#${target}`) route();
@@ -698,7 +751,11 @@ $("quick-task-add").onclick = openQuickTask;
 $("quick-task-form").onsubmit = submitQuick;
 $("quick-cancel").onclick = () => quickDialog.close();
 $("quick-file").onchange = (event) => { addQuickFiles(event.target.files); event.target.value = ""; };
-$("quick-urls").addEventListener("input", () => { quickDraft = null; });
+$("quick-urls").addEventListener("input", () => {
+  quickDraft = null;
+  try { quickLinkCount = parseMediaLinks($("quick-urls").value.trim(), 0).length; } catch (error) { quickLinkCount = 0; }
+  syncSubmitState();
+});
 quickDialog.addEventListener("cancel", (event) => { if (quickBusy) event.preventDefault(); });
 
 function historyTask(entry, job, groupId) {
