@@ -264,24 +264,25 @@ let quickScanTimer = null;
 function renderQuickScanList() {
   $("quick-scan-list").hidden = !quickScanItems.length;
   $("quick-scan-list").replaceChildren(...quickScanItems.map((item) => {
-    const row = node("li", "source-row");
-    const info = node("div");
+    const row = node("li", "scan-row");
+    const line = node("div", "scan-line");
     if (item.cover) {
       const thumb = node("img", "scan-thumb");
       thumb.src = item.cover;
       thumb.alt = "";
-      info.append(thumb);
+      line.append(thumb);
     }
+    const info = node("div", "scan-info");
     info.append(node("strong", "", item.name),
       node("span", "meta", item.done
         ? `上传完成 · 总大小 ${displaySize(item.size)}`
         : `已上传 ${displaySize(item.uploaded)} / 总大小 ${displaySize(item.size)}`));
+    line.append(info, node("span", "meta", item.done ? "✓" : "上传中"));
     const bar = node("progress", "scan-progress");
     bar.max = item.size;
     bar.value = item.uploaded;
     bar.setAttribute("aria-label", `${item.name} 上传进度`);
-    info.append(bar);
-    row.append(info, node("span", "meta", item.done ? "✓" : "上传中"));
+    row.append(line, bar);
     return row;
   }));
   const total = $("quick-scan-total");
@@ -349,7 +350,7 @@ function startQuickScanBeat() {
     if (quickScanToken) api(`/api/upload-sessions/${quickScanToken}/beat`, { method: "POST" }).catch(() => {});
   };
   beat();
-  quickScanBeatTimer = setInterval(beat, 5000);
+  quickScanBeatTimer = setInterval(beat, 2000);
 }
 
 // 页面刷新/离开时通知服务端：手机端据此终止上传并提示重新扫码。
@@ -450,7 +451,52 @@ function quickLocked(locked) {
   $("quick-submit").textContent = locked ? "正在提交…" : "开始转录";
   renderQuickList();
   syncModeLock();
+  syncGroupCombo();
 }
+
+// 任务分组自定义下拉：替代原生 select 弹层，样式与弹窗统一。
+const groupCombo = $("quick-group-combo");
+const groupButton = $("quick-group-button");
+const groupList = $("quick-group-list");
+
+function closeGroupCombo() {
+  groupList.hidden = true;
+  groupButton.setAttribute("aria-expanded", "false");
+}
+
+function syncGroupCombo() {
+  const select = $("quick-group");
+  $("quick-group-label").textContent = select.selectedOptions[0]?.textContent || "未分组";
+  groupList.replaceChildren(...[...select.options].map((opt) => {
+    const item = node("li");
+    const option = node("button", "combo-option", opt.textContent);
+    option.type = "button";
+    option.setAttribute("role", "option");
+    option.setAttribute("aria-selected", String(opt.selected));
+    option.classList.toggle("selected", opt.selected);
+    option.onclick = () => {
+      select.value = opt.value;
+      syncGroupCombo();
+      closeGroupCombo();
+    };
+    item.append(option);
+    return item;
+  }));
+  groupButton.disabled = select.disabled;
+}
+
+groupButton.onclick = () => {
+  if (groupButton.disabled) return;
+  syncGroupCombo();
+  groupList.hidden = !groupList.hidden;
+  groupButton.setAttribute("aria-expanded", String(!groupList.hidden));
+};
+document.addEventListener("click", (event) => {
+  if (!groupCombo.contains(event.target)) closeGroupCombo();
+});
+groupCombo.addEventListener("keydown", (event) => {
+  if (event.key === "Escape") closeGroupCombo();
+});
 
 // 手动中断：扫码会话通知服务端关闭（手机端巡检后终止）；本地上传置中断标志停循环。
 async function abortQuickUpload() {
@@ -504,10 +550,12 @@ async function openQuickTask() {
   $("quick-file").value = "";
   $("quick-urls").value = "";
   $("quick-group").replaceChildren(new Option("未分组", ""));
+  syncGroupCombo();
   message("quick-error");
   message("quick-status");
   quickLocked(false);
   $("quick-group").disabled = true;
+  syncGroupCombo();
   quickDialog.showModal();
   try {
     await ensureTaskGroups();
@@ -518,6 +566,7 @@ async function openQuickTask() {
     message("quick-error", "任务分组读取失败：" + error.message);
   } finally {
     $("quick-group").disabled = quickBusy;
+    syncGroupCombo();
   }
 }
 

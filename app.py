@@ -444,8 +444,8 @@ def renew_upload_session(token):
     return session_payload(new_token, ticket), 201
 
 
-# 心跳 5s 一次：容忍 1-3 次失败（网络抖动），连续 4 次失败（20s）+2s 在途余量后才判定中断。
-DESKTOP_BEAT_WINDOW = 22
+# 心跳 2s 一次：容忍 1-3 次失败（网络抖动），连续 4 次失败（8s）+2s 在途余量后才判定中断。
+DESKTOP_BEAT_WINDOW = 10
 
 
 def upload_sign_key():

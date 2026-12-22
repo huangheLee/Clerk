@@ -726,8 +726,15 @@
           <ul id="quick-scan-list" class="sources-list" hidden></ul>
         </div>
         <div>
-          <label class="field-label" for="quick-group">任务分组（可选）</label>
-          <select id="quick-group"></select>
+          <label class="field-label" for="quick-group-button">任务分组（可选）</label>
+          <div class="combo" id="quick-group-combo">
+            <button type="button" id="quick-group-button" class="combo-button" aria-haspopup="listbox" aria-expanded="false">
+              <span id="quick-group-label">未分组</span>
+              <svg viewBox="0 0 12 8" aria-hidden="true"><path d="M1 1l5 5 5-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            </button>
+            <ul id="quick-group-list" class="combo-list" role="listbox" hidden></ul>
+          </div>
+          <select id="quick-group" hidden></select>
         </div>
         <p id="quick-status" class="meta" role="status" hidden></p>
         <p id="quick-error" class="error" role="alert" hidden></p>
