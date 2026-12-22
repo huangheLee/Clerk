@@ -19,3 +19,6 @@
     button.retry { margin-top: 6px; padding: 4px 10px; border: 1px solid #d4e0d8; border-radius: 8px;
       background: #fff; color: #0e4a3c; font-size: 13px; }
     #fatal { color: #a3352e; font-size: 14px; margin-top: 14px; }
+    label.pick.disabled { opacity: .55; pointer-events: none; cursor: default; }
+    #done-banner { margin-top: 16px; padding: 12px 14px; border: 1px solid #a8f0ce; border-radius: 10px;
+      background: #eef7f2; color: #0e4a3c; font-size: 14px; font-weight: 600; }

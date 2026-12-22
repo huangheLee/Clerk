@@ -60,6 +60,8 @@ def authenticate():
 def headers(response):
     response.headers["X-Content-Type-Options"] = "nosniff"
     response.headers["Referrer-Policy"] = "no-referrer"
+    if request.path.startswith(("/m/", "/api/upload-sessions")):
+        response.headers["Cache-Control"] = "no-store"
     response.headers["Content-Security-Policy"] = (
         "default-src 'self'; object-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'"
     )
@@ -346,7 +348,8 @@ def upload(job_id, index):
     return {"offset": current + length}
 
 
-SESSION_TTL = 3600
+SESSION_TTL = 1800
+SESSION_PER_IP = 5
 
 
 def session_or_404(db, token):
@@ -373,10 +376,16 @@ def session_uploaded(token, index):
 @app.post("/api/upload-sessions")
 def create_upload_session():
     token = uuid.uuid4().hex
+    address = request.remote_addr or ""
     with jobs.transaction() as db:
         purge_sessions(db)
+        active = db.execute(
+            "SELECT COUNT(*) FROM upload_sessions WHERE json_extract(data, '$.ip') = ?",
+            (address,)).fetchone()[0]
+        if active >= SESSION_PER_IP:
+            abort(400, "该网络同时进行的扫码上传过多，请先完成或取消已有上传。")
         db.execute("INSERT INTO upload_sessions VALUES (?, ?, ?)",
-                   (token, time.time(), json.dumps({"items": []})))
+                   (token, time.time(), json.dumps({"items": [], "ip": address})))
     jobs.session_directory(token).mkdir(parents=True, exist_ok=True)
     return {"token": token}, 201
 
@@ -407,7 +416,9 @@ def upload_session_qr(token):
         session_or_404(db, token)
     url = request.args.get("url", "")
     parsed = urlsplit(url)
-    if parsed.scheme not in {"http", "https"} or not parsed.netloc or len(url) > 2048:
+    # 仅允许为本站本次会话生成二维码，避免被当作任意链接的二维码生成器。
+    if (parsed.scheme not in {"http", "https"} or parsed.netloc != request.host
+            or parsed.path != f"/m/{token}" or len(url) > 2048):
         abort(400, "二维码地址无效。")
     buffer = io.BytesIO()
     segno.make(url, error="m").save(buffer, kind="svg", scale=4, border=2,
@@ -453,9 +464,6 @@ def mobile_upload_chunk(token, index):
     offset = request.headers.get("Upload-Offset", "")
     if not length or length > jobs.UPLOAD_CHUNK or not re.fullmatch(r"[0-9]{1,12}", offset):
         abort(400, "上传分片无效。")
-    payload = request.get_data(cache=False)
-    if len(payload) != length:
-        abort(400, "上传分片不完整。")
     with jobs.transaction() as db:
         session = session_or_404(db, token)
         if index >= len(session["items"]):
@@ -467,10 +475,23 @@ def mobile_upload_chunk(token, index):
             abort(413, "上传大小超过申报大小。")
         path = jobs.session_source_path(token, index)
         path.parent.mkdir(parents=True, exist_ok=True)
+        # 边收边写：电脑端轮询磁盘即可看到与手机发送几乎同步的进度。
+        received = 0
         with path.open("ab") as handle:
-            handle.write(payload)
+            while received < length:
+                block = request.stream.read(min(256 * 1024, length - received))
+                if not block:
+                    break
+                handle.write(block)
+                received += len(block)
             handle.flush()
-            os.fsync(handle.fileno())
+            if received != length:
+                handle.truncate(current)
+                handle.flush()
+                abort(400, "上传分片不完整。")
+            # 仅末片 fsync：减少慢盘停顿。
+            if current + length == session["items"][index]["size"]:
+                os.fsync(handle.fileno())
     return {"offset": current + length}
 
 

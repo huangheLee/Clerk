@@ -283,10 +283,16 @@ class WorkflowTest(unittest.TestCase):
         # 手机打开页面后电脑端可见「已扫码」。
         self.assertTrue(self.client.get(f"/api/upload-sessions/{token}",
                                         headers=self.headers).json["scanned"])
-        qr = self.client.get(f"/api/upload-sessions/{token}/qr.svg?url=http://example.com/m/{token}",
+        qr = self.client.get(f"/api/upload-sessions/{token}/qr.svg?url=http://localhost/m/{token}",
                              headers=self.headers)
         self.assertEqual(qr.status_code, 200)
         self.assertEqual(qr.mimetype, "image/svg+xml")
+        self.assertEqual(qr.headers["Cache-Control"], "no-store")
+        # 二维码仅限本站本会话地址，防止被用作任意链接生成器。
+        for bad in (f"http://evil.example/m/{token}", f"http://localhost/m/{'0' * 32}",
+                    f"http://localhost/other/{token}"):
+            self.assertEqual(self.client.get(f"/api/upload-sessions/{token}/qr.svg?url={bad}",
+                                             headers=self.headers).status_code, 400)
         item = self.client.post(f"/m/{token}/items", json={"name": "手机录音.m4a", "size": len(payload)})
         self.assertEqual(item.status_code, 200, item.get_data(as_text=True))
         index = item.json["index"]
@@ -306,6 +312,10 @@ class WorkflowTest(unittest.TestCase):
         self.assertTrue(status["items"][0]["done"])
         # 未上传完成不能提交；完成后提交生成任务并拷贝源文件。
         empty = self.client.post("/api/upload-sessions", headers=self.headers).json["token"]
+        # 同一网络并发会话数受限（已有 2 个，再建 3 个到上限）。
+        for _ in range(3):
+            self.assertEqual(self.client.post("/api/upload-sessions", headers=self.headers).status_code, 201)
+        self.assertEqual(self.client.post("/api/upload-sessions", headers=self.headers).status_code, 400)
         self.assertEqual(self.client.post(f"/api/upload-sessions/{empty}/commit",
                                           headers=self.headers).status_code, 400)
         committed = self.client.post(f"/api/upload-sessions/{token}/commit", headers=self.headers)

@@ -329,7 +329,7 @@ async function startQuickScan() {
     renderQuickScanState(false);
     $("quick-qr").src = `/api/upload-sessions/${quickScanToken}/qr.svg?url=${encodeURIComponent(`${location.origin}/m/${quickScanToken}`)}`;
     stopQuickScan();
-    quickScanTimer = setInterval(pollQuickScan, 2000);
+    quickScanTimer = setInterval(pollQuickScan, 1200);
     pollQuickScan();
   } catch (error) {
     message("quick-error", error.message);
