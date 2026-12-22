@@ -7,7 +7,8 @@ const linkHeaders = {
   "X-Upload-E": linkParams.get("e") || "",
   "X-Upload-S": linkParams.get("s") || "",
 };
-const SLOT = 1024 * 1024;
+// 小分片缩短弱网下确认与重传的等待，避免三路各积压 1MB。
+const SLOT = 256 * 1024;
 const CONC = 3;
 const SLOT_RETRIES = 4;
 
@@ -219,6 +220,13 @@ function sendSlot(entry, slot) {
     xhr.setRequestHeader("Upload-Offset", String(start));
     for (const [key, value] of Object.entries(linkHeaders)) xhr.setRequestHeader(key, value);
     xhr.timeout = 180000;
+    const started = performance.now();
+    let sentAt = null;
+    const elapsed = () => ((performance.now() - started) / 1000).toFixed(2);
+    xhr.upload.onload = () => {
+      sentAt = performance.now();
+      log(`浏览器发送结束 offset=${start} 耗时=${elapsed()}s，等待服务端确认`);
+    };
     let lastLog = 0;
     xhr.upload.onprogress = event => {
       if (!event.lengthComputable) return;
@@ -229,7 +237,8 @@ function sendSlot(entry, slot) {
       }
     };
     xhr.onload = () => {
-      log(`分片响应 offset=${start} status=${xhr.status} body=${xhr.responseText.slice(0, 80)}`);
+      const wait = sentAt === null ? "未知" : ((performance.now() - sentAt) / 1000).toFixed(2);
+      log(`分片响应 offset=${start} status=${xhr.status} 总耗时=${elapsed()}s 确认等待=${wait}s 服务端=${xhr.getResponseHeader("Server-Timing") || "未知"} body=${xhr.responseText.slice(0, 80)}`);
       if (xhr.status < 200 || xhr.status >= 300) {
         let message = `上传失败（${xhr.status}）`;
         try { message = JSON.parse(xhr.responseText).error || message; } catch (error) { /* 保留默认 */ }
@@ -253,6 +262,7 @@ function sendSlot(entry, slot) {
 async function runSlot(entry, slot) {
   const record = entry.slots.get(slot);
   for (let attempt = 0; ; attempt += 1) {
+    if (entry.done || halted) return;
     try {
       await sendSlot(entry, slot);
       record.acked = true;
@@ -261,7 +271,7 @@ async function runSlot(entry, slot) {
       return;
     } catch (error) {
       // 会话已提交收尾：中止的重传静默结束，不算失败。
-      if (entry.done) return;
+      if (entry.done || halted) return;
       log(`分片失败 offset=${slot * SLOT} 第${attempt + 1}次：${error.message}`);
       if (attempt + 1 > SLOT_RETRIES) throw error;
       entry.state.className = "state";
@@ -274,7 +284,7 @@ async function runSlot(entry, slot) {
 const queue = [];
 let running = 0;
 function pump() {
-  while (running < CONC && queue.length) {
+  while (!halted && running < CONC && queue.length) {
     const task = queue.shift();
     running += 1;
     task.run().finally(() => { running -= 1; pump(); });
@@ -304,10 +314,11 @@ function halt(message) {
 
 // 心跳巡检：电脑端弹窗关闭/刷新（心跳停止）或会话作废时终止本页上传。
 let haltGrace = 0;
+let polling = false;
 function startPoll() {
   clearInterval(pollTimer);
   pollTimer = setInterval(async () => {
-    if (halted) return;
+    if (halted || polling) return;
     const allDone = entries.length > 0 && entries.every(entry => entry.done);
     // 已全部完成：会话被电脑端提交删除属正常收尾，展示完成提示而非终止。
     if (allDone && uploading === 0) {
@@ -315,8 +326,11 @@ function startPoll() {
       maybeFinish();
       return;
     }
+    polling = true;
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 8000);
     try {
-      const response = await fetch(`/m/${token}/status`, {headers: linkHeaders});
+      const response = await fetch(`/m/${token}/status`, {headers: linkHeaders, signal: controller.signal});
       if (!response.ok) {
         // 电脑端可能在最后一片确认前就提交：留 8s 宽限等待在途分片收尾。
         if (!haltGrace) haltGrace = Date.now() + 8000;
@@ -359,6 +373,7 @@ function startPoll() {
           : "电脑端页面已关闭或刷新，本次上传已终止。请在电脑端重新打开「扫码上传」获取新二维码。");
       }
     } catch (error) { /* 网络抖动忽略，下次巡检再判 */ }
+    finally { clearTimeout(timeout); polling = false; }
   }, 2000);
 }
 

@@ -29,6 +29,7 @@ import media
 from media import parse_url
 
 app = Flask(__name__, static_folder="static")
+app.logger.setLevel("INFO")
 app.config["MAX_CONTENT_LENGTH"] = jobs.UPLOAD_CHUNK
 MAX_METADATA = 1024 * 1024
 jobs.initialize()
@@ -380,7 +381,8 @@ SESSION_PER_IP = 5
 def session_or_404(db, token):
     if not re.fullmatch(r"[a-f0-9]{32}", token):
         abort(404, "上传会话不存在。")
-    row = db.execute("SELECT data FROM upload_sessions WHERE token = ?", (token,)).fetchone()
+    row = db.execute("SELECT data FROM upload_sessions WHERE token = ? AND created >= ?",
+                     (token, time.time() - SESSION_TTL)).fetchone()
     if row is None:
         abort(404, "上传会话已过期，请重新扫码。")
     return json.loads(row[0])
@@ -532,15 +534,17 @@ def upload_session_beat(token):
 
 @app.get("/api/upload-sessions/<token>")
 def upload_session_status(token):
-    with jobs.transaction() as db:
-        purge_sessions(db)
+    # 心跳负责续活；状态轮询只读，避免与并发分片争抢写锁。
+    with closing(jobs.connection()) as db:
         session = session_or_404(db, token)
-        touch_session(db, token)
+    known_covers = set(request.args.get("known_covers", "").split(","))
     return {"scanned": bool(session.get("scanned")),
             "desktop_alive": desktop_alive(session),
             "committed": bool(session.get("committed")),
             "closed_reason": session.get("closed_reason"),
-            "items": [{**item, "uploaded": session_received(token, session, index),
+            "items": [{**{key: value for key, value in item.items()
+                          if key != "cover" or str(index) not in known_covers},
+                       "uploaded": session_received(token, session, index),
                        "done": session_received(token, session, index) == item["size"]}
                       for index, item in enumerate(session["items"])]}
 
@@ -556,9 +560,8 @@ def not_found(error):
 @app.get("/m/<token>/status")
 def mobile_upload_status(token):
     mobile_guard(token)
-    with jobs.transaction() as db:
+    with closing(jobs.connection()) as db:
         session = session_or_404(db, token)
-        touch_session(db, token)
     return {"desktop_alive": desktop_alive(session),
             "committed": bool(session.get("committed")),
             "closed_reason": session.get("closed_reason"),
@@ -737,7 +740,7 @@ def mobile_upload_chunk(token, index):
     # 流式收 body 期间不持有 SQLite 写锁，避免阻塞电脑端轮询。
     start = int(offset)
     entered = time.monotonic()
-    with jobs.transaction() as db:
+    with closing(jobs.connection()) as db:
         session = session_or_404(db, token)
         if index >= len(session["items"]):
             abort(409, "该文件无法继续上传。")
@@ -750,18 +753,29 @@ def mobile_upload_chunk(token, index):
     path.parent.mkdir(parents=True, exist_ok=True)
     # 边收边按偏移落盘：电脑端轮询即可看到与手机发送几乎同步的进度。
     received = 0
+    read_seconds = write_seconds = metadata_seconds = 0
     last_flush = time.monotonic()
     fd = os.open(path, os.O_CREAT | os.O_RDWR, 0o600)
     try:
         while received < length:
-            block = request.stream.read(min(256 * 1024, length - received))
+            phase = time.monotonic()
+            block = request.stream.read(min(64 * 1024, length - received))
+            read_seconds += time.monotonic() - phase
             if not block:
                 break
-            os.pwrite(fd, block, start + received)
+            phase = time.monotonic()
+            written = 0
+            while written < len(block):
+                count = os.pwrite(fd, block[written:], start + received + written)
+                if count <= 0:
+                    raise OSError("上传文件写入失败")
+                written += count
+            write_seconds += time.monotonic() - phase
             received += len(block)
             # 每 2 秒把已收区间登记一次：慢速网络下电脑端进度平滑推进，且减少写锁 churn。
             if time.monotonic() - last_flush >= 2:
                 last_flush = time.monotonic()
+                phase = time.monotonic()
                 with jobs.transaction() as db:
                     session = session_or_404(db, token)
                     item = session["items"][index]
@@ -770,15 +784,17 @@ def mobile_upload_chunk(token, index):
                     item["ranges"] = merge_ranges(item["ranges"], start, start + received)
                     db.execute("UPDATE upload_sessions SET data = ? WHERE token = ?",
                                (json.dumps(session, ensure_ascii=False), token))
+                metadata_seconds += time.monotonic() - phase
         if received != length:
             abort(400, "上传分片不完整。")
     finally:
         os.close(fd)
     app.logger.info("chunk read done token=%s offset=%s read=%.2fs",
                     token[:8], start, time.monotonic() - entered)
+    phase = time.monotonic()
     with jobs.transaction() as db:
         session = session_or_404(db, token)
-        touch_session(db, token)
+        session["touched"] = time.time()
         item = session["items"][index]
         if "ranges" not in item:
             session_received(token, session, index)
@@ -790,7 +806,15 @@ def mobile_upload_chunk(token, index):
     if total == size:
         with path.open("rb") as handle:
             os.fsync(handle.fileno())
-    return {"offset": start + length, "received": total}
+    metadata_seconds += time.monotonic() - phase
+    elapsed = time.monotonic() - entered
+    app.logger.info("chunk complete token=%s offset=%s bytes=%s total=%.3fs read=%.3fs write=%.3fs metadata=%.3fs",
+                    token[:8], start, length, elapsed, read_seconds, write_seconds, metadata_seconds)
+    response = jsonify(offset=start + length, received=total)
+    response.headers["Server-Timing"] = (
+        f"read;dur={read_seconds * 1000:.1f}, write;dur={write_seconds * 1000:.1f}, "
+        f"metadata;dur={metadata_seconds * 1000:.1f}")
+    return response
 
 
 IMAGE_LIMIT = 20 * 1024 * 1024

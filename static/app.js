@@ -332,16 +332,27 @@ async function renewQuickScan() {
   }
 }
 
+let quickScanPolling = false;
 async function pollQuickScan() {
-  if (!quickScanToken || quickMode() !== "scan" || !quickDialog.open) return;
+  if (quickScanPolling || !quickScanToken || quickMode() !== "scan" || !quickDialog.open) return;
+  quickScanPolling = true;
+  const token = quickScanToken;
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 8000);
   try {
-    const data = await api(`/api/upload-sessions/${quickScanToken}`);
-    quickScanItems = data.items;
+    const known = quickScanItems.flatMap((item, index) => item.cover ? [index] : []).join(",");
+    const data = await api(`/api/upload-sessions/${token}?known_covers=${known}`, {signal: controller.signal});
+    if (token !== quickScanToken) return;
+    quickScanItems = data.items.map((item, index) => ({...item, cover: item.cover || quickScanItems[index]?.cover}));
     renderQuickScanState(data.scanned);
     renderQuickScanList();
   } catch (error) {
+    if (token !== quickScanToken || error.name === "AbortError") return;
     message("quick-error", error.message);
     stopQuickScan();
+  } finally {
+    clearTimeout(timeout);
+    quickScanPolling = false;
   }
 }
 
