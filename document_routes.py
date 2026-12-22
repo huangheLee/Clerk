@@ -257,13 +257,14 @@ def workbench_widget(widget, seen, top=True):
             abort(400, "区块内卡片数量无效（最多 10 个）。")
         entry["children"] = [workbench_widget(child, seen, top=False) for child in children]
     if top:
-        # 自由画布坐标（10px 网格吸附在客户端完成）；旧布局无坐标时由前端自动摆放。
-        for key in ("x", "y"):
+        # 自由画布坐标与尺寸（10px 网格吸附在客户端完成）；旧布局缺省时由前端自动摆放。
+        for key in ("x", "y", "w", "h"):
             value = widget.get(key)
             if value is None:
                 continue
-            if type(value) is not int or not 0 <= value <= 20000:
-                abort(400, "工作台组件位置无效。")
+            minimum, maximum = (0, 20000) if key in ("x", "y") else (10, 4000)
+            if type(value) is not int or not minimum <= value <= maximum:
+                abort(400, "工作台组件位置或尺寸无效。")
             entry[key] = value
     return entry
 
