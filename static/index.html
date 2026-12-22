@@ -754,11 +754,29 @@
             <img id="quick-qr" alt="手机上传二维码" width="200" height="200">
             <div class="quick-scan-side">
               <span id="quick-scan-state" class="scan-state">等待扫码</span>
-              <p class="meta">扫码上传手机上的视频或音频</p>
+              <p class="meta">扫码使用手机拍摄，选择手机中的文件或者相册中的视频</p>
             </div>
           </div>
           <p id="quick-scan-total" class="meta" hidden></p>
           <ul id="quick-scan-list" class="sources-list" hidden></ul>
+        </div>
+        <div id="quick-capture-pane" class="quick-source-pane" hidden>
+          <video id="capture-preview" class="capture-preview" autoplay muted playsinline hidden></video>
+          <div class="capture-controls">
+            <button type="button" id="capture-open" class="button secondary">打开摄像头</button>
+            <button type="button" id="capture-start" class="button primary-small" hidden>开始录制</button>
+            <button type="button" id="capture-stop" class="button secondary" hidden>停止录制</button>
+            <span id="capture-time" class="meta capture-time" hidden>00:00</span>
+          </div>
+          <p class="meta">使用电脑摄像头拍摄视频，停止后自动加入上传列表；切换标签或关闭弹窗会丢弃未停止的录制。</p>
+        </div>
+        <div id="quick-record-pane" class="quick-source-pane" hidden>
+          <div class="capture-controls">
+            <button type="button" id="record-start" class="button primary-small">开始录音</button>
+            <button type="button" id="record-stop" class="button secondary" hidden>停止录音</button>
+            <span id="record-time" class="meta capture-time" hidden>00:00</span>
+          </div>
+          <p class="meta">使用电脑麦克风录音，停止后自动加入上传列表；切换标签或关闭弹窗会丢弃未停止的录制。</p>
         </div>
         <div>
           <label class="field-label" for="quick-group-button">任务分组（可选）</label>
@@ -778,7 +796,9 @@
             <legend class="sr-only">来源方式</legend>
             <label><input type="radio" name="quick-source-mode" value="upload" checked> 上传</label>
             <label><input type="radio" name="quick-source-mode" value="link"> 链接</label>
-            <label><input type="radio" name="quick-source-mode" value="scan"> 扫码上传</label>
+            <label><input type="radio" name="quick-source-mode" value="scan"> 手机上传</label>
+            <label><input type="radio" name="quick-source-mode" value="capture"> 拍摄</label>
+            <label><input type="radio" name="quick-source-mode" value="record"> 录音</label>
           </fieldset>
           <div class="document-actions directory-dialog-actions">
             <button type="submit" id="quick-submit" class="button primary-small">开始转录</button>

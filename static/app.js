@@ -434,6 +434,8 @@ function mediaReady() {
   const mode = quickMode();
   if (mode === "scan") return quickScanItems.length > 0 && quickScanItems.every((item) => item.done);
   if (mode === "link") return quickLinkCount > 0;
+  // 拍摄/录音本身不持有媒体：停止录制后文件进入上传标签。
+  if (mode !== "upload") return false;
   return quickItems.length > 0 && quickItems.every((_, i) => quickUploads.get(i)?.status === "done");
 }
 
@@ -455,6 +457,11 @@ function updateQuickMode() {
   $("quick-upload-pane").hidden = mode !== "upload";
   $("quick-link-pane").hidden = mode !== "link";
   $("quick-scan-pane").hidden = mode !== "scan";
+  $("quick-capture-pane").hidden = mode !== "capture";
+  $("quick-record-pane").hidden = mode !== "record";
+  // 离开拍摄/录音标签即释放设备并丢弃未停止的录制。
+  if (mode !== "capture") captureCtl.release();
+  if (mode !== "record") recordCtl.release();
   quickDraft = null;
   message("quick-error");
   if (mode === "scan") startQuickScan();
@@ -462,7 +469,130 @@ function updateQuickMode() {
   syncModeLock();
 }
 for (const input of quickModeInputs) input.onchange = updateQuickMode;
-quickDialog.addEventListener("close", cleanupQuickScan);
+quickDialog.addEventListener("close", () => {
+  captureCtl.release();
+  recordCtl.release();
+  cleanupQuickScan();
+});
+
+// 拍摄/录音：电脑摄像头/麦克风 + MediaRecorder，停止后作为文件进入上传列表。
+function captureMime(kind) {
+  if (!window.MediaRecorder) return null;
+  const candidates = kind === "video"
+    ? ["video/webm;codecs=vp9,opus", "video/webm;codecs=vp8,opus", "video/webm", "video/mp4"]
+    : ["audio/webm;codecs=opus", "audio/webm", "audio/mp4", "audio/ogg;codecs=opus"];
+  return candidates.find((type) => MediaRecorder.isTypeSupported(type)) || "";
+}
+
+function setupCapture(kind, ui) {
+  const startBtn = $(ui.start), stopBtn = $(ui.stop), timeLabel = $(ui.time);
+  const openBtn = ui.open ? $(ui.open) : null;
+  const preview = ui.preview ? $(ui.preview) : null;
+  let stream = null, recorder = null, chunks = [], timer = null, startedAt = 0;
+  const recording = () => Boolean(recorder && recorder.state === "recording");
+
+  function paint() {
+    if (openBtn) openBtn.hidden = Boolean(stream);
+    if (preview) preview.hidden = !stream;
+    startBtn.hidden = recording() || (kind === "video" && !stream);
+    stopBtn.hidden = !recording();
+    timeLabel.hidden = !recording();
+  }
+
+  async function open() {
+    message("quick-error");
+    try {
+      stream = await navigator.mediaDevices.getUserMedia(kind === "video"
+        ? { video: { width: { ideal: 1280 } }, audio: true } : { audio: true });
+    } catch (error) {
+      message("quick-error", error.name === "NotAllowedError"
+        ? "浏览器拒绝了摄像头/麦克风权限，请在地址栏允许后重试。"
+        : "无法打开摄像头/麦克风，请检查设备是否可用。");
+      return false;
+    }
+    if (preview) {
+      preview.srcObject = stream;
+      preview.play().catch(() => {});
+    }
+    paint();
+    return true;
+  }
+
+  function begin() {
+    if (!stream || recording()) return;
+    const mime = captureMime(kind);
+    if (mime === null) {
+      message("quick-error", "当前浏览器不支持录制，请改用最新版 Chrome/Edge/Safari。");
+      return;
+    }
+    try {
+      recorder = mime ? new MediaRecorder(stream, { mimeType: mime }) : new MediaRecorder(stream);
+    } catch (error) {
+      recorder = null;
+      message("quick-error", "无法启动录制，请改用最新版 Chrome/Edge/Safari。");
+      return;
+    }
+    chunks = [];
+    recorder.ondataavailable = (event) => { if (event.data.size) chunks.push(event.data); };
+    recorder.onstop = save;
+    recorder.start(1000);
+    startedAt = Date.now();
+    timeLabel.textContent = "00:00";
+    timer = setInterval(() => { timeLabel.textContent = formatDuration((Date.now() - startedAt) / 1000); }, 500);
+    paint();
+  }
+
+  // 释放设备并丢弃未保存的录制（切换标签/关闭弹窗/保存后）。
+  function release() {
+    if (recorder) {
+      recorder.onstop = null;
+      if (recording()) { try { recorder.stop(); } catch (error) { /* 已停止 */ } }
+    }
+    recorder = null;
+    clearInterval(timer);
+    timer = null;
+    if (stream) { for (const track of stream.getTracks()) track.stop(); stream = null; }
+    if (preview) preview.srcObject = null;
+    paint();
+  }
+
+  function save() {
+    clearInterval(timer);
+    timer = null;
+    const type = recorder.mimeType || (kind === "video" ? "video/webm" : "audio/webm");
+    const blob = new Blob(chunks, { type });
+    chunks = [];
+    release();
+    if (!blob.size) {
+      message("quick-error", "录制内容为空，请重试。");
+      return;
+    }
+    const ext = type.includes("mp4") ? "mp4" : type.includes("ogg") ? "ogg" : "webm";
+    const now = new Date();
+    const pad = (value) => String(value).padStart(2, "0");
+    const stamp = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())} ${pad(now.getHours())}-${pad(now.getMinutes())}-${pad(now.getSeconds())}`;
+    const file = new File([blob], `${kind === "video" ? "拍摄" : "录音"} ${stamp}.${ext}`, { type });
+    // 回到「上传」标签展示进度并自动上传。
+    quickModeInputs.find((input) => input.value === "upload").checked = true;
+    updateQuickMode();
+    addQuickFiles([file]);
+  }
+
+  if (openBtn) openBtn.onclick = open;
+  startBtn.onclick = async () => {
+    if (kind === "audio" && !stream) { if (await open()) begin(); }
+    else begin();
+  };
+  stopBtn.onclick = () => { if (recording()) recorder.stop(); };
+  paint();
+  return { release };
+}
+
+const captureCtl = setupCapture("video", {
+  preview: "capture-preview", open: "capture-open",
+  start: "capture-start", stop: "capture-stop", time: "capture-time",
+});
+const recordCtl = setupCapture("audio", { start: "record-start", stop: "record-stop", time: "record-time" });
 
 function renderQuickList() {
   $("quick-list").hidden = !quickItems.length;
@@ -726,6 +856,7 @@ async function submitQuick(event) {
   if (!mediaReady()) {
     message("quick-error", quickMode() === "scan" ? "请先用手机扫码上传音视频。"
       : quickMode() === "link" ? "请输入有效的下载直链。"
+      : quickMode() === "capture" || quickMode() === "record" ? "请先停止录制，文件会自动加入上传列表。"
       : "请等待音视频上传完成后再开始转录。");
     return;
   }
