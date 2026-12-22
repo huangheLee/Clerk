@@ -51,7 +51,13 @@
       border: 0; border-radius: 10px; background: #14624f; color: #fff; font-size: 15px; font-weight: 600; cursor: pointer; }
     .rescan-button:disabled { opacity: .6; cursor: default; }
     .rescan-button svg { width: 18px; height: 18px; }
-    #scan-video { width: 100%; max-width: 320px; border-radius: 12px; background: #000; }
+    .scan-video-wrap { position: relative; width: 100%; max-width: 320px; }
+    #scan-video { width: 100%; border-radius: 12px; background: #000; }
+    #scan-frame { position: absolute; inset: 12%; border: 2px dashed rgba(255, 255, 255, .85);
+      border-radius: 12px; pointer-events: none; }
+    .scan-controls { display: flex; align-items: center; justify-content: center; gap: 12px; }
+    .scan-controls label { display: flex; align-items: center; gap: 6px; font-size: 13px; color: #53675f; }
+    .scan-controls input[type="range"] { width: 120px; accent-color: #14624f; }
     #debug { margin-top: 16px; }
     #debug summary { display: flex; align-items: center; gap: 8px; font-size: 13px; color: #53675f; cursor: pointer; }
     #copy-log { margin-left: auto; padding: 3px 12px; border: 1px solid #cfdcd3; border-radius: 6px;

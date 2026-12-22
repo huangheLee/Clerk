@@ -572,7 +572,8 @@ def upload_session_qr(token):
             or not check_link(token, query.get)):
         abort(400, "二维码地址无效。")
     buffer = io.BytesIO()
-    segno.make(url, error="m").save(buffer, kind="svg", scale=4, border=2,
+    # 高纠错等级 + 大模块：手机远距离/偏角更易识别。
+    segno.make(url, error="Q").save(buffer, kind="svg", scale=6, border=2,
                                     dark="#172922", light="#ffffff")
     return Response(buffer.getvalue(), mimetype="image/svg+xml")
 
@@ -668,22 +669,40 @@ def mobile_scan_photo(token):
     with tempfile.NamedTemporaryFile(suffix=".png", delete=False) as handle:
         handle.write(payload)
         path = handle.name
+    candidates = [path]
     try:
-        result = subprocess.run(["zbarimg", "--raw", "-q", path],
-                                capture_output=True, text=True, timeout=15)
-    except (OSError, subprocess.SubprocessError):
-        abort(503, "服务端解码组件不可用，请用系统相机直接扫描新二维码。")
+        # 屏幕翻拍常见模糊/摩尔纹/低对比：放大+自动对比+锐化多变体提高识别率。
+        from PIL import Image, ImageFilter, ImageOps
+        with Image.open(io.BytesIO(payload)) as image:
+            gray = image.convert("L")
+            big = gray.resize((gray.width * 2, gray.height * 2), Image.LANCZOS)
+            for variant in (big, ImageOps.autocontrast(big),
+                            ImageOps.autocontrast(big).filter(ImageFilter.SHARPEN)):
+                handle = tempfile.NamedTemporaryFile(suffix=".png", delete=False)
+                variant.save(handle, format="PNG")
+                handle.close()
+                candidates.append(handle.name)
+    except Exception:
+        pass
+    try:
+        for candidate in candidates:
+            try:
+                result = subprocess.run(["zbarimg", "--raw", "-q", candidate],
+                                        capture_output=True, text=True, timeout=15)
+            except (OSError, subprocess.SubprocessError):
+                abort(503, "服务端解码组件不可用，请用系统相机直接扫描新二维码。")
+            for line in result.stdout.splitlines():
+                line = line.strip()
+                try:
+                    url = urlsplit(line)
+                except ValueError:
+                    continue
+                if (url.scheme in {"http", "https"} and url.netloc == request.host
+                        and re.fullmatch(r"/m/[a-f0-9]{32}", url.path)):
+                    return {"url": line}
     finally:
-        os.unlink(path)
-    for line in result.stdout.splitlines():
-        line = line.strip()
-        try:
-            url = urlsplit(line)
-        except ValueError:
-            continue
-        if (url.scheme in {"http", "https"} and url.netloc == request.host
-                and re.fullmatch(r"/m/[a-f0-9]{32}", url.path)):
-            return {"url": line}
+        for candidate in candidates:
+            os.unlink(candidate)
     abort(400, "照片未识别到有效新二维码，请对准电脑端二维码重拍。")
 
 

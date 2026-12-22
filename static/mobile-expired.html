@@ -25,7 +25,14 @@
         </svg>
         打开相机扫新码
       </button>
-      <video id="scan-video" hidden playsinline muted></video>
+      <div class="scan-video-wrap">
+        <video id="scan-video" hidden playsinline muted></video>
+        <div id="scan-frame" hidden></div>
+      </div>
+      <div class="scan-controls" hidden>
+        <button id="scan-torch" class="button secondary" type="button" hidden>手电筒</button>
+        <label id="scan-zoom-wrap" hidden>变焦 <input id="scan-zoom" type="range" min="1" max="4" step="0.1" value="1"></label>
+      </div>
       <p id="scan-hint" class="meta">请回到电脑端，在「扫码上传」界面点击「重新生成二维码」，再用本页相机或系统相机扫描新码。</p>
     </div>
   </main>

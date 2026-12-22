@@ -342,6 +342,18 @@ class WorkflowTest(unittest.TestCase):
                                      data={"file": (io.BytesIO(payload), "not-qr.png")},
                                      content_type="multipart/form-data")
         self.assertEqual(bad_photo.status_code, 400)
+        # 模糊/缩小的翻拍照片经放大+对比+锐化变体仍可解码。
+        from PIL import Image, ImageFilter
+        with Image.open(io.BytesIO(buffer.getvalue())) as qr_image:
+            degraded = qr_image.convert("L").resize(
+                (qr_image.width // 2, qr_image.height // 2), Image.LANCZOS)
+            degraded = degraded.filter(ImageFilter.GaussianBlur(0.8))
+            out = io.BytesIO()
+            degraded.save(out, format="PNG")
+        blurred = self.client.post(f"/m/{token}/scan-photo", headers=mheaders(current),
+                                   data={"file": (io.BytesIO(out.getvalue()), "blur.png")},
+                                   content_type="multipart/form-data")
+        self.assertEqual(blurred.status_code, 200, blurred.get_data(as_text=True))
         item = self.client.post(f"/m/{token}/items", headers=mheaders(current),
                                 json={"name": "手机录音.m4a", "size": len(payload)})
         self.assertEqual(item.status_code, 200, item.get_data(as_text=True))

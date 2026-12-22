@@ -6,6 +6,11 @@
 const button = document.getElementById("rescan");
 const video = document.getElementById("scan-video");
 const hint = document.getElementById("scan-hint");
+const frame = document.getElementById("scan-frame");
+const controls = document.querySelector(".scan-controls");
+const torchButton = document.getElementById("scan-torch");
+const zoomWrap = document.getElementById("scan-zoom-wrap");
+const zoomInput = document.getElementById("scan-zoom");
 const DEFAULT_HINT = hint.textContent;
 const scanToken = location.pathname.split("/").filter(Boolean).pop();
 const linkParams = new URLSearchParams(location.search);
@@ -26,6 +31,10 @@ function stop() {
   stream = null;
   video.hidden = true;
   video.srcObject = null;
+  frame.hidden = true;
+  controls.hidden = true;
+  torchButton.hidden = true;
+  zoomWrap.hidden = true;
   button.disabled = false;
   button.lastChild.textContent = "打开相机扫新码";
 }
@@ -98,7 +107,10 @@ button.onclick = async () => {
   hint.textContent = "正在请求相机权限…";
   try {
     stream = await withTimeout(
-      navigator.mediaDevices.getUserMedia({video: {facingMode: "environment"}}),
+      navigator.mediaDevices.getUserMedia({
+        audio: false,
+        video: {facingMode: "environment", width: {ideal: 1920}, height: {ideal: 1080}},
+      }),
       10000, "相机权限请求超时。");
   } catch (error) {
     stop();
@@ -110,7 +122,31 @@ button.onclick = async () => {
   button.lastChild.textContent = "停止扫码";
   video.srcObject = stream;
   video.hidden = false;
-  hint.textContent = "相机已开启，将电脑端的新二维码对准取景框…";
+  frame.hidden = false;
+  controls.hidden = false;
+  hint.textContent = "将二维码放入取景框并靠近一些，自动实时识别…";
+  const track = stream.getVideoTracks()[0];
+  const capabilities = track?.getCapabilities ? track.getCapabilities() : {};
+  if (capabilities.focusMode?.includes?.("continuous")) {
+    track.applyConstraints({advanced: [{focusMode: "continuous"}]}).catch(() => {});
+  }
+  if (capabilities.torch) {
+    torchButton.hidden = false;
+    let torchOn = false;
+    torchButton.onclick = () => {
+      torchOn = !torchOn;
+      track.applyConstraints({advanced: [{torch: torchOn}]}).catch(() => {});
+      torchButton.textContent = torchOn ? "关闭手电筒" : "手电筒";
+    };
+  }
+  if (capabilities.zoom) {
+    zoomWrap.hidden = false;
+    zoomInput.min = capabilities.zoom.min;
+    zoomInput.max = capabilities.zoom.max;
+    zoomInput.step = capabilities.zoom.step || 0.1;
+    zoomInput.value = capabilities.zoom.min;
+    zoomInput.oninput = () => track.applyConstraints({advanced: [{zoom: Number(zoomInput.value)}]}).catch(() => {});
+  }
   try {
     await withTimeout(video.play(), 5000, "相机画面启动超时。");
   } catch (error) { /* 仍尝试识别 */ }
@@ -126,13 +162,18 @@ button.onclick = async () => {
       const codes = await detector.detect(video);
       return codes.map(code => code.rawValue);
     }
-    const width = 480;
-    const ratio = (video.videoHeight || 360) / (video.videoWidth || 480);
+    // 中心取景框裁剪 + 高分辨率解码：二维码模块更大，偏角/远距离更易识别。
+    const vw = video.videoWidth || 640;
+    const vh = video.videoHeight || 480;
+    const side = Math.min(vw, vh) * 0.76;
+    const sx = (vw - side) / 2;
+    const sy = (vh - side) / 2;
+    const width = 960;
     canvas.width = width;
-    canvas.height = Math.max(1, Math.round(width * ratio));
-    context.drawImage(video, 0, 0, canvas.width, canvas.height);
-    const image = context.getImageData(0, 0, canvas.width, canvas.height);
-    const result = window.jsQR(image.data, canvas.width, canvas.height, {inversionAttempts: "dontInvert"});
+    canvas.height = width;
+    context.drawImage(video, sx, sy, side, side, 0, 0, width, width);
+    const image = context.getImageData(0, 0, width, width);
+    const result = window.jsQR(image.data, width, width, {inversionAttempts: "attemptBoth"});
     return result ? [result.data] : [];
   };
   const tick = async () => {
