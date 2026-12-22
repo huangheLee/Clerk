@@ -269,12 +269,13 @@ class WorkflowTest(unittest.TestCase):
         payload = self.wav.read_bytes()
         created = self.client.post("/api/upload-sessions", headers=self.headers)
         self.assertEqual(created.status_code, 201, created.get_data(as_text=True))
-        token = created.json["token"]
-        # 手机端页面及其样式脚本无需登录态即可打开（即使服务端设置了密码）。
+        token, ticket = created.json["token"], created.json["ticket"]
+        # 二维码一次性：无凭据打开为失效页；凭一次性 ticket 扫码成功。
+        self.assertEqual(self.client.get(f"/m/{token}").status_code, 410)
         self.assertFalse(self.client.get(f"/api/upload-sessions/{token}",
                                          headers=self.headers).json["scanned"])
         with patch.dict("os.environ", {"APP_PASSWORD": "local-test-password"}):
-            page = self.client.get(f"/m/{token}")
+            page = self.client.get(f"/m/{token}?t={ticket}")
             self.assertEqual(page.status_code, 200)
             self.assertIn("上传音视频".encode(), page.data)
             for asset in ("/static/mobile-upload.css", "/static/mobile-upload.js"):
@@ -283,6 +284,18 @@ class WorkflowTest(unittest.TestCase):
         # 手机打开页面后电脑端可见「已扫码」。
         self.assertTrue(self.client.get(f"/api/upload-sessions/{token}",
                                         headers=self.headers).json["scanned"])
+        # 同一二维码二次扫描（其他设备）失效；已扫码设备凭 cookie 刷新仍可续传。
+        other = app.app.test_client()
+        self.assertEqual(other.get(f"/m/{token}?t={ticket}").status_code, 410)
+        self.assertEqual(self.client.get(f"/m/{token}").status_code, 200)
+        # 重新生成后旧会话作废。
+        renewed = self.client.post(f"/api/upload-sessions/{token}/renew", headers=self.headers)
+        self.assertEqual(renewed.status_code, 201, renewed.get_data(as_text=True))
+        self.assertEqual(self.client.get(f"/api/upload-sessions/{token}",
+                                         headers=self.headers).status_code, 404)
+        self.assertEqual(other.get(f"/m/{token}").status_code, 404)
+        token = renewed.json["token"]
+        self.assertEqual(other.get(f"/m/{token}?t={renewed.json['ticket']}").status_code, 200)
         qr = self.client.get(f"/api/upload-sessions/{token}/qr.svg?url=http://localhost/m/{token}",
                              headers=self.headers)
         self.assertEqual(qr.status_code, 200)

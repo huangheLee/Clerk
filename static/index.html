@@ -724,7 +724,8 @@
             <img id="quick-qr" alt="手机上传二维码" width="180" height="180">
             <div class="quick-scan-side">
               <span id="quick-scan-state" class="scan-state">等待扫码</span>
-              <p class="meta">用手机扫码，选择手机上的视频或音频上传；上传完成后回到此处开始转录。</p>
+              <p class="meta">用手机扫码，选择手机上的视频或音频上传；上传完成后回到此处开始转录。二维码仅可扫描一次。</p>
+              <button id="quick-scan-renew" class="button secondary" type="button" hidden>重新生成二维码</button>
             </div>
           </div>
           <p id="quick-scan-total" class="meta" hidden></p>

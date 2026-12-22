@@ -368,26 +368,51 @@ def purge_sessions(db):
         db.execute("DELETE FROM upload_sessions WHERE token = ?", (token,))
 
 
+def touch_session(db, token):
+    db.execute("UPDATE upload_sessions SET data = json_set(data, '$.touched', ?) WHERE token = ?",
+               (time.time(), token))
+
+
 def session_uploaded(token, index):
     path = jobs.session_source_path(token, index)
     return path.stat().st_size if path.exists() else 0
 
 
+def new_session(db, address):
+    # 仅统计近 5 分钟有活动的会话，避免被遗弃的会话占满名额。
+    active = db.execute(
+        "SELECT COUNT(*) FROM upload_sessions WHERE json_extract(data, '$.ip') = ?"
+        " AND json_extract(data, '$.touched') > ?",
+        (address, time.time() - 300)).fetchone()[0]
+    if active >= SESSION_PER_IP:
+        abort(400, "该网络同时进行的扫码上传过多，请先完成或取消已有上传。")
+    token = uuid.uuid4().hex
+    ticket = uuid.uuid4().hex
+    now = time.time()
+    db.execute("INSERT INTO upload_sessions VALUES (?, ?, ?)",
+               (token, now, json.dumps({"items": [], "ip": address, "ticket": ticket, "touched": now})))
+    jobs.session_directory(token).mkdir(parents=True, exist_ok=True)
+    return token, ticket
+
+
 @app.post("/api/upload-sessions")
 def create_upload_session():
-    token = uuid.uuid4().hex
-    address = request.remote_addr or ""
     with jobs.transaction() as db:
         purge_sessions(db)
-        active = db.execute(
-            "SELECT COUNT(*) FROM upload_sessions WHERE json_extract(data, '$.ip') = ?",
-            (address,)).fetchone()[0]
-        if active >= SESSION_PER_IP:
-            abort(400, "该网络同时进行的扫码上传过多，请先完成或取消已有上传。")
-        db.execute("INSERT INTO upload_sessions VALUES (?, ?, ?)",
-                   (token, time.time(), json.dumps({"items": [], "ip": address})))
-    jobs.session_directory(token).mkdir(parents=True, exist_ok=True)
-    return {"token": token}, 201
+        token, ticket = new_session(db, request.remote_addr or "")
+    return {"token": token, "ticket": ticket}, 201
+
+
+@app.post("/api/upload-sessions/<token>/renew")
+def renew_upload_session(token):
+    # 二维码一次性：扫描后即失效，只能在电脑端界面重新生成。
+    with jobs.transaction() as db:
+        session_or_404(db, token)
+        purge_sessions(db)
+        new_token, ticket = new_session(db, request.remote_addr or "")
+        db.execute("DELETE FROM upload_sessions WHERE token = ?", (token,))
+    shutil.rmtree(jobs.session_directory(token), ignore_errors=True)
+    return {"token": new_token, "ticket": ticket}, 201
 
 
 @app.get("/api/upload-sessions/<token>")
@@ -395,6 +420,7 @@ def upload_session_status(token):
     with jobs.transaction() as db:
         purge_sessions(db)
         session = session_or_404(db, token)
+        touch_session(db, token)
     return {"scanned": bool(session.get("scanned")),
             "items": [{**item, "uploaded": session_uploaded(token, index),
                        "done": session_uploaded(token, index) == item["size"]}
@@ -430,19 +456,35 @@ def upload_session_qr(token):
 def mobile_upload_page(token):
     if not re.fullmatch(r"[a-f0-9]{32}", token):
         abort(404)
+    resume = None
     with jobs.transaction() as db:
         session = session_or_404(db, token)
-        if not session.get("scanned"):
+        touch_session(db, token)
+        cookie = request.cookies.get(f"mres_{token}")
+        if session.get("resume") and cookie and hmac.compare_digest(cookie, session["resume"]):
+            pass  # 已扫码设备刷新/续传，凭恢复 cookie 放行。
+        elif session.get("ticket") and request.args.get("t") == session["ticket"]:
+            # 一次性扫码凭据：消费后二维码即失效，仅本设备凭 cookie 可再打开。
+            resume = uuid.uuid4().hex
+            session["ticket"] = None
             session["scanned"] = True
+            session["resume"] = resume
             db.execute("UPDATE upload_sessions SET data = ? WHERE token = ?",
                        (json.dumps(session, ensure_ascii=False), token))
-    return send_from_directory(app.static_folder, "mobile-upload.html")
+        else:
+            return send_from_directory(app.static_folder, "mobile-expired.html"), 410
+    response = send_from_directory(app.static_folder, "mobile-upload.html")
+    if resume:
+        response.set_cookie(f"mres_{token}", resume, max_age=SESSION_TTL,
+                            httponly=True, samesite="Lax", path=f"/m/{token}")
+    return response
 
 
 @app.post("/m/<token>/items")
 def mobile_upload_item(token):
     with jobs.transaction() as db:
         session = session_or_404(db, token)
+        touch_session(db, token)
         data = request.get_json(silent=True) or {}
         size = data.get("size")
         if type(size) is not int or not 0 < size <= jobs.FILE_LIMIT:
@@ -466,6 +508,7 @@ def mobile_upload_chunk(token, index):
         abort(400, "上传分片无效。")
     with jobs.transaction() as db:
         session = session_or_404(db, token)
+        touch_session(db, token)
         if index >= len(session["items"]):
             abort(409, "该文件无法继续上传。")
         current = session_uploaded(token, index)

@@ -22,3 +22,5 @@
     label.pick.disabled { opacity: .55; pointer-events: none; cursor: default; }
     #done-banner { margin-top: 16px; padding: 12px 14px; border: 1px solid #a8f0ce; border-radius: 10px;
       background: #eef7f2; color: #0e4a3c; font-size: 14px; font-weight: 600; }
+    #expired-banner { margin-top: 16px; padding: 12px 14px; border: 1px solid #e5c8c4; border-radius: 10px;
+      background: #fbe9e7; color: #a3352e; font-size: 14px; font-weight: 600; }

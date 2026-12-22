@@ -257,6 +257,7 @@ let quickDraft = null;
 const quickModeInputs = [...quickDialog.querySelectorAll('input[name="quick-source-mode"]')];
 const quickMode = () => quickModeInputs.find((input) => input.checked).value;
 let quickScanToken = "";
+let quickScanTicket = "";
 let quickScanItems = [];
 let quickScanTimer = null;
 
@@ -288,9 +289,29 @@ function renderQuickScanList() {
 
 function renderQuickScanState(scanned) {
   const badge = $("quick-scan-state");
-  badge.textContent = scanned ? "已扫码" : "等待扫码";
+  badge.textContent = scanned ? "已扫码 · 二维码已失效" : "等待扫码";
   badge.classList.toggle("scanned", Boolean(scanned));
+  // 二维码一次性：扫描后失效，只能在界面重新生成。
+  $("quick-qr").classList.toggle("expired", Boolean(scanned));
+  $("quick-scan-renew").hidden = !scanned;
 }
+
+async function renewQuickScan() {
+  if (!quickScanToken) return;
+  try {
+    const session = await api(`/api/upload-sessions/${quickScanToken}/renew`, { method: "POST" });
+    quickScanToken = session.token;
+    quickScanTicket = session.ticket;
+    quickScanItems = [];
+    renderQuickScanList();
+    renderQuickScanState(false);
+    $("quick-qr").src = `/api/upload-sessions/${quickScanToken}/qr.svg?url=${encodeURIComponent(`${location.origin}/m/${quickScanToken}?t=${quickScanTicket}`)}`;
+    message("quick-error");
+  } catch (error) {
+    message("quick-error", error.message);
+  }
+}
+$("quick-scan-renew").onclick = renewQuickScan;
 
 async function pollQuickScan() {
   if (!quickScanToken || quickMode() !== "scan" || !quickDialog.open) return;
@@ -316,6 +337,7 @@ function cleanupQuickScan() {
     api(`/api/upload-sessions/${quickScanToken}`, { method: "DELETE" }).catch(() => {});
   }
   quickScanToken = "";
+  quickScanTicket = "";
   quickScanItems = [];
   renderQuickScanState(false);
   renderQuickScanList();
@@ -326,8 +348,9 @@ async function startQuickScan() {
   try {
     const session = await api("/api/upload-sessions", { method: "POST" });
     quickScanToken = session.token;
+    quickScanTicket = session.ticket;
     renderQuickScanState(false);
-    $("quick-qr").src = `/api/upload-sessions/${quickScanToken}/qr.svg?url=${encodeURIComponent(`${location.origin}/m/${quickScanToken}`)}`;
+    $("quick-qr").src = `/api/upload-sessions/${quickScanToken}/qr.svg?url=${encodeURIComponent(`${location.origin}/m/${quickScanToken}?t=${quickScanTicket}`)}`;
     stopQuickScan();
     quickScanTimer = setInterval(pollQuickScan, 1200);
     pollQuickScan();
