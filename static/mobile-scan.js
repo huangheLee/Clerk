@@ -67,7 +67,7 @@ function capturePhoto() {
   if (!capture) {
     capture = document.createElement("input");
     capture.type = "file";
-    capture.accept = "image/*";
+    capture.accept = "image/jpeg,image/png";
     capture.capture = "environment";
     capture.id = "scan-capture";
     capture.hidden = true;
@@ -75,19 +75,37 @@ function capturePhoto() {
       const file = capture.files[0];
       capture.value = "";
       if (!file) return;
-      hint.textContent = "正在识别照片中的二维码…";
+      hint.textContent = "正在上传照片…";
       const form = new FormData();
       form.append("file", file, "qr.jpg");
-      try {
-        const response = await fetch(`/m/${scanToken}/scan-photo`, {method: "POST", headers: scanHeaders, body: form});
-        const data = await response.json().catch(() => null);
-        if (!response.ok) throw new Error(data?.error || `识别失败（${response.status}）`);
-        const target = accept(data.url);
-        if (!target) throw new Error("照片中的二维码不是本站上传链接。");
+      // XHR：上传进度可见 + 45s 超时，避免“一直识别中”无反馈。
+      const xhr = new XMLHttpRequest();
+      xhr.open("POST", `/m/${scanToken}/scan-photo`);
+      for (const [key, value] of Object.entries(scanHeaders)) xhr.setRequestHeader(key, value);
+      xhr.timeout = 45000;
+      xhr.upload.onprogress = event => {
+        if (event.lengthComputable) {
+          hint.textContent = `正在上传照片 ${Math.floor(event.loaded / event.total * 100)}%…`;
+        }
+      };
+      xhr.upload.onload = () => { hint.textContent = "正在识别照片中的二维码…"; };
+      xhr.onload = () => {
+        let data = null;
+        try { data = JSON.parse(xhr.responseText); } catch (error) { /* 非 JSON */ }
+        if (xhr.status < 200 || xhr.status >= 300) {
+          hint.textContent = `${data?.error || `识别失败（${xhr.status}）`} 请重拍或直接用系统相机扫码。`;
+          return;
+        }
+        const target = accept(data?.url || "");
+        if (!target) {
+          hint.textContent = "照片中的二维码不是本站上传链接，请重拍。";
+          return;
+        }
         location.assign(target);
-      } catch (error) {
-        hint.textContent = `${error.message} 请重拍或直接用系统相机扫码。`;
-      }
+      };
+      xhr.onerror = () => { hint.textContent = "网络中断，识别未完成，请重试或直接用系统相机扫码。"; };
+      xhr.ontimeout = () => { hint.textContent = "识别超时，请重试或直接用系统相机扫码。"; };
+      xhr.send(form);
     };
     document.body.append(capture);
   }

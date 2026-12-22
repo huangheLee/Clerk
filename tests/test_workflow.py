@@ -354,6 +354,24 @@ class WorkflowTest(unittest.TestCase):
                                    data={"file": (io.BytesIO(out.getvalue()), "blur.png")},
                                    content_type="multipart/form-data")
         self.assertEqual(blurred.status_code, 200, blurred.get_data(as_text=True))
+        # 手机大图（4000x3000）限尺寸解码应秒级返回，而非分钟级“一直识别中”。
+        with Image.open(io.BytesIO(buffer.getvalue())) as qr_image:
+            photo = Image.new("L", (4000, 3000), 200)
+            qr_big = qr_image.convert("L").resize((1200, 1200), Image.LANCZOS)
+            photo.paste(qr_big, (1400, 900))
+            photo = photo.filter(ImageFilter.GaussianBlur(0.6))
+            big_out = io.BytesIO()
+            photo.save(big_out, format="JPEG", quality=80)
+        started = time.time()
+        big = self.client.post(f"/m/{token}/scan-photo", headers=mheaders(current),
+                               data={"file": (io.BytesIO(big_out.getvalue()), "big.jpg")},
+                               content_type="multipart/form-data")
+        self.assertEqual(big.status_code, 200, big.get_data(as_text=True))
+        self.assertLess(time.time() - started, 15)
+        heic = self.client.post(f"/m/{token}/scan-photo", headers=mheaders(current),
+                                data={"file": (io.BytesIO(b"\x00\x00\x00\x18ftypheic" + b"\x00" * 64), "x.heic")},
+                                content_type="multipart/form-data")
+        self.assertEqual(heic.status_code, 400)
         item = self.client.post(f"/m/{token}/items", headers=mheaders(current),
                                 json={"name": "手机录音.m4a", "size": len(payload)})
         self.assertEqual(item.status_code, 200, item.get_data(as_text=True))

@@ -666,29 +666,31 @@ def mobile_scan_photo(token):
     payload = upload.read(8 * 1024 * 1024 + 1)
     if len(payload) > 8 * 1024 * 1024:
         abort(413, "照片超过 8MB 限制。")
-    with tempfile.NamedTemporaryFile(suffix=".png", delete=False) as handle:
-        handle.write(payload)
-        path = handle.name
-    candidates = [path]
+    if payload[4:12] in (b"ftypheic", b"ftypheix", b"ftyphevc", b"ftypmif1"):
+        abort(400, "照片为 HEIC 格式无法解码，请重拍（相机拍摄为 JPEG）或直接用系统相机扫码。")
+    candidates = []
     try:
-        # 屏幕翻拍常见模糊/摩尔纹/低对比：放大+自动对比+锐化多变体提高识别率。
+        # 屏幕翻拍常见模糊/摩尔纹/低对比：限尺寸+小图放大+自动对比+锐化多变体提高识别率。
+        # 限制像素规模避免大图 zbar 解码耗时数分钟（表现为“一直识别中”）。
         from PIL import Image, ImageFilter, ImageOps
         with Image.open(io.BytesIO(payload)) as image:
             gray = image.convert("L")
-            big = gray.resize((gray.width * 2, gray.height * 2), Image.LANCZOS)
-            for variant in (big, ImageOps.autocontrast(big),
-                            ImageOps.autocontrast(big).filter(ImageFilter.SHARPEN)):
+            gray.thumbnail((1600, 1600), Image.LANCZOS)
+            if max(gray.size) < 800:
+                gray = gray.resize((gray.width * 2, gray.height * 2), Image.LANCZOS)
+            for variant in (gray, ImageOps.autocontrast(gray),
+                            ImageOps.autocontrast(gray).filter(ImageFilter.SHARPEN)):
                 handle = tempfile.NamedTemporaryFile(suffix=".png", delete=False)
                 variant.save(handle, format="PNG")
                 handle.close()
                 candidates.append(handle.name)
     except Exception:
-        pass
+        abort(400, "照片无法读取，请重拍或直接用系统相机扫码。")
     try:
         for candidate in candidates:
             try:
                 result = subprocess.run(["zbarimg", "--raw", "-q", candidate],
-                                        capture_output=True, text=True, timeout=15)
+                                        capture_output=True, text=True, timeout=8)
             except (OSError, subprocess.SubprocessError):
                 abort(503, "服务端解码组件不可用，请用系统相机直接扫描新二维码。")
             for line in result.stdout.splitlines():
