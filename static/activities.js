@@ -58,10 +58,15 @@ function renderActivities(items) {
     const row = element('tr');
     const name = element('td');
     const a = element('a', undefined, 'activity-link'); a.href = `#activity=${item.id}`;
-    if (item.poster) { const img = element('img'); img.src = assetUrl(item.poster); img.alt = ''; img.loading = 'lazy'; a.append(img); }
     a.append(element('strong', item.title)); name.append(a);
-    const date = element('td', new Date(item.updated * 1000).toLocaleString('zh-CN'), 'muted');
-    row.append(name, date); return row;
+    const poster = element('td');
+    if (item.poster) { const img = element('img', undefined, 'list-poster'); img.src = assetUrl(item.poster); img.alt = ''; img.loading = 'lazy'; poster.append(img); }
+    else poster.append(element('span', '—', 'muted'));
+    const count = element('td', String(item.attendee_count ?? 0));
+    const venue = element('td', item.venue || '—');
+    const date = element('td', item.date || '—');
+    const clock = element('td', item.time || '—');
+    row.append(name, poster, count, venue, date, clock); return row;
   });
   $('activities').replaceChildren(...rows);
   $('activities-empty').hidden = items.length > 0;
@@ -71,6 +76,16 @@ function renderActivities(items) {
 function renderDetail(item) {
   $('detail-title').textContent = item.title;
   $('detail-back').href = `#category=${item.category_id}`;
+  $('detail-meta').replaceChildren(...[
+    ['报名人数', `${item.attendees.length} 人`],
+    ['活动场地', item.venue || '—'],
+    ['活动日期', item.date || '—'],
+    ['活动时间', item.time || '—'],
+  ].map(([label, value]) => {
+    const group = element('div');
+    group.append(element('dt', label), element('dd', value));
+    return group;
+  }));
   $('detail-copy').textContent = item.copy || '暂无招募文案';
   const poster = $('detail-poster'); poster.hidden = !item.poster; if (item.poster) poster.src = assetUrl(item.poster);
   $('detail-photos').replaceChildren(...item.photos.map(id => { const img = element('img'); img.src = assetUrl(id); img.alt = '现场照片'; img.loading = 'lazy'; return img; }));
@@ -149,6 +164,9 @@ function renderForm() {
   }));
   $('edit-category').value = item?.category_id || state.category?.id || state.categories[0]?.id || '';
   $('edit-name').value = item?.title || '';
+  $('edit-venue').value = item?.venue || '';
+  $('edit-date').value = item?.date || '';
+  $('edit-time').value = item?.time || '';
   $('edit-copy').value = item?.copy || '';
   state.poster = item?.poster || null; state.photos = [...(item?.photos || [])]; state.videos = [...(item?.videos || [])];
   for (const kind of ['poster','photos','videos']) renderAssets(kind);
@@ -190,6 +208,7 @@ $('activity-form').onsubmit = async event => {
   try {
     const attendees = [...$('attendee-editor').children].map(row => Object.fromEntries([...row.querySelectorAll('input')].map(input => [input.dataset.field, input.value])));
     const data = {category_id: $('edit-category').value, title: $('edit-name').value, copy: $('edit-copy').value,
+      venue: $('edit-venue').value.trim(), date: $('edit-date').value, time: $('edit-time').value,
       poster: state.poster, photos: state.photos, videos: state.videos, attendees};
     const item = await api(state.editing ? `/api/activities/${state.editing.id}` : '/api/activities', json(state.editing ? 'PUT' : 'POST', data));
     location.hash = `activity=${item.id}`; if (state.editing?.id === item.id) route();

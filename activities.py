@@ -24,6 +24,11 @@ def initialize():
         db.execute('CREATE TABLE IF NOT EXISTS activities (id TEXT PRIMARY KEY, category_id TEXT NOT NULL, title TEXT NOT NULL, copy TEXT NOT NULL, poster TEXT, photos TEXT NOT NULL, videos TEXT NOT NULL, attendees TEXT NOT NULL, updated REAL NOT NULL)')
         db.execute('CREATE INDEX IF NOT EXISTS activities_category ON activities(category_id, updated DESC)')
         db.execute('CREATE TABLE IF NOT EXISTS activity_assets (id TEXT PRIMARY KEY, kind TEXT NOT NULL, name TEXT NOT NULL, size INTEGER NOT NULL, received INTEGER NOT NULL DEFAULT 0)')
+        # 场地/日期/时间为后加字段：旧库按列补齐。
+        columns = {row[1] for row in db.execute('PRAGMA table_info(activities)')}
+        for name in ('venue', 'date', 'time'):
+            if name not in columns:
+                db.execute(f"ALTER TABLE activities ADD COLUMN {name} TEXT NOT NULL DEFAULT ''")
 
 
 def identifier(value):
@@ -40,11 +45,11 @@ def category(db, value):
 
 
 def activity(db, value):
-    row = db.execute('SELECT id, category_id, title, copy, poster, photos, videos, attendees, updated FROM activities WHERE id=?', (identifier(value),)).fetchone()
+    row = db.execute('SELECT id, category_id, title, copy, poster, photos, videos, attendees, updated, venue, date, time FROM activities WHERE id=?', (identifier(value),)).fetchone()
     if not row:
         abort(404, '活动不存在。')
-    return dict(zip(('id', 'category_id', 'title', 'copy', 'poster', 'photos', 'videos', 'attendees', 'updated'),
-                    (row[0], row[1], row[2], row[3], row[4], json.loads(row[5]), json.loads(row[6]), json.loads(row[7]), row[8])))
+    return dict(zip(('id', 'category_id', 'title', 'copy', 'poster', 'photos', 'videos', 'attendees', 'updated', 'venue', 'date', 'time'),
+                    (row[0], row[1], row[2], row[3], row[4], json.loads(row[5]), json.loads(row[6]), json.loads(row[7]), row[8], row[9], row[10], row[11])))
 
 
 def text(value, limit=200):
@@ -99,8 +104,9 @@ def remove_category(key):
 def list_activities(key):
     with closing(jobs.connection()) as db:
         category(db, key)
-        rows = db.execute('SELECT id, title, poster, updated FROM activities WHERE category_id=? ORDER BY updated DESC', (key,)).fetchall()
-    return {'items': [{'id': r[0], 'title': r[1], 'poster': r[2], 'updated': r[3]} for r in rows]}
+        rows = db.execute('SELECT id, title, poster, updated, attendees, venue, date, time FROM activities WHERE category_id=? ORDER BY updated DESC', (key,)).fetchall()
+    return {'items': [{'id': r[0], 'title': r[1], 'poster': r[2], 'updated': r[3],
+                       'attendee_count': len(json.loads(r[4])), 'venue': r[5], 'date': r[6], 'time': r[7]} for r in rows]}
 
 
 def validate_assets(db, ids, kind, limit):
@@ -141,7 +147,17 @@ def validate_data(db, data):
                       'paid': person.get('paid', False) is True})
     if len({person['name'] for person in clean}) > 1000:
         abort(400, '报名清单无效。')
-    return (data['category_id'], title, copy, poster, json.dumps(photos), json.dumps(videos), json.dumps(clean))
+    venue = data.get('venue') or ''
+    if not isinstance(venue, str) or len(venue) > 200 or '\x00' in venue:
+        abort(400, '活动场地无效或超过长度限制。')
+    date = data.get('date') or ''
+    if not isinstance(date, str) or (date and not re.fullmatch(r'\d{4}-\d{2}-\d{2}', date)):
+        abort(400, '活动日期格式应为 YYYY-MM-DD。')
+    clock = data.get('time') or ''
+    if not isinstance(clock, str) or (clock and not re.fullmatch(r'\d{2}:\d{2}', clock)):
+        abort(400, '活动时间格式应为 HH:MM。')
+    return (data['category_id'], title, copy, poster, json.dumps(photos), json.dumps(videos), json.dumps(clean),
+            venue.strip(), date, clock)
 
 
 def prune_assets(ids):
@@ -169,7 +185,8 @@ def create_activity():
     key = uuid.uuid4().hex
     with jobs.transaction() as db:
         fields = validate_data(db, data)
-        db.execute('INSERT INTO activities VALUES (?,?,?,?,?,?,?,?,?)', (key, *fields, time.time()))
+        db.execute('INSERT INTO activities (id, category_id, title, copy, poster, photos, videos, attendees, venue, date, time, updated) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)',
+                   (key, *fields, time.time()))
         result = activity(db, key)
     return result, 201
 
@@ -186,7 +203,7 @@ def update_activity(key):
     with jobs.transaction() as db:
         previous = activity(db, key)
         fields = validate_data(db, data)
-        db.execute('UPDATE activities SET category_id=?,title=?,copy=?,poster=?,photos=?,videos=?,attendees=?,updated=? WHERE id=?', (*fields, time.time(), key))
+        db.execute('UPDATE activities SET category_id=?,title=?,copy=?,poster=?,photos=?,videos=?,attendees=?,venue=?,date=?,time=?,updated=? WHERE id=?', (*fields, time.time(), key))
         result = activity(db, key)
     prune_assets(asset_ids(previous) - asset_ids(result))
     return result
