@@ -199,6 +199,67 @@ def task_groups():
         return result
 
 
+def workbench_widgets(data):
+    """校验工作台布局：最近编辑组件 + 自定义超链接表格，顺序即展示顺序。"""
+    widgets = data.get("widgets")
+    if not isinstance(widgets, list) or not 1 <= len(widgets) <= 30:
+        abort(400, "工作台组件数量无效。")
+    result, seen, recent = [], set(), 0
+    for widget in widgets:
+        if not isinstance(widget, dict):
+            abort(400, "工作台组件格式无效。")
+        wid = widget.get("id")
+        if not isinstance(wid, str) or not wid.isascii() or not 1 <= len(wid) <= 64 or wid in seen:
+            abort(400, "工作台组件标识无效。")
+        seen.add(wid)
+        if widget.get("type") == "recent":
+            recent += 1
+            if recent > 1:
+                abort(400, "最近编辑组件只能有一个。")
+            result.append({"id": wid, "type": "recent"})
+        elif widget.get("type") == "table":
+            title = text_value(widget.get("title", ""), 240).strip()
+            rows = widget.get("rows")
+            if not isinstance(rows, list) or not 1 <= len(rows) <= 50:
+                abort(400, "表格行数无效（1-50 行）。")
+            clean_rows = []
+            for row in rows:
+                if not isinstance(row, list) or not 1 <= len(row) <= 8:
+                    abort(400, "表格列数无效（1-8 列）。")
+                clean = []
+                for cell in row:
+                    if not isinstance(cell, dict):
+                        abort(400, "表格单元格格式无效。")
+                    text = text_value(cell.get("text", ""), 480, allow_empty=True).strip()
+                    url = text_value(cell.get("url", ""), 6144, allow_empty=True).strip()
+                    if url and not url.startswith(("https://", "http://", "#")):
+                        abort(400, "超链接仅支持 http(s) 链接或 # 开头的页内地址。")
+                    clean.append({"text": text, "url": url})
+                clean_rows.append(clean)
+            result.append({"id": wid, "type": "table", "title": title, "rows": clean_rows})
+        else:
+            abort(400, "工作台组件类型无效。")
+    if not recent:
+        result.insert(0, {"id": "recent", "type": "recent"})
+    return result
+
+
+@bp.get("/workbench")
+def workbench():
+    settings = documents.preferences()
+    return {"widgets": settings.get("workbench") or [{"id": "recent", "type": "recent"}]}
+
+
+@bp.put("/workbench")
+def update_workbench():
+    widgets = workbench_widgets(payload())
+    with jobs.transaction() as db:
+        settings = documents.preferences(db)
+        settings["workbench"] = widgets
+        documents.save_preferences(db, settings)
+    return {"widgets": widgets}
+
+
 def new_group(name):
     return {"id": uuid.uuid4().hex, "name": name, "note": ""}
 

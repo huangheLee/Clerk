@@ -78,7 +78,7 @@
                 <svg viewBox="0 0 24 24" aria-hidden="true">
                   <path d="M3 18V6a2 2 0 0 1 2-2h5l3 3h6a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2ZM3 10h18"/>
                 </svg>
-                我的文档
+                工作台
               </a>
             </h2>
             <div id="directory-add-actions">
@@ -136,8 +136,13 @@
       </div>
       <section id="library" class="library-content" aria-labelledby="library-title" hidden>
         <div class="card-heading">
-          <h1 id="library-title">我的文档</h1>
+          <h1 id="library-title">工作台</h1>
+          <button type="button" id="workbench-add" class="quick-cancel-x" aria-label="添加表格" title="添加表格">
+            <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+          </button>
         </div>
+        <div id="workbench" class="workbench"></div>
+        <h2 class="workbench-section-title">全部文档</h2>
         <p id="library-message" class="meta" role="status" hidden></p>
         <ul id="library-list" class="history-list"></ul>
       </section>
@@ -710,6 +715,34 @@
         <div class="scan-controls">
           <button id="delete-task-cancel" class="button secondary" type="button">取消</button>
           <button id="delete-task-confirm" class="button danger" type="button">确认删除</button>
+        </div>
+      </div>
+    </dialog>
+    <dialog id="workbench-table-dialog" aria-labelledby="workbench-table-title">
+      <form id="workbench-table-form" class="form-stack">
+        <h2 id="workbench-table-title">编辑表格</h2>
+        <label class="field-label" for="workbench-name">表格标题</label>
+        <input id="workbench-name" type="text" maxlength="60" placeholder="快捷入口">
+        <div id="workbench-cells" class="workbench-cells"></div>
+        <div class="capture-controls">
+          <button type="button" id="workbench-add-row" class="button secondary">添加行</button>
+          <button type="button" id="workbench-add-col" class="button secondary">添加列</button>
+          <span class="meta">单元格可填名称与超链接（http(s) 或 # 页内地址）</span>
+        </div>
+        <p id="workbench-error" class="error" role="alert" hidden></p>
+        <div class="document-actions directory-dialog-actions">
+          <button type="button" id="workbench-cancel" class="button secondary">取消</button>
+          <button type="submit" class="button primary-small">保存</button>
+        </div>
+      </form>
+    </dialog>
+    <dialog id="workbench-delete-dialog" aria-labelledby="workbench-delete-title">
+      <div class="expired-card delete-card">
+        <h2 id="workbench-delete-title">删除表格</h2>
+        <p id="workbench-delete-message" class="meta"></p>
+        <div class="scan-controls">
+          <button id="workbench-delete-cancel" class="button secondary" type="button">取消</button>
+          <button id="workbench-delete-confirm" class="button danger" type="button">确认删除</button>
         </div>
       </div>
     </dialog>

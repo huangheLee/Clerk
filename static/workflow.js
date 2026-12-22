@@ -710,7 +710,242 @@
     const docs = sortLibrary();
     message("library-message", docs.length ? "" : "还没有保存到平台的文档。");
     $("library-list").replaceChildren(...docs.map((doc) => libraryItem(doc, true)));
+    ensureWorkbench();
+    renderWorkbench();
   }
+
+  // 工作台：最近编辑 + 自定义超链接表格；组件可拖拽排序，布局保存在服务端。
+  let workbenchWidgets = null;
+  let workbenchLoading = false;
+  let workbenchDrag = null;
+  let workbenchDraft = null;
+  let workbenchDeleting = null;
+  const workbenchDialog = $("workbench-table-dialog");
+  const workbenchDeleteDialog = $("workbench-delete-dialog");
+
+  async function ensureWorkbench() {
+    if (workbenchWidgets || workbenchLoading) return;
+    workbenchLoading = true;
+    try {
+      workbenchWidgets = (await api("/api/workbench")).widgets;
+    } catch (error) {
+      message("library-message", error.message);
+    } finally {
+      workbenchLoading = false;
+      renderWorkbench();
+    }
+  }
+
+  async function saveWorkbench() {
+    try {
+      workbenchWidgets = (await api("/api/workbench", {
+        method: "PUT", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ widgets: workbenchWidgets }),
+      })).widgets;
+    } catch (error) {
+      message("library-message", error.message);
+    }
+    renderWorkbench();
+  }
+
+  function workbenchLink(cell) {
+    if (!cell.url) return document.createTextNode(cell.text);
+    const anchor = node("a", "workbench-link", cell.text || cell.url);
+    anchor.href = cell.url;
+    if (!cell.url.startsWith("#")) {
+      anchor.target = "_blank";
+      anchor.rel = "noopener";
+    }
+    return anchor;
+  }
+
+  function workbenchWidgetCard(widget) {
+    const card = node("section", "workbench-widget");
+    card.draggable = true;
+    const head = node("div", "workbench-head");
+    head.append(node("h2", "", widget.type === "recent" ? "最近编辑" : widget.title));
+    if (widget.type === "table") {
+      const actions = node("div", "workbench-actions");
+      const edit = node("button", "text-button", "编辑");
+      edit.type = "button";
+      edit.onclick = () => openWorkbenchEditor(widget);
+      const remove = node("button", "text-button", "删除");
+      remove.type = "button";
+      remove.onclick = () => {
+        workbenchDeleting = widget.id;
+        $("workbench-delete-message").textContent = `删除表格「${widget.title}」？其中的超链接将一并移除。`;
+        workbenchDeleteDialog.showModal();
+      };
+      actions.append(edit, remove);
+      head.append(actions);
+    }
+    card.append(head);
+    if (widget.type === "recent") {
+      const docs = sortLibrary().slice(0, 8);
+      if (!docs.length) card.append(node("p", "meta", "还没有保存到平台的文档。"));
+      else {
+        const list = node("ul", "history-list workbench-recent");
+        list.append(...docs.map((doc) => libraryItem(doc)));
+        card.append(list);
+      }
+    } else {
+      const table = node("table", "workbench-table");
+      const body = node("tbody");
+      for (const row of widget.rows) {
+        const tr = node("tr");
+        for (const cell of row) {
+          const td = node("td");
+          td.append(workbenchLink(cell));
+          tr.append(td);
+        }
+        body.append(tr);
+      }
+      table.append(body);
+      card.append(table);
+    }
+    card.ondragstart = (event) => {
+      workbenchDrag = widget.id;
+      event.dataTransfer.effectAllowed = "move";
+      event.dataTransfer.setData("text/plain", widget.id);
+      card.classList.add("dragging");
+    };
+    card.ondragend = () => {
+      workbenchDrag = null;
+      card.classList.remove("dragging");
+    };
+    card.ondragover = (event) => {
+      if (!workbenchDrag || workbenchDrag === widget.id) return;
+      event.preventDefault();
+      event.dataTransfer.dropEffect = "move";
+      card.classList.add("drop-target");
+    };
+    card.ondragleave = () => card.classList.remove("drop-target");
+    card.ondrop = (event) => {
+      event.preventDefault();
+      card.classList.remove("drop-target");
+      if (!workbenchDrag || workbenchDrag === widget.id) return;
+      const from = workbenchWidgets.findIndex((item) => item.id === workbenchDrag);
+      const to = workbenchWidgets.findIndex((item) => item.id === widget.id);
+      if (from < 0 || to < 0) return;
+      const [moved] = workbenchWidgets.splice(from, 1);
+      workbenchWidgets.splice(to, 0, moved);
+      saveWorkbench();
+    };
+    return card;
+  }
+
+  function renderWorkbench() {
+    if (!workbenchWidgets) return;
+    $("workbench").replaceChildren(...workbenchWidgets.map(workbenchWidgetCard));
+  }
+
+  function openWorkbenchEditor(widget) {
+    workbenchDraft = widget
+      ? { id: widget.id, title: widget.title, rows: widget.rows.map((row) => row.map((cell) => ({ ...cell }))) }
+      : { id: (crypto.randomUUID ? crypto.randomUUID() : Math.random().toString(16).slice(2) + Date.now().toString(16)).replace(/-/g, ""),
+          title: "", rows: [[{ text: "", url: "" }], [{ text: "", url: "" }]] };
+    $("workbench-name").value = workbenchDraft.title;
+    message("workbench-error");
+    renderWorkbenchEditor();
+    workbenchDialog.showModal();
+  }
+
+  function renderWorkbenchEditor() {
+    const wrap = $("workbench-cells");
+    wrap.replaceChildren();
+    const cols = workbenchDraft.rows[0].length;
+    $("workbench-add-row").disabled = workbenchDraft.rows.length >= 50;
+    $("workbench-add-col").disabled = cols >= 8;
+    const head = node("div", "workbench-editor-row");
+    head.append(node("span", "workbench-editor-corner"));
+    for (let col = 0; col < cols; col += 1) {
+      const cellHead = node("div", "workbench-editor-colhead");
+      const del = node("button", "text-button", "删除列");
+      del.type = "button";
+      del.disabled = cols <= 1;
+      del.onclick = () => {
+        for (const row of workbenchDraft.rows) row.splice(col, 1);
+        renderWorkbenchEditor();
+      };
+      cellHead.append(node("span", "meta", `第 ${col + 1} 列`), del);
+      head.append(cellHead);
+    }
+    wrap.append(head);
+    workbenchDraft.rows.forEach((row, rowIndex) => {
+      const line = node("div", "workbench-editor-row");
+      const delRow = node("button", "text-button", "删除行");
+      delRow.type = "button";
+      delRow.disabled = workbenchDraft.rows.length <= 1;
+      delRow.onclick = () => {
+        workbenchDraft.rows.splice(rowIndex, 1);
+        renderWorkbenchEditor();
+      };
+      line.append(delRow);
+      for (const cell of row) {
+        const box = node("div", "workbench-editor-cell");
+        const text = node("input");
+        text.type = "text";
+        text.placeholder = "名称";
+        text.maxLength = 60;
+        text.value = cell.text;
+        text.oninput = () => { cell.text = text.value; };
+        const url = node("input");
+        url.type = "text";
+        url.placeholder = "链接 https://… 或 #doc=…";
+        url.maxLength = 2000;
+        url.value = cell.url;
+        url.oninput = () => { cell.url = url.value; };
+        box.append(text, url);
+        line.append(box);
+      }
+      wrap.append(line);
+    });
+  }
+
+  $("workbench-add").onclick = () => openWorkbenchEditor(null);
+  $("workbench-add-row").onclick = () => {
+    workbenchDraft.rows.push(workbenchDraft.rows[0].map(() => ({ text: "", url: "" })));
+    renderWorkbenchEditor();
+  };
+  $("workbench-add-col").onclick = () => {
+    for (const row of workbenchDraft.rows) row.push({ text: "", url: "" });
+    renderWorkbenchEditor();
+  };
+  $("workbench-cancel").onclick = () => workbenchDialog.close();
+  $("workbench-table-form").onsubmit = async (event) => {
+    event.preventDefault();
+    if (!workbenchWidgets) {
+      message("workbench-error", "工作台尚未加载完成，请稍候重试。");
+      return;
+    }
+    const title = $("workbench-name").value.trim();
+    if (!title) {
+      message("workbench-error", "请填写表格标题。");
+      return;
+    }
+    for (const row of workbenchDraft.rows) {
+      for (const cell of row) {
+        cell.text = cell.text.trim();
+        cell.url = cell.url.trim();
+        if (cell.url && !/^(https?:\/\/|#)/.test(cell.url)) {
+          message("workbench-error", "超链接仅支持 http(s) 链接或 # 开头的页内地址。");
+          return;
+        }
+      }
+    }
+    const widget = { id: workbenchDraft.id, type: "table", title, rows: workbenchDraft.rows };
+    const index = workbenchWidgets.findIndex((item) => item.id === widget.id);
+    if (index >= 0) workbenchWidgets[index] = widget;
+    else workbenchWidgets.push(widget);
+    workbenchDialog.close();
+    await saveWorkbench();
+  };
+  $("workbench-delete-cancel").onclick = () => workbenchDeleteDialog.close();
+  $("workbench-delete-confirm").onclick = async () => {
+    workbenchWidgets = workbenchWidgets.filter((item) => item.id !== workbenchDeleting);
+    workbenchDeleteDialog.close();
+    await saveWorkbench();
+  };
 
   function replaceDirectory(docs) {
     directoryDocs.clear();

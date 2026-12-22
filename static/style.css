@@ -58,6 +58,26 @@ h3 { font-size: 15px; }
 .dropzone:hover, .dropzone.dragging { border-color: var(--green); background: #eaf7ef; }
 .dropzone strong { font-size: 16px; }
 .quick-source-pane { display: grid; gap: 10px; min-width: 0; }
+/* 工作台：最近编辑 + 自定义链接表格，组件可拖拽排序 */
+.workbench { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 12px; margin: 4px 0 20px; align-items: start; }
+.workbench-widget { background: white; border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; min-width: 0; }
+.workbench-widget.dragging { opacity: .5; }
+.workbench-widget.drop-target { outline: 2px dashed var(--green); outline-offset: 2px; }
+.workbench-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; cursor: grab; }
+.workbench-head h2 { margin: 0; font-size: 15px; overflow-wrap: anywhere; }
+.workbench-actions { display: flex; gap: 6px; flex: none; }
+.workbench-table { width: 100%; border-collapse: collapse; font-size: 14px; }
+.workbench-table td { border: 1px solid var(--line); padding: 6px 8px; overflow-wrap: anywhere; }
+.workbench-link { color: var(--green-dark); text-decoration: underline; text-underline-offset: 3px; }
+.workbench-link:hover { color: var(--green); }
+.workbench-recent { margin: 0; }
+.workbench-section-title { font-size: 15px; margin: 0 0 8px; }
+.workbench-cells { display: grid; gap: 8px; overflow-x: auto; padding-bottom: 4px; }
+.workbench-editor-row { display: flex; gap: 8px; align-items: flex-start; }
+.workbench-editor-corner { flex: none; width: 52px; }
+.workbench-editor-colhead { flex: none; width: 220px; display: flex; align-items: center; justify-content: space-between; }
+.workbench-editor-cell { flex: none; width: 220px; display: grid; gap: 4px; }
+.workbench-editor-cell input { width: 100%; }
 .capture-preview { width: 100%; max-height: 340px; border-radius: 10px; background: #000; }
 .capture-controls { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .capture-time { font-variant-numeric: tabular-nums; }
