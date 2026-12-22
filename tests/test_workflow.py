@@ -391,8 +391,14 @@ class WorkflowTest(unittest.TestCase):
         self.assertEqual(job["items"][0]["name"], "手机录音.m4a")
         self.assertTrue(job["items"][0]["downloadable"])
         self.assertEqual(jobs.source_path(job["id"], 0).read_bytes(), payload)
-        self.assertEqual(self.client.get(f"/api/upload-sessions/{token}",
-                                         headers=self.headers).status_code, 404)
+        # 提交后会话保留 60s 供手机端丢失的末片确认/重传收尾。
+        after = self.client.get(f"/api/upload-sessions/{token}", headers=self.headers).json
+        self.assertTrue(after["committed"])
+        late = self.client.put(f"/m/{token}/files/{index}", data=payload[:half],
+                               headers={"Upload-Offset": "0", **mheaders(current)})
+        self.assertEqual(late.status_code, 200)
+        self.assertEqual(late.json["received"], len(payload))
+        self.assertTrue(self.client.get(f"/m/{token}/status", headers=mheaders(current)).json["committed"])
 
     def test_editor_pasted_images_stored_and_served_locally(self):
         png = base64.b64decode(

@@ -73,7 +73,7 @@ function updateTitle() {
 function maybeFinish() {
   updateTitle();
   syncPicker();
-  if (!selected || finished + failed !== selected || uploading > 0 || failed > 0) return;
+  if (!selected || uploading > 0 || failed > 0 || !entries.every(entry => entry.done)) return;
   doneBanner.hidden = false;
   // 页签提醒后尝试自动关闭；浏览器不允许关闭非脚本打开的页签时保留提示横幅。
   const tryClose = () => { try { window.close(); } catch (error) { /* 浏览器拒绝关闭 */ } };
@@ -237,6 +237,7 @@ function sendSlot(entry, slot) {
         resolve(data);
       } catch (error) { reject(new Error("上传响应无效。")); }
     };
+    xhr.onabort = () => reject(new Error("已收尾，停止重传。"));
     xhr.onerror = () => { log(`分片网络错误 offset=${start} readyState=${xhr.readyState}`); reject(new Error("网络中断，正在重试…")); };
     xhr.ontimeout = () => { log(`分片超时 offset=${start}`); reject(new Error("上传超时，正在重试…")); };
     log(`分片开始 offset=${start} size=${Math.min(SLOT, entry.size - start)}`);
@@ -254,6 +255,8 @@ async function runSlot(entry, slot) {
       paint(entry);
       return;
     } catch (error) {
+      // 会话已提交收尾：中止的重传静默结束，不算失败。
+      if (entry.done) return;
       log(`分片失败 offset=${slot * SLOT} 第${attempt + 1}次：${error.message}`);
       if (attempt + 1 > SLOT_RETRIES) throw error;
       entry.state.className = "state";
@@ -316,6 +319,19 @@ function startPoll() {
       }
       haltGrace = 0;
       const data = await response.json();
+      // 电脑端已提交：以服务端状态为准收尾（末片确认丢失/重传也不误报终止）。
+      if (data.committed) {
+        data.items.forEach((item, i) => {
+          if (entries[i]) {
+            entries[i].done = true;
+            entries[i].received = item.received;
+          }
+        });
+        for (const xhr of activeXhrs) xhr.abort();
+        clearInterval(pollTimer);
+        maybeFinish();
+        return;
+      }
       if (data.desktop_alive === false) {
         halt(data.closed_reason === "abort"
           ? "电脑端已手动中断本次上传。请在电脑端重新生成二维码并扫码上传。"

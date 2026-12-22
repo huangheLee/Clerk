@@ -370,7 +370,11 @@ def session_or_404(db, token):
 
 def purge_sessions(db):
     cutoff = time.time() - SESSION_TTL
-    for token, in db.execute("SELECT token FROM upload_sessions WHERE created < ?", (cutoff,)).fetchall():
+    committed_cutoff = time.time() - 60
+    for token, in db.execute(
+            "SELECT token FROM upload_sessions WHERE created < ?"
+            " OR (json_extract(data, '$.committed_at') IS NOT NULL AND json_extract(data, '$.committed_at') < ?)",
+            (cutoff, committed_cutoff)).fetchall():
         shutil.rmtree(jobs.session_directory(token), ignore_errors=True)
         db.execute("DELETE FROM upload_sessions WHERE token = ?", (token,))
 
@@ -516,6 +520,7 @@ def upload_session_status(token):
         touch_session(db, token)
     return {"scanned": bool(session.get("scanned")),
             "desktop_alive": desktop_alive(session),
+            "committed": bool(session.get("committed")),
             "closed_reason": session.get("closed_reason"),
             "items": [{**item, "uploaded": session_received(token, session, index),
                        "done": session_received(token, session, index) == item["size"]}
@@ -537,6 +542,7 @@ def mobile_upload_status(token):
         session = session_or_404(db, token)
         touch_session(db, token)
     return {"desktop_alive": desktop_alive(session),
+            "committed": bool(session.get("committed")),
             "closed_reason": session.get("closed_reason"),
             "items": [{"index": index, "name": item["name"], "size": item["size"],
                        "received": session_received(token, session, index),
@@ -833,13 +839,15 @@ def commit_upload_session(token):
                        for index in range(len(session["items"]))],
         }
         items, groups, options = build_plan(definition)
+        # 标记已提交但保留会话 60s：手机端丢失的末片确认/重传仍可收尾，避免误报终止。
+        session["committed"] = True
+        session["committed_at"] = time.time()
+        db.execute("UPDATE upload_sessions SET data = ? WHERE token = ?",
+                   (json.dumps(session, ensure_ascii=False), token))
     # jobs.create 自带事务，不能嵌套在外层写事务内。
     job = jobs.create(items, groups, options)
     for index in range(len(items)):
         shutil.copyfile(jobs.session_source_path(token, index), jobs.source_path(job["id"], index))
-    with jobs.transaction() as db:
-        db.execute("DELETE FROM upload_sessions WHERE token = ?", (token,))
-    shutil.rmtree(jobs.session_directory(token), ignore_errors=True)
     return public_job(job), 201
 
 
