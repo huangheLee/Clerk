@@ -17,6 +17,25 @@ import lake_assets
 
 
 class DocumentWorkflowTest(unittest.TestCase):
+    def test_markdown_images_render_for_editor_and_keep_safe_urls(self):
+        import publishing
+        source = '正文\n\n![课程配图](https://example.com/photo.png "图片标题")\n'
+        html = publishing.render_markup(source)
+        self.assertIn('src="https://example.com/photo.png"', html)
+        self.assertIn('alt="课程配图"', html)
+        self.assertIn('title="图片标题"', html)
+        self.assertIn('<p>正文</p>', html)
+        self.assertNotIn('<img', publishing.render_markup('![bad](javascript:alert(1))'))
+        self.assertNotIn('<script>', publishing.render_markup('<script>alert(1)</script>'))
+        with jobs.transaction() as db:
+            doc = documents.create(db, "图片文档", source)
+        url = "/api/documents/" + doc["id"]
+        opened = self.client.get(url).json
+        self.assertIn('src="https://example.com/photo.png"', opened["editor_html"])
+        self.put(url, {"title": doc["title"], "body": source, "version": 0, "save": True})
+        self.assertIn('src="https://example.com/photo.png"', self.client.get(url).json["editor_html"])
+        self.assertIn('![课程配图]', self.client.get(url + "/export/md").get_data(as_text=True))
+
     def setUp(self):
         directory = tempfile.TemporaryDirectory()
         self.addCleanup(directory.cleanup)

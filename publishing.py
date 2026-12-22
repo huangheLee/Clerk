@@ -51,7 +51,7 @@ class PlainText(HTMLParser):
 def markdown_parser():
     return MarkdownIt("commonmark", {"html": False, "breaks": True}).enable(
         ["table", "strikethrough"]
-    ).disable("image")
+    )
 
 
 def render_markup(body):
