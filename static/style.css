@@ -1123,7 +1123,9 @@ a.task-file-name:hover { text-decoration-thickness: 2px; color: var(--green); }
 #quick-task-dialog #quick-scan-list { margin: 0; }
 #quick-task-dialog #quick-scan-list .source-row { padding: 8px 0; }
 #quick-task-dialog #quick-scan-list .meta { font-size: 12px; }
-#quick-task-dialog #quick-status { margin: 0; font-size: 13px; }
+/* 状态行常驻行高：作为分组与底部按钮之间的间距，提示消失后不塌陷 */
+#quick-task-dialog #quick-status { margin: 0; font-size: 13px; min-height: 20px; }
+#quick-task-dialog #quick-status[hidden] { display: block !important; visibility: hidden; }
 #quick-task-dialog #quick-error { margin: 0; font-size: 13px; }
 #quick-task-dialog .directory-dialog-actions { margin-top: 2px; justify-content: flex-end; gap: 10px; }
 #quick-task-dialog .directory-dialog-actions .button { min-height: 38px; }

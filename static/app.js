@@ -504,6 +504,14 @@ groupCombo.addEventListener("keydown", (event) => {
 });
 
 // 手动中断：扫码会话通知服务端关闭（手机端巡检后终止）；本地上传置中断标志停循环。
+// 瞬态提示：2s 后自动消失；期间若有新提示则不覆盖清除。
+function flashQuickStatus(text) {
+  message("quick-status", text);
+  setTimeout(() => {
+    if ($("quick-status").textContent === text) message("quick-status");
+  }, 2000);
+}
+
 async function abortQuickUpload() {
   if (quickMode() === "scan" && quickScanToken) {
     await api(`/api/upload-sessions/${quickScanToken}/beat`, {
@@ -522,7 +530,7 @@ async function abortQuickUpload() {
       $("quick-qr").classList.add("expired");
       $("quick-scan-renew").hidden = false;
     } else {
-      message("quick-status", "已中断手机上传，二维码已刷新，可重新扫码。");
+      flashQuickStatus("已中断手机上传，二维码已刷新，可重新扫码。");
     }
   } else {
     quickAborted = true;
