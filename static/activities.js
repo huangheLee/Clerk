@@ -98,36 +98,61 @@ function renderDetail(item) {
   const poster = $('detail-poster'); poster.hidden = !item.poster; if (item.poster) poster.src = assetUrl(item.poster);
   $('detail-photos').replaceChildren(...item.photos.map(id => { const img = element('img'); img.src = assetUrl(id); img.alt = '现场照片'; img.loading = 'lazy'; return img; }));
   $('detail-videos').replaceChildren(...item.videos.map(id => { const video = element('video'); video.src = assetUrl(id); video.controls = true; video.preload = 'metadata'; return video; }));
+  renderAttendees();
+}
+// 报名清单双视图：报名表总览全部信息；签到表只留名字与签到勾选。
+let attendeesView = 'roster';
+function attendeeFlagCell(person, index, key, label) {
+  const cell = element('td');
+  const input = element('input'); input.type = 'checkbox'; input.checked = Boolean(person[key]);
+  input.setAttribute('aria-label', `${person.name}${label}`);
+  input.onchange = async () => {
+    const previous = state.activity.attendees[index][key];
+    state.activity.attendees[index][key] = input.checked;
+    input.disabled = true;
+    try {
+      state.activity = await api(`/api/activities/${state.activity.id}`, json('PUT', state.activity));
+    } catch (error) { input.checked = previous; state.activity.attendees[index][key] = previous; notice(error.message); }
+    finally { input.disabled = false; }
+  };
+  cell.append(input);
+  return cell;
+}
+function attendeeActionsCell(person, index) {
+  const actions = element('td', undefined, 'attendee-row-actions');
+  const edit = element('button', '编辑'); edit.type = 'button';
+  edit.onclick = () => openAttendeeEditor(index);
+  const remove = element('button', '删除'); remove.type = 'button'; remove.className = 'danger';
+  remove.onclick = async () => {
+    if (!confirm(`删除报名人“${person.name}”？`)) return;
+    const next = state.activity.attendees.filter((_, position) => position !== index);
+    try { state.activity = await saveAttendees(next); renderDetail(state.activity); }
+    catch (error) { notice(error.message); }
+  };
+  actions.append(edit, remove);
+  return actions;
+}
+function renderAttendees() {
+  const item = state.activity;
+  if (!item) return;
+  const checkin = attendeesView === 'checkin';
+  $('attendees-title').textContent = checkin ? '签到表' : '报名清单';
+  $('toggle-checkin-view').textContent = checkin ? '报名表' : '签到表';
+  document.querySelector('.attendees-table').classList.toggle('checkin', checkin);
+  const heads = (checkin ? ['名字', '签到'] : ['名字', '职业', '备注', '已确认', '已缴费'])
+    .map(label => element('th', label));
+  heads.push(element('th', '操作', 'attendee-action-col'));
+  $('attendees-head').replaceChildren(...heads);
   $('detail-attendees').replaceChildren(...item.attendees.map((person, index) => {
     const row = element('tr');
-    for (const key of ['name','career','note']) row.append(element('td', person[key]));
-    for (const key of ['confirmed','paid']) {
-      const cell = element('td');
-      const input = element('input'); input.type = 'checkbox'; input.checked = Boolean(person[key]);
-      input.setAttribute('aria-label', `${person.name}${key === 'confirmed' ? '已确认' : '已缴费'}`);
-      input.onchange = async () => {
-        const previous = state.activity.attendees[index][key];
-        state.activity.attendees[index][key] = input.checked;
-        input.disabled = true;
-        try {
-          const updated = await api(`/api/activities/${state.activity.id}`, json('PUT', state.activity));
-          state.activity = updated;
-        } catch (error) { input.checked = previous; state.activity.attendees[index][key] = previous; notice(error.message); }
-        finally { input.disabled = false; }
-      };
-      cell.append(input); row.append(cell);
+    row.append(element('td', person.name));
+    if (checkin) {
+      row.append(attendeeFlagCell(person, index, 'checked_in', '已签到'));
+    } else {
+      row.append(element('td', person.career), element('td', person.note),
+        attendeeFlagCell(person, index, 'confirmed', '已确认'), attendeeFlagCell(person, index, 'paid', '已缴费'));
     }
-    const actions = element('td', undefined, 'attendee-row-actions');
-    const edit = element('button', '编辑'); edit.type = 'button';
-    edit.onclick = () => openAttendeeEditor(index);
-    const remove = element('button', '删除'); remove.type = 'button'; remove.className = 'danger';
-    remove.onclick = async () => {
-      if (!confirm(`删除报名人“${person.name}”？`)) return;
-      const next = state.activity.attendees.filter((_, position) => position !== index);
-      try { state.activity = await saveAttendees(next); renderDetail(state.activity); }
-      catch (error) { notice(error.message); }
-    };
-    actions.append(edit, remove); row.append(actions);
+    row.append(attendeeActionsCell(person, index));
     return row;
   }));
 }
@@ -244,7 +269,8 @@ $('delete-activity').onclick = async () => {
   if (!confirm(`删除活动“${state.activity.title}”？`)) return;
   try { const category = state.activity.category_id; await api(`/api/activities/${state.activity.id}`, {method: 'DELETE'}); location.hash = `category=${category}`; } catch (error) { notice(error.message); }
 };
-$('show-attendees').onclick = () => $('attendees-dialog').showModal();
+$('show-attendees').onclick = () => { attendeesView = 'roster'; renderAttendees(); $('attendees-dialog').showModal(); };
+$('toggle-checkin-view').onclick = () => { attendeesView = attendeesView === 'checkin' ? 'roster' : 'checkin'; renderAttendees(); };
 $('close-attendees').onclick = () => $('attendees-dialog').close();
 $('print-attendees').onclick = () => window.print();
 $('add-attendee-detail').onclick = () => openAttendeeEditor();
@@ -252,7 +278,7 @@ $('attendee-editor-cancel').onclick = () => $('attendee-editor-dialog').close();
 $('attendee-editor-form').onsubmit = async event => {
   event.preventDefault();
   const person = {name: $('attendee-name').value.trim(), career: $('attendee-career').value.trim(),
-    note: $('attendee-note').value.trim(), confirmed: false, paid: false};
+    note: $('attendee-note').value.trim(), confirmed: false, paid: false, checked_in: false};
   const attendees = [...state.activity.attendees];
   if (editingAttendee === null) attendees.push(person);
   else attendees[editingAttendee] = {...attendees[editingAttendee], ...person};

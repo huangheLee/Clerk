@@ -146,7 +146,8 @@ def validate_data(db, data):
             abort(400, '报名信息过长。')
         clean.append({'name': name, 'career': career.strip(), 'note': note.strip(),
                       'confirmed': person.get('confirmed', False) is True,
-                      'paid': person.get('paid', False) is True})
+                      'paid': person.get('paid', False) is True,
+                      'checked_in': person.get('checked_in', False) is True})
     if len({person['name'] for person in clean}) > 1000:
         abort(400, '报名清单无效。')
     venue = data.get('venue') or ''

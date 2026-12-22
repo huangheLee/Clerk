@@ -25,8 +25,8 @@
     <div class="heading"><h1 id="detail-title"></h1><div><button id="show-attendees" type="button">报名清单</button><button id="edit-activity" type="button">编辑</button><button id="delete-activity" type="button" class="danger">删除活动</button></div></div>
     <dl id="detail-meta" class="detail-meta"></dl>
     <div class="detail-media-copy">
-      <section class="detail-block detail-poster-block"><h2>活动海报</h2><img id="detail-poster" class="poster" alt="活动海报" hidden></section>
       <section class="detail-block detail-copy-block"><h2>招募文案</h2><p id="detail-copy" class="copy"></p></section>
+      <section class="detail-block detail-poster-block"><h2>活动海报</h2><img id="detail-poster" class="poster" alt="活动海报" hidden></section>
     </div>
     <div class="detail-galleries">
       <section class="detail-block"><h2>现场照片</h2><div id="detail-photos" class="gallery"></div></section>
@@ -59,9 +59,9 @@
   </section>
 </main>
 <dialog id="attendees-dialog" aria-labelledby="attendees-title">
-  <div class="attendees-dialog-head"><h1 id="attendees-title">报名清单</h1><div><button id="print-attendees" type="button">打印</button><button id="close-attendees" class="danger" type="button">关闭</button></div></div>
+  <div class="attendees-dialog-head"><h1 id="attendees-title">报名清单</h1><div><button id="toggle-checkin-view" type="button">签到表</button><button id="print-attendees" type="button">打印</button><button id="close-attendees" class="danger" type="button">关闭</button></div></div>
   <div class="attendees-actions"><button id="add-attendee-detail" type="button">添加报名人</button></div>
-  <div class="table-wrap"><table class="attendees-table"><thead><tr><th>名字</th><th>职业</th><th>备注</th><th>已确认</th><th>已缴费</th><th class="attendee-action-col">操作</th></tr></thead><tbody id="detail-attendees"></tbody></table></div>
+  <div class="table-wrap"><table class="attendees-table"><thead><tr id="attendees-head"></tr></thead><tbody id="detail-attendees"></tbody></table></div>
 </dialog>
 <dialog id="attendee-editor-dialog" aria-labelledby="attendee-editor-title">
   <form id="attendee-editor-form" method="dialog">

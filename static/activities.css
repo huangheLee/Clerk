@@ -52,3 +52,5 @@ body.embedded main{max-width:none;margin:0;padding:24px}
 .form-row{display:grid;grid-template-columns:1fr 1fr;gap:18px}
 .form-row label{display:grid;gap:7px;font-weight:600}
 @media(max-width:620px){.form-row{grid-template-columns:1fr}.detail-meta{grid-template-columns:1fr 1fr}}
+.attendees-table.checkin th:nth-child(2),.attendees-table.checkin td:nth-child(2){width:90px;min-width:90px;text-align:center}
+.attendees-table.checkin th:nth-child(3){min-width:0}
