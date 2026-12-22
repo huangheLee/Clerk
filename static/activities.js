@@ -137,15 +137,16 @@ function renderAttendees() {
   $('attendees-title').textContent = checkin ? '签到表' : '报名清单';
   $('toggle-checkin-view').textContent = checkin ? '报名表' : '签到表';
   document.querySelector('.attendees-table').classList.toggle('checkin', checkin);
-  const heads = (checkin ? ['名字', '签到'] : ['名字', '职业', '备注', '已确认', '已缴费'])
-    .map(label => element('th', label));
+  const heads = (checkin ? ['序号', '名字', '签到'] : ['序号', '名字', '职业', '备注', '已确认', '已缴费'])
+    .map(label => element('th', label, label === '序号' ? 'row-number' : undefined));
   heads.push(element('th', '操作', 'attendee-action-col'));
   $('attendees-head').replaceChildren(...heads);
   $('detail-attendees').replaceChildren(...item.attendees.map((person, index) => {
     const row = element('tr');
-    row.append(element('td', person.name));
+    row.append(element('td', String(index + 1), 'row-number'), element('td', person.name));
     if (checkin) {
-      row.append(attendeeFlagCell(person, index, 'checked_in', '已签到'));
+      // 签到列留白：打印后现场手写签到。
+      row.append(element('td', undefined, 'checkin-blank'));
     } else {
       row.append(element('td', person.career), element('td', person.note),
         attendeeFlagCell(person, index, 'confirmed', '已确认'), attendeeFlagCell(person, index, 'paid', '已缴费'));

@@ -27,7 +27,7 @@ body.embedded main{max-width:none;margin:0;padding:24px}
 #attendees-dialog{width:min(980px,calc(100% - 28px));max-height:88dvh;overflow:auto;border:1px solid #dfe8e2;border-radius:14px;padding:22px;background:#fff;color:#172922}
 #attendees-dialog::backdrop{background:#17292288}
 .attendees-dialog-head{position:sticky;top:-22px;z-index:1;display:flex;align-items:center;justify-content:space-between;gap:14px;margin:-22px -22px 16px;padding:14px 22px;background:#fff;border-bottom:1px solid #dfe8e2}
-.attendees-dialog-head h1{margin:0;font-size:22px}.attendees-dialog-head>div{display:flex;gap:8px}.attendees-table{margin:0}.attendees-table th:first-child{min-width:100px}.attendees-table th:nth-child(3){min-width:180px}.attendees-table th:nth-child(4),.attendees-table th:nth-child(5){min-width:90px;text-align:center}.attendees-table td:nth-child(4),.attendees-table td:nth-child(5){text-align:center}.attendees-table input[type=checkbox]{width:20px;height:20px;accent-color:#14624f}
+.attendees-dialog-head h1{margin:0;font-size:22px}.attendees-dialog-head>div{display:flex;gap:8px}.attendees-table{margin:0}.attendees-table .row-number{width:48px;min-width:48px;text-align:center;color:#53675f}.attendees-table:not(.checkin) th:nth-child(4){min-width:180px}.attendees-table:not(.checkin) th:nth-child(5),.attendees-table:not(.checkin) th:nth-child(6){min-width:90px;text-align:center}.attendees-table:not(.checkin) td:nth-child(5),.attendees-table:not(.checkin) td:nth-child(6){text-align:center}.attendees-table input[type=checkbox]{width:20px;height:20px;accent-color:#14624f}
 @media print{@page{size:auto;margin:12mm}body{background:#fff!important}body>*{display:none!important}#attendees-dialog[open]{position:static!important;display:block!important;width:100%;max-width:none;max-height:none;overflow:visible;border:0;padding:0;margin:0;box-shadow:none}#attendees-dialog::backdrop,.attendees-dialog-head button{display:none!important}.attendees-dialog-head{position:static;margin:0 0 12px;padding:0;border:0}.attendees-dialog-head h1{font-size:18pt}.attendees-table{font-size:10pt}.attendees-table th,.attendees-table td{padding:6px}input[type=checkbox]{appearance:none;display:inline-grid;place-content:center;width:13px!important;height:13px!important;margin:0;border:1px solid #333;border-radius:2px;print-color-adjust:exact}input[type=checkbox]:checked::after{content:'✓';font-size:11pt;line-height:1}}
 /* 详情页保持开放留白，媒体和文案靠间距分组，不使用卡片边框。 */
 #detail-page .detail-block{padding:0;background:transparent;border:0;border-radius:0}
@@ -52,5 +52,5 @@ body.embedded main{max-width:none;margin:0;padding:24px}
 .form-row{display:grid;grid-template-columns:1fr 1fr;gap:18px}
 .form-row label{display:grid;gap:7px;font-weight:600}
 @media(max-width:620px){.form-row{grid-template-columns:1fr}.detail-meta{grid-template-columns:1fr 1fr}}
-.attendees-table.checkin th:nth-child(2),.attendees-table.checkin td:nth-child(2){width:90px;min-width:90px;text-align:center}
-.attendees-table.checkin th:nth-child(3){min-width:0}
+.attendees-table.checkin th:nth-child(3),.attendees-table.checkin td:nth-child(3){width:140px;min-width:140px}
+.attendees-table.checkin td.checkin-blank{height:34px}
