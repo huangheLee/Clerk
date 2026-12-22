@@ -2427,3 +2427,6 @@ a.task-file-name:hover { text-decoration-thickness: 2px; color: var(--green); }
 .review-history-action { flex: 0 0 auto; margin-inline-start: auto; width: 28px; height: 28px; color: #64736a; }
 .review-history-action:hover { color: var(--green-dark); }
 .review-history-action svg { width: 17px; height: 17px; }
+#activities-panel { grid-area: 2 / 2 / 3 / -1; min-width: 0; overflow: hidden; }
+#activities-frame { display: block; width: 100%; min-height: calc(100dvh - 64px); border: 0; background: #f4f7f5; }
+@media (max-width: 780px) { #activities-panel { grid-area: 2 / 1; } }

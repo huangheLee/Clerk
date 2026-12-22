@@ -1315,9 +1315,11 @@ function route() {
   const history = destination === "history";
   const isDictionary = /^dictionary(?:\?manage=[a-f0-9-]+)?$/.test(destination);
   const isDocument = /^doc=[a-f0-9]{32}(?:-\d+)?(?:&correct=1)?$/.test(destination);
+  const isActivities = destination === "activities";
   const taskSection = history || Boolean(id);
   // 工作台已移除：未匹配的地址一律落到文档库首页。
-  const isLibrary = !taskSection && !isDictionary && !isDocument;
+  const isLibrary = !taskSection && !isDictionary && !isDocument && !isActivities;
+  $("activities-panel").hidden = !isActivities;
   $("history").hidden = !history;
   $("task").hidden = !id;
   $("dictionary").hidden = !isDictionary;
@@ -1327,7 +1329,7 @@ function route() {
   }
   document.body.classList.toggle("document-page", isDocument);
   for (const [link, current] of [
-    ["dictionary-link", isDictionary], ["history-link", taskSection],
+    ["dictionary-link", isDictionary], ["activities-link", isActivities], ["history-link", taskSection],
     ["directory-library-link", isLibrary],
   ]) {
     if (current) $(link).setAttribute("aria-current", "page");

@@ -68,7 +68,10 @@
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 17h16M14 4v6M8 14v6"/></svg>
             整理规则
           </a>
-          <a href="/activities" class="directory-rules-link">线下活动</a>
+          <a id="activities-link" href="#activities" class="directory-rules-link">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4M17 3v4M3 10h18M8 15h3M14 15h3"/></svg>
+            线下活动
+          </a>
           <a id="unified-publish-link" href="http://publish.zijing.org.cn/" class="directory-rules-link" target="_blank" rel="noopener noreferrer">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M18 13v5a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h5"/></svg>
             统一发布
@@ -135,6 +138,9 @@
           删除
         </button>
       </div>
+      <section id="activities-panel" aria-label="线下活动" hidden>
+        <iframe id="activities-frame" title="线下活动类别与详情" src="/activities?embed=1" loading="lazy"></iframe>
+      </section>
       <section id="library" class="library-content" aria-labelledby="library-title" hidden>
         <div class="card-heading">
           <h1 id="library-title">工作台</h1>

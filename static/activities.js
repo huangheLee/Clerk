@@ -1,4 +1,5 @@
 "use strict";
+if (new URLSearchParams(location.search).has('embed')) document.body.classList.add('embedded');
 const $ = id => document.getElementById(id);
 const state = {categories: [], category: null, activity: null, editing: null, poster: null, photos: [], videos: []};
 const assetUrl = id => `/api/activity-assets/${id}`;

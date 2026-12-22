@@ -32,7 +32,9 @@ class ActivitiesTest(unittest.TestCase):
 
     def test_category_activity_media_and_attendees(self):
         self.assertEqual(self.client.get('/activities').status_code, 401)
-        self.assertEqual(self.request('GET', '/activities').status_code, 200)
+        embedded = self.request('GET', '/activities?embed=1')
+        self.assertEqual(embedded.status_code, 200)
+        self.assertIn("frame-ancestors 'self'", embedded.headers['Content-Security-Policy'])
         category = self.request('POST', '/api/activity-categories', json={'name': '读书会'}).json['id']
         self.assertEqual(self.request('GET', '/api/activity-categories').json['items'][0]['count'], 0)
         poster = self.request('POST', '/api/activity-assets', json={'name': 'poster.png', 'kind': 'image', 'size': 4}).json['id']

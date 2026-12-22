@@ -83,6 +83,9 @@ def headers(response):
         "default-src 'self'; img-src 'self' data:; media-src 'self' blob:; "
         "object-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'"
     )
+    if request.endpoint == "activities_page":
+        response.headers["Content-Security-Policy"] = response.headers["Content-Security-Policy"].replace(
+            "frame-ancestors 'none'", "frame-ancestors 'self'")
     if request.endpoint == "lake_editor":
         response.headers["Content-Security-Policy"] = (
             "sandbox allow-scripts; default-src 'none'; frame-ancestors 'self'; "
