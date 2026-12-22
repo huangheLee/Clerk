@@ -1029,7 +1029,7 @@ function taskMediaRow(job, item, index) {
       button.disabled = false;
     }
   };
-  const view = node("button", "button secondary", "查看");
+  const view = node("button", "button secondary", "查看文档");
   view.type = "button";
   view.disabled = !done;
   view.title = done ? "查看文本文档" : "转录完成后可查看";
