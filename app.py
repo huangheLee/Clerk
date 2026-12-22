@@ -63,7 +63,8 @@ def headers(response):
     if request.path.startswith(("/m/", "/api/upload-sessions")):
         response.headers["Cache-Control"] = "no-store"
     response.headers["Content-Security-Policy"] = (
-        "default-src 'self'; object-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'"
+        "default-src 'self'; img-src 'self' data:; media-src 'self' blob:; "
+        "object-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'"
     )
     if request.endpoint == "lake_editor":
         response.headers["Content-Security-Policy"] = (

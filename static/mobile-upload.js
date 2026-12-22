@@ -83,6 +83,12 @@ function showFatal(text) {
 
 function row(name) {
   const item = document.createElement("li");
+  const thumb = document.createElement("img");
+  thumb.className = "thumb";
+  thumb.alt = "";
+  thumb.hidden = true;
+  const body = document.createElement("div");
+  body.className = "row-body";
   const title = document.createElement("div");
   title.className = "name";
   title.textContent = name;
@@ -91,11 +97,64 @@ function row(name) {
   const bar = document.createElement("progress");
   bar.max = 1;
   bar.value = 0;
-  item.append(title, state, bar);
+  body.append(title, state, bar);
+  item.append(thumb, body);
   list.append(item);
-  const entry = {state, bar, item, slots: new Map(), received: 0, sent: 0};
+  const entry = {state, bar, item, thumb, slots: new Map(), received: 0, sent: 0};
   entries.push(entry);
   return entry;
+}
+
+// 视频首帧封面：本地解码抽帧，填充选择框与文件行缩略图。
+function makeCover(file) {
+  return new Promise(resolve => {
+    if (!file.type.startsWith("video/")) return resolve(null);
+    const url = URL.createObjectURL(file);
+    const video = document.createElement("video");
+    video.muted = true;
+    video.playsInline = true;
+    video.preload = "auto";
+    let settled = false;
+    const finish = value => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      URL.revokeObjectURL(url);
+      video.remove();
+      resolve(value);
+    };
+    const capture = () => {
+      try {
+        const canvas = document.createElement("canvas");
+        const width = 320;
+        canvas.width = width;
+        canvas.height = Math.max(1, Math.round((video.videoHeight || 180) * width / (video.videoWidth || 320)));
+        canvas.getContext("2d").drawImage(video, 0, 0, canvas.width, canvas.height);
+        finish(canvas.toDataURL("image/jpeg", 0.72));
+      } catch (error) {
+        finish(null);
+      }
+    };
+    const timer = setTimeout(() => finish(null), 8000);
+    video.onloadeddata = () => {
+      try { video.currentTime = Math.min(0.1, (video.duration || 2) / 2); } catch (error) { /* 直接抽当前帧 */ }
+      setTimeout(capture, 1500);
+    };
+    video.onseeked = capture;
+    video.onerror = () => finish(null);
+    video.src = url;
+  });
+}
+
+function applyCover(entry, data) {
+  if (!data) return;
+  entry.thumb.src = data;
+  entry.thumb.hidden = false;
+  if (!pickLabel.classList.contains("has-cover")) {
+    pickLabel.style.backgroundImage = `url("${data}")`;
+    pickLabel.classList.add("has-cover");
+    log("已生成视频首帧封面并填充选择框");
+  }
 }
 
 function paint(entry) {
@@ -246,6 +305,7 @@ picker.onchange = event => {
     selected += 1;
     totalBytes += file.size;
     const entry = row(file.name);
+    makeCover(file).then(data => applyCover(entry, data));
     // 刷新后重选同名同大小文件：按服务端已收区间续传。
     const pending = pendingItems.find(item => item.name === file.name && item.size === file.size
       && item.received < item.size);
@@ -267,6 +327,26 @@ picker.onchange = event => {
   event.target.value = "";
   updateTitle();
   syncPicker();
+};
+
+// 上传日志一键复制（Clipboard API 优先，降级 execCommand）。
+const copyButton = document.getElementById("copy-log");
+copyButton.onclick = async event => {
+  event.preventDefault();
+  event.stopPropagation();
+  const text = debugLog.textContent;
+  try {
+    await navigator.clipboard.writeText(text);
+  } catch (error) {
+    const area = document.createElement("textarea");
+    area.value = text;
+    document.body.append(area);
+    area.select();
+    try { document.execCommand("copy"); } catch (fallbackError) { /* 忽略 */ }
+    area.remove();
+  }
+  copyButton.textContent = "已复制 ✓";
+  setTimeout(() => { copyButton.textContent = "复制"; }, 1500);
 };
 
 // 页面打开时查询未完成上传，供重选文件续传。
