@@ -1,4 +1,5 @@
 """Web interface and resumable media intake."""
+import base64
 import hmac
 import io
 import json
@@ -20,6 +21,7 @@ import document_routes
 import documents
 import jobs
 import lake_assets
+import media
 from media import parse_url
 
 app = Flask(__name__, static_folder="static")
@@ -32,6 +34,8 @@ app.register_blueprint(document_routes.bp)
 
 @app.before_request
 def authenticate():
+    if request.path.startswith("/editor/images/"):
+        return
     if request.endpoint in {"health", "lake_editor", "lake_asset",
                             "mobile_upload_page", "mobile_upload_item", "mobile_upload_chunk"} or request.path in {
         "/static/lake-frame.js", "/static/lake-frame.css", "/static/lake-boot.js", "/static/paragraphs.js",
@@ -468,6 +472,73 @@ def mobile_upload_chunk(token, index):
             handle.flush()
             os.fsync(handle.fileno())
     return {"offset": current + length}
+
+
+IMAGE_LIMIT = 20 * 1024 * 1024
+
+
+def sniff_image(payload):
+    if payload.startswith(b"\x89PNG\r\n\x1a\n"):
+        return "image/png"
+    if payload.startswith(b"\xff\xd8\xff"):
+        return "image/jpeg"
+    if payload.startswith((b"GIF87a", b"GIF89a")):
+        return "image/gif"
+    if payload.startswith(b"RIFF") and payload[8:12] == b"WEBP":
+        return "image/webp"
+    return None
+
+
+@app.post("/api/editor/images")
+def upload_editor_image():
+    image_id = uuid.uuid4().hex
+    folder = jobs.DATA / "editor-images"
+    folder.mkdir(parents=True, exist_ok=True)
+    upload = request.files.get("file")
+    if upload is not None:
+        payload = upload.read(IMAGE_LIMIT + 1)
+    else:
+        data = request.get_json(silent=True) or {}
+        if isinstance(data.get("base64"), str):
+            raw = data["base64"]
+            raw = raw.split(",", 1)[1] if raw.startswith("data:") else raw
+            try:
+                payload = base64.b64decode(raw, validate=True)
+            except (ValueError, TypeError):
+                abort(400, "图片数据无效。")
+        elif isinstance(data.get("url"), str):
+            temporary = folder / f"{image_id}.tmp"
+            try:
+                media.download(data["url"], temporary, IMAGE_LIMIT)
+                payload = temporary.read_bytes()
+            except asr.ServiceError as exc:
+                abort(400, str(exc))
+            finally:
+                temporary.unlink(missing_ok=True)
+        else:
+            abort(400, "请提供图片文件、base64 或图片链接。")
+    if len(payload) > IMAGE_LIMIT:
+        abort(413, "图片超过 20MB 限制。")
+    mime = sniff_image(payload)
+    if not mime:
+        abort(400, "仅支持 PNG、JPEG、GIF、WebP 图片。")
+    (folder / image_id).write_bytes(payload)
+    with jobs.transaction() as db:
+        db.execute("INSERT INTO editor_images VALUES (?, ?, ?, ?)",
+                   (image_id, time.time(), mime, len(payload)))
+    return {"url": f"/editor/images/{image_id}"}, 201
+
+
+@app.get("/editor/images/<image_id>")
+def editor_image(image_id):
+    if not re.fullmatch(r"[a-f0-9]{32}", image_id):
+        abort(404)
+    with closing(jobs.connection()) as db:
+        row = db.execute("SELECT mime FROM editor_images WHERE id = ?", (image_id,)).fetchone()
+    path = jobs.DATA / "editor-images" / image_id
+    if row is None or not path.is_file():
+        abort(404)
+    return send_file(path, mimetype=row[0], max_age=31536000)
 
 
 @app.post("/api/upload-sessions/<token>/commit")

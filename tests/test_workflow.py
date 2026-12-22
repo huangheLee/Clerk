@@ -1,4 +1,5 @@
 import base64
+import io
 import shutil
 import subprocess
 import tempfile
@@ -315,6 +316,35 @@ class WorkflowTest(unittest.TestCase):
         self.assertEqual(jobs.source_path(job["id"], 0).read_bytes(), payload)
         self.assertEqual(self.client.get(f"/api/upload-sessions/{token}",
                                          headers=self.headers).status_code, 404)
+
+    def test_editor_pasted_images_stored_and_served_locally(self):
+        png = base64.b64decode(
+            "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==")
+        uploaded = self.client.post("/api/editor/images", headers=self.headers,
+                                    data={"file": (io.BytesIO(png), "paste.png")})
+        self.assertEqual(uploaded.status_code, 201, uploaded.get_data(as_text=True))
+        url = uploaded.json["url"]
+        self.assertRegex(url, r"^/editor/images/[a-f0-9]{32}$")
+        # 图片链接免登录可访问（沙箱编辑器帧无登录态）。
+        with patch.dict("os.environ", {"APP_PASSWORD": "local-test-password"}):
+            served = self.client.get(url)
+            self.assertEqual(served.status_code, 200)
+            self.assertEqual(served.mimetype, "image/png")
+            self.assertEqual(served.data, png)
+        encoded = self.client.post("/api/editor/images", headers=self.headers,
+                                   json={"base64": "data:image/png;base64," + base64.b64encode(png).decode()})
+        self.assertEqual(encoded.status_code, 201)
+        self.assertEqual(self.client.get(encoded.json["url"]).data, png)
+        with patch.object(media, "download", side_effect=lambda url, path, limit: path.write_bytes(png)) as crawl:
+            crawled = self.client.post("/api/editor/images", headers=self.headers,
+                                       json={"url": "https://example.com/a.png"})
+            self.assertEqual(crawled.status_code, 201, crawled.get_data(as_text=True))
+            crawl.assert_called_once()
+            self.assertEqual(crawl.call_args.args[0], "https://example.com/a.png")
+        self.assertEqual(self.client.get(crawled.json["url"]).data, png)
+        rejected = self.client.post("/api/editor/images", headers=self.headers,
+                                    data={"file": (io.BytesIO(b"not an image"), "x.png")})
+        self.assertEqual(rejected.status_code, 400)
 
     def test_auth_and_media_url_validation(self):
         with patch.dict("os.environ", {"APP_USER": "asr", "APP_PASSWORD": "local-test-password"}):

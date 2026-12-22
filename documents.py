@@ -103,6 +103,9 @@ def initialize():
         db.execute("CREATE INDEX IF NOT EXISTS document_versions_state ON document_versions(state)")
         db.execute("""CREATE TABLE IF NOT EXISTS document_version_edits (
             id TEXT NOT NULL, view TEXT NOT NULL, data TEXT NOT NULL, PRIMARY KEY (id, view))""")
+        db.execute("""CREATE TABLE IF NOT EXISTS editor_images (
+            id TEXT PRIMARY KEY, created REAL NOT NULL, mime TEXT NOT NULL, size INTEGER NOT NULL
+        )""")
         db.execute("""CREATE TABLE IF NOT EXISTS document_revision_history (
             id TEXT PRIMARY KEY, doc_id TEXT NOT NULL, created REAL NOT NULL,
             version INTEGER NOT NULL, data TEXT NOT NULL)""")

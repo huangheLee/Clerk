@@ -2,7 +2,7 @@
 
 // Keep in sync with lake_assets.BROWSER_VERSION; the frame markup and the asset
 // URLs are cached as immutable, so both must change together.
-const LAKE_ASSET_VERSION = "7";
+const LAKE_ASSET_VERSION = "9";
 // The editor frame is sandboxed, which gives it an opaque origin the browser will
 // not cache anything for. The parent page fetches these once per load, where the
 // HTTP cache does apply, and posts the bytes to the frame. Order is load order.
@@ -24,6 +24,29 @@ let lakeAssets = null;
 
 function lakeAssetUrl(asset) {
   return asset.url || `/editor/lake-assets/${asset.name}?v=${LAKE_ASSET_VERSION}`;
+}
+
+// 沙箱帧无登录态，粘贴图片由父页代为转存服务器并回传本地链接。
+async function relayImageUpload(data, send) {
+  const reply = (payload) => send("image-upload-result", {id: data.id, ...payload});
+  try {
+    let result;
+    if (data.kind === "file" && data.data) {
+      const form = new FormData();
+      form.append("file", data.data, data.data.name || "pasted-image");
+      result = await api("/api/editor/images", {method: "POST", body: form});
+    } else if (data.kind === "base64" || data.kind === "url") {
+      result = await api("/api/editor/images", {
+        method: "POST", headers: {"Content-Type": "application/json"},
+        body: JSON.stringify(data.kind === "base64" ? {base64: data.data} : {url: data.data}),
+      });
+    } else {
+      throw new Error("不支持的图片来源。");
+    }
+    reply({url: result.url});
+  } catch (error) {
+    reply({error: error.message || "图片上传失败。"});
+  }
 }
 
 // Only pinned vendor files live here. Application scripts follow their own HTTP validators.
@@ -461,7 +484,9 @@ function createLakeEditor(copyText) {
     const data = event.data;
     if (!iframe || event.source !== iframe.contentWindow || event.origin !== "null" ||
         data?.channel !== "zijing-lake") return;
-    if (data.type === "jump-position" && source && data.revision === revision && Number.isFinite(data.top)) {
+    if (data.type === "image-upload") {
+      relayImageUpload(data, send);
+    } else if (data.type === "jump-position" && source && data.revision === revision && Number.isFinite(data.top)) {
       const top = iframe.getBoundingClientRect().top + window.scrollY + data.top;
       window.scrollTo({ top: Math.max(0, top - headingOffset()) });
     } else if (data.type === "copy-selection" && source && data.revision === revision &&
@@ -568,7 +593,9 @@ function createLakeReadonlyPreview() {
   window.addEventListener("message", event => {
     const data = event.data;
     if (event.source !== frame.contentWindow || event.origin !== "null" || data?.channel !== "zijing-lake") return;
-    if (data.type === "booting") {
+    if (data.type === "image-upload") {
+      relayImageUpload(data, send);
+    } else if (data.type === "booting") {
       (payload ? Promise.resolve(payload) : loadLakeAssets()).then(assets => {
         payload = assets;
         send("assets", {items: assets.items});

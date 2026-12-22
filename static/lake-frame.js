@@ -85,10 +85,20 @@ function lakePerf(stage, details = {}) {
     const items = ["undo", "redo", "style", "bold", "italic", "strikethrough",
       "underline", "unorderedList", "orderedList", "taskList", "link", "quote"]
       .map((name) => toolbar[name]).filter(Boolean);
+    // 粘贴的图片（文件/base64/外链）经父页转存服务器，替换为本地链接。
+    const imageUploads = new Map();
     const options = {
       darkMode: false,
       input: { autoSpacing: false },
-      image: { isCaptureImageURL: () => false },
+      image: {
+        isCaptureImageURL: (url) => !String(url).includes("/editor/images/"),
+        createUploadPromise: ({type, data}) => new Promise((resolve, reject) => {
+          const id = Math.random().toString(36).slice(2) + Date.now().toString(36);
+          imageUploads.set(id, {resolve, reject});
+          // 注意 send 会展平 payload，来源类型用 kind 避免覆盖消息 type。
+          send("image-upload", {id, kind: type, data});
+        }),
+      },
       envAdapter: { openLink() {} },
     };
     if (items.length) options.toolbar = { agentConfig: { default: { items } } };
@@ -279,6 +289,13 @@ function lakePerf(stage, details = {}) {
             }
             send("snapshot", { id: data.id, revision, changed: true, title: titleInput.value,
               body: markdown.turndown(typeof markup === "string" && markup ? markup : lake), lake });
+          }
+        } else if (data.type === "image-upload-result") {
+          const pending = imageUploads.get(data.id);
+          if (pending) {
+            imageUploads.delete(data.id);
+            if (data.url) pending.resolve({url: data.url});
+            else pending.reject(new Error(data.error || "图片上传失败。"));
           }
         }
       } catch (error) {
