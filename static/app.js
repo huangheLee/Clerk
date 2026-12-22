@@ -1085,7 +1085,9 @@ function taskMediaRow(job, item, index) {
   status.append(badge);
   if (item.error) status.append(node("span", "error", item.error));
 
-  const actions = node("td", "task-actions");
+  // flex 布局放在单元格内的 div 上：td 保持 table-cell，vertical-align 才能垂直居中。
+  const actionsCell = node("td", "task-actions-cell");
+  const actions = node("div", "task-actions");
   const done = outputs.find(({group}) => group.state === "done");
   const openOutput = async (button, correct) => {
     button.disabled = true;
@@ -1126,7 +1128,8 @@ function taskMediaRow(job, item, index) {
     };
     actions.append(retry);
   }
-  row.append(audio, text, status, actions);
+  actionsCell.append(actions);
+  row.append(audio, text, status, actionsCell);
   return row;
 }
 
