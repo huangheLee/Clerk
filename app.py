@@ -36,6 +36,8 @@ def authenticate():
                             "mobile_upload_page", "mobile_upload_item", "mobile_upload_chunk"} or request.path in {
         "/static/lake-frame.js", "/static/lake-frame.css", "/static/lake-boot.js", "/static/paragraphs.js",
         "/static/app.webmanifest", "/static/icon-192.png", "/static/icon-512.png",
+        # 手机扫码上传页免登录，其样式与脚本一并放行。
+        "/static/mobile-upload.css", "/static/mobile-upload.js",
     }:
         return
     password = os.getenv("APP_PASSWORD")
