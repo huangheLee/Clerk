@@ -38,7 +38,7 @@ log(`页面加载 token=${token.slice(0, 8)}… ua=${navigator.userAgent.slice(0
 
 let uploading = 0;
 let halted = false;
-const activeXhrs = new Set();
+const activeUploads = new Set();
 let pollTimer = null;
 let finished = 0;
 let failed = 0;
@@ -81,8 +81,8 @@ function maybeFinish() {
   doneShown = true;
   clearInterval(pollTimer);
   pollTimer = null;
-  for (const xhr of activeXhrs) xhr.abort();
-  activeXhrs.clear();
+  for (const controller of activeUploads) controller.abort();
+  activeUploads.clear();
   queue.length = 0;
   doneDialog.showModal();
 }
@@ -120,7 +120,7 @@ function row(name) {
   body.append(title, state, bar);
   item.append(thumb, body);
   list.append(item);
-  const entry = {state, bar, item, thumb, slots: new Map(), xhrs: new Set(), received: 0, sent: 0};
+  const entry = {state, bar, item, thumb, slots: new Map(), pending: new Map(), received: 0, sent: 0};
   entries.push(entry);
   return entry;
 }
@@ -202,61 +202,62 @@ function paint(entry) {
     entry.state.className = "state done";
     entry.state.textContent = `上传完成 · 总大小 ${formatSize(entry.size)}`;
   } else {
-    entry.state.className = "state";
-    entry.state.textContent = `上传中 ${Math.floor(received / entry.size * 100)}% · 确认接收 ${formatSize(received)} / 总大小 ${formatSize(entry.size)}`;
+    // 左侧接收大小 / 总大小，右侧「上传中 N%」，与电脑端一致。
+    entry.state.className = "state uploading";
+    const receivedText = document.createElement("span");
+    receivedText.textContent = `接收 ${formatSize(received)} / 总大小 ${formatSize(entry.size)}`;
+    const pct = document.createElement("span");
+    pct.className = "pct";
+    pct.textContent = `上传中 ${Math.floor(received / entry.size * 100)}%`;
+    entry.state.replaceChildren(receivedText, pct);
   }
 }
 
-// 单区间分片用 XHR：upload.onprogress 实时发送进度；失败退避重试，幂等重传安全。
-function sendSlot(entry, slot) {
-  return new Promise((resolve, reject) => {
+// PUT 响应和状态轮询都能确认分片。即使浏览器迟迟不交付响应，也能释放并发名额。
+async function sendSlot(entry, slot) {
+  const start = slot * SLOT;
+  const end = Math.min(start + SLOT, entry.size);
+  const controller = new AbortController();
+  const started = performance.now();
+  const confirmed = new Promise(resolve => entry.pending.set(slot, resolve));
+  activeUploads.add(controller);
+  const timer = setTimeout(() => controller.abort(), 180000);
+  try {
+    log(`分片开始 offset=${start} size=${end - start}`);
+    const request = fetch(`/m/${token}/files/${entry.index}`, {
+      method: "PUT", headers: {...linkHeaders, "Upload-Offset": String(start)},
+      body: entry.file.slice(start, end), signal: controller.signal,
+    }).then(async response => {
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || `上传失败（${response.status}）`);
+      if (data.offset !== end || !Number.isSafeInteger(data.received)) throw new Error("上传响应无效。");
+      return {received: data.received, via: response.headers.get("Server-Timing") || "PUT"};
+    });
+    const result = await Promise.race([request, confirmed]);
+    entry.received = Math.max(entry.received, result.received);
+    log(`分片确认 offset=${start} 耗时=${((performance.now() - started) / 1000).toFixed(2)}s 来源=${result.via}`);
+  } finally {
+    clearTimeout(timer);
+    entry.pending.delete(slot);
+    activeUploads.delete(controller);
+    controller.abort();
+  }
+}
+
+function syncReceived(item) {
+  const entry = entries.find(candidate => candidate.index === item.index);
+  if (!entry || entry.size !== item.size) return;
+  entry.received = Math.max(entry.received, item.received);
+  const complete = item.received === item.size;
+  for (const [slot, confirm] of entry.pending) {
     const start = slot * SLOT;
-    const xhr = new XMLHttpRequest();
-    activeXhrs.add(xhr);
-    entry.xhrs.add(xhr);
-    const forget = () => { activeXhrs.delete(xhr); entry.xhrs.delete(xhr); };
-    xhr.addEventListener("loadend", forget);
-    xhr.open("PUT", `/m/${token}/files/${entry.index}`);
-    xhr.setRequestHeader("Upload-Offset", String(start));
-    for (const [key, value] of Object.entries(linkHeaders)) xhr.setRequestHeader(key, value);
-    xhr.timeout = 180000;
-    const started = performance.now();
-    let sentAt = null;
-    const elapsed = () => ((performance.now() - started) / 1000).toFixed(2);
-    xhr.upload.onload = () => {
-      sentAt = performance.now();
-      log(`浏览器发送结束 offset=${start} 耗时=${elapsed()}s，等待服务端确认`);
-    };
-    let lastLog = 0;
-    xhr.upload.onprogress = event => {
-      if (!event.lengthComputable) return;
-      const now = Date.now();
-      if (now - lastLog > 1000) {
-        lastLog = now;
-        log(`分片发送中 offset=${start} 已发=${event.loaded}/${event.total}`);
-      }
-    };
-    xhr.onload = () => {
-      const wait = sentAt === null ? "未知" : ((performance.now() - sentAt) / 1000).toFixed(2);
-      log(`分片响应 offset=${start} status=${xhr.status} 总耗时=${elapsed()}s 确认等待=${wait}s 服务端=${xhr.getResponseHeader("Server-Timing") || "未知"} body=${xhr.responseText.slice(0, 80)}`);
-      if (xhr.status < 200 || xhr.status >= 300) {
-        let message = `上传失败（${xhr.status}）`;
-        try { message = JSON.parse(xhr.responseText).error || message; } catch (error) { /* 保留默认 */ }
-        reject(new Error(message));
-        return;
-      }
-      try {
-        const data = JSON.parse(xhr.responseText);
-        entry.received = Math.max(entry.received, data.received);
-        resolve(data);
-      } catch (error) { reject(new Error("上传响应无效。")); }
-    };
-    xhr.onabort = () => reject(new Error("已收尾，停止重传。"));
-    xhr.onerror = () => { log(`分片网络错误 offset=${start} readyState=${xhr.readyState}`); reject(new Error("网络中断，正在重试…")); };
-    xhr.ontimeout = () => { log(`分片超时 offset=${start}`); reject(new Error("上传超时，正在重试…")); };
-    log(`分片开始 offset=${start} size=${Math.min(SLOT, entry.size - start)}`);
-    xhr.send(entry.file.slice(start, Math.min(start + SLOT, entry.size)));
-  });
+    const end = Math.min(start + SLOT, entry.size);
+    if (complete || item.ranges.some(([low, high]) => low <= start && high >= end)) {
+      confirm({received: item.received, via: "状态轮询"});
+    }
+  }
+  if (complete) entry.done = true;
+  paint(entry);
 }
 
 async function runSlot(entry, slot) {
@@ -295,8 +296,8 @@ function halt(message) {
   if (halted) return;
   halted = true;
   clearInterval(pollTimer);
-  for (const xhr of activeXhrs) xhr.abort();
-  activeXhrs.clear();
+  for (const controller of activeUploads) controller.abort();
+  activeUploads.clear();
   queue.length = 0;
   uploading = 0;
   for (const entry of entries) {
@@ -341,28 +342,11 @@ function startPoll() {
       const data = await response.json();
       // 以服务端确认接收进度刷新本页进度（与电脑端同源）。
       // 服务端已收齐即视为完成：末片确认丢失也不影响完成弹窗。
-      data.items.forEach((item, i) => {
-        const entry = entries[i];
-        if (!entry) return;
-        entry.received = Math.max(entry.received, item.received);
-        if (!entry.done && item.received >= item.size) {
-          entry.done = true;
-          for (const xhr of entry.xhrs) xhr.abort();
-          log(`服务端已收齐 name=${item.name}，收尾`);
-        }
-        paint(entry);
-      });
+      data.items.forEach(syncReceived);
       updateTitle();
       if (entries.length && entries.every((entry) => entry.done)) maybeFinish();
       // 电脑端已提交：以服务端状态为准收尾（末片确认丢失/重传也不误报终止）。
       if (data.committed) {
-        data.items.forEach((item, i) => {
-          if (entries[i]) {
-            entries[i].done = true;
-            entries[i].received = item.received;
-          }
-        });
-        for (const xhr of activeXhrs) xhr.abort();
         clearInterval(pollTimer);
         maybeFinish();
         return;
@@ -498,5 +482,5 @@ fetch(`/m/${token}/status`, {headers: linkHeaders}).then(response => response.ok
     showFatal("检测到未完成的上传：重新选择相同文件即可从断点续传。");
     fatal.style.color = "#0e4a3c";
   }
-  startPoll();
 }).catch(() => {});
+startPoll();

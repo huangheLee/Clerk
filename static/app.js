@@ -278,11 +278,16 @@ function renderQuickScanList() {
       line.append(thumb);
     }
     const info = node("div", "scan-info");
-    // 文案与手机端一致：状态 · 百分比 · 已传大小 / 总大小。
-    info.append(node("strong", "", item.name),
-      node("span", "meta", item.done
-        ? `上传完成 · 总大小 ${displaySize(item.size)}`
-        : `上传中 ${Math.floor(item.uploaded / item.size * 100)}% · 确认接收 ${displaySize(item.uploaded)} / 总大小 ${displaySize(item.size)}`));
+    // 文案与手机端一致：左侧接收大小 / 总大小，右侧「上传中 N%」。
+    info.append(node("strong", "", item.name));
+    if (item.done) {
+      info.append(node("span", "meta", `上传完成 · 总大小 ${displaySize(item.size)}`));
+    } else {
+      const metaLine = node("div", "meta scan-meta-line");
+      metaLine.append(node("span", "", `接收 ${displaySize(item.uploaded)} / 总大小 ${displaySize(item.size)}`),
+        node("span", "scan-pct", `上传中 ${Math.floor(item.uploaded / item.size * 100)}%`));
+      info.append(metaLine);
+    }
     line.append(info);
     const bar = node("progress", "scan-progress");
     bar.max = item.size;
@@ -437,7 +442,7 @@ function syncModeLock() {
   for (const input of quickModeInputs) input.disabled = locked || quickBusy;
   // 「重新上传」：上传中可中断重来；已扫码（二维码已失效）或中断刷新失败时也保留入口。
   const scanRedo = quickMode() === "scan" && (quickScanScanned || quickScanAborted);
-  $("quick-abort").hidden = !(locked || scanRedo);
+  $("quick-reupload").hidden = !(locked || scanRedo);
   syncSubmitState();
 }
 
@@ -471,10 +476,13 @@ function renderQuickList() {
     bar.value = upload?.uploaded || 0;
     bar.setAttribute("aria-label", `${item.name} 上传进度`);
     info.append(bar);
-    info.append(node("span", "meta", upload?.status === "done" ? "上传完成"
+    const statusMeta = node("span", "meta", upload?.status === "done" ? "上传完成"
       : upload?.status === "failed" ? `上传失败：${upload.error}`
       : upload?.status === "uploading" ? `上传中 ${Math.floor((upload.uploaded / item.file.size) * 100)}%`
-      : "等待上传"));
+      : "等待上传");
+    // 「上传中 N%」居右，与扫码上传一致。
+    if (upload?.status === "uploading") statusMeta.classList.add("align-right");
+    info.append(statusMeta);
     const actions = node("div", "scan-controls");
     if (upload?.status === "failed") {
       const retry = node("button", "text-button", "重试");
@@ -653,7 +661,7 @@ async function abortQuickUpload() {
   }
   syncModeLock();
 }
-$("quick-abort").onclick = abortQuickUpload;
+$("quick-reupload").onclick = abortQuickUpload;
 
 function addQuickFiles(files) {
   if (quickBusy) return;

@@ -727,9 +727,14 @@
       <form id="quick-task-form" class="form-stack">
         <div class="quick-dialog-head">
           <h2 id="quick-task-title">新建转录任务</h2>
-          <button type="button" id="quick-cancel" class="quick-cancel-x" aria-label="关闭" title="关闭">
-            <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
-          </button>
+          <div class="quick-head-actions">
+            <button type="button" id="quick-reupload" class="quick-cancel-x" aria-label="重新上传" title="重新上传" hidden>
+              <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
+            </button>
+            <button type="button" id="quick-cancel" class="quick-cancel-x" aria-label="关闭" title="关闭">
+              <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
+            </button>
+          </div>
         </div>
         <div id="quick-upload-pane" class="quick-source-pane">
           <label id="quick-dropzone" class="dropzone" for="quick-file">
@@ -776,7 +781,6 @@
             <label><input type="radio" name="quick-source-mode" value="scan"> 扫码上传</label>
           </fieldset>
           <div class="document-actions directory-dialog-actions">
-            <button type="button" id="quick-abort" class="button secondary" hidden>重新上传</button>
             <button type="submit" id="quick-submit" class="button primary-small">开始转录</button>
           </div>
         </div>

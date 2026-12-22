@@ -1155,6 +1155,8 @@ a.task-file-name:hover { text-decoration-thickness: 2px; color: var(--green); }
 .quick-cancel-x svg { width: 16px; height: 16px; }
 .quick-cancel-x:hover:not(:disabled) { background: #eef1ee; color: var(--ink); }
 .quick-cancel-x:disabled { opacity: .45; cursor: default; }
+.quick-cancel-x[hidden] { display: none; }
+.quick-head-actions { display: flex; align-items: center; gap: 4px; }
 #quick-submit:disabled { background: #9db8ac; color: #fff; cursor: not-allowed; opacity: .75; }
 #quick-task-dialog .form-stack { gap: 14px; }
 #quick-task-dialog .field-label { display: block; margin-bottom: 5px; font-size: 13px; font-weight: 600; color: var(--ink); }
@@ -1222,6 +1224,9 @@ a.task-file-name:hover { text-decoration-thickness: 2px; color: var(--green); }
 #quick-scan-list .scan-row:last-child { border-bottom: 0; }
 .scan-line { display: flex; align-items: center; gap: 10px; }
 .scan-info { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.scan-meta-line { display: flex; justify-content: space-between; gap: 8px; }
+.scan-pct { flex: none; }
+.align-right { text-align: right; }
 .scan-info strong { display: block; overflow-wrap: anywhere; font-size: 14px; }
 .scan-info .meta { font-size: 12px; }
 /* 弹窗内上传进度条：通铺圆角胶囊 + 绿色渐变 */
