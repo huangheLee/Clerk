@@ -294,19 +294,27 @@ function halt(message) {
 }
 
 // 心跳巡检：电脑端弹窗关闭/刷新（心跳停止）或会话作废时终止本页上传。
+let haltGrace = 0;
 function startPoll() {
   clearInterval(pollTimer);
   pollTimer = setInterval(async () => {
     if (halted) return;
-    // 已全部完成（含失败待重试除外）则无需终止：完成态不受电脑端离开影响。
-    const unfinished = entries.some(entry => !entry.done);
-    if (!unfinished && uploading === 0) return;
+    const allDone = entries.length > 0 && entries.every(entry => entry.done);
+    // 已全部完成：会话被电脑端提交删除属正常收尾，展示完成提示而非终止。
+    if (allDone && uploading === 0) {
+      clearInterval(pollTimer);
+      maybeFinish();
+      return;
+    }
     try {
       const response = await fetch(`/m/${token}/status`, {headers: linkHeaders});
       if (!response.ok) {
-        halt("上传会话已结束或过期，请在电脑端重新扫码上传。");
+        // 电脑端可能在最后一片确认前就提交：留 8s 宽限等待在途分片收尾。
+        if (!haltGrace) haltGrace = Date.now() + 8000;
+        if (Date.now() > haltGrace) halt("上传会话已结束或过期，请在电脑端重新扫码上传。");
         return;
       }
+      haltGrace = 0;
       const data = await response.json();
       if (data.desktop_alive === false) {
         halt(data.closed_reason === "abort"

@@ -7,6 +7,8 @@ import json
 import os
 import re
 import shutil
+import subprocess
+import tempfile
 import time
 import unicodedata
 import uuid
@@ -39,11 +41,13 @@ def authenticate():
         return
     if request.endpoint in {"health", "lake_editor", "lake_asset",
                             "mobile_upload_page", "mobile_upload_item", "mobile_upload_chunk",
-                            "mobile_upload_status", "mobile_upload_cover"} or request.path in {
+                            "mobile_upload_status", "mobile_upload_cover",
+                            "mobile_scan_photo"} or request.path in {
         "/static/lake-frame.js", "/static/lake-frame.css", "/static/lake-boot.js", "/static/paragraphs.js",
         "/static/app.webmanifest", "/static/icon-192.png", "/static/icon-512.png",
         # 手机扫码上传页免登录，其样式与脚本一并放行。
         "/static/mobile-upload.css", "/static/mobile-upload.js", "/static/mobile-scan.js",
+        "/static/vendor/jsqr.js",
     }:
         return
     password = os.getenv("APP_PASSWORD")
@@ -641,6 +645,40 @@ def mobile_upload_cover(token):
         db.execute("UPDATE upload_sessions SET data = ? WHERE token = ?",
                    (json.dumps(session, ensure_ascii=False), token))
     return {"ok": True}
+
+
+@app.post("/m/<token>/scan-photo")
+def mobile_scan_photo(token):
+    # 无原生 BarcodeDetector 的浏览器（iOS WebKit）：系统相机拍摄二维码照片，服务端 zbar 解码。
+    # 仅校验链接签名（会话可能已过期/被重新生成）；解码目标跳转时再按其自身签名与会话校验。
+    if not check_link(token, lambda key: request.headers.get(f"X-Upload-{key.upper()}")):
+        abort(403, "上传链接无效或已过期。")
+    upload = request.files.get("file")
+    if upload is None:
+        abort(400, "请选择二维码照片。")
+    payload = upload.read(8 * 1024 * 1024 + 1)
+    if len(payload) > 8 * 1024 * 1024:
+        abort(413, "照片超过 8MB 限制。")
+    with tempfile.NamedTemporaryFile(suffix=".png", delete=False) as handle:
+        handle.write(payload)
+        path = handle.name
+    try:
+        result = subprocess.run(["zbarimg", "--raw", "-q", path],
+                                capture_output=True, text=True, timeout=15)
+    except (OSError, subprocess.SubprocessError):
+        abort(503, "服务端解码组件不可用，请用系统相机直接扫描新二维码。")
+    finally:
+        os.unlink(path)
+    for line in result.stdout.splitlines():
+        line = line.strip()
+        try:
+            url = urlsplit(line)
+        except ValueError:
+            continue
+        if (url.scheme in {"http", "https"} and url.netloc == request.host
+                and re.fullmatch(r"/m/[a-f0-9]{32}", url.path)):
+            return {"url": line}
+    abort(400, "照片未识别到有效新二维码，请对准电脑端二维码重拍。")
 
 
 @app.put("/m/<token>/files/<int:index>")

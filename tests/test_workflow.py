@@ -329,6 +329,19 @@ class WorkflowTest(unittest.TestCase):
                 headers=self.headers).status_code, 400)
         # 手机接口无签名拒绝。
         self.assertEqual(self.client.get(f"/m/{token}/status").status_code, 403)
+        # 系统相机拍摄二维码照片 → 服务端 zbar 解码跳转链接。
+        import segno
+        buffer = io.BytesIO()
+        segno.make(f"http://localhost/m/{token}?{query(current)}", error="m").save(buffer, kind="png", scale=4)
+        photo = self.client.post(f"/m/{token}/scan-photo", headers=mheaders(current),
+                                 data={"file": (io.BytesIO(buffer.getvalue()), "qr.png")},
+                                 content_type="multipart/form-data")
+        self.assertEqual(photo.status_code, 200, photo.get_data(as_text=True))
+        self.assertEqual(photo.json["url"], f"http://localhost/m/{token}?{query(current)}")
+        bad_photo = self.client.post(f"/m/{token}/scan-photo", headers=mheaders(current),
+                                     data={"file": (io.BytesIO(payload), "not-qr.png")},
+                                     content_type="multipart/form-data")
+        self.assertEqual(bad_photo.status_code, 400)
         item = self.client.post(f"/m/{token}/items", headers=mheaders(current),
                                 json={"name": "手机录音.m4a", "size": len(payload)})
         self.assertEqual(item.status_code, 200, item.get_data(as_text=True))
