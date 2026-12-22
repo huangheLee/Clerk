@@ -24,7 +24,19 @@ const fatal = document.getElementById("fatal");
 const picker = document.getElementById("file");
 const memoPicker = document.getElementById("memo-file");
 const pickLabel = document.querySelector("label.pick");
-const memoLabel = document.querySelector("label.pick-files");
+const memoLabel = document.querySelector('label[for="memo-file"]');
+const chatPicker = document.getElementById("chat-file");
+const chatLabel = document.getElementById("chat-pick");
+const wechatHelp = document.getElementById("wechat-help");
+// 微信内打开：文件选择菜单自带「从聊天记录中选择」，用不带 accept 限制的入口触发；
+// 选完后按类型/扩展名校验（见 isMediaFile）。
+if (/MicroMessenger/i.test(navigator.userAgent)) {
+  chatLabel.hidden = false;
+  wechatHelp.textContent = "点上方按钮，在选择菜单里选「从聊天记录中选择」；若无此选项，可长按聊天里的视频「保存视频」，再从相册选择。";
+} else {
+  wechatHelp.textContent = "微信聊天里的视频：先在微信里长按视频「保存视频」，再回到本页从相册选择。";
+}
+wechatHelp.hidden = false;
 const doneDialog = document.getElementById("done-dialog");
 const debugLog = document.getElementById("debug-log");
 
@@ -57,8 +69,10 @@ function syncPicker() {
   const busy = uploading > 0;
   picker.disabled = busy;
   memoPicker.disabled = busy;
+  chatPicker.disabled = busy;
   pickLabel.classList.toggle("disabled", busy);
   memoLabel.classList.toggle("disabled", busy);
+  chatLabel.classList.toggle("disabled", busy);
 }
 
 function updateTitle() {
@@ -421,10 +435,21 @@ async function upload(file, entry, index) {
   }
 }
 
+// 与后端可解封装格式对齐：聊天记录/文件入口不带 accept 限制，选完后校验。
+const MEDIA_EXT = new Set(("aac,aiff,amr,asf,avi,flac,flv,mkv,webm,mov,mp4,m4a,m4b,m4v,"
+  + "3gp,3g2,mj2,mp3,mpeg,mpg,ts,ogg,oga,opus,rm,w64,wav,wv,wmv,wma,qta").split(","));
+
+function isMediaFile(file) {
+  if (/^(audio|video)\//.test(file.type)) return true;
+  const dot = file.name.lastIndexOf(".");
+  return dot >= 0 && MEDIA_EXT.has(file.name.slice(dot + 1).toLowerCase());
+}
+
 function selectFiles(event) {
   if (halted) return;
   fatal.hidden = true;
   for (const file of event.target.files) {
+    if (!isMediaFile(file)) { showFatal(`「${file.name}」不是支持的音视频格式。`); continue; }
     if (!file.size) { showFatal("存在空文件，请重新选择。"); continue; }
     selected += 1;
     totalBytes += file.size;
@@ -454,6 +479,7 @@ function selectFiles(event) {
 }
 picker.onchange = selectFiles;
 memoPicker.onchange = selectFiles;
+chatPicker.onchange = selectFiles;
 
 // 上传日志一键复制（Clipboard API 优先，降级 execCommand）。
 const copyButton = document.getElementById("copy-log");

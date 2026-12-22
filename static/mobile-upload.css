@@ -12,6 +12,7 @@
       border-radius: 10px; background: #fff; color: #14624f; text-align: center;
       font-size: 14px; font-weight: 600; cursor: pointer; }
     label.pick-files.disabled { opacity: .55; pointer-events: none; cursor: default; }
+    label.pick-files[hidden] { display: none; }
     p.memo-help { margin: 8px 0 4px; }
     input[type="file"] { position: absolute; width: 1px; height: 1px; opacity: 0; }
     ul { list-style: none; margin: 16px 0 0; padding: 0; display: grid; gap: 10px; }
