@@ -182,6 +182,13 @@ function layoutDocumentMarkup(markup, width, font, bilingual) {
   template.innerHTML = markup;
   let changed = false;
   try {
+    // Lake 会把列表项中单独包裹的段落及其两侧换行拆成额外的空项目。
+    for (const paragraph of template.content.querySelectorAll("li > p:only-child")) {
+      const item = paragraph.parentElement;
+      if ([...item.childNodes].some(node => node !== paragraph && node.textContent.trim())) continue;
+      item.replaceChildren(...paragraph.childNodes);
+      changed = true;
+    }
     if (bilingual) {
       formatBilingual(template.content, measure);
       return template.innerHTML;

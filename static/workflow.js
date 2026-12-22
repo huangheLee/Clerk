@@ -117,19 +117,11 @@
     const base = record();
     const values = drafts.get(selected)?.values || base;
     const reading = Boolean(base && !current.editing);
-    const reader = $("doc-reader");
-    reader.hidden = !reading;
     $("source-writing-area").hidden = !base;
     const key = base ? `${current.id}:${selected}:${base.revision ?? base.version}:${reading}` : null;
     if (key !== editorKey && base) {
       const markdown = values.body !== base.body && !values.lake;
-      if (reading) {
-        editor.clear();
-        if (values.body === base.body && base.editor_html != null) {
-          reader.innerHTML = layoutDocumentMarkup(base.editor_html, reader.clientWidth || 768,
-            getComputedStyle(reader).fontFamily, selected === "bilingual");
-        } else reader.textContent = values.body;
-      } else editor.set({ id: `${current.id}:${selected}`, body: values.body, lake: values.lake,
+      editor.set({ id: `${current.id}:${selected}`, body: values.body, lake: values.lake,
         editor_html: markdown ? null : base.editor_html }, markdown);
       $("doc-title").value = values.title;
     } else if (!base && current) {
@@ -2492,7 +2484,7 @@
 
   function renderTemplateView(key, value) {
     const view = $("workflow-templates-form").querySelector(`[data-template-view="${key}"]`);
-    workflowReadonlyPreview.show(view, renderPromptMarkdown(value));
+    if (view) workflowReadonlyPreview.show(view, renderPromptMarkdown(value));
   }
 
   function setTemplateEditing(editing) {
