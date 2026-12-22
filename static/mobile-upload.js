@@ -119,7 +119,7 @@ function row(name) {
   body.append(title, state, bar);
   item.append(thumb, body);
   list.append(item);
-  const entry = {state, bar, item, thumb, slots: new Map(), received: 0, sent: 0};
+  const entry = {state, bar, item, thumb, slots: new Map(), xhrs: new Set(), received: 0, sent: 0};
   entries.push(entry);
   return entry;
 }
@@ -212,7 +212,8 @@ function sendSlot(entry, slot) {
     const start = slot * SLOT;
     const xhr = new XMLHttpRequest();
     activeXhrs.add(xhr);
-    const forget = () => activeXhrs.delete(xhr);
+    entry.xhrs.add(xhr);
+    const forget = () => { activeXhrs.delete(xhr); entry.xhrs.delete(xhr); };
     xhr.addEventListener("loadend", forget);
     xhr.open("PUT", `/m/${token}/files/${entry.index}`);
     xhr.setRequestHeader("Upload-Offset", String(start));
@@ -325,13 +326,20 @@ function startPoll() {
       haltGrace = 0;
       const data = await response.json();
       // 以服务端确认接收进度刷新本页进度（与电脑端同源）。
+      // 服务端已收齐即视为完成：末片确认丢失也不影响完成弹窗。
       data.items.forEach((item, i) => {
-        if (entries[i] && !entries[i].done) {
-          entries[i].received = Math.max(entries[i].received, item.received);
-          paint(entries[i]);
+        const entry = entries[i];
+        if (!entry) return;
+        entry.received = Math.max(entry.received, item.received);
+        if (!entry.done && item.received >= item.size) {
+          entry.done = true;
+          for (const xhr of entry.xhrs) xhr.abort();
+          log(`服务端已收齐 name=${item.name}，收尾`);
         }
+        paint(entry);
       });
       updateTitle();
+      if (entries.length && entries.every((entry) => entry.done)) maybeFinish();
       // 电脑端已提交：以服务端状态为准收尾（末片确认丢失/重传也不误报终止）。
       if (data.committed) {
         data.items.forEach((item, i) => {
