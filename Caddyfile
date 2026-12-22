@@ -1,4 +1,15 @@
 asr.zijing.org.cn {
-    encode zstd gzip
-    reverse_proxy web:8080
+	encode zstd gzip
+
+	# 手机扫码上传：流式转发请求体，进度实时可见
+	@upload path /m/*
+	handle @upload {
+		reverse_proxy web:8080 {
+			flush_interval -1
+		}
+	}
+
+	handle {
+		reverse_proxy web:8080
+	}
 }

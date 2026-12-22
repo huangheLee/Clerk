@@ -266,6 +266,12 @@ function renderQuickScanList() {
   $("quick-scan-list").replaceChildren(...quickScanItems.map((item) => {
     const row = node("li", "source-row");
     const info = node("div");
+    if (item.cover) {
+      const thumb = node("img", "scan-thumb");
+      thumb.src = item.cover;
+      thumb.alt = "";
+      info.append(thumb);
+    }
     info.append(node("strong", "", item.name),
       node("span", "meta", item.done
         ? `上传完成 · 总大小 ${displaySize(item.size)}`
@@ -305,7 +311,7 @@ async function renewQuickScan() {
     quickScanItems = [];
     renderQuickScanList();
     renderQuickScanState(false);
-    $("quick-qr").src = `/api/upload-sessions/${quickScanToken}/qr.svg?url=${encodeURIComponent(`${location.origin}/m/${quickScanToken}?t=${quickScanTicket}`)}`;
+    $("quick-qr").src = `/api/upload-sessions/${quickScanToken}/qr.svg?url=${encodeURIComponent(`${location.origin}/m/${quickScanToken}?t=${quickScanTicket}&e=${session.exp}&s=${session.sig}`)}`;
     message("quick-error");
   } catch (error) {
     message("quick-error", error.message);
@@ -371,7 +377,7 @@ async function startQuickScan() {
     quickScanToken = session.token;
     quickScanTicket = session.ticket;
     renderQuickScanState(false);
-    $("quick-qr").src = `/api/upload-sessions/${quickScanToken}/qr.svg?url=${encodeURIComponent(`${location.origin}/m/${quickScanToken}?t=${quickScanTicket}`)}`;
+    $("quick-qr").src = `/api/upload-sessions/${quickScanToken}/qr.svg?url=${encodeURIComponent(`${location.origin}/m/${quickScanToken}?t=${quickScanTicket}&e=${session.exp}&s=${session.sig}`)}`;
     stopQuickScan();
     quickScanTimer = setInterval(pollQuickScan, 1200);
     startQuickScanBeat();

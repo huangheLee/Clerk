@@ -1,5 +1,6 @@
 """Web interface and resumable media intake."""
 import base64
+import hashlib
 import hmac
 import io
 import json
@@ -11,7 +12,7 @@ import unicodedata
 import uuid
 from contextlib import closing
 from pathlib import Path
-from urllib.parse import unquote, urlsplit
+from urllib.parse import parse_qs, unquote, urlsplit
 
 import segno
 from flask import Flask, Response, abort, jsonify, request, send_file, send_from_directory
@@ -37,7 +38,8 @@ def authenticate():
     if request.path.startswith("/editor/images/"):
         return
     if request.endpoint in {"health", "lake_editor", "lake_asset",
-                            "mobile_upload_page", "mobile_upload_item", "mobile_upload_chunk"} or request.path in {
+                            "mobile_upload_page", "mobile_upload_item", "mobile_upload_chunk",
+                            "mobile_upload_status", "mobile_upload_cover"} or request.path in {
         "/static/lake-frame.js", "/static/lake-frame.css", "/static/lake-boot.js", "/static/paragraphs.js",
         "/static/app.webmanifest", "/static/icon-192.png", "/static/icon-512.png",
         # 手机扫码上传页免登录，其样式与脚本一并放行。
@@ -418,12 +420,16 @@ def new_session(db, address):
     return token, ticket
 
 
+def session_payload(token, ticket):
+    return {"token": token, "ticket": ticket, **link_params(token, ticket)}
+
+
 @app.post("/api/upload-sessions")
 def create_upload_session():
     with jobs.transaction() as db:
         purge_sessions(db)
         token, ticket = new_session(db, request.remote_addr or "")
-    return {"token": token, "ticket": ticket}, 201
+    return session_payload(token, ticket), 201
 
 
 @app.post("/api/upload-sessions/<token>/renew")
@@ -435,10 +441,43 @@ def renew_upload_session(token):
         new_token, ticket = new_session(db, request.remote_addr or "")
         db.execute("DELETE FROM upload_sessions WHERE token = ?", (token,))
     shutil.rmtree(jobs.session_directory(token), ignore_errors=True)
-    return {"token": new_token, "ticket": ticket}, 201
+    return session_payload(new_token, ticket), 201
 
 
 DESKTOP_BEAT_WINDOW = 20
+
+
+def upload_sign_key():
+    secret = os.getenv("UPLOAD_SIGN_KEY") or os.getenv("APP_PASSWORD") or "zijing-asr-dev"
+    return hashlib.sha256(("zijing-upload:" + secret).encode()).digest()
+
+
+def sign_link(token, ticket, exp):
+    return hmac.new(upload_sign_key(), f"{token}|{ticket}|{exp}".encode(), hashlib.sha256).hexdigest()
+
+
+def link_params(token, ticket):
+    exp = int(time.time() + SESSION_TTL)
+    return {"exp": exp, "sig": sign_link(token, ticket, exp)}
+
+
+def check_link(token, get):
+    # 二维码链接带 HMAC 签名与有效期：防伪造、防过期重放。
+    ticket, exp, sig = get("t"), get("e"), get("s")
+    if not ticket or not sig:
+        return False
+    try:
+        exp = int(exp)
+    except (TypeError, ValueError):
+        return False
+    if exp < time.time():
+        return False
+    return hmac.compare_digest(sig, sign_link(token, ticket, exp))
+
+
+def mobile_guard(token):
+    if not check_link(token, lambda key: request.headers.get(f"X-Upload-{key.upper()}")):
+        abort(403, "上传链接无效或已过期。")
 
 
 def desktop_alive(session):
@@ -485,6 +524,7 @@ def not_found(error):
 
 @app.get("/m/<token>/status")
 def mobile_upload_status(token):
+    mobile_guard(token)
     with jobs.transaction() as db:
         session = session_or_404(db, token)
         touch_session(db, token)
@@ -511,8 +551,10 @@ def upload_session_qr(token):
     url = request.args.get("url", "")
     parsed = urlsplit(url)
     # 仅允许为本站本次会话生成二维码，避免被当作任意链接的二维码生成器。
+    query = {key: values[0] for key, values in parse_qs(parsed.query).items()}
     if (parsed.scheme not in {"http", "https"} or parsed.netloc != request.host
-            or parsed.path != f"/m/{token}" or len(url) > 2048):
+            or parsed.path != f"/m/{token}" or len(url) > 2048
+            or not check_link(token, query.get)):
         abort(400, "二维码地址无效。")
     buffer = io.BytesIO()
     segno.make(url, error="m").save(buffer, kind="svg", scale=4, border=2,
@@ -524,6 +566,8 @@ def upload_session_qr(token):
 def mobile_upload_page(token):
     if not re.fullmatch(r"[a-f0-9]{32}", token):
         abort(404)
+    if not check_link(token, request.args.get):
+        return send_from_directory(app.static_folder, "mobile-expired.html"), 403
     resume = None
     with jobs.transaction() as db:
         row = db.execute("SELECT data FROM upload_sessions WHERE token = ?", (token,)).fetchone()
@@ -553,6 +597,7 @@ def mobile_upload_page(token):
 
 @app.post("/m/<token>/items")
 def mobile_upload_item(token):
+    mobile_guard(token)
     with jobs.transaction() as db:
         session = session_or_404(db, token)
         touch_session(db, token)
@@ -572,8 +617,30 @@ def mobile_upload_item(token):
     return {"index": index}
 
 
+@app.post("/m/<token>/cover")
+def mobile_upload_cover(token):
+    mobile_guard(token)
+    data = request.get_json(silent=True) or {}
+    cover = data.get("data")
+    index = data.get("index")
+    if (type(index) is not int or not isinstance(cover, str)
+            or not cover.startswith(("data:image/jpeg;base64,", "data:image/png;base64,"))
+            or len(cover) > 400_000):
+        abort(400, "封面数据无效。")
+    with jobs.transaction() as db:
+        session = session_or_404(db, token)
+        touch_session(db, token)
+        if index >= len(session["items"]):
+            abort(409, "该文件不存在。")
+        session["items"][index]["cover"] = cover
+        db.execute("UPDATE upload_sessions SET data = ? WHERE token = ?",
+                   (json.dumps(session, ensure_ascii=False), token))
+    return {"ok": True}
+
+
 @app.put("/m/<token>/files/<int:index>")
 def mobile_upload_chunk(token, index):
+    mobile_guard(token)
     length = request.content_length or 0
     offset = request.headers.get("Upload-Offset", "")
     if not length or length > jobs.UPLOAD_CHUNK or not re.fullmatch(r"[0-9]{1,12}", offset):
@@ -581,6 +648,7 @@ def mobile_upload_chunk(token, index):
     # 区间分片：允许乱序/并行上传与幂等重传；校验在短事务内完成，
     # 流式收 body 期间不持有 SQLite 写锁，避免阻塞电脑端轮询。
     start = int(offset)
+    entered = time.monotonic()
     with jobs.transaction() as db:
         session = session_or_404(db, token)
         touch_session(db, token)
@@ -589,6 +657,8 @@ def mobile_upload_chunk(token, index):
         size = session["items"][index]["size"]
         if start >= size or start + length > size:
             abort(413, "上传大小超过申报大小。")
+    app.logger.info("chunk enter token=%s offset=%s len=%s tx_wait=%.2fs",
+                    token[:8], start, length, time.monotonic() - entered)
     path = jobs.session_source_path(token, index)
     path.parent.mkdir(parents=True, exist_ok=True)
     # 边收边按偏移落盘：电脑端轮询即可看到与手机发送几乎同步的进度。
@@ -602,8 +672,8 @@ def mobile_upload_chunk(token, index):
                 break
             os.pwrite(fd, block, start + received)
             received += len(block)
-            # 每秒把已收区间登记一次：慢速网络下电脑端进度也平滑推进，而非整片跳变。
-            if time.monotonic() - last_flush >= 1:
+            # 每 2 秒把已收区间登记一次：慢速网络下电脑端进度平滑推进，且减少写锁 churn。
+            if time.monotonic() - last_flush >= 2:
                 last_flush = time.monotonic()
                 with jobs.transaction() as db:
                     session = session_or_404(db, token)
@@ -617,6 +687,8 @@ def mobile_upload_chunk(token, index):
             abort(400, "上传分片不完整。")
     finally:
         os.close(fd)
+    app.logger.info("chunk read done token=%s offset=%s read=%.2fs",
+                    token[:8], start, time.monotonic() - entered)
     with jobs.transaction() as db:
         session = session_or_404(db, token)
         touch_session(db, token)

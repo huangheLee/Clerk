@@ -1,10 +1,12 @@
 import base64
 import io
+import os
 import shutil
 import subprocess
 import tempfile
 import time
 import unittest
+import urllib.parse
 from pathlib import Path
 from unittest.mock import patch
 
@@ -23,6 +25,7 @@ with tempfile.TemporaryDirectory() as initial_dir:
 class WorkflowTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
+        os.environ["UPLOAD_SIGN_KEY"] = "test-sign-key"
         cls.media_directory = tempfile.TemporaryDirectory()
         root = Path(cls.media_directory.name)
         cls.wav = root / "audio.wav"
@@ -38,6 +41,7 @@ class WorkflowTest(unittest.TestCase):
 
     @classmethod
     def tearDownClass(cls):
+        os.environ.pop("UPLOAD_SIGN_KEY", None)
         cls.media_directory.cleanup()
 
     def setUp(self):
@@ -269,13 +273,25 @@ class WorkflowTest(unittest.TestCase):
         payload = self.wav.read_bytes()
         created = self.client.post("/api/upload-sessions", headers=self.headers)
         self.assertEqual(created.status_code, 201, created.get_data(as_text=True))
-        token, ticket = created.json["token"], created.json["ticket"]
-        # 二维码一次性：无凭据打开为失效页；凭一次性 ticket 扫码成功。
-        self.assertEqual(self.client.get(f"/m/{token}").status_code, 410)
+        current = created.json
+        token = current["token"]
+
+        def query(payload):
+            return f"t={payload['ticket']}&e={payload['exp']}&s={payload['sig']}"
+
+        def mheaders(payload):
+            return {"X-Upload-T": payload["ticket"], "X-Upload-E": str(payload["exp"]),
+                    "X-Upload-S": payload["sig"]}
+
+        # 链接无签名/伪造签名一律拒绝（防伪造）；过期签名拒绝（防重放）。
+        self.assertEqual(self.client.get(f"/m/{token}").status_code, 403)
+        self.assertEqual(self.client.get(f"/m/{token}?t={current['ticket']}&e={current['exp']}&s=deadbeef").status_code, 403)
+        expired = dict(current, exp=1, sig="x")
+        self.assertEqual(self.client.get(f"/m/{token}?{query(expired)}").status_code, 403)
         self.assertFalse(self.client.get(f"/api/upload-sessions/{token}",
                                          headers=self.headers).json["scanned"])
         with patch.dict("os.environ", {"APP_PASSWORD": "local-test-password"}):
-            page = self.client.get(f"/m/{token}?t={ticket}")
+            page = self.client.get(f"/m/{token}?{query(current)}")
             self.assertEqual(page.status_code, 200)
             self.assertIn("上传音视频".encode(), page.data)
             for asset in ("/static/mobile-upload.css", "/static/mobile-upload.js"):
@@ -286,56 +302,68 @@ class WorkflowTest(unittest.TestCase):
                                         headers=self.headers).json["scanned"])
         # 同一二维码二次扫描（其他设备）失效；已扫码设备凭 cookie 刷新仍可续传。
         other = app.app.test_client()
-        self.assertEqual(other.get(f"/m/{token}?t={ticket}").status_code, 410)
-        self.assertEqual(self.client.get(f"/m/{token}").status_code, 200)
+        self.assertEqual(other.get(f"/m/{token}?{query(current)}").status_code, 410)
+        self.assertEqual(self.client.get(f"/m/{token}?{query(current)}").status_code, 200)
         # 重新生成后旧会话作废。
         renewed = self.client.post(f"/api/upload-sessions/{token}/renew", headers=self.headers)
         self.assertEqual(renewed.status_code, 201, renewed.get_data(as_text=True))
         self.assertEqual(self.client.get(f"/api/upload-sessions/{token}",
                                          headers=self.headers).status_code, 404)
-        self.assertEqual(other.get(f"/m/{token}").status_code, 410)
-        token = renewed.json["token"]
-        self.assertEqual(other.get(f"/m/{token}?t={renewed.json['ticket']}").status_code, 200)
-        qr = self.client.get(f"/api/upload-sessions/{token}/qr.svg?url=http://localhost/m/{token}",
+        self.assertEqual(other.get(f"/m/{token}?{query(current)}").status_code, 410)
+        current = renewed.json
+        token = current["token"]
+        self.assertEqual(other.get(f"/m/{token}?{query(current)}").status_code, 200)
+        qr_url = urllib.parse.quote(f"http://localhost/m/{token}?{query(current)}", safe="")
+        qr = self.client.get(f"/api/upload-sessions/{token}/qr.svg?url={qr_url}",
                              headers=self.headers)
         self.assertEqual(qr.status_code, 200)
         self.assertEqual(qr.mimetype, "image/svg+xml")
         self.assertEqual(qr.headers["Cache-Control"], "no-store")
-        # 二维码仅限本站本会话地址，防止被用作任意链接生成器。
-        for bad in (f"http://evil.example/m/{token}", f"http://localhost/m/{'0' * 32}",
-                    f"http://localhost/other/{token}"):
-            self.assertEqual(self.client.get(f"/api/upload-sessions/{token}/qr.svg?url={bad}",
-                                             headers=self.headers).status_code, 400)
-        item = self.client.post(f"/m/{token}/items", json={"name": "手机录音.m4a", "size": len(payload)})
+        # 二维码仅限本站本会话的签名地址，防止被用作任意链接生成器。
+        for bad in (f"http://evil.example/m/{token}?{query(current)}",
+                    f"http://localhost/m/{'0' * 32}?{query(current)}",
+                    f"http://localhost/other/{token}?{query(current)}",
+                    f"http://localhost/m/{token}"):
+            self.assertEqual(self.client.get(
+                f"/api/upload-sessions/{token}/qr.svg?url={urllib.parse.quote(bad, safe='')}",
+                headers=self.headers).status_code, 400)
+        # 手机接口无签名拒绝。
+        self.assertEqual(self.client.get(f"/m/{token}/status").status_code, 403)
+        item = self.client.post(f"/m/{token}/items", headers=mheaders(current),
+                                json={"name": "手机录音.m4a", "size": len(payload)})
         self.assertEqual(item.status_code, 200, item.get_data(as_text=True))
         index = item.json["index"]
+        cover = self.client.post(f"/m/{token}/cover", headers=mheaders(current),
+                                 json={"index": index, "data": "data:image/jpeg;base64,/9j/4AAQ"})
+        self.assertEqual(cover.status_code, 200, cover.get_data(as_text=True))
         half = len(payload) // 2
         # 区间分片支持乱序/并行：先传后半段再传前半段。
         second = self.client.put(f"/m/{token}/files/{index}", data=payload[half:],
-                                 headers={"Upload-Offset": str(half)})
+                                 headers={"Upload-Offset": str(half), **mheaders(current)})
         self.assertEqual(second.status_code, 200, second.get_data(as_text=True))
         self.assertEqual(second.json["received"], len(payload) - half)
-        mobile_status = self.client.get(f"/m/{token}/status").json
+        mobile_status = self.client.get(f"/m/{token}/status", headers=mheaders(current)).json
         self.assertEqual(mobile_status["items"][0]["received"], len(payload) - half)
         self.assertEqual(mobile_status["items"][0]["ranges"], [[half, len(payload)]])
         first = self.client.put(f"/m/{token}/files/{index}", data=payload[:half],
-                                headers={"Upload-Offset": "0"})
+                                headers={"Upload-Offset": "0", **mheaders(current)})
         self.assertEqual(first.status_code, 200, first.get_data(as_text=True))
         self.assertEqual(first.json["received"], len(payload))
         # 幂等重传不重复计数。
         again = self.client.put(f"/m/{token}/files/{index}", data=payload[:half],
-                                headers={"Upload-Offset": "0"})
+                                headers={"Upload-Offset": "0", **mheaders(current)})
         self.assertEqual(again.json["received"], len(payload))
         status = self.client.get(f"/api/upload-sessions/{token}", headers=self.headers).json
         self.assertTrue(status["items"][0]["done"])
+        self.assertEqual(status["items"][0]["cover"], "data:image/jpeg;base64,/9j/4AAQ")
         # 心跳：电脑端存活时手机端可继续；关闭/刷新心跳后手机端据此终止。
         beat = self.client.post(f"/api/upload-sessions/{token}/beat", headers=self.headers)
         self.assertTrue(beat.json["alive"])
-        self.assertTrue(self.client.get(f"/m/{token}/status").json["desktop_alive"])
+        self.assertTrue(self.client.get(f"/m/{token}/status", headers=mheaders(current)).json["desktop_alive"])
         closed = self.client.post(f"/api/upload-sessions/{token}/beat", headers=self.headers,
                                   json={"closed": True})
         self.assertFalse(closed.json["alive"])
-        self.assertFalse(self.client.get(f"/m/{token}/status").json["desktop_alive"])
+        self.assertFalse(self.client.get(f"/m/{token}/status", headers=mheaders(current)).json["desktop_alive"])
         # 未上传完成不能提交；完成后提交生成任务并拷贝源文件。
         empty = self.client.post("/api/upload-sessions", headers=self.headers).json["token"]
         # 同一网络并发会话数受限（已有 2 个，再建 3 个到上限）。

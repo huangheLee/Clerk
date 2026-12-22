@@ -66,6 +66,7 @@ h3 { font-size: 15px; }
 .scan-state.scanned { background: var(--pale); color: var(--green); }
 #quick-qr.expired { opacity: .35; filter: grayscale(1); }
 #quick-scan-list .source-row > div { min-width: 0; flex: 1; }
+.scan-thumb { float: left; width: 40px; height: 40px; margin: 0 10px 4px 0; object-fit: cover; border-radius: 8px; background: #eef9f4; }
 .scan-progress { display: block; width: 100%; height: 6px; margin-top: 6px; accent-color: var(--green); }
 .upload-symbol { width: 41px; height: 41px; display: grid; place-items: center; border-radius: 11px; background: #def0e6; color: var(--green); margin-bottom: 2px; }
 .upload-symbol i { display: block; position: relative; width: 19px; height: 8px; border: 2px solid currentColor; border-top: 0; border-radius: 0 0 4px 4px; top: 5px; }

@@ -1,5 +1,12 @@
 "use strict";
 const token = location.pathname.split("/").filter(Boolean).pop();
+// 二维码链接签名随请求头携带：服务端校验防伪造/防重放。
+const linkParams = new URLSearchParams(location.search);
+const linkHeaders = {
+  "X-Upload-T": linkParams.get("t") || "",
+  "X-Upload-E": linkParams.get("e") || "",
+  "X-Upload-S": linkParams.get("s") || "",
+};
 const SLOT = 1024 * 1024;
 const CONC = 3;
 const SLOT_RETRIES = 4;
@@ -144,15 +151,30 @@ function makeCover(file) {
       setTimeout(capture, 1500);
     };
     video.onseeked = capture;
+    video.ontimeupdate = capture;
+    if (video.requestVideoFrameCallback) video.requestVideoFrameCallback(() => capture());
     video.onerror = () => finish(null);
     video.src = url;
+    // iOS Safari 需实际播放才解码帧：静音播放后立即抽帧并暂停。
+    video.play().then(() => setTimeout(() => { capture(); video.pause(); }, 300)).catch(() => {});
   });
+}
+
+function sendCover(entry) {
+  if (!entry.cover || entry.index === undefined || entry.coverSent) return;
+  entry.coverSent = true;
+  fetch(`/m/${token}/cover`, {
+    method: "POST", headers: {"Content-Type": "application/json", ...linkHeaders},
+    body: JSON.stringify({index: entry.index, data: entry.cover}),
+  }).catch(() => {});
 }
 
 function applyCover(entry, data) {
   if (!data) return;
+  entry.cover = data;
   entry.thumb.src = data;
   entry.thumb.hidden = false;
+  sendCover(entry);
   if (!pickLabel.classList.contains("has-cover")) {
     pickLabel.style.backgroundImage = `url("${data}")`;
     pickLabel.classList.add("has-cover");
@@ -185,6 +207,7 @@ function sendSlot(entry, slot) {
     xhr.addEventListener("loadend", forget);
     xhr.open("PUT", `/m/${token}/files/${entry.index}`);
     xhr.setRequestHeader("Upload-Offset", String(start));
+    for (const [key, value] of Object.entries(linkHeaders)) xhr.setRequestHeader(key, value);
     xhr.timeout = 180000;
     let lastLog = 0;
     xhr.upload.onprogress = event => {
@@ -278,7 +301,7 @@ function startPoll() {
     const unfinished = entries.some(entry => !entry.done);
     if (!unfinished && uploading === 0) return;
     try {
-      const response = await fetch(`/m/${token}/status`);
+      const response = await fetch(`/m/${token}/status`, {headers: linkHeaders});
       if (!response.ok) {
         halt("上传会话已结束或过期，请在电脑端重新扫码上传。");
         return;
@@ -303,7 +326,7 @@ async function upload(file, entry, index) {
   try {
     if (index === undefined) {
       const created = await fetch(`/m/${token}/items`, {
-        method: "POST", headers: {"Content-Type": "application/json"},
+        method: "POST", headers: {"Content-Type": "application/json", ...linkHeaders},
         body: JSON.stringify({name: file.name, size: file.size}),
       });
       if (!created.ok) throw new Error((await created.json().catch(() => null))?.error || `申报失败（${created.status}）`);
@@ -313,6 +336,7 @@ async function upload(file, entry, index) {
       log(`续传 name=${file.name} index=${index} 已收=${formatSize(entry.received)}`);
     }
     entry.index = index;
+    sendCover(entry);
     const slots = Math.ceil(file.size / SLOT);
     const tasks = [];
     for (let slot = 0; slot < slots; slot += 1) {
@@ -400,7 +424,7 @@ copyButton.onclick = async event => {
 };
 
 // 页面打开时查询未完成上传，供重选文件续传。
-fetch(`/m/${token}/status`).then(response => response.ok ? response.json() : null).then(data => {
+fetch(`/m/${token}/status`, {headers: linkHeaders}).then(response => response.ok ? response.json() : null).then(data => {
   if (!data) return;
   for (const item of data.items) {
     if (item.received < item.size) {

@@ -21,6 +21,8 @@ def connection():
 def initialize():
     DATA.mkdir(parents=True, exist_ok=True)
     with closing(connection()) as db, db:
+        # WAL：读不阻塞写、写不阻塞读，避免上传流式落盘与轮询相互等待。
+        db.execute("PRAGMA journal_mode=WAL")
         db.execute("""CREATE TABLE IF NOT EXISTS jobs (
             id TEXT PRIMARY KEY, state TEXT NOT NULL, created REAL NOT NULL, data TEXT NOT NULL
         )""")
