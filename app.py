@@ -43,7 +43,7 @@ def authenticate():
         "/static/lake-frame.js", "/static/lake-frame.css", "/static/lake-boot.js", "/static/paragraphs.js",
         "/static/app.webmanifest", "/static/icon-192.png", "/static/icon-512.png",
         # 手机扫码上传页免登录，其样式与脚本一并放行。
-        "/static/mobile-upload.css", "/static/mobile-upload.js",
+        "/static/mobile-upload.css", "/static/mobile-upload.js", "/static/mobile-scan.js",
     }:
         return
     password = os.getenv("APP_PASSWORD")
@@ -651,7 +651,6 @@ def mobile_upload_chunk(token, index):
     entered = time.monotonic()
     with jobs.transaction() as db:
         session = session_or_404(db, token)
-        touch_session(db, token)
         if index >= len(session["items"]):
             abort(409, "该文件无法继续上传。")
         size = session["items"][index]["size"]

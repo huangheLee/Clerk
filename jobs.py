@@ -23,6 +23,8 @@ def initialize():
     with closing(connection()) as db, db:
         # WAL：读不阻塞写、写不阻塞读，避免上传流式落盘与轮询相互等待。
         db.execute("PRAGMA journal_mode=WAL")
+        # WAL 下 NORMAL 已足够 durable：免去每次提交的 fsync，云盘上显著降低提交延迟。
+        db.execute("PRAGMA synchronous=NORMAL")
         db.execute("""CREATE TABLE IF NOT EXISTS jobs (
             id TEXT PRIMARY KEY, state TEXT NOT NULL, created REAL NOT NULL, data TEXT NOT NULL
         )""")

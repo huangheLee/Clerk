@@ -174,6 +174,7 @@ function applyCover(entry, data) {
   entry.cover = data;
   entry.thumb.src = data;
   entry.thumb.hidden = false;
+  entry.item.classList.add("has-thumb");
   sendCover(entry);
   if (!pickLabel.classList.contains("has-cover")) {
     pickLabel.style.backgroundImage = `url("${data}")`;
