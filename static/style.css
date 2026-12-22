@@ -1174,8 +1174,6 @@ a.task-file-name:hover { text-decoration-thickness: 2px; color: var(--green); }
 .quick-footer { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
 .quick-footer .compare-source-modes { margin: 0; flex: 0 1 auto; }
 .quick-footer .directory-dialog-actions { margin-top: 0; }
-.quick-abort { color: var(--error); border-color: #e5c8c4; }
-.quick-abort:hover:not(:disabled) { background: #fbe9e7; border-color: var(--error); }
 /* 任务分组自定义下拉 */
 .combo { position: relative; }
 .combo-button { display: flex; align-items: center; justify-content: space-between; gap: 10px;

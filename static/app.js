@@ -264,6 +264,7 @@ let quickScanToken = "";
 let quickScanTicket = "";
 let quickScanItems = [];
 let quickScanTimer = null;
+let quickScanScanned = false;
 
 function renderQuickScanList() {
   $("quick-scan-list").hidden = !quickScanItems.length;
@@ -277,11 +278,12 @@ function renderQuickScanList() {
       line.append(thumb);
     }
     const info = node("div", "scan-info");
+    // 文案与手机端一致：状态 · 百分比 · 已传大小 / 总大小。
     info.append(node("strong", "", item.name),
       node("span", "meta", item.done
         ? `上传完成 · 总大小 ${displaySize(item.size)}`
-        : `已上传 ${displaySize(item.uploaded)} / 总大小 ${displaySize(item.size)}`));
-    line.append(info, node("span", "meta", item.done ? "✓" : "上传中"));
+        : `上传中 ${Math.floor(item.uploaded / item.size * 100)}% · 确认接收 ${displaySize(item.uploaded)} / 总大小 ${displaySize(item.size)}`));
+    line.append(info);
     const bar = node("progress", "scan-progress");
     bar.max = item.size;
     bar.value = item.uploaded;
@@ -294,18 +296,18 @@ function renderQuickScanList() {
   if (quickScanItems.length) {
     const size = quickScanItems.reduce((sum, item) => sum + item.size, 0);
     const uploaded = quickScanItems.reduce((sum, item) => sum + item.uploaded, 0);
-    total.textContent = `共 ${quickScanItems.length} 个文件 · 总大小 ${displaySize(size)} · 已上传 ${displaySize(uploaded)}`;
+    total.textContent = `共 ${quickScanItems.length} 个文件 · 已上传 ${displaySize(uploaded)} / 总大小 ${displaySize(size)}`;
   }
   syncModeLock();
 }
 
 function renderQuickScanState(scanned) {
+  quickScanScanned = Boolean(scanned);
   const badge = $("quick-scan-state");
   badge.textContent = scanned ? "已扫码 · 二维码已失效" : "等待扫码";
   badge.classList.toggle("scanned", Boolean(scanned));
-  // 二维码一次性：扫描后失效，只能在界面重新生成。
+  // 二维码一次性：扫描后失效，点「重新上传」刷新二维码。
   $("quick-qr").classList.toggle("expired", Boolean(scanned));
-  $("quick-scan-renew").hidden = !scanned;
 }
 
 async function renewQuickScan() {
@@ -319,7 +321,7 @@ async function renewQuickScan() {
     renderQuickScanList();
     renderQuickScanState(false);
     $("quick-qr").src = `/api/upload-sessions/${quickScanToken}/qr.svg?url=${encodeURIComponent(`${location.origin}/m/${quickScanToken}?t=${quickScanTicket}&e=${session.exp}&s=${session.sig}`)}`;
-    // 中断后重新生成时巡检/心跳已停止，需重启。
+    // 重新上传刷新二维码时巡检/心跳已停止，需重启。
     stopQuickScan();
     quickScanTimer = setInterval(pollQuickScan, 1200);
     startQuickScanBeat();
@@ -329,7 +331,6 @@ async function renewQuickScan() {
     message("quick-error", error.message);
   }
 }
-$("quick-scan-renew").onclick = renewQuickScan;
 
 async function pollQuickScan() {
   if (!quickScanToken || quickMode() !== "scan" || !quickDialog.open) return;
@@ -405,7 +406,7 @@ async function startQuickScan() {
 let quickScanAborted = false;
 let quickAborted = false;
 
-// 上传进行中锁定来源切换与显示「中断」按钮。
+// 上传进行中锁定来源切换与显示「重新上传」按钮。
 function uploadingActive() {
   if (quickBusy || quickUploading > 0) return true;
   if (quickMode() === "scan") return !quickScanAborted && quickScanItems.some((item) => !item.done);
@@ -423,7 +424,9 @@ function mediaReady() {
 function syncModeLock() {
   const locked = uploadingActive();
   for (const input of quickModeInputs) input.disabled = locked || quickBusy;
-  $("quick-abort").hidden = !locked;
+  // 「重新上传」：上传中可中断重来；已扫码（二维码已失效）或中断刷新失败时也保留入口。
+  const scanRedo = quickMode() === "scan" && (quickScanScanned || quickScanAborted);
+  $("quick-abort").hidden = !(locked || scanRedo);
   syncSubmitState();
 }
 
@@ -604,7 +607,7 @@ groupCombo.addEventListener("keydown", (event) => {
   if (event.key === "Escape") closeGroupCombo();
 });
 
-// 手动中断：扫码会话通知服务端关闭（手机端巡检后终止）；本地上传置中断标志停循环。
+// 「重新上传」：扫码会话通知服务端关闭（手机端巡检后终止）并刷新二维码；本地上传置中断标志停循环。
 // 瞬态提示：2s 后自动消失；期间若有新提示则不覆盖清除。
 function flashQuickStatus(text) {
   message("quick-status", text);
@@ -626,12 +629,13 @@ async function abortQuickUpload() {
     renderQuickScanList();
     await renewQuickScan();
     if (quickScanAborted) {
+      // 刷新失败：保留「重新上传」入口供重试。
+      quickScanScanned = false;
       $("quick-scan-state").textContent = "已中断";
       $("quick-scan-state").classList.remove("scanned");
       $("quick-qr").classList.add("expired");
-      $("quick-scan-renew").hidden = false;
     } else {
-      flashQuickStatus("已中断手机上传，二维码已刷新，可重新扫码。");
+      flashQuickStatus("已中断手机上传，二维码已刷新，请重新扫码上传。");
     }
   } else {
     quickAborted = true;
