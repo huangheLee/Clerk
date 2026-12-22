@@ -120,12 +120,23 @@ def run_ffmpeg(arguments, error, timeout=None):
         raise ServiceError(error) from None
 
 
+def is_video_stream(stream):
+    if stream.get("codec_type") != "video" or stream.get("disposition", {}).get("attached_pic"):
+        return False
+    # MP4/M4A 内嵌封面常不带 attached_pic 标记：单帧图片流按封面处理，不算视频。
+    if stream.get("codec_name") in {"mjpeg", "png", "bmp", "gif", "webp"}:
+        if stream.get("nb_frames", "N/A") in {"N/A", "0", "1"} or stream.get("avg_frame_rate") == "0/0":
+            return False
+    return True
+
+
 def probe(source: Path):
     """读取时长（秒）与是否含视频轨；音频内嵌封面不算视频。"""
     try:
         result = subprocess.run(
             ["ffprobe", "-v", "error", "-show_entries",
-             "format=duration:stream=codec_type:stream_disposition=attached_pic",
+             "format=duration:stream=codec_type,codec_name,nb_frames,avg_frame_rate"
+             ":stream_disposition=attached_pic",
              "-of", "json", str(source)],
             capture_output=True, text=True, timeout=60, check=True,
         )
@@ -133,9 +144,7 @@ def probe(source: Path):
         duration = float(data.get("format", {}).get("duration") or 0)
     except (OSError, subprocess.SubprocessError, ValueError, TypeError):
         raise ServiceError("无法读取媒体信息，请检查文件格式。") from None
-    video = any(stream.get("codec_type") == "video"
-                and not stream.get("disposition", {}).get("attached_pic")
-                for stream in data.get("streams", []))
+    video = any(is_video_stream(stream) for stream in data.get("streams", []))
     return duration, video
 
 

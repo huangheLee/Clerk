@@ -965,14 +965,19 @@ function taskFileLine(name, url, onPreview) {
 
 const taskPreviewDialog = $("task-preview-dialog");
 
-function openMediaPreview(job, index, name) {
+const AUDIO_EXT = /\.(mp3|m4a|m4b|aac|wav|flac|ogg|oga|opus|amr|wma|qta|aiff?|wv)$/i;
+
+async function openMediaPreview(job, index, name) {
   $("task-preview-title").textContent = name;
-  const video = document.createElement("video");
-  video.controls = true;
-  video.playsInline = true;
-  video.preload = "metadata";
-  video.src = `/api/jobs/${job.id}/files/${index}?preview=1`;
-  $("task-preview-body").replaceChildren(video);
+  const probe = await taskMediaMeta(job, index);
+  // 音频用 audio 播放器，避免 video 元素的黑框；探测失败时按扩展名兜底。
+  const isVideo = probe ? probe.video : !AUDIO_EXT.test(name);
+  const player = document.createElement(isVideo ? "video" : "audio");
+  player.controls = true;
+  player.preload = "metadata";
+  if (isVideo) player.playsInline = true;
+  player.src = `/api/jobs/${job.id}/files/${index}?preview=1`;
+  $("task-preview-body").replaceChildren(player);
   taskPreviewDialog.showModal();
 }
 
@@ -991,8 +996,8 @@ async function openTextPreview(job, position, name) {
 }
 $("task-preview-close").onclick = () => taskPreviewDialog.close();
 taskPreviewDialog.onclose = () => {
-  const video = $("task-preview-body").querySelector("video");
-  if (video) video.pause();
+  const player = $("task-preview-body").querySelector("video, audio");
+  if (player) player.pause();
 };
 
 // 删除任务使用自定义确认弹窗（非浏览器默认 confirm）。

@@ -365,7 +365,8 @@ def source_meta(job_id, index):
     cache = jobs.directory(job_id) / f"probe-{real}.json"
     try:
         saved = json.loads(cache.read_text(encoding="utf-8"))
-        if saved.get("size") == size:
+        # v2：封面判定修正（单帧图片流不算视频），旧缓存重新探测。
+        if saved.get("v") == 2 and saved.get("size") == size:
             return jsonify(saved)
     except (OSError, ValueError):
         pass
@@ -373,7 +374,7 @@ def source_meta(job_id, index):
         duration, video = media.probe(path)
     except asr.ServiceError as exc:
         abort(404, str(exc))
-    payload = {"size": size, "duration": duration, "video": video}
+    payload = {"v": 2, "size": size, "duration": duration, "video": video}
     try:
         cache.write_text(json.dumps(payload), encoding="utf-8")
     except OSError:
