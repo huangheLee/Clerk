@@ -315,6 +315,11 @@ async function renewQuickScan() {
     renderQuickScanList();
     renderQuickScanState(false);
     $("quick-qr").src = `/api/upload-sessions/${quickScanToken}/qr.svg?url=${encodeURIComponent(`${location.origin}/m/${quickScanToken}?t=${quickScanTicket}&e=${session.exp}&s=${session.sig}`)}`;
+    // 中断后重新生成时巡检/心跳已停止，需重启。
+    stopQuickScan();
+    quickScanTimer = setInterval(pollQuickScan, 1200);
+    startQuickScanBeat();
+    pollQuickScan();
     message("quick-error");
   } catch (error) {
     message("quick-error", error.message);
@@ -507,11 +512,18 @@ async function abortQuickUpload() {
     }).catch(() => {});
     quickScanAborted = true;
     stopQuickScan();
-    $("quick-scan-state").textContent = "已中断";
-    $("quick-scan-state").classList.remove("scanned");
-    $("quick-qr").classList.add("expired");
-    $("quick-scan-renew").hidden = false;
-    message("quick-status", "已中断手机上传，可重新生成二维码再扫。");
+    // 清空进度条与文件列表，并刷新二维码供重新扫码。
+    quickScanItems = [];
+    renderQuickScanList();
+    await renewQuickScan();
+    if (quickScanAborted) {
+      $("quick-scan-state").textContent = "已中断";
+      $("quick-scan-state").classList.remove("scanned");
+      $("quick-qr").classList.add("expired");
+      $("quick-scan-renew").hidden = false;
+    } else {
+      message("quick-status", "已中断手机上传，二维码已刷新，可重新扫码。");
+    }
   } else {
     quickAborted = true;
   }

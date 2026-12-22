@@ -288,6 +288,7 @@ function halt(message) {
     if (!entry.done) {
       entry.state.className = "state error";
       entry.state.textContent = "上传已终止";
+      entry.bar.value = 0;
     }
   }
   syncPicker();
