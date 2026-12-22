@@ -461,16 +461,26 @@ class WorkflowTest(unittest.TestCase):
 
     def test_job_delete_keeps_documents_and_preview_mime(self):
         payload = self.wav.read_bytes()
-        url = self.prepare({"items": [{"kind": "file", "name": "a.wav", "size": len(payload)}]})
-        job_id = url.rsplit("/", 1)[-1]
-        self.put(url + "/files/0", 0, payload)
-        self.client.post(url + "/start", headers=self.headers)
+        single = self.prepare({"items": [{"kind": "file", "name": "a.wav", "size": len(payload)}]})
+        self.put(single + "/files/0", 0, payload)
+        self.client.post(single + "/start", headers=self.headers)
         with patch.object(asr, "recognize_file", return_value="转录正文"):
             worker.process(jobs.claim())
-        preview = self.client.get(url + "/files/0?preview=1")
+        preview = self.client.get(single + "/files/0?preview=1")
         self.assertEqual(preview.status_code, 200)
         self.assertNotEqual(preview.mimetype, "application/octet-stream")
         self.assertIn("inline", preview.headers.get("Content-Disposition", ""))
+        # 单来源禁止合并。
+        self.assertEqual(self.client.post(single + "/merge-document",
+                                          headers=self.headers).status_code, 400)
+        url = self.prepare({"items": [{"kind": "file", "name": f"{n}.wav", "size": len(payload)}
+                                      for n in ("a", "b")]})
+        job_id = url.rsplit("/", 1)[-1]
+        for index in range(2):
+            self.put(url + f"/files/{index}", 0, payload)
+        self.client.post(url + "/start", headers=self.headers)
+        with patch.object(asr, "recognize_file", return_value="转录正文"):
+            worker.process(jobs.claim())
         merged = self.client.post(url + "/merge-document", headers=self.headers)
         self.assertEqual(merged.status_code, 200, merged.get_data(as_text=True))
         doc_id = merged.json["id"]

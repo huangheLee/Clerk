@@ -890,19 +890,29 @@ taskPreviewDialog.onclose = () => {
   if (video) video.pause();
 };
 
-$("delete-task").onclick = async () => {
+// 删除任务使用自定义确认弹窗（非浏览器默认 confirm）。
+const deleteTaskDialog = $("delete-task-dialog");
+$("delete-task").onclick = () => {
   const job = visibleJob;
   if (!job) return;
-  if (!confirm(`删除任务「${job.items[0]?.name || job.id}」及其媒体文件？已生成的文档（含合并文档）不会被删除。`)) return;
-  const button = $("delete-task");
+  $("delete-task-message").textContent = `删除任务「${job.items[0]?.name || job.id}」及其媒体文件？`;
+  deleteTaskDialog.showModal();
+};
+$("delete-task-cancel").onclick = () => deleteTaskDialog.close();
+$("delete-task-confirm").onclick = async () => {
+  const job = visibleJob;
+  if (!job) return deleteTaskDialog.close();
+  const button = $("delete-task-confirm");
   button.disabled = true;
   try {
     await api(`/api/jobs/${job.id}`, { method: "DELETE" });
     try {
       localStorage.setItem(historyKey, JSON.stringify(readHistory().filter(entry => entry.id !== job.id)));
     } catch (error) { /* 本地历史可选 */ }
+    deleteTaskDialog.close();
     location.hash = "history";
   } catch (error) {
+    deleteTaskDialog.close();
     message("task-message", error.message);
   } finally {
     button.disabled = false;
@@ -998,7 +1008,9 @@ function renderJob(job) {
   const active = ["queued", "running"].includes(job.state);
   $("retry").hidden = !["partial", "failed"].includes(job.state);
   const merged = job.state === "done" && Boolean(job.merged_doc);
-  $("merge-document").hidden = job.state !== "done" || merged;
+  // 仅多个视频且多个文本文件时提供合并入口。
+  const multi = job.items.length > 1 && job.groups.length > 1;
+  $("merge-document").hidden = job.state !== "done" || merged || !multi;
   $("merge-reorder").hidden = !merged;
   $("merge-view").hidden = !merged;
   $("task-rows").replaceChildren(...job.items.map((item, index) => taskMediaRow(job, item, index)));

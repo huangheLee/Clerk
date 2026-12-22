@@ -708,6 +708,9 @@ def merge_document(job_id):
         job = jobs.load(job_id, db)
         if job is None or not job["groups"] or any(group["state"] != "done" for group in job["groups"]):
             abort(409, "转录尚未全部完成。")
+        # 仅多个视频且多个文本时才允许合并。
+        if len(job["items"]) < 2 or len(job["groups"]) < 2:
+            abort(400, "仅一个来源或一份文本，无需合并。")
         order = (request.get_json(silent=True) or {}).get("order")
         if order is not None and (not isinstance(order, list)
                                   or sorted(order) != list(range(len(job["groups"])))):

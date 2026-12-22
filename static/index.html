@@ -697,6 +697,22 @@
       </form>
     </dialog>
 
+    <dialog id="delete-task-dialog" aria-labelledby="delete-task-title">
+      <div class="expired-card delete-card">
+        <div class="delete-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M3 6h18M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2M6 6l1 14a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-14M10 11v6M14 11v6"/>
+          </svg>
+        </div>
+        <h2 id="delete-task-title">删除任务</h2>
+        <p id="delete-task-message" class="meta"></p>
+        <p class="meta delete-note">已生成的文档（含合并文档）不会被删除。</p>
+        <div class="scan-controls">
+          <button id="delete-task-cancel" class="button secondary" type="button">取消</button>
+          <button id="delete-task-confirm" class="button danger" type="button">确认删除</button>
+        </div>
+      </div>
+    </dialog>
     <dialog id="task-preview-dialog" aria-labelledby="task-preview-title">
       <div class="form-stack">
         <div class="words-dialog-head">

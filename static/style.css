@@ -132,6 +132,20 @@ button.task-file-name:disabled { color: var(--muted); text-decoration: none; cur
 .task-download:hover { background: var(--pale); }
 .task-delete { color: var(--error); border-color: #e5c8c4; }
 .task-delete:hover:not(:disabled) { background: #fbe9e7; border-color: var(--error); }
+#delete-task-dialog { border: 0; border-radius: 16px; padding: 0; background: transparent; }
+#delete-task-dialog::backdrop { background: rgba(23, 41, 34, .45); }
+.delete-card { display: grid; justify-items: center; gap: 10px; margin: 0; max-width: 420px;
+  padding: 26px 24px; background: white; border: 1px solid var(--line); border-radius: 16px;
+  text-align: center; }
+.delete-card h2 { margin: 0; font-size: 18px; }
+.delete-card .meta { margin: 0; }
+.delete-icon { width: 56px; height: 56px; display: grid; place-items: center; border-radius: 16px;
+  background: #fbe9e7; color: #a3352e; }
+.delete-icon svg { width: 30px; height: 30px; }
+.delete-note { color: #53675f; }
+.button.danger { background: #a3352e; color: #fff; border-color: #a3352e; }
+.button.danger:hover:not(:disabled) { background: #8c2b25; }
+.button.danger:disabled { opacity: .6; }
 #task-preview-dialog { width: min(56rem, calc(100% - 24px)); }
 .task-preview-body video { width: 100%; max-height: 70dvh; border-radius: 10px; background: #000; }
 .task-preview-text { margin: 0; padding: 12px 14px; max-height: 65dvh; overflow: auto;
