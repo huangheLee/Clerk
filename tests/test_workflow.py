@@ -270,6 +270,8 @@ class WorkflowTest(unittest.TestCase):
         self.assertEqual(created.status_code, 201, created.get_data(as_text=True))
         token = created.json["token"]
         # 手机端页面及其样式脚本无需登录态即可打开（即使服务端设置了密码）。
+        self.assertFalse(self.client.get(f"/api/upload-sessions/{token}",
+                                         headers=self.headers).json["scanned"])
         with patch.dict("os.environ", {"APP_PASSWORD": "local-test-password"}):
             page = self.client.get(f"/m/{token}")
             self.assertEqual(page.status_code, 200)
@@ -277,6 +279,9 @@ class WorkflowTest(unittest.TestCase):
             for asset in ("/static/mobile-upload.css", "/static/mobile-upload.js"):
                 self.assertEqual(self.client.get(asset).status_code, 200)
             self.assertEqual(self.client.get("/api/upload-sessions", headers={}).status_code, 401)
+        # 手机打开页面后电脑端可见「已扫码」。
+        self.assertTrue(self.client.get(f"/api/upload-sessions/{token}",
+                                        headers=self.headers).json["scanned"])
         qr = self.client.get(f"/api/upload-sessions/{token}/qr.svg?url=http://example.com/m/{token}",
                              headers=self.headers)
         self.assertEqual(qr.status_code, 200)

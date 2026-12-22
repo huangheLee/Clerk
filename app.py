@@ -382,7 +382,8 @@ def upload_session_status(token):
     with jobs.transaction() as db:
         purge_sessions(db)
         session = session_or_404(db, token)
-    return {"items": [{**item, "uploaded": session_uploaded(token, index),
+    return {"scanned": bool(session.get("scanned")),
+            "items": [{**item, "uploaded": session_uploaded(token, index),
                        "done": session_uploaded(token, index) == item["size"]}
                       for index, item in enumerate(session["items"])]}
 
@@ -414,6 +415,12 @@ def upload_session_qr(token):
 def mobile_upload_page(token):
     if not re.fullmatch(r"[a-f0-9]{32}", token):
         abort(404)
+    with jobs.transaction() as db:
+        session = session_or_404(db, token)
+        if not session.get("scanned"):
+            session["scanned"] = True
+            db.execute("UPDATE upload_sessions SET data = ? WHERE token = ?",
+                       (json.dumps(session, ensure_ascii=False), token))
     return send_from_directory(app.static_folder, "mobile-upload.html")
 
 

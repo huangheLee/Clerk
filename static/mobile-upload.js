@@ -1,6 +1,13 @@
 "use strict";
     const token = location.pathname.split("/").filter(Boolean).pop();
     const CHUNK = 8 * 1024 * 1024;
+
+    function formatSize(bytes) {
+      if (bytes >= 1024 * 1024 * 1024) return (bytes / 1024 / 1024 / 1024).toFixed(2) + " GB";
+      if (bytes >= 1024 * 1024) return (bytes / 1024 / 1024).toFixed(1) + " MB";
+      if (bytes >= 1024) return (bytes / 1024).toFixed(1) + " KB";
+      return bytes + " B";
+    }
     const list = document.getElementById("list");
     const fatal = document.getElementById("fatal");
     const rows = new Map();
@@ -57,10 +64,10 @@
           offset = (await response.json()).offset;
           entry.bar.max = file.size;
           entry.bar.value = offset;
-          entry.state.textContent = `上传中 ${Math.floor(offset / file.size * 100)}%`;
+          entry.state.textContent = `上传中 ${Math.floor(offset / file.size * 100)}% · 已上传 ${formatSize(offset)} / 总大小 ${formatSize(file.size)}`;
         }
         entry.state.className = "state done";
-        entry.state.textContent = "上传完成，可回到电脑端开始转录";
+        entry.state.textContent = `上传完成 · 总大小 ${formatSize(file.size)}，可回到电脑端开始转录`;
       } catch (error) {
         entry.state.className = "state error";
         entry.state.textContent = error.message || "上传失败，请重试";

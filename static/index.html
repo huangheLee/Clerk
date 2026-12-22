@@ -722,8 +722,12 @@
         <div id="quick-scan-pane" class="quick-source-pane" hidden>
           <div class="quick-scan-box">
             <img id="quick-qr" alt="手机上传二维码" width="180" height="180">
-            <p class="meta">用手机扫码，选择手机上的视频或音频上传；上传完成后回到此处开始转录。</p>
+            <div class="quick-scan-side">
+              <span id="quick-scan-state" class="scan-state">等待扫码</span>
+              <p class="meta">用手机扫码，选择手机上的视频或音频上传；上传完成后回到此处开始转录。</p>
+            </div>
           </div>
+          <p id="quick-scan-total" class="meta" hidden></p>
           <ul id="quick-scan-list" class="sources-list" hidden></ul>
         </div>
         <div>

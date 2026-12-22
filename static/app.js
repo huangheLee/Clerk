@@ -266,10 +266,30 @@ function renderQuickScanList() {
     const row = node("li", "source-row");
     const info = node("div");
     info.append(node("strong", "", item.name),
-      node("span", "meta", item.done ? `${displaySize(item.size)} · 上传完成` : `${displaySize(item.uploaded)} / ${displaySize(item.size)}`));
+      node("span", "meta", item.done
+        ? `上传完成 · 总大小 ${displaySize(item.size)}`
+        : `已上传 ${displaySize(item.uploaded)} / 总大小 ${displaySize(item.size)}`));
+    const bar = node("progress", "scan-progress");
+    bar.max = item.size;
+    bar.value = item.uploaded;
+    bar.setAttribute("aria-label", `${item.name} 上传进度`);
+    info.append(bar);
     row.append(info, node("span", "meta", item.done ? "✓" : "上传中"));
     return row;
   }));
+  const total = $("quick-scan-total");
+  total.hidden = !quickScanItems.length;
+  if (quickScanItems.length) {
+    const size = quickScanItems.reduce((sum, item) => sum + item.size, 0);
+    const uploaded = quickScanItems.reduce((sum, item) => sum + item.uploaded, 0);
+    total.textContent = `共 ${quickScanItems.length} 个文件 · 总大小 ${displaySize(size)} · 已上传 ${displaySize(uploaded)}`;
+  }
+}
+
+function renderQuickScanState(scanned) {
+  const badge = $("quick-scan-state");
+  badge.textContent = scanned ? "已扫码" : "等待扫码";
+  badge.classList.toggle("scanned", Boolean(scanned));
 }
 
 async function pollQuickScan() {
@@ -277,6 +297,7 @@ async function pollQuickScan() {
   try {
     const data = await api(`/api/upload-sessions/${quickScanToken}`);
     quickScanItems = data.items;
+    renderQuickScanState(data.scanned);
     renderQuickScanList();
   } catch (error) {
     message("quick-error", error.message);
@@ -296,6 +317,7 @@ function cleanupQuickScan() {
   }
   quickScanToken = "";
   quickScanItems = [];
+  renderQuickScanState(false);
   renderQuickScanList();
 }
 
@@ -304,6 +326,7 @@ async function startQuickScan() {
   try {
     const session = await api("/api/upload-sessions", { method: "POST" });
     quickScanToken = session.token;
+    renderQuickScanState(false);
     $("quick-qr").src = `/api/upload-sessions/${quickScanToken}/qr.svg?url=${encodeURIComponent(`${location.origin}/m/${quickScanToken}`)}`;
     stopQuickScan();
     quickScanTimer = setInterval(pollQuickScan, 2000);
