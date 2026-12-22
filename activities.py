@@ -27,7 +27,8 @@ def initialize():
         # 场地/日期/时间/价格/收款人为后加字段：旧库按列补齐。
         columns = {row[1] for row in db.execute('PRAGMA table_info(activities)')}
         for name, decl in (('venue', "TEXT NOT NULL DEFAULT ''"), ('date', "TEXT NOT NULL DEFAULT ''"),
-                           ('time', "TEXT NOT NULL DEFAULT ''"), ('price', 'REAL'), ('payee', "TEXT NOT NULL DEFAULT ''")):
+                           ('time', "TEXT NOT NULL DEFAULT ''"), ('price', 'REAL'), ('payee', "TEXT NOT NULL DEFAULT ''"),
+                           ('ended_at', 'REAL')):
             if name not in columns:
                 db.execute(f'ALTER TABLE activities ADD COLUMN {name} {decl}')
 
@@ -46,11 +47,11 @@ def category(db, value):
 
 
 def activity(db, value):
-    row = db.execute('SELECT id, category_id, title, copy, poster, photos, videos, attendees, updated, venue, date, time, price, payee FROM activities WHERE id=?', (identifier(value),)).fetchone()
+    row = db.execute('SELECT id, category_id, title, copy, poster, photos, videos, attendees, updated, venue, date, time, price, payee, ended_at FROM activities WHERE id=?', (identifier(value),)).fetchone()
     if not row:
         abort(404, '活动不存在。')
-    return dict(zip(('id', 'category_id', 'title', 'copy', 'poster', 'photos', 'videos', 'attendees', 'updated', 'venue', 'date', 'time', 'price', 'payee'),
-                    (row[0], row[1], row[2], row[3], row[4], json.loads(row[5]), json.loads(row[6]), json.loads(row[7]), row[8], row[9], row[10], row[11], row[12], row[13])))
+    return dict(zip(('id', 'category_id', 'title', 'copy', 'poster', 'photos', 'videos', 'attendees', 'updated', 'venue', 'date', 'time', 'price', 'payee', 'ended_at'),
+                    (row[0], row[1], row[2], row[3], row[4], json.loads(row[5]), json.loads(row[6]), json.loads(row[7]), row[8], row[9], row[10], row[11], row[12], row[13], row[14])))
 
 
 def text(value, limit=200):
@@ -222,10 +223,26 @@ def update_activity(key):
     with jobs.transaction() as db:
         previous = activity(db, key)
         fields = validate_data(db, data)
+        if previous['ended_at'] is not None:
+            # 活动结束后锁定活动信息；报名清单（签到/确认/缴费）仍可维护。
+            locked = (previous['category_id'], previous['title'], previous['copy'], previous['poster'],
+                      json.dumps(previous['photos']), json.dumps(previous['videos']),
+                      previous['venue'], previous['date'], previous['time'], previous['price'], previous['payee'])
+            if tuple(fields[:6] + fields[7:]) != locked:
+                abort(409, '活动已结束，活动信息不可编辑。')
         db.execute('UPDATE activities SET category_id=?,title=?,copy=?,poster=?,photos=?,videos=?,attendees=?,venue=?,date=?,time=?,price=?,payee=?,updated=? WHERE id=?', (*fields, time.time(), key))
         result = activity(db, key)
     prune_assets(asset_ids(previous) - asset_ids(result))
     return result
+
+
+@bp.post('/api/activities/<key>/end')
+def end_activity(key):
+    with jobs.transaction() as db:
+        item = activity(db, key)
+        if item['ended_at'] is None:
+            db.execute('UPDATE activities SET ended_at=? WHERE id=?', (time.time(), key))
+        return activity(db, key)
 
 
 @bp.delete('/api/activities/<key>')

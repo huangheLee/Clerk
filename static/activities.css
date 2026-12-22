@@ -54,3 +54,20 @@ body.embedded main{max-width:none;margin:0;padding:24px}
 @media(max-width:620px){.form-row{grid-template-columns:1fr}.detail-meta{grid-template-columns:1fr 1fr}}
 .attendees-table.checkin th:nth-child(3),.attendees-table.checkin td:nth-child(3){width:140px;min-width:140px}
 .attendees-table.checkin td.checkin-blank{height:34px}
+/* 报名表第 7 列「已签到」居中 */
+.attendees-table:not(.checkin) th:nth-child(7){min-width:90px;text-align:center}
+.attendees-table:not(.checkin) td:nth-child(7){text-align:center}
+/* 活动详情页卡片化排版 */
+.activity-ended-badge{display:inline-flex;align-items:center;padding:6px 14px;border-radius:999px;background:#eef7f2;color:#14624f;font-size:13px;font-weight:600;border:1px solid #cde7db}
+#detail-page .heading{margin-bottom:18px}
+#detail-page .heading h1{margin:0;font-size:28px;line-height:1.3}
+#detail-page .detail-block{padding:18px 20px;background:#fff;border:1px solid #dfe8e2;border-radius:12px}
+#detail-page .detail-block h2{display:flex;align-items:center;gap:8px;margin:0 0 14px;font-size:15px;color:#172922;font-weight:700}
+#detail-page .detail-block h2::before{content:"";width:3px;height:14px;border-radius:2px;background:#14624f}
+#detail-page .detail-media-copy,#detail-page .detail-galleries{gap:20px}
+#detail-page .detail-galleries{margin-top:20px;padding-top:0;border-top:0}
+#detail-page .detail-copy-block .copy{line-height:1.9;font-size:14px;color:#2c3f37}
+#detail-page .detail-poster-block .poster{background:#f4f7f5;border-radius:8px;max-height:380px}
+#detail-page .gallery img,#detail-page .gallery video{width:min(100%,280px);height:180px;object-fit:cover;border-radius:8px;background:#eef2f0}
+.detail-meta{padding:16px 20px;gap:16px}
+.detail-meta dd{font-size:15px}

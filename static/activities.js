@@ -40,6 +40,11 @@ async function route() {
     }
     if (hash === 'new' || hash.startsWith('edit=')) {
       state.editing = hash === 'new' ? null : await api(`/api/activities/${hash.slice(5)}`);
+      if (state.editing?.ended_at) {
+        location.hash = `activity=${state.editing.id}`;
+        notice('活动已结束，活动信息不可编辑。');
+        return;
+      }
       show('edit-page'); renderForm(); return;
     }
     location.hash = '';
@@ -92,10 +97,19 @@ function renderDetail(item) {
     group.append(element('dt', label), element('dd', value));
     return group;
   }));
+  const ended = item.ended_at != null;
+  $('end-activity').hidden = ended;
+  $('edit-activity').hidden = ended;
+  $('ended-badge').hidden = !ended;
+  if (ended) $('ended-badge').textContent = `已结束 · ${new Date(item.ended_at * 1000).toLocaleDateString('zh-CN')}`;
   $('detail-copy').textContent = item.copy || '暂无招募文案';
   const poster = $('detail-poster'); poster.hidden = !item.poster; if (item.poster) poster.src = assetUrl(item.poster);
   $('detail-photos').replaceChildren(...item.photos.map(id => { const img = element('img'); img.src = assetUrl(id); img.alt = '现场照片'; img.loading = 'lazy'; return img; }));
   $('detail-videos').replaceChildren(...item.videos.map(id => { const video = element('video'); video.src = assetUrl(id); video.controls = true; video.preload = 'metadata'; return video; }));
+  // 空相册整块隐藏，页面更干净。
+  $('detail-photos').closest('section').hidden = !item.photos.length;
+  $('detail-videos').closest('section').hidden = !item.videos.length;
+  document.querySelector('.detail-galleries').hidden = !item.photos.length && !item.videos.length;
   renderAttendees();
 }
 // 报名清单双视图：报名表总览全部信息；签到表只留名字与签到勾选。
@@ -137,7 +151,7 @@ function renderAttendees() {
   $('attendees-title').textContent = checkin ? '签到表' : '报名清单';
   $('toggle-checkin-view').textContent = checkin ? '报名表' : '签到表';
   document.querySelector('.attendees-table').classList.toggle('checkin', checkin);
-  const heads = (checkin ? ['序号', '名字', '签到'] : ['序号', '名字', '职业', '备注', '已确认', '已缴费'])
+  const heads = (checkin ? ['序号', '名字', '签到'] : ['序号', '名字', '职业', '备注', '已确认', '已缴费', '已签到'])
     .map(label => element('th', label, label === '序号' ? 'row-number' : undefined));
   heads.push(element('th', '操作', 'attendee-action-col'));
   $('attendees-head').replaceChildren(...heads);
@@ -149,7 +163,8 @@ function renderAttendees() {
       row.append(element('td', undefined, 'checkin-blank'));
     } else {
       row.append(element('td', person.career), element('td', person.note),
-        attendeeFlagCell(person, index, 'confirmed', '已确认'), attendeeFlagCell(person, index, 'paid', '已缴费'));
+        attendeeFlagCell(person, index, 'confirmed', '已确认'), attendeeFlagCell(person, index, 'paid', '已缴费'),
+        attendeeFlagCell(person, index, 'checked_in', '已签到'));
     }
     row.append(attendeeActionsCell(person, index));
     return row;
@@ -264,6 +279,11 @@ $('delete-category').onclick = async () => {
 };
 $('new-activity').onclick = () => { location.hash = 'new'; };
 $('edit-activity').onclick = () => { location.hash = `edit=${state.activity.id}`; };
+$('end-activity').onclick = async () => {
+  if (!confirm(`确认结束活动“${state.activity.title}”？结束后活动信息将不可编辑。`)) return;
+  try { state.activity = await api(`/api/activities/${state.activity.id}/end`, {method: 'POST'}); renderDetail(state.activity); }
+  catch (error) { notice(error.message); }
+};
 $('delete-activity').onclick = async () => {
   if (!confirm(`删除活动“${state.activity.title}”？`)) return;
   try { const category = state.activity.category_id; await api(`/api/activities/${state.activity.id}`, {method: 'DELETE'}); location.hash = `category=${category}`; } catch (error) { notice(error.message); }
