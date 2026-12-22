@@ -1061,6 +1061,8 @@
   // 按坐标与尺寸摆放；无坐标（旧布局/新建）或历史重叠的组件自动找空位，随后持久化。
   function layoutWorkbench() {
     const wrap = $("workbench");
+    // 页面隐藏时测量全为 0，摆放会失真；等切回工作台再布局。
+    if (!wrap.clientWidth) return;
     const cards = [...wrap.children];
     const rects = [];
     let changed = false;
@@ -1088,7 +1090,8 @@
 
   function renderWorkbench() {
     if (!workbenchWidgets) return;
-    $("workbench").replaceChildren(...workbenchWidgets.map(workbenchWidgetCard));
+    // 注意不能直接 .map(workbenchWidgetCard)：map 的 index 会被当成 inZone。
+    $("workbench").replaceChildren(...workbenchWidgets.map((widget) => workbenchWidgetCard(widget)));
     layoutWorkbench();
   }
 
@@ -1167,6 +1170,11 @@
       wrap.append(line);
     });
   }
+
+  // 从其他页面切回工作台时按真实尺寸重新布局（app.js 的 route 先更新 hidden，再轮到本监听）。
+  window.addEventListener("hashchange", () => {
+    if (!$("library").hidden) renderWorkbench();
+  });
 
   const workbenchAddMenu = $("workbench-add-menu");
   $("workbench-add").onclick = (event) => {
