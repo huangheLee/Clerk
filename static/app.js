@@ -412,6 +412,14 @@ function syncModeLock() {
   const locked = uploadingActive();
   for (const input of quickModeInputs) input.disabled = locked || quickBusy;
   $("quick-abort").hidden = !locked;
+  syncSubmitState();
+}
+
+// 视频上传完成前（扫码未收齐/未开始）「开始转录」置灰不可点。
+function syncSubmitState() {
+  const scanPending = quickMode() === "scan"
+    && !(quickScanItems.length && quickScanItems.every((item) => item.done));
+  $("quick-submit").disabled = quickBusy || scanPending;
 }
 
 function updateQuickMode() {
@@ -452,7 +460,6 @@ function quickLocked(locked) {
   quickBusy = locked;
   for (const id of ["quick-file", "quick-urls", "quick-group", "quick-cancel"]) $(id).disabled = locked;
   for (const input of quickModeInputs) input.disabled = locked;
-  $("quick-submit").disabled = locked;
   $("quick-submit").textContent = locked ? "正在提交…" : "开始转录";
   renderQuickList();
   syncModeLock();

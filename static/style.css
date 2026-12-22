@@ -1142,7 +1142,14 @@ a.task-file-name:hover { text-decoration-thickness: 2px; color: var(--green); }
 #quick-task-dialog select { width: 100%; }
 /* 新建转录任务弹窗整体排版 */
 #quick-task-dialog { width: min(34rem, calc(100% - 24px)); border-radius: 16px; padding: 22px 24px; }
-#quick-task-dialog h2 { margin: 0 0 2px; font-size: 18px; }
+#quick-task-dialog h2 { margin: 0; font-size: 18px; }
+.quick-dialog-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.quick-cancel-x { display: grid; place-items: center; width: 32px; height: 32px; border: 0; border-radius: 8px;
+  background: transparent; color: var(--muted); cursor: pointer; }
+.quick-cancel-x svg { width: 16px; height: 16px; }
+.quick-cancel-x:hover:not(:disabled) { background: #eef1ee; color: var(--ink); }
+.quick-cancel-x:disabled { opacity: .45; cursor: default; }
+#quick-submit:disabled { background: #9db8ac; color: #fff; cursor: not-allowed; opacity: .75; }
 #quick-task-dialog .form-stack { gap: 14px; }
 #quick-task-dialog .field-label { display: block; margin-bottom: 5px; font-size: 13px; font-weight: 600; color: var(--ink); }
 #quick-task-dialog textarea { min-height: 88px; padding: 10px 12px; border: 1px solid #cfdcd3; border-radius: 8px; font-size: 14px; line-height: 1.55; }
