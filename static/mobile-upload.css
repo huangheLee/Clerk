@@ -38,7 +38,7 @@
       background: #eef7f2; color: #0e4a3c; font-size: 14px; font-weight: 600; }
     #expired-banner { margin-top: 16px; padding: 12px 14px; border: 1px solid #e5c8c4; border-radius: 10px;
       background: #fbe9e7; color: #a3352e; font-size: 14px; font-weight: 600; }
-    #halt-overlay { position: fixed; inset: 0; z-index: 10; display: grid; place-items: center;
+    #halt-overlay { overflow-y: auto; position: fixed; inset: 0; z-index: 10; display: grid; place-items: center;
       padding: 24px 16px; background: rgba(23, 41, 34, .45); backdrop-filter: blur(2px); }
     #halt-overlay[hidden] { display: none; }
     .expired-main { display: grid; place-items: center; min-height: 100dvh; padding: 24px 16px; }
@@ -53,8 +53,9 @@
       border: 0; border-radius: 10px; background: #14624f; color: #fff; font-size: 15px; font-weight: 600; cursor: pointer; }
     .rescan-button:disabled { opacity: .6; cursor: default; }
     .rescan-button svg { width: 18px; height: 18px; }
-    .scan-video-wrap { position: relative; width: 100%; max-width: 320px; }
-    #scan-video { width: 100%; border-radius: 12px; background: #000; }
+    .scan-video-wrap { position: relative; width: 100%; max-width: min(320px, 45dvh); }
+    .expired-card [hidden] { display: none; }
+    #scan-video { aspect-ratio: 1; object-fit: cover; width: 100%; border-radius: 12px; background: #000; }
     #scan-frame { position: absolute; inset: 12%; border: 2px dashed rgba(255, 255, 255, .85);
       border-radius: 12px; pointer-events: none; }
     .scan-controls { display: flex; align-items: center; justify-content: center; gap: 12px; }
