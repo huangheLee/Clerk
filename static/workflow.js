@@ -717,7 +717,6 @@
   // 工作台：最近编辑 + 自定义超链接表格；组件可拖拽排序，布局保存在服务端。
   let workbenchWidgets = null;
   let workbenchLoading = false;
-  let workbenchDrag = null;
   let workbenchDraft = null;
   let workbenchDeleting = null;
   const workbenchDialog = $("workbench-table-dialog");
@@ -761,8 +760,8 @@
 
   function workbenchWidgetCard(widget) {
     const card = node("section", "workbench-widget");
-    card.draggable = true;
     const head = node("div", "workbench-head");
+    head.title = "按住拖动，位置按 10px 网格吸附";
     head.append(node("h2", "", widget.type === "recent" ? "最近编辑" : widget.title));
     if (widget.type === "table") {
       const actions = node("div", "workbench-actions");
@@ -803,70 +802,83 @@
       table.append(body);
       card.append(table);
     }
-    card.ondragstart = (event) => {
-      workbenchDrag = widget.id;
-      event.dataTransfer.effectAllowed = "move";
-      event.dataTransfer.setData("text/plain", widget.id);
-      card.classList.add("dragging");
-    };
-    card.ondragend = () => {
-      workbenchDrag = null;
-      card.classList.remove("dragging");
-      for (const el of $("workbench").querySelectorAll(".drop-before, .drop-after")) {
-        el.classList.remove("drop-before", "drop-after");
-      }
-    };
-    // 按指针落在目标卡片的上/下半区，决定插入到其前面还是后面。
-    const dropBefore = (event) => {
-      const rect = card.getBoundingClientRect();
-      return event.clientY < rect.top + rect.height / 2;
-    };
-    card.ondragover = (event) => {
-      if (!workbenchDrag || workbenchDrag === widget.id) return;
+    // 自由拖拽：按住标题移动到任意位置，坐标按 10px 网格吸附，松手即保存。
+    head.onpointerdown = (event) => {
+      if (event.button !== 0 || event.target.closest("button, a, input")) return;
       event.preventDefault();
-      event.dataTransfer.dropEffect = "move";
-      const before = dropBefore(event);
-      card.classList.toggle("drop-before", before);
-      card.classList.toggle("drop-after", !before);
-    };
-    card.ondragleave = () => card.classList.remove("drop-before", "drop-after");
-    card.ondrop = (event) => {
-      event.preventDefault();
-      event.stopPropagation();
-      const before = dropBefore(event);
-      card.classList.remove("drop-before", "drop-after");
-      if (!workbenchDrag || workbenchDrag === widget.id) return;
-      const from = workbenchWidgets.findIndex((item) => item.id === workbenchDrag);
-      if (from < 0) return;
-      const [moved] = workbenchWidgets.splice(from, 1);
-      let to = workbenchWidgets.findIndex((item) => item.id === widget.id);
-      if (to < 0) return;
-      if (!before) to += 1;
-      workbenchWidgets.splice(to, 0, moved);
-      saveWorkbench();
+      const startX = event.clientX, startY = event.clientY;
+      const originX = widget.x || 0, originY = widget.y || 0;
+      let moved = false;
+      head.setPointerCapture(event.pointerId);
+      const move = (moveEvent) => {
+        const dx = moveEvent.clientX - startX, dy = moveEvent.clientY - startY;
+        if (!moved && Math.abs(dx) < 3 && Math.abs(dy) < 3) return;
+        moved = true;
+        card.classList.add("dragging");
+        widget.x = Math.max(0, Math.round((originX + dx) / 10) * 10);
+        widget.y = Math.max(0, Math.round((originY + dy) / 10) * 10);
+        card.style.left = widget.x + "px";
+        card.style.top = widget.y + "px";
+        sizeWorkbench();
+      };
+      const finish = () => {
+        head.removeEventListener("pointermove", move);
+        head.removeEventListener("pointerup", finish);
+        head.removeEventListener("pointercancel", finish);
+        card.classList.remove("dragging");
+        if (moved) saveWorkbench();
+      };
+      head.addEventListener("pointermove", move);
+      head.addEventListener("pointerup", finish);
+      head.addEventListener("pointercancel", finish);
     };
     return card;
   }
 
-  // 拖到组件之外的空白处：放到末尾。
-  $("workbench").ondragover = (event) => {
-    if (!workbenchDrag) return;
-    event.preventDefault();
-    event.dataTransfer.dropEffect = "move";
-  };
-  $("workbench").ondrop = (event) => {
-    if (!workbenchDrag) return;
-    event.preventDefault();
-    const from = workbenchWidgets.findIndex((item) => item.id === workbenchDrag);
-    if (from < 0) return;
-    const [moved] = workbenchWidgets.splice(from, 1);
-    workbenchWidgets.push(moved);
-    saveWorkbench();
-  };
+  function sizeWorkbench() {
+    const wrap = $("workbench");
+    let bottom = 0;
+    for (const card of wrap.children) bottom = Math.max(bottom, card.offsetTop + card.offsetHeight);
+    wrap.style.height = bottom + 10 + "px";
+  }
+
+  // 已定位的卡片按坐标摆放；无坐标的（旧布局/新建表格）落到最矮列，随后持久化。
+  function layoutWorkbench() {
+    const wrap = $("workbench");
+    const cards = [...wrap.children];
+    const pitch = 330;
+    const cols = Math.max(1, Math.floor((wrap.clientWidth || pitch) / pitch));
+    const heights = new Array(cols).fill(0);
+    const pending = [];
+    workbenchWidgets.forEach((widget, index) => {
+      const card = cards[index];
+      if (Number.isFinite(widget.x) && Number.isFinite(widget.y)) {
+        card.style.left = widget.x + "px";
+        card.style.top = widget.y + "px";
+        const col = Math.min(cols - 1, Math.round(widget.x / pitch));
+        heights[col] = Math.max(heights[col], widget.y + card.offsetHeight + 10);
+      } else {
+        pending.push({ widget, card });
+      }
+    });
+    let placed = false;
+    for (const { widget, card } of pending) {
+      const col = heights.indexOf(Math.min(...heights));
+      widget.x = col * pitch;
+      widget.y = Math.round(heights[col] / 10) * 10;
+      card.style.left = widget.x + "px";
+      card.style.top = widget.y + "px";
+      heights[col] = widget.y + card.offsetHeight + 10;
+      placed = true;
+    }
+    sizeWorkbench();
+    if (placed) saveWorkbench();
+  }
 
   function renderWorkbench() {
     if (!workbenchWidgets) return;
     $("workbench").replaceChildren(...workbenchWidgets.map(workbenchWidgetCard));
+    layoutWorkbench();
   }
 
   function openWorkbenchEditor(widget) {

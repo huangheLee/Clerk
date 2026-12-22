@@ -204,6 +204,17 @@ def workbench_widgets(data):
     widgets = data.get("widgets")
     if not isinstance(widgets, list) or not 1 <= len(widgets) <= 30:
         abort(400, "工作台组件数量无效。")
+    def with_position(entry, source):
+        # 自由画布坐标（10px 网格吸附在客户端完成）；旧布局无坐标时由前端自动摆放。
+        for key in ("x", "y"):
+            value = source.get(key)
+            if value is None:
+                continue
+            if type(value) is not int or not 0 <= value <= 20000:
+                abort(400, "工作台组件位置无效。")
+            entry[key] = value
+        return entry
+
     result, seen, recent = [], set(), 0
     for widget in widgets:
         if not isinstance(widget, dict):
@@ -216,7 +227,7 @@ def workbench_widgets(data):
             recent += 1
             if recent > 1:
                 abort(400, "最近编辑组件只能有一个。")
-            result.append({"id": wid, "type": "recent"})
+            result.append(with_position({"id": wid, "type": "recent"}, widget))
         elif widget.get("type") == "table":
             title = text_value(widget.get("title", ""), 240).strip()
             rows = widget.get("rows")
@@ -236,7 +247,7 @@ def workbench_widgets(data):
                         abort(400, "超链接仅支持 http(s) 链接或 # 开头的页内地址。")
                     clean.append({"text": text, "url": url})
                 clean_rows.append(clean)
-            result.append({"id": wid, "type": "table", "title": title, "rows": clean_rows})
+            result.append(with_position({"id": wid, "type": "table", "title": title, "rows": clean_rows}, widget))
         else:
             abort(400, "工作台组件类型无效。")
     if not recent:
