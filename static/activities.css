@@ -71,3 +71,15 @@ body.embedded main{max-width:none;margin:0;padding:24px}
 #detail-page .gallery img,#detail-page .gallery video{width:min(100%,280px);height:180px;object-fit:cover;border-radius:8px;background:#eef2f0}
 .detail-meta{padding:16px 20px;gap:16px}
 .detail-meta dd{font-size:15px}
+/* 报名表把备注紧邻操作列，签到表的名字和手写签到区域均分可用宽度。 */
+.attendees-table:not(.checkin){table-layout:fixed;width:100%}
+.attendees-table:not(.checkin) th:nth-child(1),.attendees-table:not(.checkin) td:nth-child(1){width:7%}
+.attendees-table:not(.checkin) th:nth-child(2),.attendees-table:not(.checkin) td:nth-child(2){width:16%}
+.attendees-table:not(.checkin) th:nth-child(3),.attendees-table:not(.checkin) td:nth-child(3){width:14%}
+.attendees-table:not(.checkin) th:nth-child(4),.attendees-table:not(.checkin) td:nth-child(4),.attendees-table:not(.checkin) th:nth-child(5),.attendees-table:not(.checkin) td:nth-child(5),.attendees-table:not(.checkin) th:nth-child(6),.attendees-table:not(.checkin) td:nth-child(6){width:9%;min-width:0;text-align:center}
+.attendees-table:not(.checkin) th:nth-child(7),.attendees-table:not(.checkin) td:nth-child(7){width:22%;min-width:0}
+.attendees-table:not(.checkin) th:nth-child(8),.attendees-table:not(.checkin) td:nth-child(8){width:14%;min-width:0}
+.attendees-table.checkin{table-layout:fixed;width:100%}
+.attendees-table.checkin th:nth-child(1),.attendees-table.checkin td:nth-child(1){width:10%}
+.attendees-table.checkin th:nth-child(2),.attendees-table.checkin td:nth-child(2),.attendees-table.checkin th:nth-child(3),.attendees-table.checkin td:nth-child(3){width:45%}
+@media print{.attendees-table.checkin th:nth-child(1),.attendees-table.checkin td:nth-child(1){width:10%}.attendees-table.checkin th:nth-child(2),.attendees-table.checkin td:nth-child(2),.attendees-table.checkin th:nth-child(3),.attendees-table.checkin td:nth-child(3){width:45%}}
