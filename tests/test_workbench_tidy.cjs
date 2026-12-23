@@ -32,13 +32,14 @@ test('close five-cell horizontal and vertical gaps for cards and zones', async (
   assert.equal(r[1].x - r[0].x - r[0].w, 20);
   assert.equal(r[2].y - r[0].y - r[0].h, 10);
 });
-test('align nearby widths and heights before spacing', async () => {
+test('preserve widths and heights when moving can fix spacing', async () => {
   const r = await tidy([{x: 0, y: 0, w: 320, h: 120}, {x: 370, y: 20, w: 320, h: 160}, {x: 20, y: 200, w: 360, h: 120}]);
-  assert.equal(r[1].h, 120);
+  assert.equal(r[1].h, 160);
+  assert.equal(r[1].x, 340);
   assert.equal(r[1].y, 0);
-  assert.equal(r[2].w, 320);
+  assert.equal(r[2].w, 360);
   assert.equal(r[2].x, 0);
-  assert.equal(r[2].y, 130);
+  assert.equal(r[2].y, 170);
 });
 test('preserve dimensions and positions outside the allowed adjustment', async () => {
   const r = await tidy([{x: 0, y: 0, w: 320, h: 120}, {x: 500, y: 0, w: 320, h: 180}, {x: 0, y: 400, w: 380, h: 120}]);
@@ -53,4 +54,19 @@ test('do not resize into an unprocessed neighbor', async () => {
 });
 test('measure movement from actual coordinates rather than rounded origins', async () => {
   await tidy([{x: 0, y: 0, w: 320, h: 120}, {x: 441, y: 0, w: 320, h: 120}]);
+});
+
+test('widen narrow gaps by moving without changing dimensions', async () => {
+  const r = await tidy([{x: 0, y: 0, w: 320, h: 120}, {x: 320, y: 0, w: 350, h: 150}, {x: 0, y: 120, w: 300, h: 140}]);
+  assert.equal(r[1].x, 340);
+  assert.equal(r[1].w, 350);
+  assert.equal(r[1].h, 150);
+  assert.equal(r[2].y, 130);
+  assert.equal(r[2].w, 300);
+  assert.equal(r[2].h, 140);
+});
+test('resize only when the position-only candidate collides', async () => {
+  const r = await tidy([{x: 0, y: 0, w: 320, h: 120}, {x: 370, y: 0, w: 320, h: 160}, {x: 340, y: 150, w: 320, h: 120}]);
+  assert.equal(r[1].x, 340);
+  assert.equal(r[1].h, 120);
 });

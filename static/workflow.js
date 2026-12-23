@@ -1597,32 +1597,35 @@
       let x = it.ox, y = it.oy, w = it.ow, h = it.oh;
       const col = placed.filter(p => Math.abs(p.x - it.ox) <= 100
         && p.y + p.h <= it.oy).sort((a, b) => b.y + b.h - a.y - a.h)[0];
-      if (col) {
-        x = col.x;
-        if (Math.abs(w - col.w) <= 50) w = col.w;
-      }
       const row = placed.filter(p => Math.abs(p.y - it.oy) <= 100
         && p.x + p.w <= it.ox).sort((a, b) => b.x + b.w - a.x - a.w)[0];
-      if (row) {
-        y = row.y;
-        if (Math.abs(h - row.h) <= 50) h = row.h;
-      }
-      // 按投影相交找最近的左邻和上邻，宽间距也要收拢。
-      const left = placed.filter(p => p.x + p.w <= it.ox && p.y < y + h && y < p.y + p.h)
-        .sort((a, b) => b.x + b.w - a.x - a.w)[0];
-      if (left && Math.abs(left.x + left.w + 20 - it.ox) <= 100) x = left.x + left.w + 20;
-      const above = placed.filter(p => p.y + p.h <= it.oy && p.x < x + w && x < p.x + p.w)
-        .sort((a, b) => b.y + b.h - a.y - a.h)[0];
-      if (above && Math.abs(above.y + above.h + 10 - it.oy) <= 100) y = above.y + above.h + 10;
-      // 使用实际渲染尺寸校验，CSS 最小尺寸不能绕过变化上限。
-      it.card.style.width = w + "px";
-      it.card.style.height = h + "px";
-      w = it.card.offsetWidth;
-      h = it.card.offsetHeight;
       const others = placed.concat(items.slice(index + 1).map(p => ({ x: p.ox, y: p.oy, w: p.ow, h: p.oh })));
-      if (Math.abs(x - it.ox) > 100 || Math.abs(y - it.oy) > 100
-        || Math.abs(w - it.ow) > 50 || Math.abs(h - it.oh) > 50
-        || !workbenchFits({ x, y, w, h }, others)) {
+      const position = (width, height) => {
+        let px = col ? col.x : it.ox, py = row ? row.y : it.oy;
+        // 先保留原尺寸，通过移动收拢或撑开间距。
+        const left = placed.filter(p => p.x + p.w <= it.ox && p.y < py + height && py < p.y + p.h)
+          .sort((a, b) => b.x + b.w - a.x - a.w)[0];
+        if (left && Math.abs(left.x + left.w + 20 - it.ox) <= 100) px = left.x + left.w + 20;
+        const above = placed.filter(p => p.y + p.h <= it.oy && p.x < px + width && px < p.x + p.w)
+          .sort((a, b) => b.y + b.h - a.y - a.h)[0];
+        if (above && Math.abs(above.y + above.h + 10 - it.oy) <= 100) py = above.y + above.h + 10;
+        return { x: px, y: py, w: width, h: height };
+      };
+      const valid = rect => Math.abs(rect.x - it.ox) <= 100 && Math.abs(rect.y - it.oy) <= 100
+        && Math.abs(rect.w - it.ow) <= 50 && Math.abs(rect.h - it.oh) <= 50
+        && workbenchFits(rect, others);
+      let candidate = position(w, h);
+      if (!valid(candidate)) {
+        // 仅移动无法安全放置时，才尝试 5 格以内的宽高对齐。
+        if (col && Math.abs(w - col.w) <= 50) w = col.w;
+        if (row && Math.abs(h - row.h) <= 50) h = row.h;
+        it.card.style.width = w + "px";
+        it.card.style.height = h + "px";
+        candidate = position(it.card.offsetWidth, it.card.offsetHeight);
+      }
+      if (valid(candidate)) {
+        ({ x, y, w, h } = candidate);
+      } else {
         x = it.ox; y = it.oy; w = it.ow; h = it.oh;
       }
       Object.assign(it.widget, { x, y, w, h });
