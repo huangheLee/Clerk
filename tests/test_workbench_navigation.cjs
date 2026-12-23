@@ -52,6 +52,8 @@ test('file center owns the file list, group tabs and type filters, reachable fro
   assert.deepEqual(filters, [['image', '图片'], ['audio', '音频'], ['video', '视频'],
     ['text', '文本'], ['document', '文档'], ['all', '全部']]);
   assert.match(html, /id="directory-documents-link" href="#documents"[^>]*>[\s\S]*?<\/svg>文件中心<\/a>/);
+  const css = fs.readFileSync('static/style.css', 'utf8');
+  assert.match(css, /\.directory-heading \.directory-rules-link \{ flex: 1; min-width: 0; font-size: 14px; \}/);
 });
 
 test('file center rendering does not initialize a hidden workbench and vice versa', () => {

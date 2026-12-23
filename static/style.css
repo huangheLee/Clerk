@@ -970,7 +970,7 @@ a.task-file-name:hover { text-decoration-thickness: 2px; color: var(--green); }
 .document-directory h2 { display: flex; align-items: center; gap: 8px; font-size: 15px; }
 .directory-heading h2 { flex: 1; min-width: 0; margin: 0; padding: 0; }
 .history-heading-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-.directory-heading .directory-rules-link { flex: 1; min-width: 0; }
+.directory-heading .directory-rules-link { flex: 1; min-width: 0; font-size: 14px; }
 .directory-action {
   display: grid;
   place-items: center;
