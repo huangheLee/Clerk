@@ -876,6 +876,70 @@
     };
   }
 
+  // 卡片内容按样式渲染：表格 / 横向步骤 / 纵向时间线 / 超链接卡片。
+  function renderTableContent(widget) {
+    const style = widget.style || "grid";
+    const items = widget.items || [];
+    const itemNode = (item, tag) => {
+      const el = node(tag, "", item.text || "");
+      if (item.url) {
+        const a = node("a", "workbench-link", item.text || item.url);
+        a.href = item.url;
+        if (!item.url.startsWith("#")) { a.target = "_blank"; a.rel = "noopener"; }
+        return a;
+      }
+      return el;
+    };
+    if (style === "steps") {
+      const ol = node("ol", "workbench-steps");
+      items.forEach((item, index) => {
+        const li = node("li", "workbench-step");
+        li.append(node("span", "workbench-step-num", String(index + 1)), node("span", "workbench-step-text", ""));
+        li.lastChild.append(itemNode(item, "span"));
+        ol.append(li);
+      });
+      return ol;
+    }
+    if (style === "timeline") {
+      const ul = node("ul", "workbench-timeline");
+      items.forEach(item => {
+        const li = node("li", "workbench-timeline-item");
+        li.append(node("span", "workbench-timeline-dot"), node("span", "workbench-timeline-text", ""));
+        li.lastChild.append(itemNode(item, "span"));
+        ul.append(li);
+      });
+      return ul;
+    }
+    if (style === "links") {
+      const grid = node("div", "workbench-links");
+      items.forEach(item => {
+        const card = node(item.url ? "a" : "div", "workbench-link-card");
+        if (item.url) {
+          card.href = item.url;
+          if (!item.url.startsWith("#")) { card.target = "_blank"; card.rel = "noopener"; }
+        }
+        if (item.icon) card.append(node("span", "workbench-link-icon", item.icon));
+        card.append(node("span", "workbench-link-text", item.text || item.url || ""));
+        grid.append(card);
+      });
+      return grid;
+    }
+    const table = node("table", "workbench-table");
+    const tbody = node("tbody");
+    (widget.rows || []).forEach((row, rowIndex) => {
+      const rowColor = widget.row_colors?.[rowIndex];
+      const tr = node("tr", rowColor ? `wb-c-${rowColor}` : "");
+      for (const cell of row) {
+        const td = node("td");
+        td.append(workbenchLink(cell));
+        tr.append(td);
+      }
+      tbody.append(tr);
+    });
+    table.append(tbody);
+    return table;
+  }
+
   function workbenchWidgetCard(widget, inZone = false) {
     const isText = widget.type === "text";
     const isSpacer = widget.type === "spacer";
@@ -927,20 +991,7 @@
       body = node("div", "workbench-body");
     } else {
       body = node("div", "workbench-body");
-      const table = node("table", "workbench-table");
-      const tbody = node("tbody");
-      widget.rows.forEach((row, rowIndex) => {
-        const rowColor = widget.row_colors?.[rowIndex];
-        const tr = node("tr", rowColor ? `wb-c-${rowColor}` : "");
-        for (const cell of row) {
-          const td = node("td");
-          td.append(workbenchLink(cell));
-          tr.append(td);
-        }
-        tbody.append(tr);
-      });
-      table.append(tbody);
-      body.append(table);
+      body.append(renderTableContent(widget));
     }
     card.append(body);
     // 四条边与右下角手柄均可拖拽调整宽高（10px 吸附，不与其他组件重叠）；文本组件自适应大小，无缩放手柄。
@@ -1123,22 +1174,72 @@
 
   function openWorkbenchEditor(widget) {
     workbenchDraft = widget
-      ? { id: widget.id, title: widget.title, color: widget.color || "",
-          rows: widget.rows.map((row) => row.map((cell) => ({ ...cell }))),
-          rowColors: widget.rows.map((_, index) => widget.row_colors?.[index] || "") }
-      : { id: workbenchId(), title: "", color: "",
-          rows: [[{ text: "", url: "" }], [{ text: "", url: "" }]], rowColors: ["", ""] };
+      ? { id: widget.id, title: widget.title, color: widget.color || "", style: widget.style || "grid",
+          rows: (widget.rows || [[{ text: "", url: "" }]]).map((row) => row.map((cell) => ({ ...cell }))),
+          rowColors: (widget.rows || []).map((_, index) => widget.row_colors?.[index] || ""),
+          items: (widget.items || []).map((item) => ({ ...item })) }
+      : { id: workbenchId(), title: "", color: "", style: "grid",
+          rows: [[{ text: "", url: "" }], [{ text: "", url: "" }]], rowColors: ["", ""], items: [] };
+    if (!workbenchDraft.rows.length) { workbenchDraft.rows = [[{ text: "", url: "" }]]; workbenchDraft.rowColors = [""]; }
     $("workbench-name").value = workbenchDraft.title;
     $("workbench-color").value = workbenchDraft.color;
+    $("workbench-style").value = workbenchDraft.style;
     message("workbench-error");
     renderWorkbenchEditor();
     workbenchDialog.showModal();
+  }
+  $("workbench-style").onchange = () => {
+    workbenchDraft.style = $("workbench-style").value;
+    if (workbenchDraft.style !== "grid" && !workbenchDraft.items.length) {
+      workbenchDraft.items = [{ text: "", url: "", icon: "" }];
+    }
+    renderWorkbenchEditor();
+  };
+  $("workbench-add-item").onclick = () => {
+    if (workbenchDraft.items.length >= 50) return;
+    workbenchDraft.items.push({ text: "", url: "", icon: "" });
+    renderWorkbenchEditor();
+  };
+  function renderWorkbenchItems() {
+    const wrap = $("workbench-items");
+    wrap.replaceChildren();
+    const links = workbenchDraft.style === "links";
+    workbenchDraft.items.forEach((item, index) => {
+      const row = node("div", "workbench-item-row" + (links ? " with-icon" : ""));
+      if (links) {
+        const icon = node("input", "workbench-item-icon");
+        icon.type = "text"; icon.placeholder = "图标"; icon.maxLength = 4; icon.value = item.icon || "";
+        icon.oninput = () => { item.icon = icon.value; };
+        row.append(icon);
+      }
+      const text = node("input");
+      text.type = "text"; text.placeholder = "文本"; text.maxLength = 120; text.value = item.text || "";
+      text.oninput = () => { item.text = text.value; };
+      const url = node("input");
+      url.type = "text"; url.placeholder = "链接 https://… 或 #doc=…（可选）"; url.maxLength = 2000; url.value = item.url || "";
+      url.oninput = () => { item.url = url.value; };
+      const del = node("button", "text-button", "删除");
+      del.type = "button"; del.disabled = workbenchDraft.items.length <= 1;
+      del.onclick = () => { workbenchDraft.items.splice(index, 1); renderWorkbenchEditor(); };
+      row.append(text, url, del);
+      wrap.append(row);
+    });
   }
 
   const WORKBENCH_COLOR_OPTIONS = [["", "底色"], ["gray", "灰"], ["red", "红"], ["orange", "橙"],
     ["yellow", "黄"], ["green", "绿"], ["blue", "蓝"], ["purple", "紫"]];
 
   function renderWorkbenchEditor() {
+    const isGrid = workbenchDraft.style === "grid";
+    $("workbench-cells").hidden = !isGrid;
+    $("workbench-items").hidden = isGrid;
+    $("workbench-add-row").hidden = !isGrid;
+    $("workbench-add-col").hidden = !isGrid;
+    $("workbench-add-item").hidden = isGrid;
+    $("workbench-editor-hint").textContent = isGrid ? "单元格可填名称与超链接（http(s) 或 # 页内地址）"
+      : workbenchDraft.style === "links" ? "每项可填图标（emoji）、文本与链接"
+      : "每项填文本与可选链接，按顺序呈现";
+    if (!isGrid) { renderWorkbenchItems(); return; }
     const wrap = $("workbench-cells");
     wrap.replaceChildren();
     const cols = workbenchDraft.rows[0].length;
@@ -1310,21 +1411,37 @@
     }
     const title = $("workbench-name").value.trim();
     if (!title) {
-      message("workbench-error", "请填写表格标题。");
+      message("workbench-error", "请填写卡片标题。");
       return;
     }
-    for (const row of workbenchDraft.rows) {
-      for (const cell of row) {
-        cell.text = cell.text.trim();
-        cell.url = cell.url.trim();
-        if (cell.url && !/^(https?:\/\/|#)/.test(cell.url)) {
+    const style = workbenchDraft.style;
+    const widget = { id: workbenchDraft.id, type: "table", title, style };
+    const validUrl = (url) => !url || /^(https?:\/\/|#)/.test(url);
+    if (style === "grid") {
+      for (const row of workbenchDraft.rows) {
+        for (const cell of row) {
+          cell.text = cell.text.trim();
+          cell.url = cell.url.trim();
+          if (!validUrl(cell.url)) {
+            message("workbench-error", "超链接仅支持 http(s) 链接或 # 开头的页内地址。");
+            return;
+          }
+        }
+      }
+      widget.rows = workbenchDraft.rows;
+      widget.row_colors = workbenchDraft.rowColors;
+    } else {
+      for (const item of workbenchDraft.items) {
+        item.text = item.text.trim();
+        item.url = item.url.trim();
+        item.icon = (item.icon || "").trim();
+        if (!validUrl(item.url)) {
           message("workbench-error", "超链接仅支持 http(s) 链接或 # 开头的页内地址。");
           return;
         }
       }
+      widget.items = workbenchDraft.items;
     }
-    const widget = { id: workbenchDraft.id, type: "table", title, rows: workbenchDraft.rows,
-      row_colors: workbenchDraft.rowColors };
     const color = $("workbench-color").value;
     if (color) widget.color = color;
     const found = findWorkbenchWidget(widget.id);

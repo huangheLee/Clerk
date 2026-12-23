@@ -761,21 +761,27 @@
       </div>
     </dialog>
     <dialog id="workbench-table-dialog" aria-labelledby="workbench-table-title">
-      <form id="workbench-table-form" class="form-stack">
-        <h2 id="workbench-table-title">编辑表格</h2>
-        <label class="field-label" for="workbench-name">表格标题</label>
-        <input id="workbench-name" type="text" maxlength="60" placeholder="快捷入口">
-        <label class="field-label" for="workbench-color">卡片底色</label>
-        <select id="workbench-color" class="workbench-color-select">
-          <option value="">默认（白）</option><option value="gray">灰</option><option value="red">红</option>
-          <option value="orange">橙</option><option value="yellow">黄</option><option value="green">绿</option>
-          <option value="blue">蓝</option><option value="purple">紫</option>
-        </select>
+      <form id="workbench-table-form" class="form-stack workbench-editor-form">
+        <h2 id="workbench-table-title">编辑卡片</h2>
+        <div class="workbench-editor-meta">
+          <label class="field-label">标题<input id="workbench-name" type="text" maxlength="60" placeholder="快捷入口"></label>
+          <label class="field-label">样式<select id="workbench-style">
+            <option value="grid">表格</option><option value="steps">横向步骤</option>
+            <option value="timeline">纵向时间线</option><option value="links">超链接卡片</option>
+          </select></label>
+          <label class="field-label">底色<select id="workbench-color" class="workbench-color-select">
+            <option value="">默认（白）</option><option value="gray">灰</option><option value="red">红</option>
+            <option value="orange">橙</option><option value="yellow">黄</option><option value="green">绿</option>
+            <option value="blue">蓝</option><option value="purple">紫</option>
+          </select></label>
+        </div>
         <div id="workbench-cells" class="workbench-cells"></div>
+        <div id="workbench-items" class="workbench-items" hidden></div>
         <div class="capture-controls">
           <button type="button" id="workbench-add-row" class="button secondary">添加行</button>
           <button type="button" id="workbench-add-col" class="button secondary">添加列</button>
-          <span class="meta">单元格可填名称与超链接（http(s) 或 # 页内地址）</span>
+          <button type="button" id="workbench-add-item" class="button secondary" hidden>添加项</button>
+          <span class="meta" id="workbench-editor-hint">单元格可填名称与超链接（http(s) 或 # 页内地址）</span>
         </div>
         <p id="workbench-error" class="error" role="alert" hidden></p>
         <div class="document-actions directory-dialog-actions">

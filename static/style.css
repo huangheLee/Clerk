@@ -2530,3 +2530,39 @@ a.task-file-name:hover { text-decoration-thickness: 2px; color: var(--green); }
 /* 拖拽重叠禁放：红框 + 禁止光标，松手回弹 */
 .workbench-widget.invalid-drop { outline: 2px solid var(--error); outline-offset: -2px; opacity: .85; }
 #workbench.editing:has(.invalid-drop) { cursor: no-drop; }
+/* 工作台编辑弹窗视觉优化 */
+#workbench-table-dialog, #workbench-zone-dialog, #workbench-text-dialog {
+  border: 1px solid var(--line); border-radius: 16px; padding: 0; background: #fff;
+  box-shadow: 0 18px 48px rgba(23, 41, 34, .2);
+}
+.workbench-editor-form { padding: 22px 24px; gap: 14px; }
+.workbench-editor-form h2 { margin: 0; font-size: 18px; }
+.workbench-editor-meta { display: grid; grid-template-columns: 1fr 150px 130px; gap: 12px; }
+.workbench-editor-meta .field-label { display: grid; gap: 5px; font-size: 13px; color: var(--muted); }
+.workbench-editor-meta input, .workbench-editor-meta select { width: 100%; }
+#workbench-table-dialog { width: min(680px, calc(100% - 32px)); }
+.workbench-items { display: grid; gap: 8px; max-height: 320px; overflow: auto; }
+.workbench-item-row { display: grid; grid-template-columns: 1fr 1.4fr auto; gap: 8px; align-items: center; }
+.workbench-item-row.with-icon { grid-template-columns: 56px 1fr 1.4fr auto; }
+.workbench-item-row input { width: 100%; }
+.workbench-item-icon { text-align: center; }
+/* 横向步骤 */
+.workbench-steps { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; align-items: stretch; counter-reset: step; }
+.workbench-step { display: flex; align-items: center; gap: 8px; padding: 8px 12px; background: #f4f8f6; border: 1px solid var(--line); border-radius: 10px; position: relative; }
+.workbench-step:not(:last-child)::after { content: "→"; position: absolute; right: -13px; color: var(--muted); font-size: 13px; }
+.workbench-step-num { flex: none; width: 22px; height: 22px; display: grid; place-items: center; border-radius: 50%; background: var(--green); color: #fff; font-size: 12px; font-weight: 700; }
+.workbench-step-text { font-size: 13px; }
+/* 纵向时间线 */
+.workbench-timeline { list-style: none; margin: 0; padding: 0 0 0 6px; display: grid; gap: 0; }
+.workbench-timeline-item { position: relative; padding: 0 0 14px 20px; border-left: 2px solid var(--line); }
+.workbench-timeline-item:last-child { border-left-color: transparent; padding-bottom: 0; }
+.workbench-timeline-dot { position: absolute; left: -6px; top: 2px; width: 10px; height: 10px; border-radius: 50%; background: var(--green); border: 2px solid #fff; }
+.workbench-timeline-text { font-size: 13px; }
+/* 超链接卡片 */
+.workbench-links { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 8px; }
+.workbench-link-card { display: flex; align-items: center; gap: 8px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: #f7faf8; color: var(--ink); text-decoration: none; transition: border-color .12s, background .12s; }
+a.workbench-link-card:hover { border-color: var(--green); background: #eef7f2; }
+.workbench-link-icon { font-size: 18px; line-height: 1; }
+.workbench-link-text { font-size: 13px; font-weight: 600; overflow-wrap: anywhere; }
+#workbench-zone-dialog .form-stack, #workbench-text-dialog .form-stack { padding: 22px 24px; gap: 12px; }
+#workbench-zone-dialog h2, #workbench-text-dialog h2 { margin: 0; font-size: 18px; }
