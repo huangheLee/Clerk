@@ -1064,13 +1064,28 @@
       const grabX = event.clientX - cardRect.left, grabY = event.clientY - cardRect.top;
       const startX = event.clientX, startY = event.clientY;
       const startPageX = event.pageX, startPageY = event.pageY;
-      const originX = widget.x || 0, originY = widget.y || 0;
+      const originX = widget.x || 0;
+      let originY = widget.y || 0;
       const others = inZone ? [] : workbenchRects(widget.id);
       let moved = false, hoverZone = null, hoverChild = null, hoverBefore = false;
       let lastPageX = event.pageX, lastPageY = event.pageY, lastClientY = event.clientY;
       const placeTopLevel = () => {
         widget.x = Math.max(0, Math.round((originX + (lastPageX - startPageX)) / 10) * 10);
-        widget.y = Math.max(0, Math.round((originY + (lastPageY - startPageY)) / 10) * 10);
+        let y = Math.round((originY + (lastPageY - startPageY)) / 10) * 10;
+        // 向上拖出顶部：整体下移并向上扩展画布（与向下扩展对称）。
+        if (y < 0) {
+          const shift = Math.ceil(-y / 10) * 10;
+          for (const w of workbenchWidgets) w.y = (w.y || 0) + shift;
+          for (const c of $("workbench").children) if (c.dataset.widget) c.style.top = ((parseFloat(c.style.top) || 0) + shift) + "px";
+          originY += shift;
+          others.forEach(o => { o.y += shift; });
+          const wrap = $("workbench");
+          wrap.style.marginTop = ((parseFloat(wrap.style.marginTop) || 0) - shift) + "px";
+          window.scrollBy(0, -shift);
+          lastPageY -= shift;
+          y += shift;
+        }
+        widget.y = y;
         card.style.left = widget.x + "px";
         card.style.top = widget.y + "px";
         sizeWorkbench();
@@ -1490,8 +1505,21 @@
     let lastPageX = event.pageX, lastPageY = event.pageY, lastClientY = event.clientY, moved = false, invalid = false;
     const place = () => {
       const dx = Math.round((lastPageX - startPageX) / 10) * 10;
-      const dy = Math.round((lastPageY - startPageY) / 10) * 10;
-      const rects = members.map(m => ({ x: Math.max(0, m.ox + dx), y: Math.max(0, m.oy + dy), w: m.card.offsetWidth, h: m.card.offsetHeight }));
+      let dy = Math.round((lastPageY - startPageY) / 10) * 10;
+      const minY = Math.min(...members.map(m => m.oy + dy));
+      if (minY < 0) {
+        const shift = Math.ceil(-minY / 10) * 10;
+        for (const w of workbenchWidgets) w.y = (w.y || 0) + shift;
+        for (const c of $("workbench").children) if (c.dataset.widget) c.style.top = ((parseFloat(c.style.top) || 0) + shift) + "px";
+        members.forEach(m => { m.oy += shift; });
+        others.forEach(o => { o.y += shift; });
+        const wrap = $("workbench");
+        wrap.style.marginTop = ((parseFloat(wrap.style.marginTop) || 0) - shift) + "px";
+        window.scrollBy(0, -shift);
+        lastPageY -= shift;
+        dy += shift;
+      }
+      const rects = members.map(m => ({ x: Math.max(0, m.ox + dx), y: m.oy + dy, w: m.card.offsetWidth, h: m.card.offsetHeight }));
       invalid = rects.some(r => others.some(o => wbOverlap(r, o)))
         || rects.some((r, i) => rects.some((r2, j) => i < j && wbOverlap(r, r2)));
       members.forEach((m, i) => {
