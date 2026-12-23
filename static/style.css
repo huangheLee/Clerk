@@ -2462,11 +2462,11 @@ a.task-file-name:hover { text-decoration-thickness: 2px; color: var(--green); }
 .directory-external-label { position: relative; white-space: nowrap; }
 .directory-rules-link .directory-external-mark { position: absolute; right: -13px; top: 50%; width: 11px; height: 11px; color: var(--muted); stroke-width: 1.8; opacity: 0; pointer-events: none; transform: translateY(-50%); }
 .directory-rules-link:hover .directory-external-mark, .directory-rules-link:focus-visible .directory-external-mark { opacity: 1; }
-/* 整理规则 tab 组：单行完整显示，不折行不横向滚动，字号小于分组 tab */
-.dictionary-tabs { flex-wrap: nowrap; width: auto; }
-.dictionary-tab { flex: 0 1 auto; min-width: 0; padding: 9px 8px; font-size: 13px; }
-/* 计数预留固定宽度（含全角括号，至 4 位数），切换分组时 tab 组宽度不跳动 */
-.dictionary-tab .manage-count { display: inline-block; min-width: 4.6em; text-align: left; font-size: 11px; }
+/* 整理规则 tab 组：单行等宽，不折行不横向滚动，字号小于分组 tab */
+.dictionary-tabs { flex-wrap: nowrap; width: min(100%, 520px); }
+.dictionary-tab { flex: 1 1 0; min-width: 0; padding: 9px 8px; font-size: 13px; text-align: center; }
+/* 计数缩小置于按钮右下角，不占布局宽度，切换分组时 tab 组宽度不跳动 */
+.dictionary-tab .manage-count { position: absolute; right: 6px; bottom: 3px; font-size: 9px; line-height: 1; }
 @media (max-width: 480px) {
   .dictionary-tab { padding: 7px 6px; font-size: 12px; }
   .dictionary-tab .manage-count { display: none; }

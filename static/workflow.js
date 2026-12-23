@@ -3860,8 +3860,8 @@
   function updateManageMeta() {
     const words = manageWordsList.querySelectorAll(".specialized-word-item").length;
     const rules = manageRulesList.querySelectorAll(".replacement-rule-item").length;
-    $("groups-tab-count").textContent = `（${words}）`;
-    $("rules-tab-count").textContent = `（${rules}）`;
+    $("groups-tab-count").textContent = String(words);
+    $("rules-tab-count").textContent = String(rules);
   }
   function manageAddButton(hint, run) {
     const control = node("button", "text-button list-add", "＋ 添加");
