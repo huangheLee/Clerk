@@ -55,6 +55,7 @@ test('file center owns the file list, group tabs and type filters, reachable fro
   const css = fs.readFileSync('static/style.css', 'utf8');
   assert.match(css, /\.directory-heading \.directory-rules-link \{ flex: 1; min-width: 0; font-size: 14px; \}/);
   assert.match(css, /\.directory-row\[data-depth="0"\] \.directory-icon \{ inset-inline-start: -11px; \}/);
+  assert.match(css, /\.directory-row\[data-depth="0"\] \.directory-name \{ position: relative; inset-inline-start: -11px; \}/);
 });
 
 test('file center rendering does not initialize a hidden workbench and vice versa', () => {

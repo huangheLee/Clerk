@@ -1076,6 +1076,7 @@ a.task-file-name:hover { text-decoration-thickness: 2px; color: var(--green); }
   color: var(--muted);
 }
 .directory-row[data-depth="0"] .directory-icon { inset-inline-start: -11px; }
+.directory-row[data-depth="0"] .directory-name { position: relative; inset-inline-start: -11px; }
 .directory-icon::after {
   content: "";
   position: absolute;
