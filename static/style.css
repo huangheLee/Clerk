@@ -2465,8 +2465,18 @@ a.task-file-name:hover { text-decoration-thickness: 2px; color: var(--green); }
 /* 整理规则 tab 组：单行完整显示，不折行不横向滚动，字号小于分组 tab */
 .dictionary-tabs { flex-wrap: nowrap; width: auto; }
 .dictionary-tab { flex: 0 1 auto; min-width: 0; padding: 9px 8px; font-size: 13px; }
-.dictionary-tab .manage-count { font-size: 11px; }
+/* 计数预留固定宽度（含全角括号，至 4 位数），切换分组时 tab 组宽度不跳动 */
+.dictionary-tab .manage-count { display: inline-block; min-width: 4.6em; text-align: left; font-size: 11px; }
 @media (max-width: 480px) {
   .dictionary-tab { padding: 7px 6px; font-size: 12px; }
   .dictionary-tab .manage-count { display: none; }
+}
+/* 提示词/模板操作区：仅一个可见按钮时去掉区块边框，避免边框套边框 */
+.dictionary-prompt-actions:not(:has(button:not([hidden]) ~ button:not([hidden]))),
+.dictionary-template-actions:not(:has(button:not([hidden]) ~ button:not([hidden]))) {
+  border: 0; background: transparent; padding: 0; min-height: 0;
+}
+/* 提示词「编辑」按钮放到操作区右侧 */
+@media (max-width: 1500px) {
+  .dictionary-toolbar > .dictionary-prompt-actions { align-self: flex-end; }
 }
