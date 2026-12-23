@@ -59,7 +59,7 @@ h3 { font-size: 15px; }
 .dropzone strong { font-size: 16px; }
 .quick-source-pane { display: grid; gap: 10px; min-width: 0; }
 /* 工作台：自由画布，组件绝对定位，按住标题任意拖拽，坐标按 10px 网格吸附 */
-.workbench { position: relative; margin: 4px 0 20px; min-height: 120px; overflow-x: auto; overflow-y: hidden;
+.workbench { position: relative; margin: 4px 0 20px; min-height: calc(100dvh - 200px); overflow-x: auto; overflow-y: hidden;
   background-image: radial-gradient(circle, #e6efe9 1px, transparent 1px); background-size: 10px 10px; }
 .workbench-widget { position: absolute; width: 320px; box-sizing: border-box; background: white;
   border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; min-width: 0;
@@ -2487,3 +2487,6 @@ a.task-file-name:hover { text-decoration-thickness: 2px; color: var(--green); }
 .config-menus label { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; cursor: pointer; }
 .config-menus input { width: 16px; height: 16px; accent-color: var(--green); }
 .config-actions { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-top: 6px; }
+
+/* 工作台：移除标题后加号居右，画布铺满整页作为拖移区域 */
+#library .card-heading { justify-content: flex-end; margin-bottom: 8px; }
