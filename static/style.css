@@ -2566,3 +2566,8 @@ a.workbench-link-card:hover { border-color: var(--green); background: #eef7f2; }
 .workbench-link-text { font-size: 13px; font-weight: 600; overflow-wrap: anywhere; }
 #workbench-zone-dialog .form-stack, #workbench-text-dialog .form-stack { padding: 22px 24px; gap: 12px; }
 #workbench-zone-dialog h2, #workbench-text-dialog h2 { margin: 0; font-size: 18px; }
+/* 复制/编辑/删除按钮仅编辑模式显示 */
+.workbench:not(.editing) .workbench-actions { display: none; }
+/* 多选高亮与框选矩形 */
+.workbench-widget.selected { outline: 2px solid var(--green); outline-offset: -1px; }
+.workbench-marquee { position: absolute; border: 1px solid var(--green); background: rgba(20, 98, 79, .08); pointer-events: none; z-index: 8; }

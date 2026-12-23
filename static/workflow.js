@@ -1050,6 +1050,15 @@
     const onTap = isText ? () => openWorkbenchTextEditor(widget) : null;
     dragHandle.onpointerdown = (event) => {
       if (event.button !== 0 || event.target.closest("button, a, input, select")) return;
+      if (workbenchEditing && !inZone) {
+        if (event.shiftKey) { event.preventDefault(); toggleWorkbenchSelect(widget.id); return; }
+        if (workbenchSelection.size > 1 && workbenchSelection.has(widget.id)) {
+          event.preventDefault();
+          startWorkbenchGroupDrag(event, dragHandle);
+          return;
+        }
+        selectOnlyWorkbench(widget.id);
+      }
       event.preventDefault();
       const cardRect = card.getBoundingClientRect();
       const grabX = event.clientX - cardRect.left, grabY = event.clientY - cardRect.top;
@@ -1224,6 +1233,7 @@
     // 注意不能直接 .map(workbenchWidgetCard)：map 的 index 会被当成 inZone。
     $("workbench").replaceChildren(...workbenchWidgets.map((widget) => workbenchWidgetCard(widget)));
     layoutWorkbench();
+    updateWorkbenchSelection();
   }
 
   function openWorkbenchEditor(widget, kind) {
@@ -1407,11 +1417,122 @@
       workbenchEditing = false;
       $("workbench").classList.remove("editing");
       $("workbench-edit").textContent = "编辑";
+      clearWorkbenchSelection();
       await saveWorkbench();
     } else {
       enterWorkbenchEdit();
     }
   };
+
+  // 多选与群拖（仅编辑模式，顶层卡片/区块）。
+  const workbenchSelection = new Set();
+  const wbOverlap = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+  function updateWorkbenchSelection() {
+    for (const card of $("workbench").children) {
+      if (card.dataset.widget) card.classList.toggle("selected", workbenchSelection.has(card.dataset.widget));
+    }
+  }
+  function selectOnlyWorkbench(id) { workbenchSelection.clear(); if (id) workbenchSelection.add(id); updateWorkbenchSelection(); }
+  function toggleWorkbenchSelect(id) { workbenchSelection.has(id) ? workbenchSelection.delete(id) : workbenchSelection.add(id); updateWorkbenchSelection(); }
+  function clearWorkbenchSelection() { workbenchSelection.clear(); updateWorkbenchSelection(); }
+
+  // 框选：编辑态在画布空白处拖动拉框，选中相交的顶层组件（Shift 追加）。
+  $("workbench").addEventListener("pointerdown", (event) => {
+    if (!workbenchEditing || event.button !== 0 || event.target.closest(".workbench-widget")) return;
+    event.preventDefault();
+    const wrap = $("workbench");
+    const rect = wrap.getBoundingClientRect();
+    const startX = event.clientX, startY = event.clientY;
+    const base = event.shiftKey ? new Set(workbenchSelection) : new Set();
+    const box = node("div", "workbench-marquee");
+    wrap.append(box);
+    wrap.setPointerCapture(event.pointerId);
+    const move = (e) => {
+      const x = Math.min(startX, e.clientX) - rect.left + wrap.scrollLeft;
+      const y = Math.min(startY, e.clientY) - rect.top;
+      const w = Math.abs(e.clientX - startX), h = Math.abs(e.clientY - startY);
+      Object.assign(box.style, { left: x + "px", top: y + "px", width: w + "px", height: h + "px" });
+      const sel = { x, y, w, h };
+      workbenchSelection.clear();
+      for (const id of base) workbenchSelection.add(id);
+      for (const card of wrap.children) {
+        if (!card.dataset.widget) continue;
+        if (wbOverlap(sel, { x: card.offsetLeft, y: card.offsetTop, w: card.offsetWidth, h: card.offsetHeight })) {
+          workbenchSelection.add(card.dataset.widget);
+        }
+      }
+      updateWorkbenchSelection();
+    };
+    const up = () => {
+      wrap.removeEventListener("pointermove", move);
+      wrap.removeEventListener("pointerup", up);
+      wrap.removeEventListener("pointercancel", up);
+      box.remove();
+    };
+    wrap.addEventListener("pointermove", move);
+    wrap.addEventListener("pointerup", up);
+    wrap.addEventListener("pointercancel", up);
+  });
+
+  // 群拖：选中多个组件后拖动其一，整体平移；重叠禁放，松手回弹。
+  function startWorkbenchGroupDrag(event, handle) {
+    const ids = new Set(workbenchSelection);
+    const members = [...$("workbench").children]
+      .filter(c => c.dataset.widget && ids.has(c.dataset.widget))
+      .map(card => ({ card, widget: workbenchWidgets.find(w => w.id === card.dataset.widget) }))
+      .filter(m => m.widget);
+    if (members.length < 2) return;
+    members.forEach(m => { m.ox = m.widget.x || 0; m.oy = m.widget.y || 0; });
+    const others = [...$("workbench").children]
+      .filter(c => c.dataset.widget && !ids.has(c.dataset.widget))
+      .map(c => ({ x: c.offsetLeft, y: c.offsetTop, w: c.offsetWidth, h: c.offsetHeight }));
+    const startPageX = event.pageX, startPageY = event.pageY;
+    let lastPageX = event.pageX, lastPageY = event.pageY, lastClientY = event.clientY, moved = false, invalid = false;
+    const place = () => {
+      const dx = Math.round((lastPageX - startPageX) / 10) * 10;
+      const dy = Math.round((lastPageY - startPageY) / 10) * 10;
+      const rects = members.map(m => ({ x: Math.max(0, m.ox + dx), y: Math.max(0, m.oy + dy), w: m.card.offsetWidth, h: m.card.offsetHeight }));
+      invalid = rects.some(r => others.some(o => wbOverlap(r, o)))
+        || rects.some((r, i) => rects.some((r2, j) => i < j && wbOverlap(r, r2)));
+      members.forEach((m, i) => {
+        m.widget.x = rects[i].x; m.widget.y = rects[i].y;
+        m.card.style.left = rects[i].x + "px"; m.card.style.top = rects[i].y + "px";
+        m.card.classList.toggle("invalid-drop", invalid);
+      });
+      sizeWorkbench();
+    };
+    const edgeScroll = setInterval(() => {
+      if (!moved) return;
+      const margin = 64, speed = 22;
+      let dy = 0;
+      if (lastClientY < margin) dy = -speed; else if (lastClientY > window.innerHeight - margin) dy = speed;
+      if (dy) { window.scrollBy(0, dy); lastPageY += dy; place(); }
+    }, 30);
+    handle.setPointerCapture(event.pointerId);
+    const move = (e) => {
+      lastPageX = e.pageX; lastPageY = e.pageY; lastClientY = e.clientY;
+      if (!moved && Math.abs(e.clientX - (startPageX - window.scrollX)) < 3 && Math.abs(e.pageY - startPageY) < 3) return;
+      if (!moved) { moved = true; members.forEach(m => { m.card.classList.add("dragging"); m.card.style.pointerEvents = "none"; }); }
+      place();
+    };
+    const finish = () => {
+      clearInterval(edgeScroll);
+      handle.removeEventListener("pointermove", move);
+      handle.removeEventListener("pointerup", finish);
+      handle.removeEventListener("pointercancel", finish);
+      members.forEach(m => { m.card.classList.remove("dragging", "invalid-drop"); m.card.style.pointerEvents = ""; });
+      if (!moved) return;
+      if (invalid) {
+        members.forEach(m => { m.widget.x = m.ox; m.widget.y = m.oy; });
+        renderWorkbench();
+        return;
+      }
+      saveWorkbench();
+    };
+    handle.addEventListener("pointermove", move);
+    handle.addEventListener("pointerup", finish);
+    handle.addEventListener("pointercancel", finish);
+  }
   // 整理：仅做局部对齐，每个卡片移动不超过 10 格（100px），不整体重排。
   // 列对齐：x 相近（≤100px）归为一列，对齐到最上方卡片的 x；宽度差≤5 格（50px）对齐其宽度。
   // 行对齐：y 相近（≤100px）归为一行，对齐到最左卡片的 y。冲突重叠则保留原位。
@@ -1423,34 +1544,32 @@
       ox: Math.round((widget.x || 0) / 10) * 10, oy: Math.round((widget.y || 0) / 10) * 10,
       ow: cards[index].offsetWidth, oh: cards[index].offsetHeight,
     }));
-    const cluster = (sorted, key, ref) => {
-      const groups = [];
-      for (const it of sorted) {
-        const g = groups.find(gr => Math.abs(gr[ref] - it[key]) <= 100);
-        if (g) g.items.push(it); else groups.push({ [ref]: it[key], items: [it] });
-      }
-      return groups;
-    };
-    for (const g of cluster([...items].sort((a, b) => a.ox - b.ox), "ox", "refX")) {
-      g.items.sort((a, b) => a.oy - b.oy);
-      const top = g.items[0];
-      for (const it of g.items) {
-        it.tx = top.ox;
-        it.tw = Math.abs(it.ow - top.ow) <= 50 ? top.ow : it.ow;
-      }
-    }
-    for (const g of cluster([...items].sort((a, b) => a.oy - b.oy), "oy", "refY")) {
-      g.items.sort((a, b) => a.ox - b.ox);
-      const left = g.items[0];
-      for (const it of g.items) it.ty = left.oy;
-    }
+    // 阅读顺序（左上优先）处理并锚定，避免卡片跳位；每轴移动≤10 格（100px）。
+    items.sort((a, b) => a.oy - b.oy || a.ox - b.ox);
     const placed = [];
-    const overlaps = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+    const overlap = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
     for (const it of items) {
-      let x = it.tx ?? it.ox, y = it.ty ?? it.oy, w = it.tw ?? it.ow;
+      let x = it.ox, y = it.oy, w = it.ow;
+      // 列对齐：对齐到已放置、x 相近（≤100）的最上方卡片；宽度差≤5 格对齐其宽度。
+      const col = placed.filter(p => Math.abs(p.x - it.ox) <= 100).sort((a, b) => a.y - b.y)[0];
+      if (col) { x = col.x; if (Math.abs(w - col.w) <= 50) w = col.w; }
+      // 行对齐：对齐到已放置、y 相近（≤100）的最左卡片。
+      const row = placed.filter(p => Math.abs(p.y - it.oy) <= 100).sort((a, b) => a.x - b.x)[0];
+      if (row) y = row.y;
+      // 间隔规则：同行右邻保持 2 格（20px）、同列下邻保持 1 格（10px），仅小幅推移。
+      for (const p of placed) {
+        if (Math.abs(p.y - y) < 10 && p.x < x && x < p.x + p.w + 20) {
+          const nx = p.x + p.w + 20;
+          if (Math.abs(nx - it.ox) <= 100) x = nx;
+        }
+        if (Math.abs(p.x - x) < 10 && p.y < y && y < p.y + p.h + 10) {
+          const ny = p.y + p.h + 10;
+          if (Math.abs(ny - it.oy) <= 100) y = ny;
+        }
+      }
       if (Math.abs(x - it.ox) > 100) x = it.ox;
       if (Math.abs(y - it.oy) > 100) y = it.oy;
-      if (placed.some(r => overlaps(r, { x, y, w, h: it.oh }))) { x = it.ox; y = it.oy; w = it.ow; }
+      if (placed.some(p => overlap(p, { x, y, w, h: it.oh }))) { x = it.ox; y = it.oy; w = it.ow; }
       it.widget.x = x;
       it.widget.y = y;
       it.widget.w = w;
