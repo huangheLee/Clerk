@@ -819,7 +819,7 @@
   // 边/角缩放：edges 含 n/s/e/w 对应拖动哪条边；左/上边移动时保持对边不动。
   function attachWorkbenchResize(card, widget, handle, edges) {
     handle.onpointerdown = (event) => {
-      if (event.button !== 0) return;
+      if (event.button !== 0 || !workbenchEditing) return;
       event.preventDefault();
       event.stopPropagation();
       const startX = event.clientX, startY = event.clientY;
@@ -878,11 +878,12 @@
 
   function workbenchWidgetCard(widget, inZone = false) {
     const isText = widget.type === "text";
+    const isSpacer = widget.type === "spacer";
     const card = node("section", "workbench-widget" + (widget.type === "zone" ? " workbench-zone" : "")
-      + (inZone ? " workbench-child" : "") + (isText ? " workbench-text-widget" : "") + (widget.color ? ` wb-c-${widget.color}` : ""));
+      + (inZone ? " workbench-child" : "") + (isText ? " workbench-text-widget" : "") + (isSpacer ? " workbench-spacer" : "") + (widget.color ? ` wb-c-${widget.color}` : ""));
     card.dataset.widget = widget.id;
-    // 文本组件：纯文本，无头部；悬浮显边框，拖动移动、单击编辑。
-    const head = isText ? null : node("div", "workbench-head");
+    // 文本/占位条：无头部；悬浮显边框，拖动移动（文本单击编辑）。
+    const head = (isText || isSpacer) ? null : node("div", "workbench-head");
     if (head) {
       head.title = inZone ? "按住拖动：区块内排序、拖入其他区块或拖出到画布" : "按住拖动，位置按 10px 网格吸附；拖入区块可归组";
       head.append(node("h2", "", widget.type === "recent" ? "最近编辑" : widget.title));
@@ -922,6 +923,8 @@
     } else if (widget.type === "text") {
       body = node("div", "workbench-body");
       body.append(node("div", "workbench-text", widget.text || ""));
+    } else if (isSpacer) {
+      body = node("div", "workbench-body");
     } else {
       body = node("div", "workbench-body");
       const table = node("table", "workbench-table");
@@ -955,7 +958,7 @@
     }
     // 自由拖拽：画布卡片按 10px 吸附移动；非区块卡片可拖入区块归组，区块内卡片可排序或拖出画布。
     // 文本组件以整卡为拖拽手柄，未移动即视为单击 → 打开编辑。
-    const dragHandle = isText ? card : head;
+    const dragHandle = (isText || isSpacer) ? card : head;
     const onTap = isText ? () => openWorkbenchTextEditor(widget) : null;
     dragHandle.onpointerdown = (event) => {
       if (event.button !== 0 || event.target.closest("button, a, input, select")) return;
@@ -968,6 +971,7 @@
       let moved = false, hoverZone = null, hoverChild = null, hoverBefore = false;
       dragHandle.setPointerCapture(event.pointerId);
       const move = (moveEvent) => {
+        if (!workbenchEditing) return;
         const dx = moveEvent.clientX - startX, dy = moveEvent.clientY - startY;
         if (!moved && Math.abs(dx) < 3 && Math.abs(dy) < 3) return;
         if (!moved) {
@@ -1200,6 +1204,53 @@
   $("workbench-add-table").onclick = () => { workbenchAddMenu.hidden = true; openWorkbenchEditor(null); };
   $("workbench-add-zone").onclick = () => { workbenchAddMenu.hidden = true; openWorkbenchZoneEditor(null); };
   $("workbench-add-text").onclick = () => { workbenchAddMenu.hidden = true; openWorkbenchTextEditor(null); };
+  $("workbench-add-spacer").onclick = async () => {
+    workbenchAddMenu.hidden = true;
+    if (!workbenchWidgets) return;
+    if (countWorkbenchWidgets() >= 30) { message("library-message", "工作台组件最多 30 个（含区块内卡片）。"); return; }
+    workbenchWidgets.push({ id: workbenchId(), type: "spacer", w: 320, h: 40 });
+    enterWorkbenchEdit();
+    await saveWorkbench();
+  };
+
+  // 编辑模式：默认锁定不可拖动；点「编辑」解锁，「保存」后重新锁定。
+  let workbenchEditing = false;
+  function enterWorkbenchEdit() {
+    workbenchEditing = true;
+    $("workbench").classList.add("editing");
+    $("workbench-edit").textContent = "保存";
+  }
+  $("workbench-edit").onclick = async () => {
+    if (workbenchEditing) {
+      workbenchEditing = false;
+      $("workbench").classList.remove("editing");
+      $("workbench-edit").textContent = "编辑";
+      await saveWorkbench();
+    } else {
+      enterWorkbenchEdit();
+    }
+  };
+  // 整理：按行排列，左右间隔 2 格（20px）、上下间隔 1 格（10px）。
+  $("workbench-tidy").onclick = async () => {
+    if (!workbenchWidgets) return;
+    const wrap = $("workbench");
+    const width = wrap.clientWidth;
+    const cards = [...wrap.children];
+    let x = 0, y = 0, rowH = 0;
+    workbenchWidgets.forEach((widget, index) => {
+      const card = cards[index];
+      const w = card.offsetWidth, h = card.offsetHeight;
+      if (x > 0 && x + w > width) { x = 0; y = Math.ceil((y + rowH + 10) / 10) * 10; rowH = 0; }
+      widget.x = x;
+      widget.y = y;
+      card.style.left = x + "px";
+      card.style.top = y + "px";
+      x += w + 20;
+      rowH = Math.max(rowH, h);
+    });
+    sizeWorkbench();
+    await saveWorkbench();
+  };
   $("workbench-add-row").onclick = () => {
     workbenchDraft.rows.push(workbenchDraft.rows[0].map(() => ({ text: "", url: "" })));
     workbenchDraft.rowColors.push("");

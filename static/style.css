@@ -2509,3 +2509,17 @@ a.task-file-name:hover { text-decoration-thickness: 2px; color: var(--green); }
 .group-delete-count { font-variant-numeric: tabular-nums; color: var(--ink); }
 .group-delete-effect { font-size: 12px; }
 .group-delete-card .scan-controls { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 10px; margin-top: 10px; }
+/* 工作台工具栏：加号 + 整理 + 编辑 */
+#library .card-heading { display: flex; align-items: center; gap: 8px; }
+.workbench-tool { min-height: 32px; padding: 5px 12px; font-size: 13px; }
+/* 锁定态隐藏缩放手柄、光标默认；编辑态可拖拽 */
+.workbench:not(.editing) .workbench-edge, .workbench:not(.editing) .workbench-resize { display: none; }
+.workbench:not(.editing) .workbench-head { cursor: default; }
+.workbench.editing .workbench-widget { cursor: grab; }
+.workbench.editing .workbench-widget.dragging { cursor: grabbing; }
+/* 占位条：默认隐形，悬浮显虚线边框，编辑态常显 */
+.workbench-spacer { background: transparent; border: 1px dashed transparent; cursor: default; }
+.workbench-spacer:hover { border-color: var(--line); }
+.workbench.editing .workbench-spacer { border-color: #cfdcd3; background: rgba(20, 98, 79, .03); cursor: grab; }
+.workbench-text-widget { cursor: pointer; }
+.workbench.editing .workbench-text-widget { cursor: grab; }

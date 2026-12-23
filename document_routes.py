@@ -219,7 +219,7 @@ def workbench_widget(widget, seen, top=True):
     if len(seen) > 30:
         abort(400, "工作台组件数量无效（含区块内卡片最多 30 个）。")
     kind = widget.get("type")
-    if kind not in ("recent", "table", "zone", "text") or (kind == "zone" and not top):
+    if kind not in ("recent", "table", "zone", "text", "spacer") or (kind == "zone" and not top):
         abort(400, "工作台组件类型无效。")
     entry = {"id": wid, "type": kind}
     color = workbench_color(widget.get("color", ""))
