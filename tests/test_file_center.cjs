@@ -14,6 +14,9 @@ function setup(api) {
     return {id, dataset: {}, style: {}, children: [], scrollLeft: 0, hidden: false, attrs: {},
       setAttribute(key, value) {this.attrs[key] = value;},
       append(...items) {this.children.push(...items);},
+      prepend(...items) {this.children.unshift(...items);},
+      insertBefore(item, before) {this.children.splice(this.children.indexOf(before), 0, item);},
+      get firstElementChild() {return this.children[0];},
       replaceChildren(...items) {this.children = items;},
       querySelectorAll() {return this.filters || [];}};
   }
@@ -35,7 +38,13 @@ function setup(api) {
     },
     ensureTaskGroups: async () => {},
     message: (...args) => messages.push(args),
-    libraryItem: doc => ({doc}),
+    libraryItem: doc => {const item = make('li'); item.doc = doc; item.append(make('a')); return item;},
+    document: {createElementNS(namespaceURI, tag) {
+      const element = make(tag);
+      element.namespaceURI = namespaceURI;
+      element.classList = {add: name => {element.className = name;}};
+      return element;
+    }},
     editTime: {format: () => '2026年12月23日 10:00'},
     displaySize: size => size + ' B',
     location: {},
@@ -67,25 +76,34 @@ test('type filters narrow the file list and mark the active button', async () =>
 });
 
 test('file rows preview by clicking the row itself, keep a horizontal download link, and documents open in the editor', async () => {
-  const {$, read} = setup(async () => ({files: [
+  const {$, read, filters} = setup(async () => ({files: [
     ...files, {id: 'img', name: '图片 aaaaaaaa.png', type: 'image', size: 8, updated: 4, url: '/editor/images/img'},
   ], group_id: 'a'}));
   await read('loadFileCenter()');
   const rows = $('library-list').children;
+  for (const filter of filters) {
+    assert.equal(filter.children[0].namespaceURI, 'http://www.w3.org/2000/svg');
+    assert.equal(filter.children[0].attrs['data-type'], filter.dataset.filter);
+  }
   const audio = rows.find(row => row.children?.[0]?.href === '/api/jobs/j/files/0?preview=1');
   assert.equal(audio.children[0].target, undefined);
   // 行内只有标题，无单独预览按钮；下载是行的兄弟节点。
-  assert.equal(audio.children[0].children.length, 1);
+  assert.equal(audio.children[0].children.length, 2);
+  assert.equal(audio.children[0].children[0].attrs['data-type'], 'audio');
   assert.equal(audio.children[1].href, '/api/jobs/j/files/0');
   assert.equal(audio.children[1].download, '录音.mp3');
   assert.equal(audio.children[1].textContent, '下载');
+  const text = rows.find(row => row.children?.[0]?.href === '/api/jobs/j/outputs/0?preview=1');
+  assert.equal(text.children[0].children[0].attrs['data-type'], 'text');
   const image = rows.find(row => row.children?.[0]?.href === '/editor/images/img');
-  assert.equal(image.children[0].children.length, 1);
+  assert.equal(image.children[0].children.length, 2);
+  assert.equal(image.children[0].children[0].attrs['data-type'], 'image');
   assert.equal(image.children[0].target, '_blank');
   assert.equal(image.children[1].download, '图片 aaaaaaaa.png');
   const doc = rows.find(row => row.doc);
   assert.equal(doc.doc.title, '讲稿');
   assert.equal(doc.doc.kind, '文档');
+  assert.equal(doc.firstElementChild.children[0].attrs['data-type'], 'document');
   const css = fs.readFileSync('static/style.css', 'utf8');
   assert.match(css, /\.file-center-download \{ flex: 0 0 auto; white-space: nowrap; \}/);
 });
@@ -102,6 +120,7 @@ test('MOV click opens the media preview player instead of navigating to the down
   const [link, download] = row.children;
   let prevented = false;
   link.onclick({preventDefault() {prevented = true;}});
+  assert.equal(link.children[0].attrs['data-type'], 'video');
   assert.equal(prevented, true);
   assert.equal(preview[0].id, 'job');
   assert.equal(preview[1], 0);

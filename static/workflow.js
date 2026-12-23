@@ -5270,6 +5270,28 @@
   let fileCenterFilter = "all";
   let fileCenterLoad = 0;
   const fileTypeNames = {image: "图片", audio: "音频", video: "视频", text: "文本", document: "文档"};
+  const fileTypePaths = {
+    image: "M4 4h16v16H4zM8 9h.01M20 15l-5-5-8 9",
+    audio: "M9 18V5l12-2v13M6 18a3 3 0 1 0 3-3M18 16a3 3 0 1 0 3-3",
+    video: "M4 6h16v12H4zM10 9l5 3-5 3z",
+    text: "M6 3h9l4 4v14H6zM14 3v5h5M9 12h7M9 16h7",
+    document: "M5 3h10l4 4v14H5zM14 3v5h5M8 12h8M8 16h8",
+    all: "M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z",
+  };
+
+  function fileTypeIcon(type) {
+    const icon = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    icon.classList.add("file-type-icon");
+    icon.setAttribute("viewBox", "0 0 24 24");
+    icon.setAttribute("width", "20");
+    icon.setAttribute("height", "20");
+    icon.setAttribute("data-type", type);
+    icon.setAttribute("aria-hidden", "true");
+    const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+    path.setAttribute("d", fileTypePaths[type] || fileTypePaths.document);
+    icon.append(path);
+    return icon;
+  }
 
   function renderFileCenterTabs() {
     const host = $("file-center-group-tabs");
@@ -5318,8 +5340,11 @@
   }
 
   function fileCenterItem(file) {
-    if (file.type === "document")
-      return libraryItem({id: file.id, title: file.name, kind: file.kind || "文档", updated: file.updated}, true);
+    if (file.type === "document") {
+      const item = libraryItem({id: file.id, title: file.name, kind: file.kind || "文档", updated: file.updated}, true);
+      item.firstElementChild.insertBefore(fileTypeIcon(file.type), item.firstElementChild.firstChild);
+      return item;
+    }
     const item = node("li");
     const link = node("a", "history-row");
     const previewable = ["audio", "video", "text"].includes(file.type);
@@ -5343,7 +5368,7 @@
     const size = file.size ? displaySize(file.size) + " · " : "";
     title.append(node("strong", "", file.name), node("span", "meta", fileTypeNames[file.type] + " · " + size), time);
     // 点击文件行本身即预览，不再放单独的预览按钮。
-    link.append(title);
+    link.append(fileTypeIcon(file.type), title);
     const download = node("a", "button secondary file-center-download", "下载");
     download.href = file.url;
     download.download = file.name;
@@ -5360,6 +5385,7 @@
 
   const fileFilterButtons = [...$("file-center-filters").querySelectorAll(".file-filter")];
   for (const button of fileFilterButtons) {
+    button.prepend(fileTypeIcon(button.dataset.filter));
     button.onclick = () => {
       fileCenterFilter = button.dataset.filter;
       for (const other of fileFilterButtons) other.setAttribute("aria-pressed", String(other === button));

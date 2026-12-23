@@ -896,6 +896,15 @@ a.task-file-name:hover { text-decoration-thickness: 2px; color: var(--green); }
 .library-document-title { min-width: 0; }
 .library-content .history-row > .button { flex: 0 0 auto; }
 .library-content .history-row { min-width: 0; }
+.file-type-icon { display: block; flex: 0 0 auto; width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.65; stroke-linecap: round; stroke-linejoin: round; }
+.file-type-icon[data-type="image"] { color: #9a6b28; }
+.file-type-icon[data-type="audio"] { color: #7857a5; }
+.file-type-icon[data-type="video"] { color: #36789b; }
+.file-type-icon[data-type="text"] { color: #568368; }
+.file-type-icon[data-type="document"] { color: #3e6eae; }
+.file-type-icon[data-type="all"] { color: var(--muted); }
+.file-center-filters .file-type-icon { width: 15px; height: 15px; margin-inline-end: 5px; }
+.library-content .history-row > .file-type-icon + .library-document-title { flex: 1; }
 .merge-order-heading { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; }
 .merge-order-heading button { padding-block: 0; }
 .document-directory {
