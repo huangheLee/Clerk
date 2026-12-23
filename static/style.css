@@ -2547,9 +2547,9 @@ a.task-file-name:hover { text-decoration-thickness: 2px; color: var(--green); }
 .workbench-item-row input { width: 100%; }
 .workbench-item-icon { text-align: center; }
 /* 横向步骤 */
-.workbench-steps { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; align-items: stretch; counter-reset: step; }
+.workbench-steps { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 12px 30px; align-items: stretch; counter-reset: step; }
 .workbench-step { display: flex; align-items: center; gap: 8px; padding: 8px 12px; background: #f4f8f6; border: 1px solid var(--line); border-radius: 10px; position: relative; }
-.workbench-step:not(:last-child)::after { content: "→"; position: absolute; right: -13px; color: var(--muted); font-size: 13px; }
+.workbench-step:not(:last-child)::after { content: "→"; position: absolute; right: -23px; top: 50%; transform: translateY(-50%); color: var(--muted); font-size: 15px; }
 .workbench-step-num { flex: none; width: 22px; height: 22px; display: grid; place-items: center; border-radius: 50%; background: var(--green); color: #fff; font-size: 12px; font-weight: 700; }
 .workbench-step-text { font-size: 13px; }
 /* 纵向时间线 */
@@ -2571,3 +2571,8 @@ a.workbench-link-card:hover { border-color: var(--green); background: #eef7f2; }
 /* 多选高亮与框选矩形 */
 .workbench-widget.selected { outline: 2px solid var(--green); outline-offset: -1px; }
 .workbench-marquee { position: absolute; border: 1px solid var(--green); background: rgba(20, 98, 79, .08); pointer-events: none; z-index: 8; }
+/* 标题对齐/隐藏选项 */
+.workbench-title-options { display: flex; align-items: center; gap: 18px; flex-wrap: wrap; }
+.workbench-title-options .field-label { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--muted); }
+.workbench-title-hide { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; cursor: pointer; }
+.workbench-title-hide input { width: 16px; height: 16px; accent-color: var(--green); }

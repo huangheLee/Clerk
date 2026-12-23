@@ -210,6 +210,11 @@ def workbench_color(value):
 
 def workbench_content(widget, entry, required):
     # 卡片/区块内容：表格(rows) 或 步骤/时间线/链接(items)。区块内容可选。
+    title_align = widget.get("title_align", "left")
+    if title_align not in ("left", "center", "right"):
+        abort(400, "标题对齐无效。")
+    entry["title_align"] = title_align
+    entry["title_hidden"] = widget.get("title_hidden", False) is True
     style = widget.get("style", "grid")
     if style not in ("grid", "steps", "timeline", "links"):
         abort(400, "卡片样式无效。")

@@ -990,7 +990,12 @@
     const head = (isText || isSpacer) ? null : node("div", "workbench-head");
     if (head) {
       head.title = inZone ? "按住拖动：区块内排序、拖入其他区块或拖出到画布" : "按住拖动，位置按 10px 网格吸附；拖入区块可归组";
-      head.append(node("h2", "", widget.type === "recent" ? "最近编辑" : widget.title));
+      if (!(widget.type !== "recent" && widget.title_hidden)) {
+        const h2 = node("h2", "", widget.type === "recent" ? "最近编辑" : widget.title);
+        h2.style.flex = "1";
+        h2.style.textAlign = widget.title_align || "left";
+        head.append(h2);
+      }
       if (widget.type !== "recent") {
         const actions = node("div", "workbench-actions");
         const edit = node("button", "text-button", "编辑");
@@ -1266,17 +1271,20 @@
     const isZone = type === "zone";
     workbenchDraft = widget
       ? { id: widget.id, type, title: widget.title, color: widget.color || "", style: widget.style || "grid",
+          titleAlign: widget.title_align || "left", titleHidden: widget.title_hidden === true,
           rows: (widget.rows || []).map((row) => row.map((cell) => ({ ...cell }))),
           rowColors: (widget.rows || []).map((_, index) => widget.row_colors?.[index] || ""),
           items: (widget.items || []).map((item) => ({ ...item })),
           children: widget.children || [] }
-      : { id: workbenchId(), type, title: "", color: "", style: "grid",
+      : { id: workbenchId(), type, title: "", color: "", style: "grid", titleAlign: "left", titleHidden: false,
           rows: isZone ? [] : [[{ text: "", url: "" }], [{ text: "", url: "" }]],
           rowColors: isZone ? [] : ["", ""], items: [], children: [] };
     $("workbench-table-title").textContent = isZone ? "编辑区块" : "编辑卡片";
     $("workbench-name").value = workbenchDraft.title;
     $("workbench-color").value = workbenchDraft.color;
     $("workbench-style").value = workbenchDraft.style;
+    $("workbench-title-align").value = workbenchDraft.titleAlign;
+    $("workbench-title-hidden").checked = workbenchDraft.titleHidden;
     message("workbench-error");
     renderWorkbenchEditor();
     workbenchDialog.showModal();
@@ -1643,7 +1651,8 @@
     }
     const style = workbenchDraft.style;
     const isZone = workbenchDraft.type === "zone";
-    const widget = { id: workbenchDraft.id, type: workbenchDraft.type, title, style };
+    const widget = { id: workbenchDraft.id, type: workbenchDraft.type, title, style,
+      title_align: $("workbench-title-align").value, title_hidden: $("workbench-title-hidden").checked };
     if (isZone) widget.children = workbenchDraft.children || [];
     const validUrl = (url) => !url || /^(https?:\/\/|#)/.test(url);
     if (style === "grid") {
