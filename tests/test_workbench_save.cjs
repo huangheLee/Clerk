@@ -3,7 +3,7 @@ const {test} = require('node:test');
 const fs = require('node:fs');
 const vm = require('node:vm');
 const source = fs.readFileSync('static/workflow.js', 'utf8');
-const save = source.slice(source.indexOf('  async function saveWorkbench()'), source.indexOf('  function workbenchLink('));
+const save = source.slice(source.indexOf('  async function saveWorkbench('), source.indexOf('  function workbenchLink('));
 
 for (const marginTop of ['0px', '-80px']) {
   test(`save trims only the top and preserves horizontal space (margin ${marginTop})`, async () => {
@@ -29,3 +29,18 @@ for (const marginTop of ['0px', '-80px']) {
     assert.equal(scroll[1], marginTop === '0px' ? 340 : 0);
   });
 }
+
+test('tidy persists without trimming top or left whitespace', async () => {
+  const widgets = [{id: 'card', x: 250, y: 280, w: 320, h: 120}];
+  const wrap = {style: {marginTop: '-80px'}, scrollLeft: 90};
+  let sent;
+  const context = vm.createContext({workbenchWidgets: widgets, $: () => wrap,
+    window: {scrollX: 45, scrollTo() {assert.fail('tidy must retain the viewport');},
+      scrollBy() {assert.fail('tidy must retain the viewport');}},
+    api: async (url, options) => {sent = JSON.parse(options.body); return sent;},
+    renderWorkbench() {}, message() {assert.fail('save should succeed');}});
+  vm.runInContext(save, context);
+  await context.saveWorkbench({trimTop: false});
+  assert.deepEqual(sent.widgets, widgets);
+  assert.equal(wrap.style.marginTop, '-80px');
+});

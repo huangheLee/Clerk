@@ -735,19 +735,19 @@
     }
   }
 
-  async function saveWorkbench() {
+  async function saveWorkbench({ trimTop = true } = {}) {
     // 仅裁剪顶部空白并保留 2 格（20px）；左侧留白、横坐标及横向滚动位置保持原样。
     const wrap = $("workbench");
     const scrollLeft = wrap.scrollLeft;
     const pageScrollX = window.scrollX;
     const oldMargin = parseFloat(wrap.style.marginTop) || 0;
     let shift = 0;
-    if (workbenchWidgets?.length) {
+    if (trimTop && workbenchWidgets?.length) {
       const minY = Math.min(...workbenchWidgets.map(w => w.y || 0));
       shift = 20 - minY;
       if (shift) for (const w of workbenchWidgets) w.y = (w.y || 0) + shift;
     }
-    wrap.style.marginTop = "0px";
+    if (trimTop) wrap.style.marginTop = "0px";
     try {
       workbenchWidgets = (await api("/api/workbench", {
         method: "PUT", headers: { "Content-Type": "application/json" },
@@ -758,7 +758,7 @@
     }
     renderWorkbench();
     wrap.scrollLeft = scrollLeft;
-    if (oldMargin < 0) window.scrollTo(pageScrollX, 0);
+    if (trimTop && oldMargin < 0) window.scrollTo(pageScrollX, 0);
     else if (shift) window.scrollBy(0, shift);
   }
 
@@ -1597,20 +1597,22 @@
     const placed = [];
     for (const [index, it] of items.entries()) {
       let x = it.ox, y = it.oy, w = it.ow, h = it.oh;
-      const col = placed.filter(p => Math.abs(p.x - it.ox) <= 100
-        && p.y + p.h <= it.oy).sort((a, b) => b.y + b.h - a.y - a.h)[0];
+      // 先确定同行的基准高度，再按该高度寻找上方的列基准。
       const row = placed.filter(p => Math.abs(p.y - it.oy) <= 100
         && p.x + p.w <= it.ox).sort((a, b) => b.x + b.w - a.x - a.w)[0];
+      const rowY = row ? row.y : it.oy;
+      const col = placed.filter(p => Math.abs(p.x - it.ox) <= 100
+        && p.y + p.h <= rowY).sort((a, b) => b.y + b.h - a.y - a.h)[0];
       const others = placed.concat(items.slice(index + 1).map(p => ({ x: p.ox, y: p.oy, w: p.ow, h: p.oh })));
       const position = (width, height) => {
-        let px = col ? col.x : it.ox, py = row ? row.y : it.oy;
+        let px = col ? col.x : it.ox, py = rowY;
         // 先保留原尺寸，通过移动收拢或撑开间距。
         const left = placed.filter(p => p.x + p.w <= it.ox && p.y < py + height && py < p.y + p.h)
           .sort((a, b) => b.x + b.w - a.x - a.w)[0];
         if (left && Math.abs(left.x + left.w + 20 - it.ox) <= 100) px = left.x + left.w + 20;
         const above = placed.filter(p => p.y + p.h <= it.oy && p.x < px + width && px < p.x + p.w)
           .sort((a, b) => b.y + b.h - a.y - a.h)[0];
-        if (above && Math.abs(above.y + above.h + 10 - it.oy) <= 100) py = above.y + above.h + 10;
+        if (!row && above && Math.abs(above.y + above.h + 10 - it.oy) <= 100) py = above.y + above.h + 10;
         return { x: px, y: py, w: width, h: height };
       };
       const valid = rect => Math.abs(rect.x - it.ox) <= 100 && Math.abs(rect.y - it.oy) <= 100
@@ -1635,7 +1637,8 @@
       placed.push({ x, y, w, h });
     }
     sizeWorkbench();
-    await saveWorkbench();
+    // 整理保留画布边缘留白；仅显式保存时裁剪顶部。
+    await saveWorkbench({ trimTop: false });
   };
   $("workbench-add-row").onclick = () => {
     const cols = workbenchDraft.rows[0]?.length || 1;

@@ -16,7 +16,7 @@ async function tidy(rects) {
     workbenchWidgets: widgets,
     $: id => id === 'workbench-tidy' ? button : {children: cards, clientWidth: 1200},
     workbenchFits: (r, others) => !others.some(p => r.x < p.x + p.w && p.x < r.x + r.w && r.y < p.y + p.h && p.y < r.y + r.h),
-    sizeWorkbench() {}, saveWorkbench: async () => {},
+    sizeWorkbench() {}, saveWorkbench: async options => {assert.equal(options.trimTop, false);},
   });
   await button.onclick();
   widgets.forEach((r, i) => {
@@ -69,4 +69,15 @@ test('resize only when the position-only candidate collides', async () => {
   const r = await tidy([{x: 0, y: 0, w: 320, h: 120}, {x: 370, y: 0, w: 320, h: 160}, {x: 340, y: 150, w: 320, h: 120}]);
   assert.equal(r[1].x, 340);
   assert.equal(r[1].h, 120);
+});
+
+test('row alignment wins over a conflicting vertical gap', async () => {
+  const r = await tidy([{x: 600, y: 0, w: 320, h: 120}, {x: 230, y: 180, w: 320, h: 120}, {x: 600, y: 190, w: 320, h: 120}]);
+  assert.equal(r[2].y, r[1].y);
+  assert.equal(r[2].x - r[1].x - r[1].w, 20);
+});
+test('isolated widgets retain top and left canvas whitespace', async () => {
+  const r = await tidy([{x: 250, y: 280, w: 320, h: 120}]);
+  assert.equal(r[0].x, 250);
+  assert.equal(r[0].y, 280);
 });
