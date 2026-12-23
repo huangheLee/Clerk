@@ -39,12 +39,11 @@ test('parent resize keeps the group toolbar aligned with other menu pages', () =
   assert.equal(main.style.padding, '20px 16px 48px');
 });
 
-test('groups without the activities menu keep an invisible slot so visible tabs align with other menus', () => {
+test('only activities-enabled groups render, packed left without placeholder gaps', () => {
   const render = source.slice(source.indexOf('function renderCategories()'), source.indexOf('function renderActivities('));
   const categories = {children: [], replaceChildren(...items) {this.children = items;}};
   const context = vm.createContext({
-    state: {categories: [{id: 'b', name: '紫荆'}], allGroups: [{id: 'a', name: '皇道瑜伽'}, {id: 'b', name: '紫荆'}],
-      category: {id: 'b'}},
+    state: {categories: [{id: 'b', name: '紫荆'}], category: {id: 'b'}},
     element: (tag, text, className) => {
       const button = {tag, textContent: text, className, classes: new Set(), attrs: {},
         classList: {add: name => button.classes.add(name)}, setAttribute(key, value) {button.attrs[key] = value;}};
@@ -55,18 +54,14 @@ test('groups without the activities menu keep an invisible slot so visible tabs 
   });
   vm.runInContext(render, context);
   context.renderCategories();
-  assert.equal(categories.children.length, 2);
-  const [placeholder, visible] = categories.children;
-  assert.equal(placeholder.textContent, '皇道瑜伽');
-  assert.ok(placeholder.classes.has('group-tab-placeholder'));
-  assert.equal(placeholder.attrs['aria-hidden'], 'true');
-  assert.equal(placeholder.disabled, true);
-  assert.equal(placeholder.onclick, undefined);
+  assert.equal(categories.children.length, 1);
+  const [visible] = categories.children;
   assert.equal(visible.textContent, '紫荆');
   assert.equal(visible.attrs['aria-pressed'], 'true');
   assert.equal(typeof visible.onclick, 'function');
+  assert.equal(visible.classes.size, 0);
   const css = fs.readFileSync('static/activities.css', 'utf8');
-  assert.match(css, /\.group-tab-placeholder\{visibility:hidden\}/);
+  assert.doesNotMatch(css, /group-tab-placeholder/);
 });
 
 test('embedded activities share the menu page width cap and button panel', () => {
