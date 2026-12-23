@@ -327,6 +327,9 @@ let quickDraft = null;
 let quickDraftKey = "";
 let quickUploads = new Map();
 let quickUploading = 0;
+const QUICK_UPLOAD_CONCURRENCY = 4;
+let quickUploadSlots = 0;
+const quickUploadWaiters = [];
 let quickLinkCount = 0;
 // 上传 / 链接 / 扫码上传为同一单选组的三个选项，提交时只取当前方式的来源。
 const quickModeInputs = [...quickDialog.querySelectorAll('input[name="quick-source-mode"]')];
@@ -732,30 +735,68 @@ async function ensureDraftAndUpload() {
 }
 
 function uploadNext() {
-  if (quickBusy || quickUploading > 0 || quickMode() !== "upload" || !quickDialog.open) return;
-  const index = quickItems.findIndex((_, i) => {
-    const upload = quickUploads.get(i);
-    return !upload || (upload.status !== "done" && upload.status !== "uploading");
-  });
-  if (index >= 0) uploadFile(index);
+  if (quickBusy || quickMode() !== "upload" || !quickDialog.open) return;
+  while (quickUploading < QUICK_UPLOAD_CONCURRENCY) {
+    const index = quickItems.findIndex((_, i) => {
+      const upload = quickUploads.get(i);
+      return !upload || (upload.status !== "done" && upload.status !== "uploading");
+    });
+    if (index < 0) break;
+    uploadFile(index);
+  }
+}
+
+async function acquireQuickUploadSlot() {
+  if (quickUploadSlots < QUICK_UPLOAD_CONCURRENCY) {
+    quickUploadSlots += 1;
+    return;
+  }
+  await new Promise(resolve => quickUploadWaiters.push(resolve));
+}
+
+function releaseQuickUploadSlot() {
+  const next = quickUploadWaiters.shift();
+  if (next) next();
+  else quickUploadSlots -= 1;
 }
 
 async function uploadFile(index) {
   const item = quickItems[index];
   if (!item || !quickDraft) return;
-  const upload = { status: "uploading", uploaded: quickUploads.get(index)?.uploaded || 0, error: "" };
+  const previous = quickUploads.get(index);
+  const upload = { status: "uploading", uploaded: previous?.uploaded || 0,
+    acknowledged: new Set(previous?.acknowledged || []), error: "" };
   quickUploads.set(index, upload);
   quickUploading += 1;
   renderQuickList();
   syncModeLock();
   try {
-    let offset = upload.uploaded;
-    while (offset < item.file.size) {
-      if (quickAborted || !quickDialog.open) throw new Error("已中断上传。");
-      ({ offset } = await uploadPiece(`/api/jobs/${quickDraft}/files/${index}`, item.file, offset, offset, item.file.size, "quick-status"));
-      upload.uploaded = offset;
-      renderQuickList();
-    }
+    const chunkSize = state.limits.upload_chunk;
+    const offsets = [];
+    for (let offset = 0; offset < item.file.size; offset += chunkSize)
+      if (!upload.acknowledged.has(offset)) offsets.push(offset);
+    let nextOffset = 0;
+    const transfer = async () => {
+      while (nextOffset < offsets.length) {
+        if (quickAborted || !quickDialog.open) throw new Error("已中断上传。");
+        const offset = offsets[nextOffset++];
+        await acquireQuickUploadSlot();
+        try {
+          if (quickAborted || !quickDialog.open) throw new Error("已中断上传。");
+          await uploadPiece(`/api/jobs/${quickDraft}/files/${index}`, item.file, offset,
+            upload.uploaded, item.file.size, "quick-status");
+          upload.acknowledged.add(offset);
+          upload.uploaded += Math.min(chunkSize, item.file.size - offset);
+          renderQuickList();
+        } finally {
+          releaseQuickUploadSlot();
+        }
+      }
+    };
+    const transfers = Math.min(QUICK_UPLOAD_CONCURRENCY, offsets.length);
+    const results = await Promise.allSettled(Array.from({length: transfers}, transfer));
+    const failure = results.find(result => result.status === "rejected");
+    if (failure) throw failure.reason;
     upload.status = "done";
     message("quick-status");
   } catch (error) {

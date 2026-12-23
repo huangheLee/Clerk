@@ -1,4 +1,5 @@
 import base64
+from concurrent.futures import ThreadPoolExecutor
 import io
 import os
 import shutil
@@ -82,7 +83,7 @@ class WorkflowTest(unittest.TestCase):
         self.assertEqual(self.client.post(url + "/start", headers=self.headers).status_code, 409)
         self.assertEqual(self.put(url + "/files/0", 0, audio[:150]).json["offset"], 150)
         mismatch = self.put(url + "/files/0", 0, audio[:150])
-        self.assertEqual((mismatch.status_code, mismatch.json["offset"]), (409, 150))
+        self.assertEqual((mismatch.status_code, mismatch.json["offset"]), (200, 150))
         self.assertEqual(self.put(url + "/files/0", 150, audio[150:]).json["offset"], len(audio))
         self.assertEqual(self.put(url + "/files/2", 0, video).json["offset"], len(video))
         self.assertEqual(self.client.post(url + "/start", headers=self.headers).status_code, 202)
@@ -137,6 +138,29 @@ class WorkflowTest(unittest.TestCase):
         self.assertEqual(len(history), 1)
         self.assertTrue(history[0]["items"][0]["downloadable"])
         self.assertNotIn("url", history[0]["items"][1])
+
+    def test_file_upload_accepts_parallel_out_of_order_chunks(self):
+        payload = bytes(range(256)) * 8
+        url = self.prepare({"items": [{"kind": "file", "name": "parallel.mov", "size": len(payload)}]})
+        chunk = len(payload) // 4
+
+        def put(offset):
+            with app.app.test_client() as client:
+                response = client.put(url + "/files/0", data=payload[offset:offset + chunk],
+                                      headers={**self.headers, "Upload-Offset": str(offset)})
+                self.assertEqual(response.status_code, 200, response.get_data(as_text=True))
+                return response.json["offset"]
+
+        self.assertEqual(put(chunk * 3), len(payload))
+        partial = self.client.get(url, headers=self.headers).json["items"][0]
+        self.assertEqual(partial["uploaded"], chunk)
+        self.assertFalse(partial["downloadable"])
+        self.assertEqual(self.client.post(url + "/start", headers=self.headers).status_code, 409)
+        with ThreadPoolExecutor(max_workers=4) as pool:
+            list(pool.map(put, (chunk, 0, chunk * 2)))
+        job_id = url.rsplit("/", 1)[-1]
+        self.assertEqual(jobs.source_path(job_id, 0).read_bytes(), payload)
+        self.assertEqual(self.client.get(url, headers=self.headers).json["items"][0]["uploaded"], len(payload))
 
     def test_ten_sources_five_combined_and_duplicate_names(self):
         items = [{"kind": "file", "name": "会议.wav", "size": 100} for _ in range(10)]

@@ -8,8 +8,8 @@ const linkHeaders = {
   "X-Upload-S": linkParams.get("s") || "",
 };
 // 小分片缩短弱网下确认与重传的等待，避免三路各积压 1MB。
-const SLOT = 256 * 1024;
-const CONC = 3;
+const SLOT = 512 * 1024;
+const CONC = 4;
 const SLOT_RETRIES = 4;
 
 function formatSize(bytes) {

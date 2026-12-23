@@ -257,7 +257,11 @@ def job_or_404(job):
     return job
 
 
-def uploaded(job_id, index):
+def uploaded(job_id, index, job=None):
+    if job is not None:
+        ranges = job["items"][index].get("ranges")
+        if ranges is not None:
+            return sum(end - start for start, end in ranges)
     path = jobs.source_path(job_id, index)
     return storage.stat(path).st_size if storage.exists(path) else 0
 
@@ -265,7 +269,10 @@ def uploaded(job_id, index):
 def downloadable_source(job, index):
     item = job["items"][index]
     source = job["items"][item.get("copy_of", index)]
+    source_index = item.get("copy_of", index)
     path = jobs.source_path(job["id"], item.get("copy_of", index))
+    if source["kind"] == "file" and uploaded(job["id"], source_index, job) != source["size"]:
+        return None
     try:
         size = storage.stat(path).st_size
     except FileNotFoundError:
@@ -284,10 +291,10 @@ def output_chars(path, stamp):
 def public_job(job):
     items = []
     for index, item in enumerate(job["items"]):
-        visible = {key: value for key, value in item.items() if key != "url"}
+        visible = {key: value for key, value in item.items() if key not in {"url", "ranges"}}
         visible["downloadable"] = downloadable_source(job, index) is not None
         if job["state"] == "draft" and item["kind"] == "file" and "copy_of" not in item:
-            visible["uploaded"] = uploaded(job["id"], index)
+            visible["uploaded"] = uploaded(job["id"], index, job)
         items.append(visible)
     root = jobs.directory(job["id"])
     groups = []
@@ -442,22 +449,45 @@ def upload(job_id, index):
     payload = request.get_data(cache=False)
     if len(payload) != length:
         abort(400, "上传分片不完整。")
+    start = int(offset)
+    if start + length > item["size"]:
+        abort(413, "上传大小超过申报大小。")
+    current = uploaded(job_id, index, job)
+    if current == item["size"]:
+        return {"offset": min(start + length, item["size"])}
+    path = jobs.source_path(job_id, index)
+    completed = False
     with jobs.transaction() as db:
         job = job_or_404(jobs.load(job_id, db))
         if job["state"] != "draft":
             abort(409, "任务已提交。")
-        current = uploaded(job_id, index)
-        if current != int(offset):
-            return jsonify(offset=current), 409
-        if current + length > job["items"][index]["size"]:
-            abort(413, "上传大小超过申报大小。")
-        with jobs.source_path(job_id, index).open("ab") as handle:
-            handle.write(payload)
-            handle.flush()
-            os.fsync(handle.fileno())
-    if current + length == item["size"]:
-        storage.put(jobs.source_path(job_id, index), verify=True, evict=True)
-    return {"offset": current + length}
+        target = job["items"][index]
+        ranges = target.get("ranges")
+        if ranges is None:
+            existing = path.stat().st_size if path.exists() else 0
+            ranges = [[0, existing]] if existing else []
+        previous = sum(end - begin for begin, end in ranges)
+        if previous == target["size"]:
+            return {"offset": min(start + length, target["size"])}
+        path.parent.mkdir(parents=True, exist_ok=True)
+        fd = os.open(path, os.O_CREAT | os.O_RDWR, 0o600)
+        try:
+            written = 0
+            while written < length:
+                count = os.pwrite(fd, payload[written:], start + written)
+                if count <= 0:
+                    raise OSError("上传文件写入失败")
+                written += count
+            os.fsync(fd)
+        finally:
+            os.close(fd)
+        target["ranges"] = merge_ranges(ranges, start, start + length)
+        received = sum(end - begin for begin, end in target["ranges"])
+        completed = received == target["size"] and previous != target["size"]
+        jobs.save(job, db)
+    if completed:
+        storage.put(path, verify=True, evict=True)
+    return {"offset": start + length}
 
 
 SESSION_TTL = 1800
@@ -1008,12 +1038,12 @@ def start(job_id):
         pending = job_or_404(jobs.get(job_id))
         if pending["state"] == "draft":
             for index, item in enumerate(pending["items"]):
-                if item["kind"] == "file" and "copy_of" not in item and uploaded(job_id, index) == item["size"]:
+                if item["kind"] == "file" and "copy_of" not in item and uploaded(job_id, index, pending) == item["size"]:
                     storage.put(jobs.source_path(job_id, index), verify=True, evict=True)
     with jobs.transaction() as db:
         job = job_or_404(jobs.load(job_id, db))
         if job["state"] == "draft":
-            if any(item["kind"] == "file" and "copy_of" not in item and uploaded(job_id, index) != item["size"]
+            if any(item["kind"] == "file" and "copy_of" not in item and uploaded(job_id, index, job) != item["size"]
                    for index, item in enumerate(job["items"])):
                 abort(409, "请先上传所有文件。")
             job.update(state="queued", message="等待后台处理")

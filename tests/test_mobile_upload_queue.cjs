@@ -4,7 +4,7 @@ const vm = require('node:vm');
 const {test} = require('node:test');
 const source = fs.readFileSync('static/mobile-upload.js', 'utf8');
 const tick = () => new Promise(resolve => setImmediate(resolve));
-const slot = 256 * 1024;
+const slot = 512 * 1024;
 
 async function setup(size) {
   const sent = [];
@@ -42,18 +42,16 @@ async function setup(size) {
   }};
 }
 
-test('polling unblocks all three missing PUT responses and validates partial and final ranges', async () => {
+test('polling unblocks all four missing PUT responses and validates partial and final ranges', async () => {
   const size = 6 * slot + 13;
   const {sent, report, finished} = await setup(size);
-  assert.equal(sent.length, 3);
-  await report(3 * slot, [[0, 3 * slot]]);
-  assert.equal(sent.length, 6);
-  assert.ok(sent.slice(0, 3).every(x => x.signal.aborted));
-  await report(4 * slot, [[0, 3.5 * slot], [4.5 * slot, 5 * slot]]);
-  assert.equal(sent.length, 6);
-  await report(4 * slot, [[0, 3 * slot], [5 * slot, 6 * slot]]);
+  assert.equal(sent.length, 4);
+  await report(4 * slot, [[0, 4 * slot]]);
   assert.equal(sent.length, 7);
-  assert.equal(sent[6].start, 6 * slot);
+  assert.ok(sent.slice(0, 4).every(x => x.signal.aborted));
+  await report(5 * slot, [[0, 5 * slot]]);
+  assert.equal(sent.length, 7);
+  await report(5 * slot, [[0, 4 * slot], [5 * slot, 6 * slot]]);
   assert.equal(finished(), false);
   await report(size, [[0, size]]);
   assert.equal(finished(), true);
@@ -61,13 +59,13 @@ test('polling unblocks all three missing PUT responses and validates partial and
 });
 
 test('each PUT frees a slot immediately and halt prevents further sends', async () => {
-  const {sent, context} = await setup(5 * slot);
+  const {sent, context} = await setup(6 * slot);
   sent[1].complete(slot);
   await tick();
-  assert.equal(sent.length, 4);
-  assert.equal(sent[3].start, 3 * slot);
+  assert.equal(sent.length, 5);
+  assert.equal(sent[4].start, 4 * slot);
   vm.runInContext('halt("stop")', context);
   for (const request of sent) request.complete(4 * slot);
   await tick();
-  assert.equal(sent.length, 4);
+  assert.equal(sent.length, 5);
 });
