@@ -182,6 +182,10 @@ function showTaskGroups() {
   const members = historyMembers;
   if (historyFilter && !groupIds.includes(historyFilter)) historyFilter = null;
   const matches = (entry, groupId) => groupId === null || (members[entry.id] || "") === groupId;
+  const hasUngrouped = historyEntries.some(entry => matches(entry, ""));
+  const showAll = groupIds.length > 1 || hasUngrouped;
+  if (historyFilter === "" && !hasUngrouped) historyFilter = null;
+  if (historyFilter === null && !showAll) historyFilter = groupIds[0] || null;
 
   function groupButton(groupId) {
     const button = node("button", "dictionary-group-tab");
@@ -231,10 +235,11 @@ function showTaskGroups() {
   addGroup.disabled = historyGroups.length >= 50;
   $("history-custom").replaceChildren(...groupIds.map(groupButton));
   const filters = $("history-default-filters");
-  filters.replaceChildren(groupButton(""), groupButton(null));
+  filters.replaceChildren(...(hasUngrouped ? [groupButton("")] : []), ...(showAll ? [groupButton(null)] : []));
   const visible = historyEntries.filter(entry => matches(entry, historyFilter));
   message("history-empty", visible.length ? "" : historyFilter === null
-    ? "此浏览器还没有转录任务。" : "此分组暂无任务，可从「全部分组」拖入。");
+    ? "此浏览器还没有转录任务。" : showAll
+      ? "此分组暂无任务，可从「全部分组」拖入。" : "此分组暂无任务。");
   $("history-list").replaceChildren(...visible.map(entry =>
     historyTask(entry, historyJobs.get(entry.id), members[entry.id])));
 }
