@@ -58,6 +58,14 @@ test('file center owns the file list, group tabs and type filters, reachable fro
   assert.match(css, /\.directory-row\[data-depth="0"\] \.directory-name \{ position: relative; inset-inline-start: -11px; \}/);
 });
 
+test('document tree uses the MiniDropdown SVG for branch expand and collapse', () => {
+  assert.match(workflow, /node\("svg", "directory-branch-icon"\)/);
+  assert.match(workflow, /setAttribute\("data-name", "MiniDropdown"\)/);
+  const css = fs.readFileSync('static/style.css', 'utf8');
+  assert.match(css, /\.directory-branch-icon \{[\s\S]*?transform: rotate\(-90deg\);/);
+  assert.match(css, /\.directory-branch\[aria-expanded="true"\] \.directory-branch-icon \{ transform: rotate\(0deg\); \}/);
+});
+
 test('file center rendering does not initialize a hidden workbench and vice versa', () => {
   const render = workflow.slice(workflow.indexOf('  function renderLibrary()'), workflow.indexOf('  // 工作台：最近编辑'));
   let loads = 0, renders = 0, fileLoads = 0;

@@ -643,6 +643,16 @@
         const toggle = node("button", "directory-branch");
         toggle.type = "button";
         toggle.setAttribute("aria-label", doc.title + " 的子文档");
+        const collapseIcon = node("svg", "directory-branch-icon");
+        collapseIcon.setAttribute("viewBox", "0 0 256 256");
+        collapseIcon.setAttribute("aria-hidden", "true");
+        collapseIcon.setAttribute("data-name", "MiniDropdown");
+        const collapsePath = node("path");
+        collapsePath.setAttribute("d", "M180.58 108.184c3.84 3.839 3.905 10.023.196 13.941l-.195.2-38.184 38.185c-7.73 7.729-20.21 7.81-28.039.241l-.245-.241-38.184-38.184c-3.905-3.905-3.905-10.237 0-14.142 3.839-3.84 10.023-3.904 13.941-.195l.201.195 38.184 38.184 38.184-38.184c3.905-3.905 10.236-3.905 14.142 0Z");
+        collapsePath.setAttribute("fill", "currentColor");
+        collapsePath.setAttribute("fill-rule", "nonzero");
+        collapseIcon.append(collapsePath);
+        toggle.append(collapseIcon);
         const list = node("ul", "directory-list");
         list.id = "directory-children-" + doc.id;
         toggle.setAttribute("aria-controls", list.id);
