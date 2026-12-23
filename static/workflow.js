@@ -710,8 +710,10 @@
     const docs = sortLibrary();
     message("library-message", docs.length ? "" : "还没有保存到平台的文档。");
     $("library-list").replaceChildren(...docs.map((doc) => libraryItem(doc, true)));
-    ensureWorkbench();
-    renderWorkbench();
+    if (!$("library").hidden) {
+      ensureWorkbench();
+      renderWorkbench();
+    }
   }
 
   // 工作台：最近编辑 + 自定义超链接表格；组件可拖拽排序，布局保存在服务端。
@@ -728,7 +730,7 @@
     try {
       workbenchWidgets = (await api("/api/workbench")).widgets;
     } catch (error) {
-      message("library-message", error.message);
+      message("workbench-message", error.message);
     } finally {
       workbenchLoading = false;
       renderWorkbench();
@@ -754,7 +756,7 @@
         body: JSON.stringify({ widgets: workbenchWidgets }),
       })).widgets;
     } catch (error) {
-      message("library-message", error.message);
+      message("workbench-message", error.message);
     }
     renderWorkbench();
     wrap.scrollLeft = scrollLeft;
@@ -807,7 +809,7 @@
     const clone = cloneWorkbenchWidget(widget);
     const added = 1 + (clone.children?.length || 0);
     if (countWorkbenchWidgets() + added > 30) {
-      message("library-message", "工作台组件最多 30 个（含区块内卡片）。");
+      message("workbench-message", "工作台组件最多 30 个（含区块内卡片）。");
       return;
     }
     if (found.parent === workbenchWidgets) {
@@ -815,7 +817,7 @@
       clone.y = (widget.y || 0) + 20;
       workbenchWidgets.push(clone);
     } else {
-      if (found.parent.length >= 10) { message("library-message", "区块内最多 10 个卡片。"); return; }
+      if (found.parent.length >= 10) { message("workbench-message", "区块内最多 10 个卡片。"); return; }
       delete clone.x;
       delete clone.y;
       found.parent.splice(found.index + 1, 0, clone);
@@ -1190,7 +1192,7 @@
             zone.children.splice(index, 0, movedWidget);
             saveWorkbench();
           } else {
-            message("library-message", "区块内最多 10 个卡片。");
+            message("workbench-message", "区块内最多 10 个卡片。");
             renderWorkbench();
           }
           return;
@@ -1437,7 +1439,7 @@
   $("workbench-add-spacer").onclick = async () => {
     workbenchAddMenu.hidden = true;
     if (!workbenchWidgets) return;
-    if (countWorkbenchWidgets() >= 30) { message("library-message", "工作台组件最多 30 个（含区块内卡片）。"); return; }
+    if (countWorkbenchWidgets() >= 30) { message("workbench-message", "工作台组件最多 30 个（含区块内卡片）。"); return; }
     workbenchWidgets.push({ id: workbenchId(), type: "spacer", w: 320, h: 40 });
     enterWorkbenchEdit();
     await saveWorkbench();
@@ -2207,7 +2209,7 @@
               drafts.clear();
               current = null;
               editor.clear();
-              location.hash = "library";
+              location.hash = "documents";
             }
           }
           if (current?.children.some((child) => child.id === doc.id)) {
@@ -5211,7 +5213,7 @@
       }
       message("document-message", "正在读取文档…");
       loadDocument(id, generation, autoReview);
-    } else if (hash === "library" || !hash) {
+    } else if (hash === "library" || hash === "documents" || !hash) {
       window.scrollTo(0, 0);
       $("document-editor").hidden = true;
       renderDirectory();
