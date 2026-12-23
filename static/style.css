@@ -2444,4 +2444,5 @@ a.task-file-name:hover { text-decoration-thickness: 2px; color: var(--green); }
 #activities-frame { display: block; width: 100%; min-height: calc(100dvh - 64px); border: 0; background: #f4f7f5; }
 @media (max-width: 780px) { #activities-panel { grid-area: 2 / 1; } }
 .directory-external-label { position: relative; white-space: nowrap; }
-.directory-rules-link .directory-external-mark { position: absolute; top: -4px; left: calc(100% + 2px); width: 11px; height: 11px; color: var(--muted); stroke-width: 1.8; }
+.directory-rules-link .directory-external-mark { position: absolute; right: -13px; bottom: -4px; width: 11px; height: 11px; color: var(--muted); stroke-width: 1.8; opacity: 0; pointer-events: none; }
+.directory-rules-link:hover .directory-external-mark, .directory-rules-link:focus-visible .directory-external-mark { opacity: 1; }
