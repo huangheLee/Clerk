@@ -71,7 +71,8 @@ test('groups without the activities menu keep an invisible slot so visible tabs 
 
 test('embedded activities share the menu page width cap and button panel', () => {
   const css = fs.readFileSync('static/activities.css', 'utf8');
-  assert.match(css, /body\.embedded main\{width:min\(100%,80rem\);margin:0 auto/);
+  // max-width:none 必须保留：基础 main 规则的 1080px 上限会把嵌入页收窄。
+  assert.match(css, /body\.embedded main\{max-width:none;width:min\(100%,80rem\);margin:0 auto/);
   assert.match(css, /\.toolbar-actions\{[^}]*min-height:50px[^}]*border:1px solid #dfe8e2[^}]*border-radius:12px/);
   const html = fs.readFileSync('static/activities.html', 'utf8');
   assert.match(html, /<div class="toolbar-actions"[^>]*>\s*<button id="new-activity"/);
