@@ -557,9 +557,9 @@
     }
   }
 
-  function enableDrag(item, row, link, icon, id) {
+  function enableDrag(item, row, link, handle, id) {
     row.dataset.id = id;
-    icon.title = "上下拖动排序，左右拖动调整层级：向右成为子文档，向左提升为上级同级文档";
+    handle.title = "上下拖动排序，左右拖动调整层级：向右成为子文档，向左提升为上级同级文档";
     link.ondragstart = (event) => {
       if (moving || directoryLoading) return event.preventDefault();
       dragging = item;
@@ -568,27 +568,27 @@
       item.classList.add("dragging");
     };
     link.ondragend = endDrag;
-    // Touch users can drag the document icon while the title remains scrollable.
-    icon.onpointerdown = (event) => {
+    // Keep touch sorting available from the title after removing the folder glyph.
+    handle.onpointerdown = (event) => {
       if (event.pointerType === "mouse" || moving || directoryLoading || dragging) return;
-      icon.setPointerCapture(event.pointerId);
+      handle.setPointerCapture(event.pointerId);
       dragging = item;
       item.classList.add("dragging");
     };
-    icon.onpointermove = (event) => {
-      if (!icon.hasPointerCapture(event.pointerId)) return;
+    handle.onpointermove = (event) => {
+      if (!handle.hasPointerCapture(event.pointerId)) return;
       const element = document.elementFromPoint(event.clientX, event.clientY);
       previewDrop(element?.closest(".directory-row"), event.clientX, event.clientY);
     };
-    icon.onpointerup = (event) => {
-      if (!icon.hasPointerCapture(event.pointerId)) return;
-      if (dropRow) icon.addEventListener("click", (click) => {
+    handle.onpointerup = (event) => {
+      if (!handle.hasPointerCapture(event.pointerId)) return;
+      if (dropRow) handle.addEventListener("click", (click) => {
         click.preventDefault();
         click.stopPropagation();
       }, { once: true });
       commitDrop();
     };
-    icon.onpointercancel = endDrag;
+    handle.onpointercancel = endDrag;
   }
 
   directory.ondragover = (event) => {
@@ -631,19 +631,19 @@
       const row = node("div", "directory-row");
       row.dataset.depth = depth;
       const link = documentLink(doc, "directory-link");
-      const icon = node("span", "directory-icon");
-      icon.setAttribute("aria-hidden", "true");
       const title = node("span", "directory-name", doc.title);
       link.title = doc.title;
-      link.append(icon, title);
+      link.append(title);
       link.draggable = directoryDocs.has(doc.id);
-      if (link.draggable) enableDrag(item, row, link, icon, doc.id);
+      if (link.draggable) enableDrag(item, row, link, title, doc.id);
       if (doc.id === current?.id) link.setAttribute("aria-current", "page");
       if (visibleChildren.length) {
         const toggle = node("button", "directory-branch");
         toggle.type = "button";
         toggle.setAttribute("aria-label", doc.title + " 的子文档");
         const collapseIcon = node("svg", "directory-branch-icon");
+        collapseIcon.setAttribute("width", "1em");
+        collapseIcon.setAttribute("height", "1em");
         collapseIcon.setAttribute("viewBox", "0 0 256 256");
         collapseIcon.setAttribute("aria-hidden", "true");
         collapseIcon.setAttribute("data-name", "MiniDropdown");

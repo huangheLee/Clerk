@@ -54,8 +54,9 @@ test('file center owns the file list, group tabs and type filters, reachable fro
   assert.match(html, /id="directory-documents-link" href="#documents"[^>]*>[\s\S]*?<\/svg>文件中心<\/a>/);
   const css = fs.readFileSync('static/style.css', 'utf8');
   assert.match(css, /\.directory-heading \.directory-rules-link \{ flex: 1; min-width: 0; font-size: 14px; \}/);
-  assert.match(css, /\.directory-row\[data-depth="0"\] \.directory-icon \{ inset-inline-start: -11px; \}/);
-  assert.match(css, /\.directory-row\[data-depth="0"\] \.directory-name \{ position: relative; inset-inline-start: -11px; \}/);
+  assert.doesNotMatch(css, /\.directory-icon/);
+  assert.match(css, /\.directory-row > \.directory-link:first-child \{ margin-inline-start: 24px; \}/);
+  assert.match(css, /\.directory-branch \{[\s\S]*?flex: 0 0 16px;[\s\S]*?margin-inline-start: 8px;/);
 });
 
 test('document tree uses the MiniDropdown SVG for branch expand and collapse', () => {

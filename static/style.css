@@ -1025,16 +1025,15 @@ a.task-file-name:hover { text-decoration-thickness: 2px; color: var(--green); }
 }
 .directory-list { margin: 0; padding: 0; list-style: none; }
 .directory-list .directory-list { margin-inline-start: 18px; padding-inline-start: 0; }
-.directory-row { display: flex; align-items: center; gap: 2px; min-width: 0; }
-.directory-row[data-id] .directory-icon { cursor: grab; touch-action: none; }
+.directory-row { display: flex; align-items: center; min-width: 0; }
+.directory-row[data-id] .directory-name { cursor: grab; touch-action: none; }
 .directory-list li.dragging { opacity: .45; }
 .directory-row[data-drop="before"] { box-shadow: inset 0 2px var(--green); }
 .directory-row[data-drop="after"] { box-shadow: inset 0 -2px var(--green); }
 .directory-row[data-drop="inside"] { background: var(--pale); outline: 1px solid var(--green); border-radius: 6px; }
 .directory-row[data-drop="inside"] .directory-link { color: var(--green-dark); }
-.directory-row[data-drop="inside"] .directory-icon { transform: translateX(3px); }
 .directory-row[data-drop] .directory-link { background: transparent; }
-.directory-row > .directory-link:first-child { margin-inline-start: 12px; }
+.directory-row > .directory-link:first-child { margin-inline-start: 24px; }
 .directory-row-actions { display: flex; flex: none; }
 .directory-row-actions .directory-action { width: 24px; height: 28px; font-size: 19px; }
 .directory-row-actions .directory-action[aria-expanded="true"] { background: var(--pale); color: var(--green-dark); }
@@ -1067,28 +1066,12 @@ a.task-file-name:hover { text-decoration-thickness: 2px; color: var(--green); }
 .directory-link:hover { color: var(--green-dark); }
 .directory-link[aria-current="page"] { background: var(--pale); color: var(--green-dark); font-weight: 700; }
 .directory-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.directory-icon {
-  position: relative;
-  flex: 0 0 12px;
-  height: 15px;
-  border: 1px solid currentColor;
-  border-radius: 2px;
-  color: var(--muted);
-}
-.directory-row[data-depth="0"] .directory-icon { inset-inline-start: -11px; }
-.directory-row[data-depth="0"] .directory-name { position: relative; inset-inline-start: -11px; }
-.directory-icon::after {
-  content: "";
-  position: absolute;
-  inset: 5px 2px auto;
-  height: 4px;
-  border-block: 1px solid currentColor;
-}
 .directory-branch {
   position: relative;
   display: grid;
   place-items: center;
-  flex: 0 0 10px;
+  flex: 0 0 16px;
+  margin-inline-start: 8px;
   height: 30px;
   padding: 0;
   border: 0;
@@ -1099,7 +1082,7 @@ a.task-file-name:hover { text-decoration-thickness: 2px; color: var(--green); }
 .directory-branch:hover { background: var(--pale); }
 .directory-branch-icon {
   position: absolute;
-  inset-inline-start: -3px;
+  inset-inline-start: 0;
   width: 16px;
   min-width: 16px;
   height: 16px;
