@@ -1584,60 +1584,67 @@
     handle.addEventListener("pointerup", finish);
     handle.addEventListener("pointercancel", finish);
   }
-  // 整理：左右间距 2 格、上下间距 1 格；每轴移动最多 10 格，宽高变化最多 5 格。
+  // 对齐：依次对齐左边、右边、宽度；累计移动最多 10 格，宽度变化最多 5 格。
   $("workbench-tidy").onclick = async () => {
     if (!workbenchWidgets || !$("workbench").clientWidth) return;
     const cards = [...$("workbench").children];
     const items = workbenchWidgets.map((widget, index) => ({
       widget, card: cards[index],
       ox: widget.x ?? cards[index].offsetLeft, oy: widget.y ?? cards[index].offsetTop,
-      ow: cards[index].offsetWidth, oh: cards[index].offsetHeight,
+      x: widget.x ?? cards[index].offsetLeft, y: widget.y ?? cards[index].offsetTop,
+      ow: cards[index].offsetWidth, w: cards[index].offsetWidth, h: cards[index].offsetHeight,
     }));
-    items.sort((a, b) => a.oy - b.oy || a.ox - b.ox);
-    const placed = [];
-    for (const [index, it] of items.entries()) {
-      let x = it.ox, y = it.oy, w = it.ow, h = it.oh;
-      // 先确定同行的基准高度，再按该高度寻找上方的列基准。
-      const row = placed.filter(p => Math.abs(p.y - it.oy) <= 100
-        && p.x + p.w <= it.ox).sort((a, b) => b.x + b.w - a.x - a.w)[0];
-      const rowY = row ? row.y : it.oy;
-      const col = placed.filter(p => Math.abs(p.x - it.ox) <= 100
-        && p.y + p.h <= rowY).sort((a, b) => b.y + b.h - a.y - a.h)[0];
-      const others = placed.concat(items.slice(index + 1).map(p => ({ x: p.ox, y: p.oy, w: p.ow, h: p.oh })));
-      const position = (width, height) => {
-        let px = col ? col.x : it.ox, py = rowY;
-        // 先保留原尺寸，通过移动收拢或撑开间距。
-        const left = placed.filter(p => p.x + p.w <= it.ox && p.y < py + height && py < p.y + p.h)
-          .sort((a, b) => b.x + b.w - a.x - a.w)[0];
-        if (left && Math.abs(left.x + left.w + 20 - it.ox) <= 100) px = left.x + left.w + 20;
-        const above = placed.filter(p => p.y + p.h <= it.oy && p.x < px + width && px < p.x + p.w)
-          .sort((a, b) => b.y + b.h - a.y - a.h)[0];
-        if (!row && above && Math.abs(above.y + above.h + 10 - it.oy) <= 100) py = above.y + above.h + 10;
-        return { x: px, y: py, w: width, h: height };
-      };
-      const valid = rect => Math.abs(rect.x - it.ox) <= 100 && Math.abs(rect.y - it.oy) <= 100
-        && Math.abs(rect.w - it.ow) <= 50 && Math.abs(rect.h - it.oh) <= 50
-        && workbenchFits(rect, others);
-      let candidate = position(w, h);
-      if (!valid(candidate)) {
-        // 仅移动无法安全放置时，才尝试 5 格以内的宽高对齐。
-        if (col && Math.abs(w - col.w) <= 50) w = col.w;
-        if (row && Math.abs(h - row.h) <= 50) h = row.h;
-        it.card.style.width = w + "px";
-        it.card.style.height = h + "px";
-        candidate = position(it.card.offsetWidth, it.card.offsetHeight);
+    items.sort((a, b) => a.y - b.y || a.x - b.x);
+    // 以最上方组件为列基准，不对画布边缘归零；只对齐纵向不相交的组件。
+    const columns = [];
+    for (const item of items) {
+      const column = columns.filter(group => Math.abs(group[0].ox - item.ox) <= 100
+        && group.every(p => p.y + p.h <= item.y || item.y + item.h <= p.y))
+        .sort((a, b) => Math.abs(a[0].ox - item.ox) - Math.abs(b[0].ox - item.ox))[0];
+      if (column) column.push(item);
+      else columns.push([item]);
+    }
+    const valid = (item, rect) => rect.x >= 0 && Math.abs(rect.x - item.ox) <= 100
+      && Math.abs(rect.w - item.ow) <= 50
+      && workbenchFits(rect, items.filter(other => other !== item));
+    const place = (item, rect) => {
+      Object.assign(item, rect);
+      Object.assign(item.card.style, { left: item.x + "px", top: item.y + "px", width: item.w + "px" });
+    };
+    // 1. 左对齐：只移动，保留原宽度和高度。
+    for (const [anchor, ...members] of columns) {
+      for (const item of members) {
+        const rect = { x: anchor.x, y: item.y, w: item.w, h: item.h };
+        if (valid(item, rect)) place(item, rect);
       }
-      if (valid(candidate)) {
-        ({ x, y, w, h } = candidate);
-      } else {
-        x = it.ox; y = it.oy; w = it.ow; h = it.oh;
+    }
+    // 2. 右对齐：仍只移动，以上一步的同列基准为准。
+    for (const [anchor, ...members] of columns) {
+      for (const item of members) {
+        const rect = { x: anchor.x + anchor.w - item.w, y: item.y, w: item.w, h: item.h };
+        if (valid(item, rect)) place(item, rect);
       }
-      Object.assign(it.widget, { x, y, w, h });
-      Object.assign(it.card.style, { left: x + "px", top: y + "px", width: w + "px", height: h + "px" });
-      placed.push({ x, y, w, h });
+    }
+    // 3. 宽度对齐：试排版后检查内容，出现滚动溢出或裁切就恢复。
+    for (const [anchor, ...members] of columns) {
+      for (const item of members) {
+        if (anchor.w === item.w || Math.abs(anchor.w - item.ow) > 50) continue;
+        const oldWidth = item.card.style.width;
+        item.card.style.width = anchor.w + "px";
+        const rect = { x: anchor.x, y: item.y, w: item.card.offsetWidth, h: item.card.offsetHeight };
+        const content = [item.card, ...item.card.querySelectorAll(".workbench-head, .workbench-body, .workbench-body *, .workbench-head *")];
+        const readable = content.every(el =>
+          (!el.clientWidth || el.scrollWidth <= el.clientWidth + 1)
+          && (!el.clientHeight || el.scrollHeight <= el.clientHeight + 1));
+        if (rect.h === item.h && valid(item, rect) && readable) place(item, rect);
+        else item.card.style.width = oldWidth;
+      }
+    }
+    for (const item of items) {
+      Object.assign(item.widget, { x: item.x, y: item.y, w: item.w });
     }
     sizeWorkbench();
-    // 整理保留画布边缘留白；仅显式保存时裁剪顶部。
+    // 对齐保留画布边缘留白；仅显式保存时裁剪顶部。
     await saveWorkbench({ trimTop: false });
   };
   $("workbench-add-row").onclick = () => {
