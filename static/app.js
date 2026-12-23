@@ -229,11 +229,7 @@ function showTaskGroups() {
     };
     return target;
   }
-  const addGroup = $("group-create").cloneNode(true);
-  addGroup.id = "history-add-group";
-  addGroup.type = "button";
-  addGroup.title = "添加分组";
-  addGroup.setAttribute("aria-label", "添加分组");
+  const addGroup = $("history-add-group");
   addGroup.disabled = historyGroups.length >= 50;
   addGroup.onclick = () => {
     $("history-create-group-form").reset();
@@ -241,7 +237,7 @@ function showTaskGroups() {
     $("history-create-group-dialog").showModal();
     $("history-create-group-name").focus();
   };
-  $("history-custom").replaceChildren(...groupIds.map(groupButton), addGroup);
+  $("history-custom").replaceChildren(...groupIds.map(groupButton));
   const filters = $("history-default-filters");
   filters.replaceChildren(groupButton(null));
   if (hasUngrouped) filters.prepend(groupButton(""));
