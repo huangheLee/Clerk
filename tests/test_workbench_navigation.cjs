@@ -60,7 +60,8 @@ test('file center owns the file list, group tabs and type filters, reachable fro
 });
 
 test('document tree uses the MiniDropdown SVG for branch expand and collapse', () => {
-  assert.match(workflow, /node\("svg", "directory-branch-icon"\)/);
+  assert.match(workflow, /document\.createElementNS\("http:\/\/www\.w3\.org\/2000\/svg", "svg"\)/);
+  assert.match(workflow, /document\.createElementNS\("http:\/\/www\.w3\.org\/2000\/svg", "path"\)/);
   assert.match(workflow, /setAttribute\("data-name", "MiniDropdown"\)/);
   const css = fs.readFileSync('static/style.css', 'utf8');
   assert.match(css, /\.directory-branch-icon \{[\s\S]*?transform: rotate\(-90deg\);/);
