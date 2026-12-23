@@ -1303,6 +1303,9 @@ a.task-file-name:hover { text-decoration-thickness: 2px; color: var(--green); }
 .scan-pct { flex: none; }
 .scan-info strong { display: block; overflow-wrap: anywhere; font-size: 14px; }
 .scan-info .meta { font-size: 12px; }
+/* 上传文件行：信息与操作一行，进度条通栏与拖拽区同宽，不被操作文案挤短。 */
+#quick-list .quick-file-row { display: grid; gap: 6px; align-items: stretch; }
+#quick-list .scan-controls { display: flex; flex: none; align-items: center; gap: 6px; }
 /* 弹窗内上传进度条：通铺圆角胶囊 + 绿色渐变 */
 #quick-task-dialog progress.scan-progress {
   appearance: none;
