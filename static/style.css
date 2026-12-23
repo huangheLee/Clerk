@@ -59,7 +59,7 @@ h3 { font-size: 15px; }
 .dropzone strong { font-size: 16px; }
 .quick-source-pane { display: grid; gap: 10px; min-width: 0; }
 /* 工作台：自由画布，组件绝对定位，按住标题任意拖拽，坐标按 10px 网格吸附 */
-.workbench { position: relative; margin: 0 0 20px; min-height: calc(100dvh - 130px); overflow-x: auto; overflow-y: hidden;
+.workbench { position: relative; margin: 0 0 20px; min-height: calc(100dvh - 90px); overflow-x: auto; overflow-y: hidden;
   background-image: radial-gradient(circle, #e6efe9 1px, transparent 1px); background-size: 10px 10px; }
 .workbench-widget { position: absolute; width: 320px; box-sizing: border-box; background: white;
   border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; min-width: 0;
@@ -1147,10 +1147,11 @@ a.task-file-name:hover { text-decoration-thickness: 2px; color: var(--green); }
 }
 #compare-extract-dialog { width: min(52rem, calc(100% - 24px)); }
 #group-transfer-dialog { width: min(38rem, calc(100% - 24px)); }
-#history-group-page { max-width: 64rem; margin: 0 auto; }
-#history-group-form { gap: 16px; }
+#history-group-page { max-width: 560px; margin: 0 auto; padding-top: 8px; }
+#history-group-form { gap: 16px; padding: 24px 26px; background: #fff; border: 1px solid var(--line); border-radius: 14px; }
 #history-group-form > .words-dialog-head { align-items: flex-start; }
-.group-editor-title-row { display: flex; align-items: center; gap: 12px; }
+.group-editor-title-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+#history-group-form .directory-dialog-actions { justify-content: space-between; margin-top: 4px; }
 #history-group-title { margin: 6px 0 0; }
 #compare-extract-form { max-height: calc(100dvh - 72px); overflow-y: auto; }
 .compare-source-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
@@ -1948,13 +1949,12 @@ a.task-file-name:hover { text-decoration-thickness: 2px; color: var(--green); }
 #history-group-form label { font-size: 14px; font-weight: 600; }
 .history-group-field-row {
   display: grid;
-  grid-template-columns: 72px minmax(0, 1fr);
-  align-items: center;
-  gap: 10px;
-  max-width: 46rem;
+  grid-template-columns: 1fr;
+  gap: 6px;
+  max-width: none;
 }
 .history-group-field-row > label { color: var(--muted); }
-#history-group-name { max-width: 24rem; }
+#history-group-name { max-width: none; }
 #history-group-form #history-group-name:focus,
 #history-group-form #task-group-note:focus {
   border-color: #cfdcd3;
@@ -2489,11 +2489,15 @@ a.task-file-name:hover { text-decoration-thickness: 2px; color: var(--green); }
 .config-actions { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-top: 6px; }
 
 /* 工作台：加号浮动右上，整页（含原标题行）均为可拖移画布 */
-#library { position: relative; }
-#library .card-heading { position: absolute; top: clamp(20px, 4vw, 48px); right: clamp(16px, 5vw, 64px); z-index: 6; margin: 0; }
+#library { position: relative; padding-top: 0; }
+#library .card-heading { position: absolute; top: 8px; right: clamp(16px, 5vw, 64px); z-index: 6; margin: 0; }
 
 /* 文本组件 */
 .workbench-text { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 14px; line-height: 1.6; color: var(--ink); }
+.workbench-text-widget { background: transparent; border: 1px solid transparent; padding: 8px 10px; cursor: grab; }
+.workbench-text-widget:hover { border-color: var(--line); background: #fff; }
+.workbench-text-widget.dragging { cursor: grabbing; border-color: var(--green); background: #fff; }
+.workbench-text-widget .workbench-body { overflow: visible; }
 #workbench-text-dialog, #workbench-zone-dialog, #workbench-table-dialog { width: min(560px, calc(100% - 32px)); }
 /* 删除分组清单弹窗 */
 #group-delete-dialog { border: 0; border-radius: 16px; padding: 0; background: transparent; width: min(440px, calc(100% - 32px)); }

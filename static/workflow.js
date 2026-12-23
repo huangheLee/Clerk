@@ -877,32 +877,34 @@
   }
 
   function workbenchWidgetCard(widget, inZone = false) {
+    const isText = widget.type === "text";
     const card = node("section", "workbench-widget" + (widget.type === "zone" ? " workbench-zone" : "")
-      + (inZone ? " workbench-child" : "") + (widget.color ? ` wb-c-${widget.color}` : ""));
+      + (inZone ? " workbench-child" : "") + (isText ? " workbench-text-widget" : "") + (widget.color ? ` wb-c-${widget.color}` : ""));
     card.dataset.widget = widget.id;
-    const head = node("div", "workbench-head");
-    head.title = inZone ? "按住拖动：区块内排序、拖入其他区块或拖出到画布" : "按住拖动，位置按 10px 网格吸附；拖入区块可归组";
-    head.append(node("h2", "", widget.type === "recent" ? "最近编辑" : widget.type === "text" ? "文本" : widget.title));
-    if (widget.type !== "recent") {
-      const actions = node("div", "workbench-actions");
-      const edit = node("button", "text-button", "编辑");
-      edit.type = "button";
-      edit.onclick = () => widget.type === "zone" ? openWorkbenchZoneEditor(widget)
-        : widget.type === "text" ? openWorkbenchTextEditor(widget) : openWorkbenchEditor(widget);
-      const remove = node("button", "text-button", "删除");
-      remove.type = "button";
-      remove.onclick = () => {
-        workbenchDeleting = widget.id;
-        $("workbench-delete-message").textContent = widget.type === "zone"
-          ? `删除区块「${widget.title}」？区块内的卡片将移回画布。`
-          : widget.type === "text" ? "删除这个文本块？"
-          : `删除表格「${widget.title}」？其中的超链接将一并移除。`;
-        workbenchDeleteDialog.showModal();
-      };
-      actions.append(edit, remove);
-      head.append(actions);
+    // 文本组件：纯文本，无头部；悬浮显边框，拖动移动、单击编辑。
+    const head = isText ? null : node("div", "workbench-head");
+    if (head) {
+      head.title = inZone ? "按住拖动：区块内排序、拖入其他区块或拖出到画布" : "按住拖动，位置按 10px 网格吸附；拖入区块可归组";
+      head.append(node("h2", "", widget.type === "recent" ? "最近编辑" : widget.title));
+      if (widget.type !== "recent") {
+        const actions = node("div", "workbench-actions");
+        const edit = node("button", "text-button", "编辑");
+        edit.type = "button";
+        edit.onclick = () => widget.type === "zone" ? openWorkbenchZoneEditor(widget) : openWorkbenchEditor(widget);
+        const remove = node("button", "text-button", "删除");
+        remove.type = "button";
+        remove.onclick = () => {
+          workbenchDeleting = widget.id;
+          $("workbench-delete-message").textContent = widget.type === "zone"
+            ? `删除区块「${widget.title}」？区块内的卡片将移回画布。`
+            : `删除表格「${widget.title}」？其中的超链接将一并移除。`;
+          workbenchDeleteDialog.showModal();
+        };
+        actions.append(edit, remove);
+        head.append(actions);
+      }
+      card.append(head);
     }
-    card.append(head);
     let body;
     if (widget.type === "recent") {
       body = node("div", "workbench-body");
@@ -938,8 +940,8 @@
       body.append(table);
     }
     card.append(body);
-    // 四条边与右下角手柄均可拖拽调整宽高（10px 吸附，不与其他组件重叠）。
-    if (!inZone) {
+    // 四条边与右下角手柄均可拖拽调整宽高（10px 吸附，不与其他组件重叠）；文本组件自适应大小，无缩放手柄。
+    if (!inZone && !isText) {
       for (const edge of ["n", "s", "e", "w"]) {
         const strip = node("div", `workbench-edge workbench-edge-${edge}`);
         strip.title = "拖动边框调整大小";
@@ -952,7 +954,10 @@
       card.append(grip);
     }
     // 自由拖拽：画布卡片按 10px 吸附移动；非区块卡片可拖入区块归组，区块内卡片可排序或拖出画布。
-    head.onpointerdown = (event) => {
+    // 文本组件以整卡为拖拽手柄，未移动即视为单击 → 打开编辑。
+    const dragHandle = isText ? card : head;
+    const onTap = isText ? () => openWorkbenchTextEditor(widget) : null;
+    dragHandle.onpointerdown = (event) => {
       if (event.button !== 0 || event.target.closest("button, a, input, select")) return;
       event.preventDefault();
       const cardRect = card.getBoundingClientRect();
@@ -961,7 +966,7 @@
       const originX = widget.x || 0, originY = widget.y || 0;
       const others = inZone ? [] : workbenchRects(widget.id);
       let moved = false, hoverZone = null, hoverChild = null, hoverBefore = false;
-      head.setPointerCapture(event.pointerId);
+      dragHandle.setPointerCapture(event.pointerId);
       const move = (moveEvent) => {
         const dx = moveEvent.clientX - startX, dy = moveEvent.clientY - startY;
         if (!moved && Math.abs(dx) < 3 && Math.abs(dy) < 3) return;
@@ -1005,14 +1010,14 @@
         }
       };
       const finish = (upEvent) => {
-        head.removeEventListener("pointermove", move);
-        head.removeEventListener("pointerup", finish);
-        head.removeEventListener("pointercancel", finish);
+        dragHandle.removeEventListener("pointermove", move);
+        dragHandle.removeEventListener("pointerup", finish);
+        dragHandle.removeEventListener("pointercancel", finish);
         card.classList.remove("dragging");
         card.style.pointerEvents = "";
         card.style.transform = "";
         clearWorkbenchDropHints();
-        if (!moved) return;
+        if (!moved) { if (onTap && upEvent.type === "pointerup") onTap(); return; }
         if (upEvent.type === "pointercancel") {
           widget.x = originX;
           widget.y = originY;
@@ -1049,9 +1054,9 @@
         }
         saveWorkbench();
       };
-      head.addEventListener("pointermove", move);
-      head.addEventListener("pointerup", finish);
-      head.addEventListener("pointercancel", finish);
+      dragHandle.addEventListener("pointermove", move);
+      dragHandle.addEventListener("pointerup", finish);
+      dragHandle.addEventListener("pointercancel", finish);
     };
     return card;
   }
@@ -3884,7 +3889,21 @@
         if (!saved) throw new Error("分组内容未保存，请先修正或刷新页面。");
         const result = await api("/api/task-groups", json("POST", {action, previous, ...fields}));
         if (generation === navigation) {
+          const beforeIds = previous.map(group => group.id);
           fillDictionary(result);
+          // 新建分组后默认选中它。
+          if (action === "create") {
+            const added = taskGroups.find(group => !beforeIds.includes(group.id));
+            if (added) {
+              dictionaryGroupName = added.name;
+              historyFilter = added.id;
+              manageGroup = added;
+              renderDictionaryGroupTabs();
+              applyDictionaryGroup();
+              renderManageLists(added);
+              if ($("config-tab").getAttribute("aria-selected") === "true") renderGroupConfig();
+            }
+          }
           closeGroupEditor();
           message("dictionary-message");
         }
