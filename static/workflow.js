@@ -1584,6 +1584,27 @@
     handle.addEventListener("pointerup", finish);
     handle.addEventListener("pointercancel", finish);
   }
+  // 居中：按全部顶层组件的外边界整体平移，左右留白相等，保留纵向位置和内部间距。
+  $("workbench-center").onclick = async () => {
+    const wrap = $("workbench");
+    if (!workbenchWidgets?.length || !wrap.clientWidth) return;
+    const cards = [...wrap.children];
+    const positions = workbenchWidgets.map((widget, index) => ({
+      widget, card: cards[index], x: widget.x ?? cards[index].offsetLeft,
+      w: cards[index].offsetWidth,
+    }));
+    const left = Math.min(...positions.map(p => p.x));
+    const right = Math.max(...positions.map(p => p.x + p.w));
+    // 内容超出视口时只去掉外侧空白，通过横向滚动查看，不压缩卡片。
+    const padding = Math.max(0, Math.round((wrap.clientWidth - (right - left)) / 2));
+    const shift = padding - left;
+    for (const { widget, card, x } of positions) {
+      widget.x = x + shift;
+      card.style.left = widget.x + "px";
+    }
+    wrap.scrollLeft = 0;
+    await saveWorkbench({ trimTop: false });
+  };
   // 对齐：依次对齐左边、右边、宽度；累计移动最多 10 格，宽度变化最多 5 格。
   $("workbench-tidy").onclick = async () => {
     if (!workbenchWidgets || !$("workbench").clientWidth) return;
