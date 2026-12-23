@@ -675,11 +675,6 @@ function renderQuickList() {
     const info = node("div", "scan-info");
     info.append(node("strong", "", item.name), node("span", "meta", displaySize(item.file.size)));
     const upload = quickUploads.get(index);
-    const bar = node("progress", "scan-progress");
-    bar.max = item.file.size;
-    bar.value = upload?.uploaded || 0;
-    bar.setAttribute("aria-label", `${item.name} 上传进度`);
-    info.append(bar);
     info.append(node("span", "meta", upload?.status === "done" ? "上传完成"
       : upload?.status === "failed" ? `上传失败：${upload.error}`
       : upload?.status === "uploading" ? `上传中 ${Math.floor((upload.uploaded / item.file.size) * 100)}%`
