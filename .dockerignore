@@ -13,3 +13,5 @@
 !documents.py
 !publishing.py
 !lake_assets.py
+!object_storage.py
+!migrate_storage.py
