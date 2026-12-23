@@ -65,7 +65,15 @@ function renderActivities(items) {
     const a = element('a', undefined, 'activity-link'); a.href = `#activity=${item.id}`;
     a.append(element('strong', item.title)); name.append(a);
     const poster = element('td');
-    if (item.poster) { const img = element('img', undefined, 'list-poster'); img.src = assetUrl(item.poster); img.alt = ''; img.loading = 'lazy'; poster.append(img); }
+    if (item.poster) {
+      const zoom = element('button', undefined, 'poster-zoom');
+      zoom.type = 'button';
+      zoom.title = '点击放大查看';
+      const img = element('img', undefined, 'list-poster'); img.src = assetUrl(item.poster); img.alt = ''; img.loading = 'lazy';
+      zoom.append(img);
+      zoom.onclick = () => openPoster(item.poster);
+      poster.append(zoom);
+    }
     else poster.append(element('span', '—', 'muted'));
     const date = element('td', formatDate(item.date));
     const clock = element('td', item.time || '—');
@@ -78,6 +86,11 @@ function renderActivities(items) {
   $('activities-empty').textContent = state.category
     ? '这个分组还没有活动，点击“新增活动”开始。' : '还没有分组，点击“新建分组”开始。';
 }
+function openPoster(id) {
+  $('poster-viewer-img').src = assetUrl(id);
+  $('poster-viewer').showModal();
+}
+$('poster-viewer').onclick = () => $('poster-viewer').close();
 function formatDate(value) {
   if (!value) return '—';
   const day = new Date(`${value}T00:00:00`);
@@ -109,7 +122,9 @@ function renderDetail(item) {
   $('ended-badge').hidden = !ended;
   if (ended) $('ended-badge').textContent = `已结束 · ${new Date(item.ended_at * 1000).toLocaleDateString('zh-CN')}`;
   $('detail-copy').textContent = item.copy || '暂无招募文案';
-  const poster = $('detail-poster'); poster.hidden = !item.poster; if (item.poster) poster.src = assetUrl(item.poster);
+  const poster = $('detail-poster'); poster.hidden = !item.poster;
+  if (item.poster) { poster.src = assetUrl(item.poster); poster.title = '点击放大查看'; poster.onclick = () => openPoster(item.poster); }
+  else poster.onclick = null;
   $('detail-photos').replaceChildren(...item.photos.map(id => { const img = element('img'); img.src = assetUrl(id); img.alt = '现场照片'; img.loading = 'lazy'; return img; }));
   $('detail-videos').replaceChildren(...item.videos.map(id => { const video = element('video'); video.src = assetUrl(id); video.controls = true; video.preload = 'metadata'; return video; }));
   // 空相册整块隐藏，页面更干净。

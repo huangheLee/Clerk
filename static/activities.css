@@ -96,3 +96,8 @@ body.embedded main{max-width:none;margin:0;padding:24px}
 .attendees-table.checkin th:nth-child(3),.attendees-table.checkin td:nth-child(3){width:auto;min-width:0;overflow-wrap:anywhere}
 .time-range{display:flex;align-items:center;gap:8px;font-weight:400}
 .time-range input{flex:1;min-width:0}
+.poster-zoom{display:block;padding:0;border:0;background:none;cursor:zoom-in;border-radius:6px}
+#detail-poster{cursor:zoom-in}
+#poster-viewer{border:0;padding:0;background:transparent;max-width:92vw;max-height:92dvh;overflow:visible}
+#poster-viewer::backdrop{background:rgba(23,41,34,.78)}
+#poster-viewer img{display:block;max-width:92vw;max-height:92dvh;object-fit:contain;border-radius:8px;cursor:zoom-out}
