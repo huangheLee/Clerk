@@ -163,15 +163,15 @@
           <div id="dictionary-group-tabs" class="dictionary-group-tabs" role="tablist" aria-label="整理规则分组"></div>
           <button type="button" id="group-create" class="dictionary-group-create" aria-label="新建分组" title="新建分组" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
         </div>
-        <div class="dictionary-tabs" role="tablist" aria-label="整理规则管理">
-          <button id="groups-tab" class="dictionary-tab" type="button" role="tab" aria-controls="groups-panel" aria-selected="true">专有名词 <span id="groups-tab-count" class="manage-count"></span></button>
-          <button id="rules-tab" class="dictionary-tab" type="button" role="tab" aria-controls="groups-panel" aria-selected="false" tabindex="-1">文本替换 <span id="rules-tab-count" class="manage-count"></span></button>
-          <button id="prompts-tab" class="dictionary-tab" type="button" role="tab" aria-controls="prompts-panel" aria-selected="false" tabindex="-1">提示词配置</button>
-          <button id="templates-tab" class="dictionary-tab" type="button" role="tab" aria-controls="templates-panel" aria-selected="false" tabindex="-1">模板配置</button>
-        </div>
         <a id="dictionary-return" href="#history" class="button secondary">返回</a>
         </div>
         <div class="dictionary-list-actions-row">
+          <div class="dictionary-tabs" role="tablist" aria-label="整理规则管理">
+            <button id="groups-tab" class="dictionary-tab" type="button" role="tab" aria-controls="groups-panel" aria-selected="true">专有名词 <span id="groups-tab-count" class="manage-count"></span></button>
+            <button id="rules-tab" class="dictionary-tab" type="button" role="tab" aria-controls="groups-panel" aria-selected="false" tabindex="-1">文本替换 <span id="rules-tab-count" class="manage-count"></span></button>
+            <button id="prompts-tab" class="dictionary-tab" type="button" role="tab" aria-controls="prompts-panel" aria-selected="false" tabindex="-1">提示词</button>
+            <button id="templates-tab" class="dictionary-tab" type="button" role="tab" aria-controls="templates-panel" aria-selected="false" tabindex="-1">模板</button>
+          </div>
           <div class="dictionary-actions-panel dictionary-word-actions" aria-label="专有名词操作">
             <button type="button" id="manage-words-organize" class="button secondary">整理</button>
             <button type="button" id="manage-words-import" class="button secondary">导入</button>
@@ -185,6 +185,7 @@
             <button type="button" id="manage-compare" class="button secondary">对照提取</button>
           </div>
         </div>
+        <p id="dictionary-tab-desc" class="meta dictionary-tab-desc"></p>
         <section id="groups-panel" class="dictionary-tab-panel" role="tabpanel" aria-labelledby="groups-tab">
         <p id="dictionary-message" role="status" hidden></p>
         <p id="extract-result" class="meta" role="status" hidden></p>

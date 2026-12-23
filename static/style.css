@@ -1752,7 +1752,7 @@ a.task-file-name:hover { text-decoration-thickness: 2px; color: var(--green); }
   margin-inline: auto;
   padding: clamp(20px, 3vw, 36px) clamp(16px, 3vw, 40px) 48px;
 }
-.dictionary-toolbar { display: grid; grid-template-columns: minmax(0, 280px) minmax(0, 1fr) 300px auto; align-items: center; gap: 16px; min-height: 56px; margin-bottom: 14px; }
+.dictionary-toolbar { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 16px; min-height: 56px; margin-bottom: 14px; }
 .dictionary-tabs { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 4px; width: max-content; max-width: 100%; padding: 6px; border: 1px solid var(--line); border-radius: 12px; background: #fff; }
 .dictionary-toolbar > .dictionary-tabs { grid-column: 2; justify-self: center; }
 .dictionary-tab { position: relative; flex: none; padding: 9px 13px; border: 0; border-radius: 8px; background: transparent; color: var(--muted); text-align: left; font: inherit; font-weight: 650; white-space: nowrap; cursor: pointer; }
@@ -1764,9 +1764,7 @@ a.task-file-name:hover { text-decoration-thickness: 2px; color: var(--green); }
 #dictionary-list-page:has(#prompts-tab[aria-selected="true"]) .dictionary-prompt-actions { display: flex; }
 #dictionary-list-page:has(#groups-tab[aria-selected="true"]) .dictionary-word-actions,
 #dictionary-list-page:has(#rules-tab[aria-selected="true"]) .dictionary-rule-actions { display: flex; }
-.dictionary-list-actions-row { display: flex; justify-content: flex-end; margin-bottom: 12px; }
-#dictionary-list-page:has(#prompts-tab[aria-selected="true"]) .dictionary-list-actions-row,
-#dictionary-list-page:has(#templates-tab[aria-selected="true"]) .dictionary-list-actions-row { display: none; }
+.dictionary-list-actions-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 8px; }
 .dictionary-list-actions-row .dictionary-actions-panel { width: max-content; max-width: 100%; min-height: 0; flex-wrap: wrap; }
 #templates-panel .dictionary-template-actions { display: flex; flex-direction: column; align-items: stretch; justify-content: flex-start; grid-column: auto; justify-self: stretch; width: 100%; min-height: 0; padding: 8px; }
 .dictionary-group-nav { display: flex; align-items: center; justify-content: flex-start; grid-column: 1; justify-self: start; gap: 6px; min-width: 0; max-width: 100%; }
@@ -2483,3 +2481,6 @@ a.task-file-name:hover { text-decoration-thickness: 2px; color: var(--green); }
   #workflow-prompts-form .workflow-prompt-tools, #workflow-templates-form .workflow-prompt-tools,
   #workflow-prompts-form .workflow-prompt-editor, #workflow-templates-form .workflow-prompt-editor { grid-column: 1; }
 }
+
+/* tab 功能说明行 */
+.dictionary-tab-desc { margin: 0 0 12px; font-size: 13px; }

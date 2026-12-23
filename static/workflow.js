@@ -2889,7 +2889,15 @@
   const templateEditorHome = document.createComment("document-editor-home");
   templateEditorHost.before(templateEditorHome);
 
+  const dictionaryTabDescriptions = {
+    groups: "翻译时的特殊用词和转录时的参考用词",
+    rules: "转录识别时常见的错误替换规则",
+    prompts: "文本处理要求",
+    templates: "成文时固定的格式",
+  };
+
   function selectDictionaryTab(name) {
+    $("dictionary-tab-desc").textContent = dictionaryTabDescriptions[name] || "";
     for (const [key, tab] of Object.entries(dictionaryTabs)) {
       const selected = key === name;
       tab.setAttribute("aria-selected", String(selected));
@@ -3860,8 +3868,8 @@
   function updateManageMeta() {
     const words = manageWordsList.querySelectorAll(".specialized-word-item").length;
     const rules = manageRulesList.querySelectorAll(".replacement-rule-item").length;
-    $("groups-tab-count").textContent = String(words);
-    $("rules-tab-count").textContent = String(rules);
+    $("groups-tab-count").textContent = words ? String(words) : "";
+    $("rules-tab-count").textContent = rules ? String(rules) : "";
   }
   function manageAddButton(hint, run) {
     const control = node("button", "text-button list-add", "＋ 添加");
