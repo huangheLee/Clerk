@@ -148,12 +148,13 @@ def probe(source: Path):
     return duration, video
 
 
-def cover(source: Path, target: Path):
+def cover(source: Path, target: Path, remote=False):
     """提取视频首帧缩略图；先写临时文件再原子替换，避免并发请求互相覆盖。"""
     temporary = target.with_name(f".{target.name}.{os.getpid()}.tmp.jpg")
     try:
         run_ffmpeg(
-            ["-protocol_whitelist", "file,pipe", "-format_whitelist", MEDIA_FORMATS,
+            ["-protocol_whitelist", "http,https,tcp,tls,file,pipe" if remote else "file,pipe",
+             "-format_whitelist", MEDIA_FORMATS,
              "-i", str(source), "-map", "0:v:0", "-frames:v", "1",
              "-vf", "scale=320:-2", "-q:v", "5", str(temporary)],
             "无法提取视频首帧。", timeout=60,

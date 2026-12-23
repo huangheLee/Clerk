@@ -14,6 +14,7 @@ from urllib.parse import urlsplit
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 
 import jobs
+import object_storage as storage
 
 ALIPAY = "https://gw.alipayobjects.com"
 LAKE = ALIPAY + "/render/p/yuyan_npm/@alipay_lakex-doc/1.71.0/umd"
@@ -90,6 +91,7 @@ def atomic_write(target, data):
             temporary = Path(file.name)
             file.write(data)
         temporary.replace(target)
+        storage.put(target)
     finally:
         if temporary is not None:
             temporary.unlink(missing_ok=True)
@@ -102,7 +104,7 @@ def cache_path(name):
 
 def get(name):
     # The caller checks membership before building any path or opening a URL.
-    target = cache_path(name)
+    target = storage.materialize(cache_path(name))
     if target.is_file():
         return target
     with _locks[name]:

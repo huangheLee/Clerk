@@ -10,6 +10,7 @@ from flask import Blueprint, abort, jsonify, request, send_file
 
 import documents
 import jobs
+import object_storage as storage
 
 bp = Blueprint('activities', __name__)
 ASSET_DIR = jobs.DATA / 'activity-assets'
@@ -246,7 +247,7 @@ def prune_assets(ids):
                 db.execute('DELETE FROM activity_assets WHERE id=?', (key,))
                 removed.append(key)
     for key in removed:
-        (ASSET_DIR / key).unlink(missing_ok=True)
+        storage.delete(ASSET_DIR / key)
 
 
 def asset_ids(item):
@@ -346,6 +347,8 @@ def upload_asset(key):
         with path.open('ab') as handle:
             handle.write(body)
         db.execute('UPDATE activity_assets SET received=? WHERE id=?', (received + length, key))
+    if received + length == size:
+        storage.put(path, verify=True, evict=True)
     return {'offset': received + length}
 
 
@@ -356,9 +359,9 @@ def get_asset(key):
     if not row or row[1] != row[2]:
         abort(404)
     path = ASSET_DIR / key
-    if not path.is_file():
+    if not storage.exists(path):
         abort(404)
     mime = mimetypes.guess_type(row[3])[0] or 'application/octet-stream'
     if not mime.startswith(row[0] + '/'):
         mime = 'application/octet-stream'
-    return send_file(path, mimetype=mime, conditional=True)
+    return storage.serve(path, mimetype=mime, conditional=True)

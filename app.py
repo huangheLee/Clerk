@@ -26,6 +26,7 @@ import activities
 import document_routes
 import documents
 import jobs
+import object_storage as storage
 import lake_assets
 import media
 from media import parse_url
@@ -80,7 +81,7 @@ def headers(response):
     if request.path.startswith(("/m/", "/api/upload-sessions")):
         response.headers["Cache-Control"] = "no-store"
     response.headers["Content-Security-Policy"] = (
-        "default-src 'self'; img-src 'self' data:; media-src 'self' blob:; "
+        "default-src 'self'; img-src 'self' data:; media-src 'self' blob: https://files.zijing.org.cn; connect-src 'self' https://files.zijing.org.cn; "
         "object-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'"
     )
     if request.endpoint == "activities_page":
@@ -258,7 +259,7 @@ def job_or_404(job):
 
 def uploaded(job_id, index):
     path = jobs.source_path(job_id, index)
-    return path.stat().st_size if path.exists() else 0
+    return storage.stat(path).st_size if storage.exists(path) else 0
 
 
 def downloadable_source(job, index):
@@ -266,7 +267,7 @@ def downloadable_source(job, index):
     source = job["items"][item.get("copy_of", index)]
     path = jobs.source_path(job["id"], item.get("copy_of", index))
     try:
-        size = path.stat().st_size
+        size = storage.stat(path).st_size
     except FileNotFoundError:
         return None
     if size > 0 and (source["kind"] != "file" or size == source["size"]):
@@ -291,7 +292,7 @@ def public_job(job):
     root = jobs.directory(job["id"])
     groups = []
     for index, group in enumerate(job["groups"]):
-        path = root / f"output-{index}.txt"
+        path = storage.materialize(root / f"output-{index}.txt")
         visible = {**group, "downloadable": group["state"] == "done" and path.is_file()}
         if visible["downloadable"] and "chars" not in visible:
             # 兼容旧任务：完成时未记录字数的，读取时计算。
@@ -351,9 +352,9 @@ def download_source(job_id, index):
     name = job["items"][index]["name"]
     if request.args.get("preview"):
         # 页内预览：按扩展名给正确 MIME 且 inline，供 video/audio 标签播放。
-        return send_file(path, as_attachment=False, download_name=name,
+        return storage.serve(path, as_attachment=False, download_name=name,
                          mimetype=mimetypes.guess_type(name)[0] or "video/mp4", max_age=0)
-    return send_file(path, as_attachment=True, download_name=name,
+    return storage.serve(path, as_attachment=True, download_name=name,
                      mimetype="application/octet-stream", max_age=0)
 
 
@@ -372,8 +373,8 @@ def source_meta(job_id, index):
     job = job_or_404(jobs.get(job_id))
     path = ready_source(job, index)
     real = job["items"][index].get("copy_of", index)
-    size = path.stat().st_size
-    cache = jobs.directory(job_id) / f"probe-{real}.json"
+    size = storage.stat(path).st_size
+    cache = storage.materialize(jobs.directory(job_id) / f"probe-{real}.json")
     try:
         saved = json.loads(cache.read_text(encoding="utf-8"))
         # v2：封面判定修正（单帧图片流不算视频），旧缓存重新探测。
@@ -382,12 +383,13 @@ def source_meta(job_id, index):
     except (OSError, ValueError):
         pass
     try:
-        duration, video = media.probe(path)
+        duration, video = media.probe(storage.media_source(path))
     except asr.ServiceError as exc:
         abort(404, str(exc))
     payload = {"v": 2, "size": size, "duration": duration, "video": video}
     try:
         cache.write_text(json.dumps(payload), encoding="utf-8")
+        storage.put(cache)
     except OSError:
         pass
     return jsonify(payload)
@@ -399,10 +401,14 @@ def source_cover(job_id, index):
     job = job_or_404(jobs.get(job_id))
     path = ready_source(job, index)
     real = job["items"][index].get("copy_of", index)
-    cache = jobs.directory(job_id) / f"cover-{real}.jpg"
+    cache = storage.materialize(jobs.directory(job_id) / f"cover-{real}.jpg")
     if not cache.is_file():
         try:
-            media.cover(path, cache)
+            if storage.record(path):
+                media.cover(storage.media_source(path), cache, remote=True)
+            else:
+                media.cover(path, cache)
+            storage.put(cache)
         except asr.ServiceError as exc:
             abort(404, str(exc))
     return send_file(cache, mimetype="image/jpeg", max_age=86400)
@@ -416,6 +422,7 @@ def delete_job(job_id):
         if job["state"] in {"queued", "running"}:
             abort(409, "任务正在进行中，请完成或失败后再删除。")
         db.execute("DELETE FROM jobs WHERE id = ?", (job_id,))
+    storage.delete_tree(jobs.directory(job_id))
     shutil.rmtree(jobs.directory(job_id), ignore_errors=True)
     return {"deleted": True}
 
@@ -448,6 +455,8 @@ def upload(job_id, index):
             handle.write(payload)
             handle.flush()
             os.fsync(handle.fileno())
+    if current + length == item["size"]:
+        storage.put(jobs.source_path(job_id, index), verify=True, evict=True)
     return {"offset": current + length}
 
 
@@ -943,6 +952,7 @@ def upload_editor_image():
     if not mime:
         abort(400, "仅支持 PNG、JPEG、GIF、WebP 图片。")
     (folder / image_id).write_bytes(payload)
+    storage.put(folder / image_id, verify=True, evict=True)
     with jobs.transaction() as db:
         db.execute("INSERT INTO editor_images VALUES (?, ?, ?, ?)",
                    (image_id, time.time(), mime, len(payload)))
@@ -956,9 +966,9 @@ def editor_image(image_id):
     with closing(jobs.connection()) as db:
         row = db.execute("SELECT mime FROM editor_images WHERE id = ?", (image_id,)).fetchone()
     path = jobs.DATA / "editor-images" / image_id
-    if row is None or not path.is_file():
+    if row is None or not storage.exists(path):
         abort(404)
-    return send_file(path, mimetype=row[0], max_age=31536000)
+    return storage.serve(path, mimetype=row[0], max_age=31536000)
 
 
 @app.post("/api/upload-sessions/<token>/commit")
@@ -988,11 +998,18 @@ def commit_upload_session(token):
     job = jobs.create(items, groups, options)
     for index in range(len(items)):
         shutil.copyfile(jobs.session_source_path(token, index), jobs.source_path(job["id"], index))
+        storage.put(jobs.source_path(job["id"], index), verify=True, evict=True)
     return public_job(job), 201
 
 
 @app.post("/api/jobs/<job_id>/start")
 def start(job_id):
+    if storage.enabled():
+        pending = job_or_404(jobs.get(job_id))
+        if pending["state"] == "draft":
+            for index, item in enumerate(pending["items"]):
+                if item["kind"] == "file" and "copy_of" not in item and uploaded(job_id, index) == item["size"]:
+                    storage.put(jobs.source_path(job_id, index), verify=True, evict=True)
     with jobs.transaction() as db:
         job = job_or_404(jobs.load(job_id, db))
         if job["state"] == "draft":
@@ -1021,7 +1038,7 @@ def output(job_id, index):
     job = job_or_404(jobs.get(job_id))
     if index >= len(job["groups"]) or job["groups"][index]["state"] != "done":
         abort(404, "输出尚未生成。")
-    path = jobs.directory(job_id) / f"output-{index}.txt"
+    path = storage.materialize(jobs.directory(job_id) / f"output-{index}.txt")
     if not path.is_file():
         abort(404, "输出文件不存在。")
     return send_file(path, as_attachment=True, download_name=job["groups"][index]["name"],

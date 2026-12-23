@@ -27,8 +27,19 @@ if [ "$(git rev-parse HEAD)" != "$1" ]; then
 fi
 git log -1 --oneline
 install -m 0644 deploy/nginx/asr.zijing.org.cn.conf /etc/nginx/conf.d/asr.zijing.org.cn.conf
+if [ -f /data/app/minio/compose.yaml ]; then
+    install -m 0644 deploy/nginx/files.zijing.org.cn.conf /etc/nginx/conf.d/files.zijing.org.cn.conf
+fi
 nginx -t
 systemctl reload nginx
+docker compose build
+docker compose run --rm --no-deps -T web python - <<'PY_STORAGE'
+import object_storage as storage
+if storage.enabled():
+    if not storage.client().bucket_exists(storage.bucket()):
+        raise RuntimeError("Prepare the private application bucket using an administrator before deploying")
+    print("Private object storage ready")
+PY_STORAGE
 docker compose up -d --build
 docker compose ps
 docker compose exec -T web python - <<'PY'

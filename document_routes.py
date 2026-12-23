@@ -17,6 +17,7 @@ import asr
 import document_versions
 import documents
 import jobs
+import object_storage as storage
 import media
 import publishing
 
@@ -399,7 +400,7 @@ def file_center():
                     continue
                 path = root / f"source-{index}"
                 try:
-                    size = path.stat().st_size
+                    size = storage.stat(path).st_size
                 except OSError:
                     continue
                 if not size or (item["kind"] == "file" and size != item.get("size")):
@@ -413,14 +414,14 @@ def file_center():
                     pass
                 files.append({"id": f"{job_id}-{index}", "name": item["name"],
                               "type": uploaded_file_type(item["name"], probe_video), "size": size,
-                              "updated": path.stat().st_mtime,
+                              "updated": storage.stat(path).st_mtime,
                               "url": f"/api/jobs/{job_id}/files/{index}", "job_id": job_id})
             for index, group in enumerate(job["groups"]):
                 if group.get("state") != "done":
                     continue
                 path = root / f"output-{index}.txt"
                 try:
-                    stat = path.stat()
+                    stat = storage.stat(path)
                 except OSError:
                     continue
                 files.append({"id": f"{job_id}-output-{index}", "name": group["name"], "type": "text",
@@ -974,8 +975,8 @@ def open_output(job_id, index):
         doc = documents.read(db, doc_id)
         if doc is None:
             root = jobs.directory(job_id)
-            raw = root / f"raw-{index}.txt"
-            path = raw if raw.is_file() else root / f"output-{index}.txt"
+            raw = storage.materialize(root / f"raw-{index}.txt")
+            path = raw if raw.is_file() else storage.materialize(root / f"output-{index}.txt")
             if not path.is_file():
                 abort(404, "转录文本不存在。")
             title = Path(job["groups"][index]["name"]).stem
@@ -1009,9 +1010,9 @@ def merge_document(job_id):
         parts = []
         for index in order:
             group = job["groups"][index]
-            path = root / f"output-{index}.txt"
+            path = storage.materialize(root / f"output-{index}.txt")
             if not path.is_file():
-                path = root / f"raw-{index}.txt"
+                path = storage.materialize(root / f"raw-{index}.txt")
             if not path.is_file():
                 abort(404, "转录文本不存在。")
             text = path.read_text(encoding="utf-8").strip()

@@ -13,6 +13,7 @@ import asr
 import documents
 import document_versions
 import jobs
+import object_storage as storage
 import media
 
 LOGGER = logging.getLogger(__name__)
@@ -22,13 +23,15 @@ def atomic_text(path, content):
     temporary = path.with_suffix(".writing")
     temporary.write_text(content, encoding="utf-8")
     temporary.replace(path)
+    if len(path.parent.name) == 32:
+        storage.put(path)
 
 
 def prepare_source(job, index):
     index = job["items"][index].get("copy_of", index)
     item = job["items"][index]
     root = jobs.directory(job["id"])
-    source = jobs.source_path(job["id"], index)
+    source = storage.materialize(jobs.source_path(job["id"], index))
     if item["kind"] == "link" and not source.exists():
         reserved = sum(entry.get("size", 0) for entry in job["items"] if "copy_of" not in entry)
         remaining = jobs.JOB_LIMIT - reserved
@@ -37,6 +40,7 @@ def prepare_source(job, index):
         job["message"] = f"正在下载 {item['name']}"
         jobs.save(job)
         media.download(item["url"], source, min(jobs.FILE_LIMIT, remaining))
+        storage.put(source, verify=True)
     if item["kind"] == "link":
         item["size"] = source.stat().st_size
     return root, source
@@ -107,7 +111,7 @@ def recognize_parts(job, parts, cache, label, item=None):
 def source_text(job, index):
     item = job["items"][index]
     root, source = prepare_source(job, index)
-    transcript = root / f"transcript-{index}.txt"
+    transcript = storage.materialize(root / f"transcript-{index}.txt")
     cache = root / f"segments-{index}"
     if transcript.exists():
         return transcript.read_text(encoding="utf-8")
@@ -123,7 +127,7 @@ def source_text(job, index):
 
 def merged_text(job, index, group):
     root = jobs.directory(job["id"])
-    transcript = root / f"raw-{index}.txt"
+    transcript = storage.materialize(root / f"raw-{index}.txt")
     if transcript.is_file():
         return transcript.read_text(encoding="utf-8")
     sources = []
@@ -240,7 +244,13 @@ def process(job):
     jobs.save(job)
     if job["state"] == "done":
         for index in range(len(job["items"])):
-            (root / f"transcript-{index}.txt").unlink(missing_ok=True)
+            storage.delete(root / f"transcript-{index}.txt")
+    # Media is a disposable processing cache once its verified S3 object exists.
+    if storage.enabled():
+        for index in range(len(job["items"])):
+            source = jobs.source_path(job["id"], index)
+            if storage.record(source):
+                source.unlink(missing_ok=True)
 
 
 def main():
