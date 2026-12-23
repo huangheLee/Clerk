@@ -266,7 +266,7 @@ button.task-file-name:disabled { color: var(--muted); text-decoration: none; cur
 .history-add-group:disabled { opacity: .55; cursor: default; }
 .history-create-group-dialog { width: min(24rem, calc(100% - 24px)); padding: 24px; border: 1px solid var(--line); border-radius: 14px; }
 .history-create-group-dialog::backdrop { background: #14292266; }
-#history-default-filters { flex: none; }
+#history-default-filters { flex: none; margin-left: 12rem; }
 .history-toolbar button { flex: none; }
 @media (max-width: 480px) {
   #history-default-filters, .history-toolbar { gap: 4px; }
@@ -1740,7 +1740,7 @@ a.task-file-name:hover { text-decoration-thickness: 2px; color: var(--green); }
 #history h1, .task-details h1 { font-size: clamp(22px, 3vw, 30px); }
 #history .card-heading { align-items: center; min-height: 56px; margin-bottom: 14px; }
 #history .history-heading-actions { grid-column: 3 / 5; justify-self: end; }
-#history .dictionary-group-nav { min-width: 0; }
+#history .dictionary-group-nav { grid-column: 1 / 3; justify-self: stretch; min-width: 0; }
 
 /* 整理规则 */
 #dictionary {
