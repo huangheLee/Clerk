@@ -105,3 +105,4 @@ body.embedded main{max-width:none;width:min(100%,80rem);margin:0 auto;padding:cl
 #poster-viewer{border:0;padding:0;background:transparent;max-width:92vw;max-height:92dvh;overflow:visible}
 #poster-viewer::backdrop{background:rgba(23,41,34,.78)}
 #poster-viewer img{display:block;max-width:92vw;max-height:92dvh;object-fit:contain;border-radius:8px;cursor:zoom-out}
+#detail-page .detail-poster-block .poster,#detail-page .detail-galleries .gallery img{background:transparent;border:0;box-shadow:none;filter:none}

@@ -72,3 +72,8 @@ test('embedded activities share the menu page width cap and button panel', () =>
   const html = fs.readFileSync('static/activities.html', 'utf8');
   assert.match(html, /<div class="toolbar-actions"[^>]*>\s*<button id="new-activity"/);
 });
+
+test('detail page poster and gallery images have no background, border, shadow, or filter', () => {
+  const css = fs.readFileSync('static/activities.css', 'utf8');
+  assert.match(css, /#detail-page \.detail-poster-block \.poster,#detail-page \.detail-galleries \.gallery img\{background:transparent;border:0;box-shadow:none;filter:none\}/);
+});
