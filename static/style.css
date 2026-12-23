@@ -1764,8 +1764,8 @@ a.task-file-name:hover { text-decoration-thickness: 2px; color: var(--green); }
 #dictionary-list-page:has(#prompts-tab[aria-selected="true"]) .dictionary-prompt-actions { display: flex; }
 #dictionary-list-page:has(#groups-tab[aria-selected="true"]) .dictionary-word-actions,
 #dictionary-list-page:has(#rules-tab[aria-selected="true"]) .dictionary-rule-actions { display: flex; }
-.dictionary-list-actions-row { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 12px; margin-bottom: 8px; }
-.dictionary-list-actions-row .dictionary-tabs { grid-column: 2; }
+.dictionary-list-actions-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 520px) minmax(0, 1fr); align-items: center; gap: 12px; margin-bottom: 8px; }
+.dictionary-list-actions-row .dictionary-tabs { grid-column: 2; width: 100%; }
 .dictionary-list-actions-row .dictionary-actions-panel { grid-column: 3; justify-self: end; width: max-content; max-width: 100%; min-height: 0; flex-wrap: wrap; }
 #templates-panel .dictionary-template-actions { display: flex; flex-direction: column; align-items: stretch; justify-content: flex-start; grid-column: auto; justify-self: stretch; width: 100%; min-height: 0; padding: 8px; }
 .dictionary-group-nav { display: flex; align-items: center; justify-content: flex-start; grid-column: 1; justify-self: start; gap: 6px; min-width: 0; max-width: 100%; }
