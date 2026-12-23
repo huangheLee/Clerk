@@ -1514,6 +1514,22 @@
   }
   window.addEventListener("scroll", closeMenus, true);
   window.addEventListener("resize", closeMenus);
+  // 点击落在同源 iframe（如线下活动）内部时，父页面收不到 pointerdown/focusin，需在 iframe 文档内补挂关闭监听。
+  function bindFrameMenuDismiss(frame) {
+    const bind = () => {
+      try {
+        const doc = frame.contentDocument;
+        if (!doc) return;
+        for (const type of ["pointerdown", "focusin"]) doc.addEventListener(type, () => closeMenus());
+      } catch (error) { /* 跨域/沙箱 iframe 无法绑定 */ }
+    };
+    frame.addEventListener("load", bind);
+    bind();
+  }
+  const activitiesFrame = $("activities-frame");
+  if (activitiesFrame) bindFrameMenuDismiss(activitiesFrame);
+  // 焦点移入任意 iframe（含沙箱编辑器）时父窗口 blur，兜底关闭悬浮菜单。
+  window.addEventListener("blur", () => closeMenus());
 
   async function copyDocumentLink(doc) {
     const url = new URL(location.href);
