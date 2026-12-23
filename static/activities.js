@@ -67,16 +67,22 @@ function renderActivities(items) {
     const poster = element('td');
     if (item.poster) { const img = element('img', undefined, 'list-poster'); img.src = assetUrl(item.poster); img.alt = ''; img.loading = 'lazy'; poster.append(img); }
     else poster.append(element('span', '—', 'muted'));
-    const count = element('td', String(item.attendee_count ?? 0));
-    const venue = element('td', item.venue || '—');
-    const date = element('td', item.date || '—');
+    const date = element('td', formatDate(item.date));
     const clock = element('td', item.time || '—');
-    row.append(name, poster, count, venue, date, clock); return row;
+    const venue = element('td', item.venue || '—');
+    const count = element('td', String(item.attendee_count ?? 0));
+    row.append(name, poster, date, clock, venue, count); return row;
   });
   $('activities').replaceChildren(...rows);
   $('activities-empty').hidden = items.length > 0;
   $('activities-empty').textContent = state.category
     ? '这个分组还没有活动，点击“新增活动”开始。' : '还没有分组，点击“新建分组”开始。';
+}
+function formatDate(value) {
+  if (!value) return '—';
+  const day = new Date(`${value}T00:00:00`);
+  if (Number.isNaN(day.getTime())) return value;
+  return `${value}（${['周日', '周一', '周二', '周三', '周四', '周五', '周六'][day.getDay()]}）`;
 }
 function formatPrice(value) {
   if (value === null || value === undefined || value === '') return '—';
@@ -86,10 +92,10 @@ function renderDetail(item) {
   $('detail-title').textContent = item.title;
   $('detail-back').href = `#category=${item.category_id}`;
   $('detail-meta').replaceChildren(...[
-    ['报名人数', `${item.attendees.length} 人`],
-    ['活动场地', item.venue || '—'],
-    ['活动日期', item.date || '—'],
+    ['活动日期', formatDate(item.date)],
     ['活动时间', item.time || '—'],
+    ['活动场地', item.venue || '—'],
+    ['报名人数', `${item.attendees.length} 人`],
     ['报名费', formatPrice(item.price)],
     ['收款人', item.payee || '—'],
   ].map(([label, value]) => {
@@ -213,7 +219,9 @@ function renderForm() {
   $('edit-name').value = item?.title || '';
   $('edit-venue').value = item?.venue || '';
   $('edit-date').value = item?.date || '';
-  $('edit-time').value = item?.time || '';
+  const [timeStart = '', timeEnd = ''] = (item?.time || '').split('-');
+  $('edit-time-start').value = timeStart;
+  $('edit-time-end').value = timeEnd;
   $('edit-price').value = item?.price ?? '';
   $('edit-payee').value = item?.payee || '';
   $('edit-copy').value = item?.copy || '';
@@ -256,8 +264,11 @@ $('activity-form').onsubmit = async event => {
   const submit = $('save-activity'); submit.disabled = true;
   try {
     const attendees = [...$('attendee-editor').children].map(row => Object.fromEntries([...row.querySelectorAll('input')].map(input => [input.dataset.field, input.value])));
+    const timeStart = $('edit-time-start').value, timeEnd = $('edit-time-end').value;
+    if (timeEnd && !timeStart) { notice('请先填写活动开始时间。'); return; }
     const data = {category_id: $('edit-category').value, title: $('edit-name').value, copy: $('edit-copy').value,
-      venue: $('edit-venue').value.trim(), date: $('edit-date').value, time: $('edit-time').value,
+      venue: $('edit-venue').value.trim(), date: $('edit-date').value,
+      time: timeStart && timeEnd ? `${timeStart}-${timeEnd}` : timeStart,
       price: $('edit-price').value === '' ? null : Number($('edit-price').value), payee: $('edit-payee').value.trim(),
       poster: state.poster, photos: state.photos, videos: state.videos, attendees};
     const item = await api(state.editing ? `/api/activities/${state.editing.id}` : '/api/activities', json(state.editing ? 'PUT' : 'POST', data));

@@ -158,8 +158,8 @@ def validate_data(db, data):
     if not isinstance(date, str) or (date and not re.fullmatch(r'\d{4}-\d{2}-\d{2}', date)):
         abort(400, '活动日期格式应为 YYYY-MM-DD。')
     clock = data.get('time') or ''
-    if not isinstance(clock, str) or (clock and not re.fullmatch(r'\d{2}:\d{2}', clock)):
-        abort(400, '活动时间格式应为 HH:MM。')
+    if not isinstance(clock, str) or (clock and not re.fullmatch(r'\d{2}:\d{2}(?:-\d{2}:\d{2})?', clock)):
+        abort(400, '活动时间格式应为 HH:MM 或 HH:MM-HH:MM 时间段。')
     price = data.get('price')
     if price in (None, ''):
         price = None
