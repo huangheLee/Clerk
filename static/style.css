@@ -1764,8 +1764,9 @@ a.task-file-name:hover { text-decoration-thickness: 2px; color: var(--green); }
 #dictionary-list-page:has(#prompts-tab[aria-selected="true"]) .dictionary-prompt-actions { display: flex; }
 #dictionary-list-page:has(#groups-tab[aria-selected="true"]) .dictionary-word-actions,
 #dictionary-list-page:has(#rules-tab[aria-selected="true"]) .dictionary-rule-actions { display: flex; }
-.dictionary-list-actions-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 8px; }
-.dictionary-list-actions-row .dictionary-actions-panel { width: max-content; max-width: 100%; min-height: 0; flex-wrap: wrap; }
+.dictionary-list-actions-row { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 12px; margin-bottom: 8px; }
+.dictionary-list-actions-row .dictionary-tabs { grid-column: 2; }
+.dictionary-list-actions-row .dictionary-actions-panel { grid-column: 3; justify-self: end; width: max-content; max-width: 100%; min-height: 0; flex-wrap: wrap; }
 #templates-panel .dictionary-template-actions { display: flex; flex-direction: column; align-items: stretch; justify-content: flex-start; grid-column: auto; justify-self: stretch; width: 100%; min-height: 0; padding: 8px; }
 .dictionary-group-nav { display: flex; align-items: center; justify-content: flex-start; grid-column: 1; justify-self: start; gap: 6px; min-width: 0; max-width: 100%; }
 .dictionary-group-tabs { display: flex; align-items: center; justify-content: flex-start; gap: 4px; min-width: 0; overflow-x: auto; scrollbar-width: thin; }
@@ -2483,4 +2484,10 @@ a.task-file-name:hover { text-decoration-thickness: 2px; color: var(--green); }
 }
 
 /* tab 功能说明行 */
-.dictionary-tab-desc { margin: 0 0 12px; font-size: 13px; }
+.dictionary-tab-desc { margin: 0 0 12px; font-size: 13px; text-align: center; }
+
+/* 窄屏：tab 组与操作按钮上下堆叠，均居中 */
+@media (max-width: 900px) {
+  .dictionary-list-actions-row { display: flex; flex-direction: column; align-items: center; }
+  .dictionary-list-actions-row .dictionary-actions-panel { justify-self: auto; }
+}
