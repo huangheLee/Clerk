@@ -413,6 +413,11 @@
             <div id="history-scroll" class="dictionary-group-tabs">
               <div id="history-custom"></div>
               <button type="button" id="history-add-group" class="dictionary-group-create" aria-label="添加分组" title="添加分组"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
+              <form id="history-create-group-form" hidden>
+                <label class="sr-only" for="history-create-group-name">分组名称</label>
+                <input id="history-create-group-name" type="text" maxlength="40" autocomplete="off" placeholder="分组名称">
+                <button type="submit" class="sr-only">添加分组</button>
+              </form>
               <div id="history-default-filters"></div>
             </div>
           </div>
@@ -423,18 +428,6 @@
         </div>
         <p id="history-group-message" class="meta" role="status" hidden></p>
         <p id="history-empty" class="card meta">此浏览器还没有转录任务。</p>
-        <dialog id="history-create-group-dialog" class="history-create-group-dialog" aria-labelledby="history-create-group-title">
-          <form id="history-create-group-form" class="form-stack">
-            <h2 id="history-create-group-title">添加分组</h2>
-            <label for="history-create-group-name">分组名称</label>
-            <input id="history-create-group-name" type="text" maxlength="40" required placeholder="输入分组名称">
-            <p id="history-create-group-error" class="error" role="alert" hidden></p>
-            <div class="document-actions directory-dialog-actions">
-              <button id="history-create-group-cancel" type="button" class="button secondary">取消</button>
-              <button id="history-create-group-submit" type="submit" class="button primary-small">添加</button>
-            </div>
-          </form>
-        </dialog>
         <p id="history-feedback" class="meta" role="status" hidden></p>
         <div class="history-table-wrap">
           <table class="history-table" aria-labelledby="history-title">

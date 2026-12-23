@@ -229,12 +229,6 @@ function showTaskGroups() {
   }
   const addGroup = $("history-add-group");
   addGroup.disabled = historyGroups.length >= 50;
-  addGroup.onclick = () => {
-    $("history-create-group-form").reset();
-    message("history-create-group-error");
-    $("history-create-group-dialog").showModal();
-    $("history-create-group-name").focus();
-  };
   $("history-custom").replaceChildren(...groupIds.map(groupButton));
   const filters = $("history-default-filters");
   filters.replaceChildren(groupButton(""), groupButton(null));
@@ -245,16 +239,42 @@ function showTaskGroups() {
     historyTask(entry, historyJobs.get(entry.id), members[entry.id])));
 }
 
-$("history-create-group-cancel").onclick = () => $("history-create-group-dialog").close();
-$("history-create-group-form").onsubmit = async event => {
+const historyCreateForm = $("history-create-group-form");
+const historyCreateName = $("history-create-group-name");
+let historyCreateBusy = false;
+function closeHistoryCreate() {
+  historyCreateForm.hidden = true;
+  $("history-add-group").hidden = false;
+  historyCreateName.value = "";
+}
+$("history-add-group").onclick = () => {
+  message("history-group-message");
+  $("history-add-group").hidden = true;
+  historyCreateForm.hidden = false;
+  historyCreateName.focus();
+};
+historyCreateName.onkeydown = event => {
+  if (event.key === "Escape") {
+    event.preventDefault();
+    closeHistoryCreate();
+    $("history-add-group").focus();
+  }
+};
+historyCreateName.onblur = () => {
+  if (!historyCreateForm.hidden) saveHistoryCreate();
+};
+historyCreateForm.onsubmit = event => {
   event.preventDefault();
+  saveHistoryCreate();
+};
+async function saveHistoryCreate() {
+  if (historyCreateForm.hidden || historyCreateBusy) return;
   const name = $("history-create-group-name").value.trim();
   if (!name) {
-    message("history-create-group-error", "请输入分组名称。");
+    closeHistoryCreate();
     return;
   }
-  const submit = $("history-create-group-submit");
-  submit.disabled = true;
+  historyCreateBusy = true;
   try {
     const settings = await api("/api/task-groups", {
       method: "POST",
@@ -264,15 +284,16 @@ $("history-create-group-form").onsubmit = async event => {
     historyGroups = settings.task_groups;
     historyFilter = historyGroups[historyGroups.length - 1].id;
     state.historySnapshot = null;
-    $("history-create-group-dialog").close();
+    closeHistoryCreate();
     showTaskGroups();
     message("history-group-message", `已添加分组「${name}」。`);
   } catch (error) {
-    message("history-create-group-error", error.message);
+    message("history-group-message", error.message);
+    historyCreateName.focus();
   } finally {
-    submit.disabled = false;
+    historyCreateBusy = false;
   }
-};
+}
 
 $("history-scroll").addEventListener("wheel", event => {
   if (event.deltaX || event.ctrlKey || event.shiftKey) return;

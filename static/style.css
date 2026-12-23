@@ -264,8 +264,9 @@ button.task-file-name:disabled { color: var(--muted); text-decoration: none; cur
 .history-add-group { display: inline-grid; place-items: center; flex: none; width: 28px; height: 28px; margin: 0 2px; padding: 0; border: 0; border-radius: 6px; background: transparent; color: var(--muted); font-size: 18px; font-weight: 400; line-height: 1; cursor: pointer; }
 .history-add-group:hover, .history-add-group:focus-visible { background: #f1f5f2; color: var(--green-dark); }
 .history-add-group:disabled { opacity: .55; cursor: default; }
-.history-create-group-dialog { width: min(24rem, calc(100% - 24px)); padding: 24px; border: 1px solid var(--line); border-radius: 14px; }
-.history-create-group-dialog::backdrop { background: #14292266; }
+#history-create-group-form { flex: none; width: 160px; }
+#history-create-group-form[hidden], #history-add-group[hidden] { display: none; }
+#history-create-group-name { height: 34px; padding: 4px 8px; font-size: 14px; }
 #history-default-filters { flex: none; margin-left: 12rem; }
 .history-toolbar button { flex: none; }
 @media (max-width: 480px) {
