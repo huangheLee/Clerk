@@ -705,7 +705,14 @@ function renderQuickList() {
       ensureDraftAndUpload();
     };
     actions.append(remove);
-    row.append(info, actions);
+    // 信息与操作同行，进度条单独通栏，与上方拖拽区同宽。
+    const line = node("div", "scan-line");
+    line.append(info, actions);
+    const bar = node("progress", "scan-progress");
+    bar.max = item.file.size;
+    bar.value = upload?.uploaded || 0;
+    bar.setAttribute("aria-label", `${item.name} 上传进度`);
+    row.append(line, bar);
     return row;
   }));
 }
