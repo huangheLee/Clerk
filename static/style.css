@@ -1778,7 +1778,7 @@ a.task-file-name:hover { text-decoration-thickness: 2px; color: var(--green); }
 .dictionary-group-tab { flex: none; max-width: 180px; padding: 9px 13px; border: 0; border-bottom: 2px solid transparent; background: transparent; color: var(--muted); font: inherit; cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .dictionary-group-tab:is([aria-selected="true"], [aria-pressed="true"]) { border-color: var(--green); color: var(--ink); font-weight: 650; }
 .dictionary-tab-panel:not([hidden]) { overflow: hidden; }
-#prompts-panel:not([hidden]) { overflow: visible; }
+#prompts-panel:not([hidden]), #templates-panel:not([hidden]) { overflow: visible; }
 @media (max-width: 1500px) {
   .dictionary-toolbar { display: flex; align-items: center; flex-direction: column; }
   .dictionary-group-nav { align-self: stretch; }
@@ -2478,3 +2478,8 @@ a.task-file-name:hover { text-decoration-thickness: 2px; color: var(--green); }
 }
 /* 提示词操作区与模板配置同款位置：右侧栏顶部、变量卡片上方 */
 #prompts-panel .dictionary-prompt-actions { display: flex; flex-direction: column; align-items: stretch; justify-content: flex-start; grid-column: auto; justify-self: stretch; width: 100%; min-height: 0; padding: 8px; }
+/* 窄屏单列堆叠时，两表单的编辑区与工具区同列同宽，切换 tab 位置一致 */
+@media (max-width: 680px) {
+  #workflow-prompts-form .workflow-prompt-tools, #workflow-templates-form .workflow-prompt-tools,
+  #workflow-prompts-form .workflow-prompt-editor, #workflow-templates-form .workflow-prompt-editor { grid-column: 1; }
+}
