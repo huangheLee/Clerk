@@ -143,7 +143,12 @@
         <iframe id="activities-frame" title="线下活动类别与详情" src="/activities?embed=1" loading="lazy"></iframe>
       </section>
       <section id="library" class="library-content" aria-label="工作台" hidden>
-        <div class="card-heading">
+        <div class="dictionary-toolbar workbench-toolbar">
+          <div class="dictionary-group-nav">
+            <div id="workbench-group-tabs" class="dictionary-group-tabs" role="tablist" aria-label="工作台分组"></div>
+            <button type="button" id="workbench-group-create" class="dictionary-group-create" aria-label="新建分组" title="新建分组" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
+          </div>
+        <div id="workbench-tools" class="dictionary-actions-panel workbench-actions" role="group" aria-label="画布操作">
           <div class="workbench-add-wrap">
             <button type="button" id="workbench-add" class="button secondary workbench-tool" aria-label="添加组件" title="添加组件" aria-haspopup="true" aria-expanded="false">添加</button>
             <div id="workbench-add-menu" class="workbench-add-menu" hidden>
@@ -156,6 +161,7 @@
           <button type="button" id="workbench-tidy" class="button secondary workbench-tool">对齐</button>
           <button type="button" id="workbench-center" class="button secondary workbench-tool">居中</button>
           <button type="button" id="workbench-edit" class="button secondary workbench-tool">编辑</button>
+        </div>
         </div>
         <div id="workbench" class="workbench"></div>
         <p id="workbench-message" class="meta" role="status" hidden></p>

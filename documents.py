@@ -134,6 +134,11 @@ def preferences(db=None):
             {"id": uuid.uuid5(uuid.NAMESPACE_URL, "zijing-group:" + name).hex, "name": name, "note": ""}
             for name in data["groups"]
         ]
+    if "workbenches" not in data:
+        # 旧画布按稳定分组 ID 迁移，分组改名或排序后仍属于同一分组。
+        data["workbenches"] = {}
+        if data.get("workbench") and data["task_groups"]:
+            data["workbenches"][data["task_groups"][0]["id"]] = data["workbench"]
     data["workflow_prompts"] = normalize_workflow_prompts(data.get("workflow_prompts", {}))
     data["workflow_templates"] = normalize_workflow_templates(data.get("workflow_templates", {}))
     return data

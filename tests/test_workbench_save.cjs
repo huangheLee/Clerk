@@ -12,7 +12,7 @@ for (const marginTop of ['0px', '-80px']) {
     const wrap = {style: {marginTop}, scrollLeft: 90};
     let sent, scroll;
     const context = vm.createContext({
-      workbenchWidgets: widgets,
+      workbenchWidgets: widgets, workbenchGroupId: "group-a", workbenchSavePending: Promise.resolve(true),
       $: () => wrap,
       window: {scrollX: 45, scrollTo: (x, y) => {scroll = [x, y];},
         scrollBy: (x, y) => {scroll = [45 + x, 500 + y];}},
@@ -34,7 +34,7 @@ test('tidy persists without trimming top or left whitespace', async () => {
   const widgets = [{id: 'card', x: 250, y: 280, w: 320, h: 120}];
   const wrap = {style: {marginTop: '-80px'}, scrollLeft: 90};
   let sent;
-  const context = vm.createContext({workbenchWidgets: widgets, $: () => wrap,
+  const context = vm.createContext({workbenchWidgets: widgets, workbenchGroupId: "group-a", workbenchSavePending: Promise.resolve(true), $: () => wrap,
     window: {scrollX: 45, scrollTo() {assert.fail('tidy must retain the viewport');},
       scrollBy() {assert.fail('tidy must retain the viewport');}},
     api: async (url, options) => {sent = JSON.parse(options.body); return sent;},

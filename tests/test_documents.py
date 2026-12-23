@@ -62,6 +62,39 @@ class DocumentWorkflowTest(unittest.TestCase):
         self.assertEqual(response.status_code, status, response.get_data(as_text=True))
         return response.json
 
+    def test_workbench_group_isolation_and_legacy_migration(self):
+        with jobs.transaction() as db:
+            settings = documents.preferences(db)
+            legacy = [{"id": "recent", "type": "recent", "x": 250, "y": 20, "w": 320, "h": 200}]
+            settings.pop("workbenches", None)
+            settings["workbench"] = legacy
+            documents.save_preferences(db, settings)
+        first = self.client.get("/api/workbench").json
+        self.assertEqual(first["widgets"], legacy)
+        original_id = first["group_id"]
+        settings = self.post("/api/task-groups", {"action": "create", "name": "新画布",
+                             "previous": documents.preferences()["task_groups"]})
+        second_id = settings["task_groups"][-1]["id"]
+        path = "/api/workbench?group=" + second_id
+        self.assertEqual(self.client.get(path).json["widgets"], [{"id": "recent", "type": "recent"}])
+        changed = [{"id": "recent", "type": "recent", "x": 650, "y": 80}]
+        self.assertEqual(self.put(path, {"widgets": changed})["widgets"], changed)
+        self.assertEqual(self.client.get("/api/workbench?group=" + original_id).json["widgets"], legacy)
+        settings = self.post("/api/task-groups", {"action": "edit", "id": original_id, "name": "改名",
+                             "previous": settings["task_groups"]})
+        self.post("/api/task-groups", {"action": "move", "id": original_id, "index": 1,
+                  "previous": settings["task_groups"]})
+        self.assertEqual(self.client.get("/api/workbench?group=" + original_id).json["widgets"], legacy)
+        self.assertEqual(self.client.get(path).json["widgets"], changed)
+        self.assertEqual(self.client.get("/api/workbench?group=missing").status_code, 404)
+        response = self.client.put("/api/workbench?group=missing", json={"widgets": changed}, headers=self.headers)
+        self.assertEqual(response.status_code, 404)
+        settings = documents.preferences()
+        self.post("/api/task-groups", {"action": "delete", "id": second_id,
+                  "previous": settings["task_groups"], "contents": settings["groups"]["新画布"]})
+        self.assertNotIn(second_id, documents.preferences()["workbenches"])
+        self.assertEqual(self.client.get("/api/workbench?group=" + original_id).json["widgets"], legacy)
+
     def test_task_group_migration_order_and_members(self):
         job = jobs.create([], [], {})
         content = {"words": ["紫荆"], "rules": {"紫金": "紫荆"}}

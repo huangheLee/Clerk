@@ -321,10 +321,19 @@ def workbench_widgets(data):
     return result
 
 
+def workbench_group(settings):
+    key = request.args.get("group") or settings["task_groups"][0]["id"]
+    if not any(group["id"] == key for group in settings["task_groups"]):
+        abort(404, "工作台分组不存在。")
+    return key
+
+
 @bp.get("/workbench")
 def workbench():
     settings = documents.preferences()
-    return {"widgets": settings.get("workbench") or [{"id": "recent", "type": "recent"}]}
+    key = workbench_group(settings)
+    return {"widgets": settings["workbenches"].get(key) or [{"id": "recent", "type": "recent"}],
+            "group_id": key, "task_groups": settings["task_groups"]}
 
 
 @bp.put("/workbench")
@@ -332,9 +341,10 @@ def update_workbench():
     widgets = workbench_widgets(payload())
     with jobs.transaction() as db:
         settings = documents.preferences(db)
-        settings["workbench"] = widgets
+        key = workbench_group(settings)
+        settings["workbenches"][key] = widgets
         documents.save_preferences(db, settings)
-    return {"widgets": widgets}
+    return {"widgets": widgets, "group_id": key}
 
 
 @bp.get("/task-groups/<key>/impact")
@@ -466,6 +476,7 @@ def manage_task_groups():
                 if activities_count(db, group["id"]) > 0:
                     abort(409, "该分组下还有线下活动，请先移动或删除活动。")
                 groups.remove(group)
+                settings["workbenches"].pop(group["id"], None)
                 del contents[group["name"]]
                 settings.get("workflow_prompts_by_group", {}).pop(group["name"], None)
                 settings.get("workflow_templates_by_group", {}).pop(group["name"], None)

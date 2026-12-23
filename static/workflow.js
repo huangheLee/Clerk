@@ -719,25 +719,97 @@
   // 工作台：最近编辑 + 自定义超链接表格；组件可拖拽排序，布局保存在服务端。
   let workbenchWidgets = null;
   let workbenchLoading = false;
+  let workbenchGroupId = null;
+  let workbenchGroups = [];
+  let workbenchLoad = 0;
+  let workbenchSavePending = Promise.resolve(true);
+  let workbenchCreateGroup = false;
   let workbenchDraft = null;
   let workbenchDeleting = null;
   const workbenchDialog = $("workbench-table-dialog");
   const workbenchDeleteDialog = $("workbench-delete-dialog");
 
-  async function ensureWorkbench() {
-    if (workbenchWidgets || workbenchLoading) return;
+  function renderWorkbenchGroupTabs() {
+    const host = $("workbench-group-tabs");
+    const scrollLeft = host.scrollLeft;
+    const selected = window.getSharedGroupId() || workbenchGroupId;
+    const existing = new Map([...host.children].map(tab => [tab.dataset.group, tab]));
+    const tabs = workbenchGroups.map(group => {
+      const tab = existing.get(group.id) || node("button", "dictionary-group-tab");
+      tab.type = "button";
+      tab.role = "tab";
+      tab.dataset.group = group.id;
+      tab.textContent = group.name;
+      tab.setAttribute("aria-selected", String(group.id === selected));
+      tab.onclick = () => {
+        if (group.id === workbenchGroupId && !workbenchLoading) return;
+        window.setSharedGroupId(group.id);
+        renderWorkbenchGroupTabs();
+        ensureWorkbench(true);
+      };
+      return tab;
+    });
+    host.replaceChildren(...tabs);
+    host.scrollLeft = scrollLeft;
+  }
+
+  async function ensureWorkbench(refresh = false) {
+    if (!refresh && (workbenchLoading || (workbenchWidgets && workbenchGroupId === window.getSharedGroupId()))) return;
+    const load = ++workbenchLoad;
+    const requestedGroup = window.getSharedGroupId();
     workbenchLoading = true;
+    const wrap = $("workbench");
+    wrap.inert = true;
+    $("workbench-tools").inert = true;
     try {
-      workbenchWidgets = (await api("/api/workbench")).widgets;
-    } catch (error) {
-      message("workbench-message", error.message);
-    } finally {
-      workbenchLoading = false;
+      if (!await workbenchSavePending) throw new Error("当前画布保存失败，请先重试保存再切换分组。");
+      if (load !== workbenchLoad) return;
+      if (workbenchEditing && workbenchWidgets && !await saveWorkbench({ trimTop: false }))
+        throw new Error("当前画布保存失败，请重试后再切换分组。");
+      if (load !== workbenchLoad) return;
+      await ensureTaskGroups();
+      const groups = (await api("/api/task-groups")).task_groups;
+      if (load !== workbenchLoad) return;
+      workbenchGroups = groups;
+      const group = groups.find(group => group.id === requestedGroup) || groups[0];
+      const data = await api(`/api/workbench?group=${encodeURIComponent(group.id)}`);
+      if (load !== workbenchLoad || $("library").hidden) return;
+      workbenchGroupId = group.id;
+      window.setSharedGroupId(group.id);
+      workbenchWidgets = data.widgets;
+      workbenchEditing = false;
+      wrap.classList.remove("editing");
+      wrap.style.marginTop = "0px";
+      wrap.scrollLeft = 0;
+      $("workbench-edit").textContent = "编辑";
+      clearWorkbenchSelection();
+      message("workbench-message");
+      renderWorkbenchGroupTabs();
+      $("workbench-group-create").disabled = false;
       renderWorkbench();
+    } catch (error) {
+      if (load === workbenchLoad) {
+        if (workbenchGroupId) window.setSharedGroupId(workbenchGroupId);
+        renderWorkbenchGroupTabs();
+        message("workbench-message", error.message);
+      }
+    } finally {
+      if (load === workbenchLoad) {
+        workbenchLoading = false;
+        wrap.inert = false;
+        $("workbench-tools").inert = false;
+      }
     }
   }
 
+  $("workbench-group-create").onclick = async () => {
+    if (workbenchWidgets && !await saveWorkbench({ trimTop: false })) return;
+    workbenchCreateGroup = true;
+    location.hash = "dictionary";
+  };
+
   async function saveWorkbench({ trimTop = true } = {}) {
+    if (!workbenchWidgets || !workbenchGroupId) return false;
     // 仅裁剪顶部空白并保留 2 格（20px）；左侧留白、横坐标及横向滚动位置保持原样。
     const wrap = $("workbench");
     const scrollLeft = wrap.scrollLeft;
@@ -750,18 +822,29 @@
       if (shift) for (const w of workbenchWidgets) w.y = (w.y || 0) + shift;
     }
     if (trimTop) wrap.style.marginTop = "0px";
-    try {
-      workbenchWidgets = (await api("/api/workbench", {
-        method: "PUT", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ widgets: workbenchWidgets }),
-      })).widgets;
-    } catch (error) {
-      message("workbench-message", error.message);
-    }
-    renderWorkbench();
-    wrap.scrollLeft = scrollLeft;
-    if (trimTop && oldMargin < 0) window.scrollTo(pageScrollX, 0);
-    else if (shift) window.scrollBy(0, shift);
+    const groupId = workbenchGroupId;
+    const body = JSON.stringify({ widgets: workbenchWidgets });
+    const previous = workbenchSavePending;
+    const save = (async () => {
+      await previous;
+      try {
+        const result = await api(`/api/workbench?group=${encodeURIComponent(groupId)}`, {
+          method: "PUT", headers: { "Content-Type": "application/json" }, body,
+        });
+        if (groupId !== workbenchGroupId || workbenchSavePending !== save) return true;
+        workbenchWidgets = result.widgets;
+      } catch (error) {
+        message("workbench-message", error.message);
+        return false;
+      }
+      renderWorkbench();
+      wrap.scrollLeft = scrollLeft;
+      if (trimTop && oldMargin < 0) window.scrollTo(pageScrollX, 0);
+      else if (shift) window.scrollBy(0, shift);
+      return true;
+    })();
+    workbenchSavePending = save;
+    return save;
   }
 
   function workbenchLink(cell) {
@@ -1458,7 +1541,7 @@
       $("workbench").classList.remove("editing");
       $("workbench-edit").textContent = "编辑";
       clearWorkbenchSelection();
-      await saveWorkbench();
+      if (!await saveWorkbench()) enterWorkbenchEdit();
     } else {
       enterWorkbenchEdit();
     }
@@ -3197,8 +3280,12 @@
   }
   function renderDictionaryGroupTabs() {
     const host = $("dictionary-group-tabs");
+    const scrollLeft = host.scrollLeft;
+    const existing = new Map([...host.children].map(tab => [tab.dataset.group, tab]));
     host.replaceChildren(...taskGroups.map(group => {
-      const tab = node("button", "dictionary-group-tab", group.name);
+      const tab = existing.get(group.id) || node("button", "dictionary-group-tab");
+      tab.dataset.group = group.id;
+      tab.textContent = group.name;
       tab.type = "button"; tab.role = "tab";
       tab.setAttribute("aria-selected", String(group.name === dictionaryGroupName));
       tab.onclick = async () => {
@@ -3224,6 +3311,7 @@
       };
       return tab;
     }));
+    host.scrollLeft = scrollLeft;
   }
 
   function attachEntryActions(item, label, hooks = {}) {
@@ -5127,6 +5215,11 @@
   async function dictionary(generation, manageId = "") {
     window.scrollTo(0, 0);
     selectDictionaryTab("groups");
+    if (workbenchGroups.length && !taskGroups.length) taskGroups = workbenchGroups;
+    if (taskGroups.length) {
+      dictionaryGroupName = taskGroups.find(group => group.id === window.getSharedGroupId())?.name || taskGroups[0].name;
+      renderDictionaryGroupTabs();
+    }
     $("dictionary-form").inert = true;
     $("group-create").disabled = true;
     message("extract-result");
@@ -5149,7 +5242,10 @@
       $("dictionary-form").inert = false;
       $("group-create").disabled = false;
       message("dictionary-message");
-      if (manageId) {
+      if (workbenchCreateGroup) {
+        workbenchCreateGroup = false;
+        openGroupEditor(null);
+      } else if (manageId) {
         const group = taskGroups.find(item => item.id === manageId);
         if (group) openGroupEditor(group);
       }
@@ -5214,6 +5310,11 @@
       message("document-message", "正在读取文档…");
       loadDocument(id, generation, autoReview);
     } else if (hash === "library" || hash === "documents" || !hash) {
+      if (hash !== "documents") {
+        if (taskGroups.length) workbenchGroups = taskGroups;
+        renderWorkbenchGroupTabs();
+        ensureWorkbench(true);
+      }
       window.scrollTo(0, 0);
       $("document-editor").hidden = true;
       renderDirectory();
