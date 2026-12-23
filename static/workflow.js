@@ -5311,7 +5311,8 @@
       return libraryItem({id: file.id, title: file.name, kind: file.kind || "文档", updated: file.updated}, true);
     const item = node("li");
     const link = node("a", "history-row");
-    link.href = file.url;
+    const previewable = ["audio", "video", "text"].includes(file.type);
+    link.href = previewable ? file.url + (file.url.includes("?") ? "&" : "?") + "preview=1" : file.url;
     link.target = "_blank";
     link.rel = "noopener";
     const title = node("span", "library-document-title");
@@ -5320,8 +5321,12 @@
     time.dateTime = updated.toISOString();
     const size = file.size ? displaySize(file.size) + " · " : "";
     title.append(node("strong", "", file.name), node("span", "meta", fileTypeNames[file.type] + " · " + size), time);
-    link.append(title, node("span", "button secondary", file.type === "image" ? "查看" : "下载"));
-    item.append(link);
+    link.append(title, node("span", "button secondary", "预览"));
+    const download = node("a", "button secondary file-center-download", "下载");
+    download.href = file.url;
+    download.download = file.name;
+    download.title = `下载 ${file.name}`;
+    item.append(link, download);
     return item;
   }
 

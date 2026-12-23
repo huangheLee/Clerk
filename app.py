@@ -1041,7 +1041,8 @@ def output(job_id, index):
     path = storage.materialize(jobs.directory(job_id) / f"output-{index}.txt")
     if not path.is_file():
         abort(404, "输出文件不存在。")
-    return send_file(path, as_attachment=True, download_name=job["groups"][index]["name"],
+    return send_file(path, as_attachment=not bool(request.args.get("preview")),
+                     download_name=job["groups"][index]["name"],
                      mimetype="text/plain", max_age=0)
 
 

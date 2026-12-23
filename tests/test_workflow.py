@@ -125,6 +125,10 @@ class WorkflowTest(unittest.TestCase):
             self.assertIn("译文（英语）", content)
             self.assertIn("filename*=UTF-8''", reply.headers["Content-Disposition"])
             reply.close()
+        with self.client.get(url + "/outputs/0?preview=1") as reply:
+            self.assertEqual(reply.status_code, 200)
+            self.assertIn("inline", reply.headers["Content-Disposition"])
+            self.assertEqual(reply.get_data(as_text=True), content)
         with self.client.get(url + "/files/0") as reply:
             self.assertEqual(reply.status_code, 200)
             self.assertEqual(reply.get_data(), audio)
