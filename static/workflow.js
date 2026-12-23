@@ -1582,50 +1582,52 @@
     handle.addEventListener("pointerup", finish);
     handle.addEventListener("pointercancel", finish);
   }
-  // 整理：仅做局部对齐，每个卡片移动不超过 10 格（100px），不整体重排。
-  // 列对齐：x 相近（≤100px）归为一列，对齐到最上方卡片的 x；宽度差≤5 格（50px）对齐其宽度。
-  // 行对齐：y 相近（≤100px）归为一行，对齐到最左卡片的 y。冲突重叠则保留原位。
+  // 整理：左右间距 2 格、上下间距 1 格；每轴移动最多 10 格，宽高变化最多 5 格。
   $("workbench-tidy").onclick = async () => {
-    if (!workbenchWidgets) return;
+    if (!workbenchWidgets || !$("workbench").clientWidth) return;
     const cards = [...$("workbench").children];
     const items = workbenchWidgets.map((widget, index) => ({
       widget, card: cards[index],
-      ox: Math.round((widget.x || 0) / 10) * 10, oy: Math.round((widget.y || 0) / 10) * 10,
+      ox: widget.x ?? cards[index].offsetLeft, oy: widget.y ?? cards[index].offsetTop,
       ow: cards[index].offsetWidth, oh: cards[index].offsetHeight,
     }));
-    // 阅读顺序（左上优先）处理并锚定，避免卡片跳位；每轴移动≤10 格（100px）。
     items.sort((a, b) => a.oy - b.oy || a.ox - b.ox);
     const placed = [];
-    const overlap = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
-    for (const it of items) {
-      let x = it.ox, y = it.oy, w = it.ow;
-      // 列对齐：对齐到已放置、x 相近（≤100）的最上方卡片；宽度差≤5 格对齐其宽度。
-      const col = placed.filter(p => Math.abs(p.x - it.ox) <= 100).sort((a, b) => a.y - b.y)[0];
-      if (col) { x = col.x; if (Math.abs(w - col.w) <= 50) w = col.w; }
-      // 行对齐：对齐到已放置、y 相近（≤100）的最左卡片。
-      const row = placed.filter(p => Math.abs(p.y - it.oy) <= 100).sort((a, b) => a.x - b.x)[0];
-      if (row) y = row.y;
-      // 间隔规则：同行右邻保持 2 格（20px）、同列下邻保持 1 格（10px），仅小幅推移。
-      for (const p of placed) {
-        if (Math.abs(p.y - y) < 10 && p.x < x && x < p.x + p.w + 20) {
-          const nx = p.x + p.w + 20;
-          if (Math.abs(nx - it.ox) <= 100) x = nx;
-        }
-        if (Math.abs(p.x - x) < 10 && p.y < y && y < p.y + p.h + 10) {
-          const ny = p.y + p.h + 10;
-          if (Math.abs(ny - it.oy) <= 100) y = ny;
-        }
+    for (const [index, it] of items.entries()) {
+      let x = it.ox, y = it.oy, w = it.ow, h = it.oh;
+      const col = placed.filter(p => Math.abs(p.x - it.ox) <= 100
+        && p.y + p.h <= it.oy).sort((a, b) => b.y + b.h - a.y - a.h)[0];
+      if (col) {
+        x = col.x;
+        if (Math.abs(w - col.w) <= 50) w = col.w;
       }
-      if (Math.abs(x - it.ox) > 100) x = it.ox;
-      if (Math.abs(y - it.oy) > 100) y = it.oy;
-      if (placed.some(p => overlap(p, { x, y, w, h: it.oh }))) { x = it.ox; y = it.oy; w = it.ow; }
-      it.widget.x = x;
-      it.widget.y = y;
-      it.widget.w = w;
-      it.card.style.left = x + "px";
-      it.card.style.top = y + "px";
+      const row = placed.filter(p => Math.abs(p.y - it.oy) <= 100
+        && p.x + p.w <= it.ox).sort((a, b) => b.x + b.w - a.x - a.w)[0];
+      if (row) {
+        y = row.y;
+        if (Math.abs(h - row.h) <= 50) h = row.h;
+      }
+      // 按投影相交找最近的左邻和上邻，宽间距也要收拢。
+      const left = placed.filter(p => p.x + p.w <= it.ox && p.y < y + h && y < p.y + p.h)
+        .sort((a, b) => b.x + b.w - a.x - a.w)[0];
+      if (left && Math.abs(left.x + left.w + 20 - it.ox) <= 100) x = left.x + left.w + 20;
+      const above = placed.filter(p => p.y + p.h <= it.oy && p.x < x + w && x < p.x + p.w)
+        .sort((a, b) => b.y + b.h - a.y - a.h)[0];
+      if (above && Math.abs(above.y + above.h + 10 - it.oy) <= 100) y = above.y + above.h + 10;
+      // 使用实际渲染尺寸校验，CSS 最小尺寸不能绕过变化上限。
       it.card.style.width = w + "px";
-      placed.push({ x, y, w, h: it.oh });
+      it.card.style.height = h + "px";
+      w = it.card.offsetWidth;
+      h = it.card.offsetHeight;
+      const others = placed.concat(items.slice(index + 1).map(p => ({ x: p.ox, y: p.oy, w: p.ow, h: p.oh })));
+      if (Math.abs(x - it.ox) > 100 || Math.abs(y - it.oy) > 100
+        || Math.abs(w - it.ow) > 50 || Math.abs(h - it.oh) > 50
+        || !workbenchFits({ x, y, w, h }, others)) {
+        x = it.ox; y = it.oy; w = it.ow; h = it.oh;
+      }
+      Object.assign(it.widget, { x, y, w, h });
+      Object.assign(it.card.style, { left: x + "px", top: y + "px", width: w + "px", height: h + "px" });
+      placed.push({ x, y, w, h });
     }
     sizeWorkbench();
     await saveWorkbench();
