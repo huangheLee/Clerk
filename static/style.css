@@ -2496,11 +2496,12 @@ a.task-file-name:hover { text-decoration-thickness: 2px; color: var(--green); }
 .workbench-text { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 14px; line-height: 1.6; color: var(--ink); }
 #workbench-text-dialog, #workbench-zone-dialog, #workbench-table-dialog { width: min(560px, calc(100% - 32px)); }
 /* 删除分组清单弹窗 */
-.group-delete-card { justify-items: stretch; text-align: left; max-width: 440px; }
+#group-delete-dialog { border: 0; border-radius: 16px; padding: 0; background: transparent; width: min(440px, calc(100% - 32px)); }
+.group-delete-card { justify-items: stretch; text-align: left; width: 100%; max-width: none; }
 .group-delete-card h2, .group-delete-card > .meta { text-align: center; }
 .group-delete-impact { list-style: none; margin: 4px 0; padding: 0; display: grid; gap: 6px; }
 .group-delete-item { display: grid; grid-template-columns: 1fr auto auto; align-items: center; gap: 10px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 8px; background: #f7faf8; }
 .group-delete-label { font-weight: 600; }
 .group-delete-count { font-variant-numeric: tabular-nums; color: var(--ink); }
 .group-delete-effect { font-size: 12px; }
-.group-delete-card .scan-controls { justify-content: center; margin-top: 6px; }
+.group-delete-card .scan-controls { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 10px; margin-top: 10px; }
