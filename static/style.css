@@ -1758,7 +1758,7 @@ a.task-file-name:hover { text-decoration-thickness: 2px; color: var(--green); }
 .dictionary-tab { position: relative; flex: none; padding: 9px 13px; border: 0; border-radius: 8px; background: transparent; color: var(--muted); text-align: left; font: inherit; font-weight: 650; white-space: nowrap; cursor: pointer; }
 .dictionary-tab[aria-selected="true"] { background: #eaf3ed; }
 .dictionary-tab[aria-selected="true"] { color: var(--ink); font-weight: 650; }
-.dictionary-tab[aria-selected="true"]::after { position: absolute; right: 0; bottom: 0; left: 0; height: 3px; border-radius: 0 0 8px 8px; background: var(--green); content: ""; }
+.dictionary-tab[aria-selected="true"]::after { position: absolute; right: 0; bottom: -7px; left: 0; height: 3px; border-radius: 2px; background: var(--green); content: ""; }
 .dictionary-actions-panel { display: none; align-items: center; justify-content: flex-end; gap: 6px; grid-column: 3; justify-self: end; width: 300px; min-height: 50px; padding: 6px 8px; border: 1px solid var(--line); border-radius: 12px; background: #fff; }
 #dictionary-list-page:has(#prompts-tab[aria-selected="true"]) .dictionary-prompt-actions,
 #dictionary-list-page:has(#templates-tab[aria-selected="true"]) .dictionary-template-actions { display: flex; }

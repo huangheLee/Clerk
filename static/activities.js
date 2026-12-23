@@ -27,7 +27,7 @@ async function route() {
       if (hash && !state.category) throw new Error('分组不存在。');
       show('categories-page');
       renderCategories();
-      for (const id of ['rename-category', 'delete-category', 'new-activity']) $(id).disabled = !state.category;
+      $('new-activity').disabled = !state.category;
       const items = state.category
         ? (await api(`/api/activity-categories/${state.category.id}/activities`)).items : [];
       if (version !== routeVersion) return;
@@ -297,15 +297,6 @@ $('activity-form').onsubmit = async event => {
 $('new-category').onclick = async () => {
   const name = prompt('分组名称'); if (!name?.trim()) return;
   try { const item = await api('/api/activity-categories', json('POST', {name})); location.hash = `category=${item.id}`; } catch (error) { notice(error.message); }
-};
-$('rename-category').onclick = async () => {
-  const name = prompt('新分组名称', state.category.name); if (!name?.trim()) return;
-  try { await api(`/api/activity-categories/${state.category.id}`, json('PATCH', {name})); route(); } catch (error) { notice(error.message); }
-};
-$('delete-category').onclick = async () => {
-  if (state.category.count > 0) { notice('分组中还有活动，请先移动或删除活动。'); return; }
-  if (!confirm(`删除分组“${state.category.name}”？`)) return;
-  try { await api(`/api/activity-categories/${state.category.id}`, {method: 'DELETE'}); location.hash = ''; route(); } catch (error) { notice(error.message); }
 };
 $('new-activity').onclick = () => { location.hash = 'new'; };
 $('edit-activity').onclick = () => { location.hash = `edit=${state.activity.id}`; };
