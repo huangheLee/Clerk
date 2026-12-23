@@ -9,7 +9,7 @@ if (new URLSearchParams(location.search).has('embed')) {
     const inline = Math.min(40, Math.max(16, vw * 0.03));
     document.querySelector('main').style.padding = `${block}px ${inline}px 48px`;
   };
-  document.documentElement.style.scrollbarGutter = 'stable';
+  // 外层页面已预留滚动条槽位，iframe 内不再重复预留，否则内容比外层菜单页窄一条滚动条。
   syncLayout();
   try { window.parent.addEventListener('resize', syncLayout); } catch { /* 忽略跨域 */ }
 }

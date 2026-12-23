@@ -25,7 +25,8 @@ test('embedded padding follows the outer viewport, not the iframe width', () => 
   assert.ok(classes.has('embedded'));
   // 外层 clamp(20px,3vw,36px) / clamp(16px,3vw,40px) 在 1440px 视口取上限。
   assert.equal(main.style.padding, '36px 40px 48px');
-  assert.equal(context.document.documentElement.style.scrollbarGutter, 'stable');
+  // 外层已预留滚动条槽位，iframe 内不重复预留，避免内容宽度收窄。
+  assert.equal(context.document.documentElement.style.scrollbarGutter, undefined);
 });
 
 test('parent resize keeps the group toolbar aligned with other menu pages', () => {
