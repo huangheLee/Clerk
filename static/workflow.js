@@ -1242,42 +1242,53 @@
       enterWorkbenchEdit();
     }
   };
-  // 整理：按行排列，左右间隔 2 格（20px）、上下间隔 1 格（10px）；
-  // 同一列宽度相差 5 格（50px）以内的卡片，自动对齐到该列最上方卡片的宽度。
+  // 整理：仅做局部对齐，每个卡片移动不超过 10 格（100px），不整体重排。
+  // 列对齐：x 相近（≤100px）归为一列，对齐到最上方卡片的 x；宽度差≤5 格（50px）对齐其宽度。
+  // 行对齐：y 相近（≤100px）归为一行，对齐到最左卡片的 y。冲突重叠则保留原位。
   $("workbench-tidy").onclick = async () => {
     if (!workbenchWidgets) return;
-    const wrap = $("workbench");
-    const width = wrap.clientWidth;
-    const cards = [...wrap.children];
-    workbenchWidgets.forEach((widget, index) => { widget.w = cards[index].offsetWidth; });
-    const flow = () => {
-      let x = 0, y = 0, rowH = 0;
-      workbenchWidgets.forEach((widget, index) => {
-        const w = widget.w, h = cards[index].offsetHeight;
-        if (x > 0 && x + w > width) { x = 0; y = Math.ceil((y + rowH + 10) / 10) * 10; rowH = 0; }
-        widget.x = x;
-        widget.y = y;
-        x += w + 20;
-        rowH = Math.max(rowH, h);
-      });
+    const cards = [...$("workbench").children];
+    const items = workbenchWidgets.map((widget, index) => ({
+      widget, card: cards[index],
+      ox: Math.round((widget.x || 0) / 10) * 10, oy: Math.round((widget.y || 0) / 10) * 10,
+      ow: cards[index].offsetWidth, oh: cards[index].offsetHeight,
+    }));
+    const cluster = (sorted, key, ref) => {
+      const groups = [];
+      for (const it of sorted) {
+        const g = groups.find(gr => Math.abs(gr[ref] - it[key]) <= 100);
+        if (g) g.items.push(it); else groups.push({ [ref]: it[key], items: [it] });
+      }
+      return groups;
     };
-    flow();
-    const columns = new Map();
-    workbenchWidgets.forEach(widget => {
-      if (!columns.has(widget.x)) columns.set(widget.x, []);
-      columns.get(widget.x).push(widget);
-    });
-    for (const list of columns.values()) {
-      list.sort((a, b) => a.y - b.y);
-      const topW = list[0].w;
-      for (const widget of list) if (Math.abs(widget.w - topW) <= 50) widget.w = topW;
+    for (const g of cluster([...items].sort((a, b) => a.ox - b.ox), "ox", "refX")) {
+      g.items.sort((a, b) => a.oy - b.oy);
+      const top = g.items[0];
+      for (const it of g.items) {
+        it.tx = top.ox;
+        it.tw = Math.abs(it.ow - top.ow) <= 50 ? top.ow : it.ow;
+      }
     }
-    flow();
-    workbenchWidgets.forEach((widget, index) => {
-      cards[index].style.left = widget.x + "px";
-      cards[index].style.top = widget.y + "px";
-      cards[index].style.width = widget.w + "px";
-    });
+    for (const g of cluster([...items].sort((a, b) => a.oy - b.oy), "oy", "refY")) {
+      g.items.sort((a, b) => a.ox - b.ox);
+      const left = g.items[0];
+      for (const it of g.items) it.ty = left.oy;
+    }
+    const placed = [];
+    const overlaps = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+    for (const it of items) {
+      let x = it.tx ?? it.ox, y = it.ty ?? it.oy, w = it.tw ?? it.ow;
+      if (Math.abs(x - it.ox) > 100) x = it.ox;
+      if (Math.abs(y - it.oy) > 100) y = it.oy;
+      if (placed.some(r => overlaps(r, { x, y, w, h: it.oh }))) { x = it.ox; y = it.oy; w = it.ow; }
+      it.widget.x = x;
+      it.widget.y = y;
+      it.widget.w = w;
+      it.card.style.left = x + "px";
+      it.card.style.top = y + "px";
+      it.card.style.width = w + "px";
+      placed.push({ x, y, w, h: it.oh });
+    }
     sizeWorkbench();
     await saveWorkbench();
   };

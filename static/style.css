@@ -2490,7 +2490,7 @@ a.task-file-name:hover { text-decoration-thickness: 2px; color: var(--green); }
 
 /* 工作台：加号浮动右上，整页（含原标题行）均为可拖移画布 */
 #library { position: relative; padding-top: 0; }
-#library .card-heading { position: absolute; top: 8px; right: clamp(16px, 5vw, 64px); z-index: 6; margin: 0; }
+#library .card-heading { position: fixed; top: 50%; right: clamp(16px, 3vw, 40px); transform: translateY(-50%); z-index: 6; margin: 0; }
 
 /* 文本组件 */
 .workbench-text { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 14px; line-height: 1.6; color: var(--ink); }
@@ -2510,7 +2510,9 @@ a.task-file-name:hover { text-decoration-thickness: 2px; color: var(--green); }
 .group-delete-effect { font-size: 12px; }
 .group-delete-card .scan-controls { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 10px; margin-top: 10px; }
 /* 工作台工具栏：加号 + 整理 + 编辑 */
-#library .card-heading { display: flex; align-items: center; gap: 8px; }
+#library .card-heading { display: flex; flex-direction: column; align-items: stretch; gap: 8px; }
+#library .card-heading .workbench-tool { width: 76px; min-height: 36px; padding: 8px 0; text-align: center; }
+#library .workbench-add-menu { right: calc(100% + 8px); top: 0; left: auto; }
 .workbench-tool { min-height: 32px; padding: 5px 12px; font-size: 13px; }
 /* 锁定态隐藏缩放手柄、光标默认；编辑态可拖拽 */
 .workbench:not(.editing) .workbench-edge, .workbench:not(.editing) .workbench-resize { display: none; }
