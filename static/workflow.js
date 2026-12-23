@@ -882,18 +882,20 @@
     card.dataset.widget = widget.id;
     const head = node("div", "workbench-head");
     head.title = inZone ? "按住拖动：区块内排序、拖入其他区块或拖出到画布" : "按住拖动，位置按 10px 网格吸附；拖入区块可归组";
-    head.append(node("h2", "", widget.type === "recent" ? "最近编辑" : widget.title));
+    head.append(node("h2", "", widget.type === "recent" ? "最近编辑" : widget.type === "text" ? "文本" : widget.title));
     if (widget.type !== "recent") {
       const actions = node("div", "workbench-actions");
       const edit = node("button", "text-button", "编辑");
       edit.type = "button";
-      edit.onclick = () => widget.type === "zone" ? openWorkbenchZoneEditor(widget) : openWorkbenchEditor(widget);
+      edit.onclick = () => widget.type === "zone" ? openWorkbenchZoneEditor(widget)
+        : widget.type === "text" ? openWorkbenchTextEditor(widget) : openWorkbenchEditor(widget);
       const remove = node("button", "text-button", "删除");
       remove.type = "button";
       remove.onclick = () => {
         workbenchDeleting = widget.id;
         $("workbench-delete-message").textContent = widget.type === "zone"
           ? `删除区块「${widget.title}」？区块内的卡片将移回画布。`
+          : widget.type === "text" ? "删除这个文本块？"
           : `删除表格「${widget.title}」？其中的超链接将一并移除。`;
         workbenchDeleteDialog.showModal();
       };
@@ -915,6 +917,9 @@
       body = node("div", "workbench-body workbench-zone-body");
       body.append(...widget.children.map((child) => workbenchWidgetCard(child, true)));
       if (!widget.children.length) body.append(node("p", "meta workbench-zone-hint", "把卡片拖到这里归组"));
+    } else if (widget.type === "text") {
+      body = node("div", "workbench-body");
+      body.append(node("div", "workbench-text", widget.text || ""));
     } else {
       body = node("div", "workbench-body");
       const table = node("table", "workbench-table");
@@ -1189,6 +1194,7 @@
   });
   $("workbench-add-table").onclick = () => { workbenchAddMenu.hidden = true; openWorkbenchEditor(null); };
   $("workbench-add-zone").onclick = () => { workbenchAddMenu.hidden = true; openWorkbenchZoneEditor(null); };
+  $("workbench-add-text").onclick = () => { workbenchAddMenu.hidden = true; openWorkbenchTextEditor(null); };
   $("workbench-add-row").onclick = () => {
     workbenchDraft.rows.push(workbenchDraft.rows[0].map(() => ({ text: "", url: "" })));
     workbenchDraft.rowColors.push("");
@@ -1280,6 +1286,39 @@
       workbenchWidgets.push(widget);
     }
     workbenchZoneDialog.close();
+    await saveWorkbench();
+  };
+
+  // 文本组件：自由文本备注卡片。
+  let workbenchTextDraft = null;
+  const workbenchTextDialog = $("workbench-text-dialog");
+  function openWorkbenchTextEditor(widget) {
+    workbenchTextDraft = widget ? { id: widget.id, text: widget.text || "" } : { id: workbenchId(), text: "" };
+    $("workbench-text-body").value = workbenchTextDraft.text;
+    message("workbench-text-error");
+    workbenchTextDialog.showModal();
+  }
+  $("workbench-text-cancel").onclick = () => workbenchTextDialog.close();
+  $("workbench-text-form").onsubmit = async (event) => {
+    event.preventDefault();
+    if (!workbenchWidgets) {
+      message("workbench-text-error", "工作台尚未加载完成，请稍候重试。");
+      return;
+    }
+    const widget = { id: workbenchTextDraft.id, type: "text", text: $("workbench-text-body").value };
+    const found = findWorkbenchWidget(widget.id);
+    if (found) {
+      if (Number.isFinite(found.widget.x)) { widget.x = found.widget.x; widget.y = found.widget.y; }
+      if (Number.isFinite(found.widget.w)) { widget.w = found.widget.w; widget.h = found.widget.h; }
+      found.parent[found.index] = widget;
+    } else {
+      if (countWorkbenchWidgets() >= 30) {
+        message("workbench-text-error", "工作台组件最多 30 个（含区块内卡片）。");
+        return;
+      }
+      workbenchWidgets.push(widget);
+    }
+    workbenchTextDialog.close();
     await saveWorkbench();
   };
 

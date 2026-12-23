@@ -151,6 +151,7 @@
             <div id="workbench-add-menu" class="workbench-add-menu" hidden>
               <button type="button" id="workbench-add-table">表格</button>
               <button type="button" id="workbench-add-zone">区块</button>
+              <button type="button" id="workbench-add-text">文本</button>
             </div>
           </div>
         </div>
@@ -797,6 +798,18 @@
         <p id="workbench-zone-error" class="error" role="alert" hidden></p>
         <div class="document-actions directory-dialog-actions">
           <button type="button" id="workbench-zone-cancel" class="button secondary">取消</button>
+          <button type="submit" class="button primary-small">保存</button>
+        </div>
+      </form>
+    </dialog>
+    <dialog id="workbench-text-dialog" aria-labelledby="workbench-text-title">
+      <form id="workbench-text-form" class="form-stack">
+        <h2 id="workbench-text-title">编辑文本</h2>
+        <label class="field-label" for="workbench-text-body">文本内容</label>
+        <textarea id="workbench-text-body" rows="8" maxlength="20000" placeholder="输入备注、说明或任意文本"></textarea>
+        <p id="workbench-text-error" class="error" role="alert" hidden></p>
+        <div class="document-actions directory-dialog-actions">
+          <button type="button" id="workbench-text-cancel" class="button secondary">取消</button>
           <button type="submit" class="button primary-small">保存</button>
         </div>
       </form>

@@ -219,7 +219,7 @@ def workbench_widget(widget, seen, top=True):
     if len(seen) > 30:
         abort(400, "工作台组件数量无效（含区块内卡片最多 30 个）。")
     kind = widget.get("type")
-    if kind not in ("recent", "table", "zone") or (kind == "zone" and not top):
+    if kind not in ("recent", "table", "zone", "text") or (kind == "zone" and not top):
         abort(400, "工作台组件类型无效。")
     entry = {"id": wid, "type": kind}
     color = workbench_color(widget.get("color", ""))
@@ -256,6 +256,8 @@ def workbench_widget(widget, seen, top=True):
         if not isinstance(children, list) or len(children) > 10:
             abort(400, "区块内卡片数量无效（最多 10 个）。")
         entry["children"] = [workbench_widget(child, seen, top=False) for child in children]
+    elif kind == "text":
+        entry["text"] = text_value(widget.get("text", ""), 20000, allow_empty=True)
     if top:
         # 自由画布坐标与尺寸（10px 网格吸附在客户端完成）；旧布局缺省时由前端自动摆放。
         for key in ("x", "y", "w", "h"):
