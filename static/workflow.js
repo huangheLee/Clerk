@@ -2635,7 +2635,7 @@
   function renderDictionaryGroupTabs() {
     const host = $("dictionary-group-tabs");
     host.replaceChildren(...taskGroups.map(group => {
-      const tab = node("button", "dictionary-group-tab", group.name);
+      const tab = node("button", "history-group", group.name);
       tab.type = "button"; tab.role = "tab";
       tab.setAttribute("aria-selected", String(group.name === dictionaryGroupName));
       tab.onclick = async () => {
