@@ -1605,7 +1605,7 @@
     wrap.scrollLeft = 0;
     await saveWorkbench({ trimTop: false });
   };
-  // 对齐：依次对齐左边、右边、宽度；累计移动最多 10 格，宽度变化最多 5 格。
+  // 对齐：先校正同行顶边，再对齐左边、右边、宽度；每轴累计移动最多 10 格，宽度变化最多 5 格。
   $("workbench-tidy").onclick = async () => {
     if (!workbenchWidgets || !$("workbench").clientWidth) return;
     const cards = [...$("workbench").children];
@@ -1616,22 +1616,42 @@
       ow: cards[index].offsetWidth, w: cards[index].offsetWidth, h: cards[index].offsetHeight,
     }));
     items.sort((a, b) => a.y - b.y || a.x - b.x);
-    // 以最上方组件为列基准，不对画布边缘归零；只对齐纵向不相交的组件。
-    const columns = [];
-    for (const item of items) {
-      const column = columns.filter(group => Math.abs(group[0].ox - item.ox) <= 100
-        && group.every(p => p.y + p.h <= item.y || item.y + item.h <= p.y))
-        .sort((a, b) => Math.abs(a[0].ox - item.ox) - Math.abs(b[0].ox - item.ox))[0];
-      if (column) column.push(item);
-      else columns.push([item]);
-    }
     const valid = (item, rect) => rect.x >= 0 && Math.abs(rect.x - item.ox) <= 100
+      && Math.abs(rect.y - item.oy) <= 100
       && Math.abs(rect.w - item.ow) <= 50
       && workbenchFits(rect, items.filter(other => other !== item));
     const place = (item, rect) => {
       Object.assign(item, rect);
       Object.assign(item.card.style, { left: item.x + "px", top: item.y + "px", width: item.w + "px" });
     };
+    // 文本标签和占位条不作为卡片/区块的对齐基准。
+    const alignable = items.filter(item => !["text", "spacer"].includes(item.widget.type));
+    const rows = [];
+    for (const item of [...alignable].sort((a, b) => a.x - b.x || a.y - b.y)) {
+      const row = rows.filter(group => Math.abs(group[0].oy - item.oy) <= 100
+        && group.every(p => p.x + p.w <= item.x || item.x + item.w <= p.x)
+        && group[0].y < item.y + item.h && item.y < group[0].y + group[0].h)
+        .sort((a, b) => Math.abs(a[0].oy - item.oy) - Math.abs(b[0].oy - item.oy))[0];
+      if (row) row.push(item);
+      else rows.push([item]);
+    }
+    // 先保持同行顶边一致，再执行列的左、右、宽度对齐。
+    for (const [anchor, ...members] of rows) {
+      for (const item of members) {
+        if (item.y === anchor.y) continue;
+        const rect = { x: item.x, y: anchor.y, w: item.w, h: item.h };
+        if (valid(item, rect)) place(item, rect);
+      }
+    }
+    // 以最上方组件为列基准，不对画布边缘归零；只对齐纵向不相交的组件。
+    const columns = [];
+    for (const item of [...alignable].sort((a, b) => a.y - b.y || a.x - b.x)) {
+      const column = columns.filter(group => Math.abs(group[0].ox - item.ox) <= 100
+        && group.every(p => p.y + p.h <= item.y || item.y + item.h <= p.y))
+        .sort((a, b) => Math.abs(a[0].ox - item.ox) - Math.abs(b[0].ox - item.ox))[0];
+      if (column) column.push(item);
+      else columns.push([item]);
+    }
     // 1. 左对齐：只移动，保留原宽度和高度。
     for (const [anchor, ...members] of columns) {
       for (const item of members) {
@@ -1642,6 +1662,8 @@
     // 2. 右对齐：仍只移动，以上一步的同列基准为准。
     for (const [anchor, ...members] of columns) {
       for (const item of members) {
+        // 宽差超过 5 格时无法统一宽度，保留已完成的左对齐。
+        if (item.x === anchor.x && Math.abs(anchor.w - item.ow) > 50) continue;
         const rect = { x: anchor.x + anchor.w - item.w, y: item.y, w: item.w, h: item.h };
         if (valid(item, rect)) place(item, rect);
       }

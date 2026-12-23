@@ -3,7 +3,7 @@ const {test} = require('node:test');
 const fs = require('node:fs');
 const vm = require('node:vm');
 const source = fs.readFileSync('static/workflow.js', 'utf8');
-const handler = source.slice(source.indexOf('  $("workbench-center").onclick'), source.indexOf('  // 对齐：依次对齐左边'));
+const handler = source.slice(source.indexOf('  $("workbench-center").onclick'), source.indexOf('  $("workbench-tidy").onclick'));
 
 async function center(input, width = 1200) {
   const widgets = structuredClone(input);

@@ -38,7 +38,7 @@ async function align(rects, limits = {}) {
   await button.onclick();
   widgets.forEach((r, i) => {
     assert.ok(Math.abs(r.x - rects[i].x) <= 100);
-    assert.equal(r.y, rects[i].y);
+    assert.ok(Math.abs(r.y - rects[i].y) <= 100);
     assert.equal(r.h, rects[i].h);
     assert.ok(Math.abs(r.w - rects[i].w) <= 50);
     assert.equal(cards[i].offsetWidth, r.w);
@@ -75,9 +75,9 @@ test('allow widening by exactly five cells', async () => {
   assert.equal(r[1].x, 250);
   assert.equal(r[1].w, 350);
 });
-test('skip width changes over five cells but retain right alignment', async () => {
+test('retain left alignment when width difference exceeds five cells', async () => {
   const {widgets: r} = await align([{x: 250, y: 180, w: 320, h: 120}, {x: 280, y: 350, w: 380, h: 120}]);
-  assert.equal(r[1].x, 190);
+  assert.equal(r[1].x, 250);
   assert.equal(r[1].w, 380);
 });
 test('check cumulative movement against original position on every pass', async () => {
@@ -97,4 +97,34 @@ test('collision blocks alignment without moving unrelated widgets', async () => 
 });
 test('workbench action is labeled align', () => {
   assert.match(fs.readFileSync('static/index.html', 'utf8'), /id="workbench-tidy"[^>]*>对齐<\/button>/);
+});
+
+test('align the supplied workbench: bottom todo with zone and lecturer with left todo', async () => {
+  const input = [
+    {type: 'zone', x: 262, y: 110, w: 330, h: 907},
+    {type: 'zone', x: 612, y: 110, w: 330, h: 557},
+    {type: 'recent', x: 962, y: 110, w: 360, h: 456},
+    {type: 'table', x: 612, y: 677, w: 330, h: 274},
+    {type: 'table', x: 962, y: 690, w: 360, h: 194},
+    {type: 'text', x: 332, y: 20, w: 360, h: 40},
+    {type: 'table', x: 232, y: 1030, w: 460, h: 304},
+    {type: 'spacer', x: 1084, y: 1030, w: 180, h: 80},
+  ];
+  const {widgets: r} = await align(input);
+  assert.equal(r[6].x, r[0].x);
+  assert.equal(r[6].x, 262);
+  assert.equal(r[6].w, 460);
+  assert.equal(r[4].y, r[3].y);
+  assert.equal(r[4].y, 677);
+  assert.deepEqual(r[5], input[5]);
+  assert.deepEqual(r[7], input[7]);
+  assert.deepEqual((await align(r)).widgets, r);
+});
+test('do not align a row when the move would collide with the card above', async () => {
+  const {widgets: r} = await align([
+    {x: 250, y: 110, w: 320, h: 120},
+    {x: 600, y: 0, w: 320, h: 150},
+    {x: 600, y: 160, w: 320, h: 120},
+  ]);
+  assert.equal(r[2].y, 160);
 });
