@@ -2618,6 +2618,9 @@
     allGroupsData = {...data.groups};
     $("group-rows").replaceChildren(...taskGroups.map(taskGroupRow));
     if (!taskGroups.some(group => group.name === dictionaryGroupName)) dictionaryGroupName = taskGroups[0]?.name || "";
+    // 本页实际选中的分组同步回「音频转录」，两页切换保持选择一致。
+    const selectedNow = taskGroups.find(group => group.name === dictionaryGroupName);
+    if (selectedNow) historyFilter = selectedNow.id;
     renderDictionaryGroupTabs();
     applyDictionaryGroup();
     const selectedGroup = taskGroups.find(group => group.name === dictionaryGroupName) || null;
@@ -2646,6 +2649,7 @@
         }
         if (load !== dictionaryGroupLoad) return;
         dictionaryGroupName = group.name;
+        historyFilter = group.id;
         manageGroup = group;
         renderManageLists(group);
         renderDictionaryGroupTabs(); applyDictionaryGroup();
@@ -4457,6 +4461,8 @@
     message("dictionary-message", "正在读取词表…");
     try {
       await ensureTaskGroups();
+      // 带入「音频转录」选中的分组；全部/未分组无对应时置空，由 fillDictionary 回退第一个已添加分组。
+      dictionaryGroupName = (historyFilter && historyGroups.find(group => group.id === historyFilter)?.name) || "";
       const [data, promptData, templateData] = await Promise.all([
         api("/api/dictionary"), api(`/api/workflow-prompts?group=${encodeURIComponent(dictionaryGroupName || "默认")}`), api(`/api/workflow-templates?group=${encodeURIComponent(dictionaryGroupName || "默认")}`),
       ]);
