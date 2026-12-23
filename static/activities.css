@@ -2,13 +2,13 @@
 :root body.embedded header{display:none}
 body.embedded main{max-width:none;margin:0;padding:24px}
 /* 分组栏与「音频转录」页完全同款（样式值同 style.css） */
-.dictionary-group-nav{display:flex;align-items:center;justify-content:flex-start;gap:6px;min-width:0;max-width:100%}
+.dictionary-group-nav{display:flex;align-items:center;justify-content:flex-start;gap:6px;min-width:0;max-width:100%;font-family:"Inter","PingFang SC","Microsoft YaHei","Noto Sans CJK SC",system-ui,sans-serif;line-height:1.5}
 .dictionary-group-tabs{display:flex;align-items:center;justify-content:flex-start;gap:4px;min-width:0;overflow-x:auto;scrollbar-width:thin}
 .dictionary-group-create{display:inline-grid;place-items:center;flex:0 0 34px;width:34px;height:34px;padding:0;border:1px solid #dfe8e2;border-radius:9px;background:#fff;color:#0e4a3c;cursor:pointer}
 .dictionary-group-create svg{display:block;width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
 .dictionary-group-create:hover{border-color:#14624f;background:#eaf3ed}
 .dictionary-group-create:disabled{opacity:.55;cursor:default}
-.dictionary-group-tab{flex:none;max-width:180px;padding:9px 13px;border:0;border-bottom:2px solid transparent;background:transparent;color:#53675f;font:inherit;cursor:pointer;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dictionary-group-tab{flex:none;max-width:180px;padding:9px 13px;border:0;border-bottom:2px solid transparent;border-radius:0;background:transparent;color:#53675f;font:inherit;cursor:pointer;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .dictionary-group-tab:is([aria-selected="true"],[aria-pressed="true"]){border-color:#14624f;color:#172922;font-weight:650}
 .categories-heading{justify-content:flex-end;margin-bottom:10px}
 .category-heading{justify-content:flex-end;margin-top:8px;margin-bottom:4px}.category-heading button{font-size:13px;padding:6px 10px;background:#fff;color:#14624f}
