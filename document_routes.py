@@ -304,6 +304,15 @@ def new_group(name):
     return {"id": uuid.uuid4().hex, "name": name, "note": ""}
 
 
+TASK_GROUP_MENUS = ("transcription", "activities")
+
+
+def task_group_menus(value):
+    if not isinstance(value, list) or any(m not in TASK_GROUP_MENUS for m in value):
+        abort(400, "显示菜单设置无效。")
+    return [m for m in TASK_GROUP_MENUS if m in value]
+
+
 @bp.post("/task-groups")
 def manage_task_groups():
     data = payload()
@@ -380,6 +389,10 @@ def manage_task_groups():
                     if conflict:
                         abort(400, f"替换规则「{conflict[0]}」的替换前文本包含专有名词「{conflict[1]}」，请修改后再保存。")
                 group.update(name=name, note=note)
+                if action == "create":
+                    group["menus"] = task_group_menus(data.get("menus", ["transcription"]))
+                elif "menus" in data:
+                    group["menus"] = task_group_menus(data["menus"])
             elif action == "move":
                 index = data.get("index")
                 if type(index) is not int or not 0 <= index < len(groups):

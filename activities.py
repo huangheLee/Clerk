@@ -91,7 +91,8 @@ def payload():
 @bp.get('/api/activity-categories')
 def categories():
     with closing(jobs.connection()) as db:
-        groups = documents.preferences(db)['task_groups']
+        groups = [g for g in documents.preferences(db)['task_groups']
+                  if 'activities' in g.get('menus', ['transcription', 'activities'])]
         counts = dict(db.execute('SELECT category_id, COUNT(*) FROM activities GROUP BY category_id'))
     return {'items': [{'id': g['id'], 'name': g['name'], 'count': counts.get(g['id'], 0)} for g in groups]}
 
@@ -106,7 +107,7 @@ def create_category():
             abort(400, '最多只能创建 50 个分组。')
         if name in ('未分组', '全部任务') or any(g['name'] == name for g in groups):
             abort(400, '分组名已使用，请更换名称。')
-        group = {'id': uuid.uuid4().hex, 'name': name, 'note': ''}
+        group = {'id': uuid.uuid4().hex, 'name': name, 'note': '', 'menus': ['activities']}
         groups.append(group)
         settings['groups'][name] = {'words': [], 'rules': {}}
         documents.save_preferences(db, settings)

@@ -2653,6 +2653,7 @@
         manageGroup = group;
         renderManageLists(group);
         renderDictionaryGroupTabs(); applyDictionaryGroup();
+        if ($("config-tab").getAttribute("aria-selected") === "true") renderGroupConfig();
         try {
           const [p, t] = await Promise.all([
             api(`/api/workflow-prompts?group=${encodeURIComponent(group.name)}`),
@@ -2872,8 +2873,8 @@
 
   const groupEditorPage = $("history-group-page");
   const dictionaryListPage = $("dictionary-list-page");
-  const dictionaryTabs = {groups: $("groups-tab"), rules: $("rules-tab"), prompts: $("prompts-tab"), templates: $("templates-tab")};
-  const dictionaryPanels = {groups: $("groups-panel"), prompts: $("prompts-panel"), templates: $("templates-panel")};
+  const dictionaryTabs = {config: $("config-tab"), groups: $("groups-tab"), rules: $("rules-tab"), prompts: $("prompts-tab"), templates: $("templates-tab")};
+  const dictionaryPanels = {config: $("config-panel"), groups: $("groups-panel"), prompts: $("prompts-panel"), templates: $("templates-panel")};
   const workflowPromptKeys = ["review", "split", "structure", "translation_english", "translation_bilingual", "compose_script", "compose_notes"];
   let workflowPromptBaseline = Object.fromEntries(workflowPromptKeys.map(key => [key, ""]));
   let workflowPromptEditing = false;
@@ -2890,10 +2891,47 @@
   templateEditorHost.before(templateEditorHome);
 
   const dictionaryTabDescriptions = {
+    config: "修改分组名称、介绍，设置显示菜单或删除分组",
     groups: "翻译时的特殊用词和转录时的参考用词",
     rules: "转录识别时常见的错误替换规则",
     prompts: "文本处理要求",
     templates: "成文时固定的格式",
+  };
+
+  // 配置 tab：编辑当前选中分组的名称、介绍、显示菜单，并可删除。
+  function currentConfigGroup() {
+    return taskGroups.find(group => group.name === dictionaryGroupName) || taskGroups[0] || null;
+  }
+  function renderGroupConfig() {
+    const group = currentConfigGroup();
+    const form = $("group-config-form");
+    form.hidden = !group;
+    if (!group) return;
+    $("config-group-name").value = group.name;
+    $("config-group-note").value = group.note || "";
+    const menus = group.menus || ["transcription", "activities"];
+    $("config-menu-transcription").checked = menus.includes("transcription");
+    $("config-menu-activities").checked = menus.includes("activities");
+    $("config-delete-group").hidden = taskGroups.length === 1;
+    message("config-group-error");
+  }
+  $("group-config-form").onsubmit = event => {
+    event.preventDefault();
+    const group = currentConfigGroup();
+    if (!group) return;
+    const name = $("config-group-name").value.trim();
+    if (!name) { message("config-group-error", "请填写分组名称。"); return; }
+    const menus = ["transcription", "activities"].filter(key => $(`config-menu-${key}`).checked);
+    dictionaryGroupName = name;
+    changeTaskGroup("edit", {id: group.id, name, note: $("config-group-note").value.trim(), menus});
+  };
+  $("config-delete-group").onclick = () => {
+    const group = currentConfigGroup();
+    if (!group) return;
+    const contents = allGroupsData[group.name] || {words: [], rules: {}};
+    if (confirm(`删除「${group.name}」及其 ${groupWordCount(contents)} 个专有名词、${Object.keys(contents.rules).length} 条替换规则？该组任务会移至未分组。`)) {
+      changeTaskGroup("delete", {id: group.id, contents});
+    }
   };
 
   function selectDictionaryTab(name) {
@@ -2908,6 +2946,7 @@
     $("group-create").hidden = false;
     if (name === "prompts") setWorkflowPromptTab(activeWorkflowPromptKey);
     if (name === "templates") setWorkflowTemplateTab(activeWorkflowTemplateKey);
+    if (name === "config") renderGroupConfig();
   }
 
   for (const [name, tab] of Object.entries(dictionaryTabs)) {

@@ -2481,3 +2481,11 @@ a.task-file-name:hover { text-decoration-thickness: 2px; color: var(--green); }
 
 /* tab 功能说明行 */
 .dictionary-tab-desc { grid-column: 2; grid-row: 2; margin: 0; font-size: 13px; text-align: right; }
+/* 分组配置 tab */
+.group-config-form { display: grid; gap: 10px; max-width: 560px; padding: 18px 20px; background: #fff; border: 1px solid var(--line); border-radius: 12px; }
+.group-config-form input[type="text"], .group-config-form textarea { width: 100%; }
+.config-menus { display: flex; flex-wrap: wrap; gap: 16px; margin: 4px 0; padding: 12px 14px; border: 1px solid var(--line); border-radius: 10px; }
+.config-menus legend { padding: 0 6px; }
+.config-menus label { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; cursor: pointer; }
+.config-menus input { width: 16px; height: 16px; accent-color: var(--green); }
+.config-actions { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-top: 6px; }

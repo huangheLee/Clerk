@@ -178,7 +178,10 @@ window.addEventListener("scroll", hideGroupTip, { passive: true });
 
 function showTaskGroups() {
   hideGroupTip();
-  const groupIds = historyGroups.map(group => group.id);
+  // 分组栏只显示勾选了「音频转录」菜单的分组；移动任务仍可选全部分组。
+  const groupIds = historyGroups
+    .filter(group => (group.menus || ["transcription", "activities"]).includes("transcription"))
+    .map(group => group.id);
   const members = historyMembers;
   if (historyFilter && !groupIds.includes(historyFilter)) historyFilter = null;
   const matches = (entry, groupId) => groupId === null || (members[entry.id] || "") === groupId;

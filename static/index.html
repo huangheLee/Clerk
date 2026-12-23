@@ -168,6 +168,7 @@
           <button type="button" id="group-create" class="dictionary-group-create" aria-label="新建分组" title="新建分组" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
         </div>
           <div class="dictionary-tabs" role="tablist" aria-label="整理规则管理">
+            <button id="config-tab" class="dictionary-tab" type="button" role="tab" aria-controls="config-panel" aria-selected="false" tabindex="-1">配置</button>
             <button id="groups-tab" class="dictionary-tab" type="button" role="tab" aria-controls="groups-panel" aria-selected="true">专有名词 <span id="groups-tab-count" class="manage-count"></span></button>
             <button id="rules-tab" class="dictionary-tab" type="button" role="tab" aria-controls="groups-panel" aria-selected="false" tabindex="-1">文本替换 <span id="rules-tab-count" class="manage-count"></span></button>
             <button id="prompts-tab" class="dictionary-tab" type="button" role="tab" aria-controls="prompts-panel" aria-selected="false" tabindex="-1">提示词</button>
@@ -195,6 +196,24 @@
           </div>
           <p id="dictionary-tab-desc" class="meta dictionary-tab-desc"></p>
         </div>
+        <section id="config-panel" class="dictionary-tab-panel" role="tabpanel" aria-labelledby="config-tab" hidden>
+          <form id="group-config-form" class="group-config-form">
+            <label class="field-label" for="config-group-name">分组名称</label>
+            <input id="config-group-name" type="text" maxlength="160" required>
+            <label class="field-label" for="config-group-note">分组介绍</label>
+            <textarea id="config-group-note" rows="3" maxlength="2000" placeholder="填写分组用途、成员等说明"></textarea>
+            <fieldset class="config-menus">
+              <legend class="field-label">在以下菜单显示</legend>
+              <label><input type="checkbox" id="config-menu-transcription"> 音频转录</label>
+              <label><input type="checkbox" id="config-menu-activities"> 线下活动</label>
+            </fieldset>
+            <p id="config-group-error" class="error" role="alert" hidden></p>
+            <div class="config-actions">
+              <button type="button" id="config-delete-group" class="button danger">删除分组</button>
+              <button type="submit" class="button primary-small">保存</button>
+            </div>
+          </form>
+        </section>
         <section id="groups-panel" class="dictionary-tab-panel" role="tabpanel" aria-labelledby="groups-tab">
         <p id="dictionary-message" role="status" hidden></p>
         <p id="extract-result" class="meta" role="status" hidden></p>
