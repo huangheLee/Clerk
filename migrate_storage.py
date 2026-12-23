@@ -32,7 +32,15 @@ def migrate(evict=False):
             continue
         paths.append(path)
     total = 0
-    for path in sorted(paths, key=lambda p: p.stat().st_size):
+    pending = []
+    for path in paths:
+        # A previous interrupted run may already have verified and evicted this file.
+        # Keeping migration idempotent lets it resume from the remaining local files.
+        if not path.is_file() and storage.record(path):
+            continue
+        if path.is_file():
+            pending.append(path)
+    for path in sorted(pending, key=lambda p: p.stat().st_size):
         size = path.stat().st_size
         if evict and size + 512 * 1024 * 1024 > shutil.disk_usage(jobs.DATA).free:
             raise RuntimeError(f'Not enough space to verify {path.name} before eviction')
