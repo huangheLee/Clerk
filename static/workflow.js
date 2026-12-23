@@ -982,42 +982,41 @@
         if (inZone) {
           card.style.transform = `translate(${dx}px, ${dy}px)`;
         } else {
-          // 碰撞时先尝试整移，再沿单轴滑动，都不行则停在最后一个合法位置。
-          const targetX = Math.max(0, Math.round((originX + dx) / 10) * 10);
-          const targetY = Math.max(0, Math.round((originY + dy) / 10) * 10);
-          const w = card.offsetWidth, h = card.offsetHeight;
-          let nx = widget.x, ny = widget.y;
-          if (workbenchFits({ x: targetX, y: targetY, w, h }, others)) { nx = targetX; ny = targetY; }
-          else if (workbenchFits({ x: targetX, y: ny, w, h }, others)) nx = targetX;
-          else if (workbenchFits({ x: nx, y: targetY, w, h }, others)) ny = targetY;
-          widget.x = nx;
-          widget.y = ny;
-          card.style.left = nx + "px";
-          card.style.top = ny + "px";
+          // 自由跟随光标（允许视觉重叠），重叠时标记禁放，松手回弹原位。
+          widget.x = Math.max(0, Math.round((originX + dx) / 10) * 10);
+          widget.y = Math.max(0, Math.round((originY + dy) / 10) * 10);
+          card.style.left = widget.x + "px";
+          card.style.top = widget.y + "px";
           sizeWorkbench();
         }
         clearWorkbenchDropHints();
         hoverZone = null;
         hoverChild = null;
-        if (widget.type === "zone") return;
-        const under = document.elementFromPoint(moveEvent.clientX, moveEvent.clientY);
-        const zoneEl = under && under.closest(".workbench-zone");
-        if (!zoneEl || zoneEl === card) return;
-        hoverZone = zoneEl.dataset.widget;
-        zoneEl.classList.add("drop-target");
-        const childEl = under.closest(".workbench-child");
-        if (childEl && childEl !== card && zoneEl.contains(childEl)) {
-          hoverChild = childEl.dataset.widget;
-          const rect = childEl.getBoundingClientRect();
-          hoverBefore = moveEvent.clientY < rect.top + rect.height / 2;
-          childEl.classList.add(hoverBefore ? "drop-before" : "drop-after");
+        if (widget.type !== "zone") {
+          const under = document.elementFromPoint(moveEvent.clientX, moveEvent.clientY);
+          const zoneEl = under && under.closest(".workbench-zone");
+          if (zoneEl && zoneEl !== card) {
+            hoverZone = zoneEl.dataset.widget;
+            zoneEl.classList.add("drop-target");
+            const childEl = under.closest(".workbench-child");
+            if (childEl && childEl !== card && zoneEl.contains(childEl)) {
+              hoverChild = childEl.dataset.widget;
+              const rect = childEl.getBoundingClientRect();
+              hoverBefore = moveEvent.clientY < rect.top + rect.height / 2;
+              childEl.classList.add(hoverBefore ? "drop-before" : "drop-after");
+            }
+          }
+        }
+        if (!inZone) {
+          const fits = workbenchFits({ x: widget.x, y: widget.y, w: card.offsetWidth, h: card.offsetHeight }, others);
+          card.classList.toggle("invalid-drop", !fits && !hoverZone);
         }
       };
       const finish = (upEvent) => {
         dragHandle.removeEventListener("pointermove", move);
         dragHandle.removeEventListener("pointerup", finish);
         dragHandle.removeEventListener("pointercancel", finish);
-        card.classList.remove("dragging");
+        card.classList.remove("dragging", "invalid-drop");
         card.style.pointerEvents = "";
         card.style.transform = "";
         clearWorkbenchDropHints();
@@ -1040,21 +1039,34 @@
               if (childIndex >= 0) index = hoverBefore ? childIndex : childIndex + 1;
             }
             zone.children.splice(index, 0, movedWidget);
+            saveWorkbench();
           } else {
             message("library-message", "区块内最多 10 个卡片。");
+            renderWorkbench();
           }
-        } else if (inZone) {
+          return;
+        }
+        if (inZone) {
           const wrap = $("workbench");
           const rect = wrap.getBoundingClientRect();
+          const w = widget.w || 320, h = card.offsetHeight;
+          const x = Math.max(0, Math.round((upEvent.clientX - rect.left + wrap.scrollLeft - grabX) / 10) * 10);
+          const y = Math.max(0, Math.round((upEvent.clientY - rect.top - grabY) / 10) * 10);
+          // 拖出区块落到重叠处 → 回弹（留在区块）。
+          if (!workbenchFits({ x, y, w, h }, workbenchRects(null))) { renderWorkbench(); return; }
           const movedWidget = removeWorkbenchWidget(widget.id);
-          const w = movedWidget.w || 320, h = card.offsetHeight;
-          let x = Math.max(0, Math.round((upEvent.clientX - rect.left + wrap.scrollLeft - grabX) / 10) * 10);
-          let y = Math.max(0, Math.round((upEvent.clientY - rect.top - grabY) / 10) * 10);
-          const others = workbenchRects(null);
-          if (!workbenchFits({ x, y, w, h }, others)) ({ x, y } = findFreeSpot(w, h, others));
           movedWidget.x = x;
           movedWidget.y = y;
           workbenchWidgets.push(movedWidget);
+          saveWorkbench();
+          return;
+        }
+        // 画布顶层：仅不重叠时放置成功，重叠则回弹原位。
+        if (!workbenchFits({ x: widget.x, y: widget.y, w: card.offsetWidth, h: card.offsetHeight }, others)) {
+          widget.x = originX;
+          widget.y = originY;
+          renderWorkbench();
+          return;
         }
         saveWorkbench();
       };
@@ -1230,23 +1242,41 @@
       enterWorkbenchEdit();
     }
   };
-  // 整理：按行排列，左右间隔 2 格（20px）、上下间隔 1 格（10px）。
+  // 整理：按行排列，左右间隔 2 格（20px）、上下间隔 1 格（10px）；
+  // 同一列宽度相差 5 格（50px）以内的卡片，自动对齐到该列最上方卡片的宽度。
   $("workbench-tidy").onclick = async () => {
     if (!workbenchWidgets) return;
     const wrap = $("workbench");
     const width = wrap.clientWidth;
     const cards = [...wrap.children];
-    let x = 0, y = 0, rowH = 0;
+    workbenchWidgets.forEach((widget, index) => { widget.w = cards[index].offsetWidth; });
+    const flow = () => {
+      let x = 0, y = 0, rowH = 0;
+      workbenchWidgets.forEach((widget, index) => {
+        const w = widget.w, h = cards[index].offsetHeight;
+        if (x > 0 && x + w > width) { x = 0; y = Math.ceil((y + rowH + 10) / 10) * 10; rowH = 0; }
+        widget.x = x;
+        widget.y = y;
+        x += w + 20;
+        rowH = Math.max(rowH, h);
+      });
+    };
+    flow();
+    const columns = new Map();
+    workbenchWidgets.forEach(widget => {
+      if (!columns.has(widget.x)) columns.set(widget.x, []);
+      columns.get(widget.x).push(widget);
+    });
+    for (const list of columns.values()) {
+      list.sort((a, b) => a.y - b.y);
+      const topW = list[0].w;
+      for (const widget of list) if (Math.abs(widget.w - topW) <= 50) widget.w = topW;
+    }
+    flow();
     workbenchWidgets.forEach((widget, index) => {
-      const card = cards[index];
-      const w = card.offsetWidth, h = card.offsetHeight;
-      if (x > 0 && x + w > width) { x = 0; y = Math.ceil((y + rowH + 10) / 10) * 10; rowH = 0; }
-      widget.x = x;
-      widget.y = y;
-      card.style.left = x + "px";
-      card.style.top = y + "px";
-      x += w + 20;
-      rowH = Math.max(rowH, h);
+      cards[index].style.left = widget.x + "px";
+      cards[index].style.top = widget.y + "px";
+      cards[index].style.width = widget.w + "px";
     });
     sizeWorkbench();
     await saveWorkbench();
