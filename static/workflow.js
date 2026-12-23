@@ -736,6 +736,15 @@
   }
 
   async function saveWorkbench() {
+    // 保存前裁剪顶部多余画面：最顶部元素上方保留 2 格（20px），重置上扩产生的负 margin。
+    const wrap = $("workbench");
+    const hadNegMargin = (parseFloat(wrap.style.marginTop) || 0) < 0;
+    if (hadNegMargin && workbenchWidgets?.length) {
+      const minY = Math.min(...workbenchWidgets.map(w => w.y || 0));
+      const shift = 20 - minY;
+      if (shift) for (const w of workbenchWidgets) w.y = (w.y || 0) + shift;
+      wrap.style.marginTop = "0px";
+    }
     try {
       workbenchWidgets = (await api("/api/workbench", {
         method: "PUT", headers: { "Content-Type": "application/json" },
@@ -745,6 +754,7 @@
       message("library-message", error.message);
     }
     renderWorkbench();
+    if (hadNegMargin) window.scrollTo(0, 0);
   }
 
   function workbenchLink(cell) {
