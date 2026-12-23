@@ -302,6 +302,28 @@ def update_workbench():
     return {"widgets": widgets}
 
 
+@bp.get("/task-groups/<key>/impact")
+def task_group_impact(key):
+    # 删除分组前的影响清单：专有名词/替换规则/转录任务/线下活动数量。
+    with closing(jobs.connection()) as db:
+        settings = documents.preferences(db)
+        group = next((g for g in settings["task_groups"] if g["id"] == key), None)
+        if not group:
+            abort(404, "任务分组不存在。")
+        contents = settings["groups"].get(group["name"], {"words": [], "rules": {}})
+        tasks = db.execute("SELECT COUNT(*) FROM task_group_members WHERE group_id=?", (key,)).fetchone()[0]
+        activities = activities_count(db, key)
+    return {"name": group["name"], "words": len(contents.get("words", [])),
+            "rules": len(contents.get("rules", {})), "tasks": tasks, "activities": activities}
+
+
+def activities_count(db, key):
+    # 活动表由 activities 模块建立；未启用时按 0 处理。
+    if not db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='activities'").fetchone():
+        return 0
+    return db.execute("SELECT COUNT(*) FROM activities WHERE category_id=?", (key,)).fetchone()[0]
+
+
 def new_group(name):
     return {"id": uuid.uuid4().hex, "name": name, "note": ""}
 
@@ -406,6 +428,8 @@ def manage_task_groups():
                     abort(400, "请至少保留一个任务分组。")
                 if data.get("contents") != contents[group["name"]]:
                     abort(409, "分组内容已更新，请刷新后确认。")
+                if activities_count(db, group["id"]) > 0:
+                    abort(409, "该分组下还有线下活动，请先移动或删除活动。")
                 groups.remove(group)
                 del contents[group["name"]]
                 settings.get("workflow_prompts_by_group", {}).pop(group["name"], None)

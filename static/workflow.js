@@ -2966,11 +2966,49 @@
   };
   $("config-delete-group").onclick = () => {
     const group = currentConfigGroup();
-    if (!group) return;
-    const contents = allGroupsData[group.name] || {words: [], rules: {}};
-    if (confirm(`删除「${group.name}」及其 ${groupWordCount(contents)} 个专有名词、${Object.keys(contents.rules).length} 条替换规则？该组任务会移至未分组。`)) {
-      changeTaskGroup("delete", {id: group.id, contents});
+    if (group) openGroupDeleteDialog(group);
+  };
+
+  // 删除分组：自定义清单弹窗，罗列专有名词/替换规则/转录任务/线下活动的影响。
+  let groupDeleteTarget = null;
+  const groupDeleteDialog = $("group-delete-dialog");
+  async function openGroupDeleteDialog(group) {
+    groupDeleteTarget = group;
+    $("group-delete-name").textContent = `分组「${group.name}」`;
+    $("group-delete-impact").replaceChildren(node("li", "meta", "正在统计…"));
+    $("group-delete-warning").hidden = true;
+    $("group-delete-confirm").disabled = true;
+    groupDeleteDialog.showModal();
+    try {
+      const impact = await api(`/api/task-groups/${group.id}/impact`);
+      const items = [
+        ["专有名词", impact.words, "个", "删除"],
+        ["替换规则", impact.rules, "条", "删除"],
+        ["转录任务", impact.tasks, "个", "移至未分组"],
+        ["线下活动", impact.activities, "个", impact.activities ? "需先处理" : "无"],
+      ];
+      $("group-delete-impact").replaceChildren(...items.map(([label, count, unit, effect]) => {
+        const li = node("li", "group-delete-item");
+        li.append(node("span", "group-delete-label", label),
+          node("span", "group-delete-count", `${count} ${unit}`),
+          node("span", "group-delete-effect meta", effect));
+        return li;
+      }));
+      if (impact.activities > 0) {
+        $("group-delete-warning").textContent = `该分组下还有 ${impact.activities} 个线下活动，请先移动或删除活动后再删除分组。`;
+        $("group-delete-warning").hidden = false;
+      } else {
+        $("group-delete-confirm").disabled = false;
+      }
+    } catch (error) {
+      $("group-delete-impact").replaceChildren(node("li", "error", error.message));
     }
+  }
+  $("group-delete-cancel").onclick = () => groupDeleteDialog.close();
+  $("group-delete-confirm").onclick = () => {
+    const group = groupDeleteTarget;
+    groupDeleteDialog.close();
+    if (group) changeTaskGroup("delete", {id: group.id, contents: allGroupsData[group.name] || {words: [], rules: {}}});
   };
 
   function selectDictionaryTab(name) {
@@ -4274,12 +4312,7 @@
       }
       changeTaskGroup(group ? "edit" : "create", fields);
     };
-    $("history-delete-group").onclick = () => {
-      const contents = allGroupsData[group.name];
-      if (confirm(`删除「${group.name}」及其 ${groupWordCount(contents)} 个专有名词、${Object.keys(contents.rules).length} 条替换规则？该组任务会移至未分组。`)) {
-        changeTaskGroup("delete", {id: group.id, contents});
-      }
-    };
+    $("history-delete-group").onclick = () => openGroupDeleteDialog(group);
     if (group && addWord) addSpecializedWord(manageWordsList, "", managePersist);
     else if (group && addRule) addReplacementRule(manageRulesList, managePersist);
     else $("history-group-name").select();
