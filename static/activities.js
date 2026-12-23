@@ -25,7 +25,12 @@ async function api(path, options = {}) {
   return data;
 }
 function json(method, data) { return {method, headers: {'Content-Type': 'application/json'}, body: JSON.stringify(data)}; }
-async function loadCategories() { state.categories = (await api('/api/activity-categories')).items; }
+async function loadCategories() {
+  state.categories = (await api('/api/activity-categories')).items;
+  // 完整分组列表仅用于分组栏占位，使可见分组与其他菜单页的横向位置一致。
+  try { state.allGroups = (await api('/api/task-groups')).task_groups; }
+  catch { state.allGroups = state.categories; }
+}
 function show(section) { for (const id of ['categories-page','detail-page','edit-page']) $(id).hidden = id !== section; notice(); }
 let routeVersion = 0;
 async function route() {
@@ -67,10 +72,21 @@ async function route() {
 }
 function renderCategories() {
   // 与「音频转录」页分组栏同款：下划线选中态按钮，无计数徽标。
-  const tabs = state.categories.map(category => {
-    const button = element('button', category.name, 'dictionary-group-tab');
+  // 未开启「线下活动」菜单的分组渲染同文案的隐形占位，可见分组位置与其他菜单页对齐。
+  const visible = new Map(state.categories.map(category => [category.id, category]));
+  const groups = state.allGroups?.length ? state.allGroups : state.categories;
+  const tabs = groups.map(group => {
+    const button = element('button', group.name, 'dictionary-group-tab');
     button.type = 'button';
-    button.title = category.name;
+    button.title = group.name;
+    const category = visible.get(group.id);
+    if (!category) {
+      button.classList.add('group-tab-placeholder');
+      button.setAttribute('aria-hidden', 'true');
+      button.tabIndex = -1;
+      button.disabled = true;
+      return button;
+    }
     button.setAttribute('aria-pressed', String(category.id === state.category?.id));
     button.onclick = () => {
       if (window.parent !== window) window.parent.setSharedGroupId?.(category.id);

@@ -14,6 +14,8 @@ body.embedded main{width:min(100%,80rem);margin:0 auto;padding:clamp(20px,3vw,36
 .dictionary-group-create:disabled{opacity:.55;cursor:default}
 .dictionary-group-tab{flex:none;max-width:180px;padding:9px 13px;border:0;border-bottom:2px solid transparent;border-radius:0;background:transparent;color:#53675f;font:inherit;cursor:pointer;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .dictionary-group-tab:is([aria-selected="true"],[aria-pressed="true"]){border-color:#14624f;color:#172922;font-weight:650}
+/* 未开启线下活动菜单的分组：只占位不显示，保持可见分组与其他菜单页同位置。 */
+.group-tab-placeholder{visibility:hidden}
 .new-activity{flex:none}
 .activities-table{margin-top:14px}.activities-table th:last-child,.activities-table td:last-child{width:180px}
 .activity-link{display:flex;align-items:center;gap:14px;color:#172922}.activity-link:hover{color:#14624f}.activity-link img{width:64px;height:48px;object-fit:cover;border-radius:6px;background:#edf2ef}
