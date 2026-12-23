@@ -159,6 +159,10 @@
       <section id="dictionary" aria-label="整理规则" hidden>
         <div id="dictionary-list-page">
         <div class="dictionary-toolbar">
+        <div class="dictionary-group-nav">
+          <div id="dictionary-group-tabs" class="dictionary-group-tabs" role="tablist" aria-label="整理规则分组"></div>
+          <button type="button" id="group-create" class="dictionary-group-create" aria-label="新建分组" title="新建分组" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
+        </div>
         <div class="dictionary-tabs" role="tablist" aria-label="整理规则管理">
           <button id="groups-tab" class="dictionary-tab" type="button" role="tab" aria-controls="groups-panel" aria-selected="true">专有名词 <span id="groups-tab-count" class="manage-count"></span></button>
           <button id="rules-tab" class="dictionary-tab" type="button" role="tab" aria-controls="groups-panel" aria-selected="false" tabindex="-1">文本替换 <span id="rules-tab-count" class="manage-count"></span></button>
@@ -186,12 +190,6 @@
           <button id="workflow-templates-save" class="button primary-small" type="button" hidden disabled>保存</button>
         </div>
         <a id="dictionary-return" href="#history" class="button secondary">返回</a>
-        </div>
-        <div class="history-toolbar dictionary-group-toolbar" role="group" aria-label="整理规则分组">
-          <div id="dictionary-group-scroll">
-            <div id="dictionary-group-tabs" role="tablist" aria-label="整理规则分组"></div>
-            <button type="button" id="group-create" class="history-add-group" aria-label="新建分组" title="新建分组" disabled>+</button>
-          </div>
         </div>
         <section id="groups-panel" class="dictionary-tab-panel" role="tabpanel" aria-labelledby="groups-tab">
         <p id="dictionary-message" role="status" hidden></p>
@@ -410,19 +408,19 @@
         </table>
       </section>
       <section id="history" class="task-history" aria-labelledby="history-title" hidden>
-        <div class="card-heading"><h1 id="history-title" class="sr-only">音频转录</h1>
+        <div class="card-heading dictionary-toolbar"><h1 id="history-title" class="sr-only">音频转录</h1>
+          <div id="history-groups" class="dictionary-group-nav" role="group" aria-label="任务分组">
+            <div id="history-scroll" class="dictionary-group-tabs">
+              <div id="history-custom"></div>
+              <div id="history-default-filters"></div>
+            </div>
+          </div>
           <div class="history-heading-actions">
             <a id="dictionary-link" href="#dictionary" class="button secondary">整理规则</a>
             <button id="history-new-task" type="button" class="button primary-small" aria-haspopup="dialog">新建转录</button>
           </div>
         </div>
         <p id="history-group-message" class="meta" role="status" hidden></p>
-        <div id="history-groups" class="history-toolbar" role="group" aria-label="任务分组">
-          <div id="history-scroll">
-            <div id="history-custom"></div>
-          </div>
-          <div id="history-default-filters"></div>
-        </div>
         <p id="history-empty" class="card meta">此浏览器还没有转录任务。</p>
         <dialog id="history-create-group-dialog" class="history-create-group-dialog" aria-labelledby="history-create-group-title">
           <form id="history-create-group-form" class="form-stack">

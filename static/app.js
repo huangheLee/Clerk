@@ -186,7 +186,7 @@ function showTaskGroups() {
   if (historyFilter === "" && !hasUngrouped) historyFilter = null;
 
   function groupButton(groupId) {
-    const button = node("button", "history-group");
+    const button = node("button", "dictionary-group-tab");
     const group = historyGroups.find(g => g.id === groupId);
     const title = groupId === null ? "全部任务" : group?.name || "未分组";
     button.type = "button";
@@ -201,7 +201,7 @@ function showTaskGroups() {
       button.title = title;
     }
     button.setAttribute("aria-pressed", String(groupId === historyFilter));
-    button.append(node("span", "", title), node("small", "", historyEntries.filter(entry => matches(entry, groupId)).length));
+    button.textContent = title;
     button.onclick = () => {
       historyFilter = groupId;
       message("history-group-message");
@@ -229,7 +229,8 @@ function showTaskGroups() {
     };
     return target;
   }
-  const addGroup = node("button", "history-add-group", "+");
+  const addGroup = $("group-create").cloneNode(true);
+  addGroup.id = "history-add-group";
   addGroup.type = "button";
   addGroup.title = "添加分组";
   addGroup.setAttribute("aria-label", "添加分组");
