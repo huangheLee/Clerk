@@ -73,7 +73,7 @@ test('file rows preview in a new tab, keep a separate download link, and documen
   await read('loadFileCenter()');
   const rows = $('library-list').children;
   const audio = rows.find(row => row.children?.[0]?.href === '/api/jobs/j/files/0?preview=1');
-  assert.equal(audio.children[0].target, '_blank');
+  assert.equal(audio.children[0].target, undefined);
   assert.equal(audio.children[0].children[1].textContent, '预览');
   assert.equal(audio.children[1].href, '/api/jobs/j/files/0');
   assert.equal(audio.children[1].download, '录音.mp3');
@@ -85,6 +85,27 @@ test('file rows preview in a new tab, keep a separate download link, and documen
   const doc = rows.find(row => row.doc);
   assert.equal(doc.doc.title, '讲稿');
   assert.equal(doc.doc.kind, '文档');
+});
+
+test('MOV click opens the media preview player instead of navigating to the download URL', async () => {
+  const {context, $, read} = setup(async () => ({files: [
+    {id: 'job-0', job_id: 'job', name: 'IMG_6251.MOV', type: 'video', size: 4096, updated: 2,
+      url: '/api/jobs/job/files/0'},
+  ], group_id: 'a'}));
+  let preview;
+  context.window.openMediaPreview = (...args) => {preview = args;};
+  await read('loadFileCenter()');
+  const [row] = $('library-list').children;
+  const [link, download] = row.children;
+  let prevented = false;
+  link.onclick({preventDefault() {prevented = true;}});
+  assert.equal(prevented, true);
+  assert.equal(preview[0].id, 'job');
+  assert.equal(preview[1], 0);
+  assert.equal(preview[2], 'IMG_6251.MOV');
+  assert.equal(link.target, undefined);
+  assert.equal(download.href, '/api/jobs/job/files/0');
+  assert.equal(download.download, 'IMG_6251.MOV');
 });
 
 test('late file response cannot overwrite a newer group selection', async () => {

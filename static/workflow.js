@@ -5313,8 +5313,18 @@
     const link = node("a", "history-row");
     const previewable = ["audio", "video", "text"].includes(file.type);
     link.href = previewable ? file.url + (file.url.includes("?") ? "&" : "?") + "preview=1" : file.url;
-    link.target = "_blank";
-    link.rel = "noopener";
+    if (file.type === "audio" || file.type === "video" || file.type === "text") {
+      link.onclick = event => {
+        event.preventDefault();
+        const index = Number(file.url.match(/\/(?:files|outputs)\/(\d+)$/)?.[1]);
+        if (!Number.isInteger(index)) return;
+        if (file.type === "text") window.openTextPreview({id: file.job_id}, index, file.name);
+        else window.openMediaPreview({id: file.job_id}, index, file.name);
+      };
+    } else {
+      link.target = "_blank";
+      link.rel = "noopener";
+    }
     const title = node("span", "library-document-title");
     const updated = new Date(file.updated * 1000);
     const time = node("time", "meta", editTime.format(updated));
