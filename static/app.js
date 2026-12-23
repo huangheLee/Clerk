@@ -101,10 +101,15 @@ function taskFile(name, path) {
 }
 
 const historyGroupsKey = "zijing-asr-history-groups";
-let historyFilter = null;
-// 跨菜单页（含线下活动 iframe）共享当前选中分组；无对应分组时各页自行回退。
+const selectedGroupKey = "zijing-asr-selected-group";
+// 刷新后保持上次选中的分组（无对应分组时各页自行回退）。
+let historyFilter = (() => { try { return localStorage.getItem(selectedGroupKey) || null; } catch { return null; } })();
+// 跨菜单页（含线下活动 iframe）共享当前选中分组，并持久化以便刷新保持。
 window.getSharedGroupId = () => historyFilter;
-window.setSharedGroupId = (id) => { historyFilter = id; };
+window.setSharedGroupId = (id) => {
+  historyFilter = id;
+  try { id ? localStorage.setItem(selectedGroupKey, id) : localStorage.removeItem(selectedGroupKey); } catch { /* 忽略存储失败 */ }
+};
 let draggedTask = null;
 let historyEntries = [];
 let historyJobs = new Map();
@@ -211,7 +216,7 @@ function showTaskGroups() {
     button.setAttribute("aria-pressed", String(groupId === historyFilter));
     button.textContent = title;
     button.onclick = () => {
-      historyFilter = groupId;
+      window.setSharedGroupId(groupId);
       message("history-group-message");
       showTaskGroups();
       $("history-groups").querySelector('[aria-pressed="true"]').focus({preventScroll: true});
@@ -293,7 +298,7 @@ async function saveHistoryCreate() {
       body: JSON.stringify({action: "create", name, previous: historyGroups}),
     });
     historyGroups = settings.task_groups;
-    historyFilter = historyGroups[historyGroups.length - 1].id;
+    window.setSharedGroupId(historyGroups[historyGroups.length - 1].id);
     state.historySnapshot = null;
     closeHistoryCreate();
     showTaskGroups();

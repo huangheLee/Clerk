@@ -2664,7 +2664,7 @@
     if (!taskGroups.some(group => group.name === dictionaryGroupName)) dictionaryGroupName = taskGroups[0]?.name || "";
     // 本页实际选中的分组同步回「音频转录」，两页切换保持选择一致。
     const selectedNow = taskGroups.find(group => group.name === dictionaryGroupName);
-    if (selectedNow) historyFilter = selectedNow.id;
+    if (selectedNow) window.setSharedGroupId(selectedNow.id);
     renderDictionaryGroupTabs();
     applyDictionaryGroup();
     const selectedGroup = taskGroups.find(group => group.name === dictionaryGroupName) || null;
@@ -2693,7 +2693,7 @@
         }
         if (load !== dictionaryGroupLoad) return;
         dictionaryGroupName = group.name;
-        historyFilter = group.id;
+        window.setSharedGroupId(group.id);
         manageGroup = group;
         renderManageLists(group);
         renderDictionaryGroupTabs(); applyDictionaryGroup();
@@ -3896,7 +3896,7 @@
             const added = taskGroups.find(group => !beforeIds.includes(group.id));
             if (added) {
               dictionaryGroupName = added.name;
-              historyFilter = added.id;
+              window.setSharedGroupId(added.id);
               manageGroup = added;
               renderDictionaryGroupTabs();
               applyDictionaryGroup();
@@ -4600,7 +4600,10 @@
     try {
       await ensureTaskGroups();
       // 带入「音频转录」选中的分组；全部/未分组无对应时置空，由 fillDictionary 回退第一个已添加分组。
-      dictionaryGroupName = (historyFilter && historyGroups.find(group => group.id === historyFilter)?.name) || "";
+      // 刷新后 historyGroups 可能尚未加载，直接拉取分组以恢复选中。
+      dictionaryGroupName = historyFilter
+        ? ((await api("/api/task-groups")).task_groups.find(group => group.id === historyFilter)?.name || "")
+        : "";
       const [data, promptData, templateData] = await Promise.all([
         api("/api/dictionary"), api(`/api/workflow-prompts?group=${encodeURIComponent(dictionaryGroupName || "默认")}`), api(`/api/workflow-templates?group=${encodeURIComponent(dictionaryGroupName || "默认")}`),
       ]);
