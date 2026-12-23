@@ -1,0 +1,108 @@
+const assert = require('node:assert/strict');
+const {test} = require('node:test');
+const fs = require('node:fs');
+const vm = require('node:vm');
+const source = fs.readFileSync('static/workflow.js', 'utf8');
+const block = source.slice(source.indexOf('  // 文件中心：'), source.indexOf('  function workflowRoute()'));
+const groups = [{id: 'a', name: '课程'}, {id: 'b', name: '活动'}];
+const deferred = () => {let resolve; const promise = new Promise(r => {resolve = r;}); return {promise, resolve};};
+const tick = () => new Promise(resolve => setImmediate(resolve));
+
+function setup(api) {
+  const elements = new Map();
+  function make(id) {
+    return {id, dataset: {}, style: {}, children: [], scrollLeft: 0, hidden: false, attrs: {},
+      setAttribute(key, value) {this.attrs[key] = value;},
+      append(...items) {this.children.push(...items);},
+      replaceChildren(...items) {this.children = items;},
+      querySelectorAll() {return this.filters || [];}};
+  }
+  const $ = id => {if (!elements.has(id)) elements.set(id, make(id)); return elements.get(id);};
+  const filters = ['image', 'audio', 'video', 'text', 'document', 'all'].map(filter => {
+    const button = make('filter-' + filter);
+    button.dataset.filter = filter;
+    return button;
+  });
+  $('file-center-filters').filters = filters;
+  const messages = [];
+  const context = vm.createContext({
+    $, node: (tag, className, text) => {const el = make(tag); el.className = className; el.textContent = text || ''; return el;},
+    shared: 'a',
+    window: {getSharedGroupId: () => context.shared, setSharedGroupId: id => {context.shared = id;}},
+    api: async (url, options) => {
+      if (url === '/api/task-groups') return {task_groups: groups};
+      return api(url, options);
+    },
+    ensureTaskGroups: async () => {},
+    message: (...args) => messages.push(args),
+    libraryItem: doc => ({doc}),
+    editTime: {format: () => '2026年12月23日 10:00'},
+    displaySize: size => size + ' B',
+    location: {},
+    pendingGroupCreate: false,
+  });
+  vm.runInContext(block, context);
+  return {context, $, filters, messages, read: expr => vm.runInContext(expr, context)};
+}
+
+const files = [
+  {id: 'd1', name: '讲稿', type: 'document', kind: '文档', updated: 3, url: '#doc=d1'},
+  {id: 'j-0', name: '录音.mp3', type: 'audio', size: 2048, updated: 2, url: '/api/jobs/j/files/0'},
+  {id: 'j-output-0', name: '录音.txt', type: 'text', size: 100, updated: 1, url: '/api/jobs/j/outputs/0'},
+];
+
+test('type filters narrow the file list and mark the active button', async () => {
+  const {$, filters, messages, read} = setup(async () => ({files, group_id: 'a'}));
+  await read('loadFileCenter()');
+  assert.equal($('library-list').children.length, 3);
+  const audio = filters.find(button => button.dataset.filter === 'audio');
+  audio.onclick();
+  assert.equal(read('fileCenterFilter'), 'audio');
+  assert.equal($('library-list').children.length, 1);
+  assert.equal(audio.attrs['aria-pressed'], 'true');
+  assert.equal(filters.find(button => button.dataset.filter === 'all').attrs['aria-pressed'], 'false');
+  filters.find(button => button.dataset.filter === 'video').onclick();
+  assert.equal($('library-list').children.length, 0);
+  assert.deepEqual(messages.at(-1), ['library-message', '没有该类型的文件。']);
+});
+
+test('file rows download in a new tab while documents open in the editor', async () => {
+  const {$, read} = setup(async () => ({files: [
+    ...files, {id: 'img', name: '图片 aaaaaaaa.png', type: 'image', size: 8, updated: 4, url: '/editor/images/img'},
+  ], group_id: 'a'}));
+  await read('loadFileCenter()');
+  const rows = $('library-list').children;
+  const audio = rows.find(row => row.children?.[0]?.href === '/api/jobs/j/files/0');
+  assert.equal(audio.children[0].target, '_blank');
+  assert.equal(audio.children[0].children[1].textContent, '下载');
+  const image = rows.find(row => row.children?.[0]?.href === '/editor/images/img');
+  assert.equal(image.children[0].children[1].textContent, '查看');
+  const doc = rows.find(row => row.doc);
+  assert.equal(doc.doc.title, '讲稿');
+  assert.equal(doc.doc.kind, '文档');
+});
+
+test('late file response cannot overwrite a newer group selection', async () => {
+  const a = deferred(), b = deferred();
+  const {context, $, read} = setup(url => url.endsWith('group=a') ? a.promise : b.promise);
+  const first = read('loadFileCenter()');
+  await tick();
+  context.shared = 'b';
+  const second = read('loadFileCenter()');
+  await tick();
+  b.resolve({files: [{id: 'b-file', name: '乙', type: 'text', updated: 1}], group_id: 'b'});
+  await second;
+  a.resolve({files: [{id: 'a-file', name: '甲', type: 'text', updated: 1}], group_id: 'a'});
+  await first;
+  assert.equal(read('fileCenterGroupId'), 'b');
+  assert.equal(read('fileCenterFiles')[0].id, 'b-file');
+  assert.equal($('file-center-group-tabs').children.length, 2);
+  assert.equal($('file-center-group-tabs').children[1].attrs['aria-selected'], 'true');
+});
+
+test('group create jumps to group management with the editor pending', () => {
+  const {context, $} = setup(async () => ({files: [], group_id: 'a'}));
+  $('file-center-group-create').onclick();
+  assert.equal(context.pendingGroupCreate, true);
+  assert.equal(context.location.hash, 'dictionary');
+});

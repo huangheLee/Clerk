@@ -85,7 +85,7 @@
             <span class="directory-external-label">内容发布<svg class="directory-external-mark" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M18 13v5a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h5"/></svg></span>
           </a>
           <div class="directory-heading">
-            <h2 id="directory-title"><a id="directory-documents-link" href="#documents" class="directory-rules-link"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 6a2 2 0 0 1 2-2h5l3 3h8a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2ZM2 11h20"/></svg>文档中心</a></h2>
+            <h2 id="directory-title"><a id="directory-documents-link" href="#documents" class="directory-rules-link"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 6a2 2 0 0 1 2-2h5l3 3h8a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2ZM2 11h20"/></svg>文件中心</a></h2>
             <div id="directory-add-actions">
               <button id="directory-add" class="directory-action" type="button" aria-label="添加文档" aria-controls="directory-add-menu" aria-expanded="false">＋</button>
             </div>
@@ -166,8 +166,21 @@
         <div id="workbench" class="workbench"></div>
         <p id="workbench-message" class="meta" role="status" hidden></p>
       </section>
-      <section id="document-center" class="library-content" aria-label="文档中心" hidden>
-        <h2>全部文档</h2>
+      <section id="document-center" class="library-content" aria-label="文件中心" hidden>
+        <div class="dictionary-toolbar file-center-toolbar">
+          <div class="dictionary-group-nav">
+            <div id="file-center-group-tabs" class="dictionary-group-tabs" role="tablist" aria-label="文件分组"></div>
+            <button type="button" id="file-center-group-create" class="dictionary-group-create" aria-label="新建分组" title="新建分组" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
+          </div>
+          <div id="file-center-filters" class="dictionary-actions-panel file-center-filters" role="group" aria-label="文件类型筛选">
+            <button type="button" class="button secondary file-filter" data-filter="image" aria-pressed="false">图片</button>
+            <button type="button" class="button secondary file-filter" data-filter="audio" aria-pressed="false">音频</button>
+            <button type="button" class="button secondary file-filter" data-filter="video" aria-pressed="false">视频</button>
+            <button type="button" class="button secondary file-filter" data-filter="text" aria-pressed="false">文本</button>
+            <button type="button" class="button secondary file-filter" data-filter="document" aria-pressed="false">文档</button>
+            <button type="button" class="button secondary file-filter" data-filter="all" aria-pressed="true">全部</button>
+          </div>
+        </div>
         <p id="library-message" class="meta" role="status" hidden></p>
         <ul id="library-list" class="history-list"></ul>
       </section>

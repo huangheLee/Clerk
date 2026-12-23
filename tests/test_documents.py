@@ -95,6 +95,52 @@ class DocumentWorkflowTest(unittest.TestCase):
         self.assertNotIn(second_id, documents.preferences()["workbenches"])
         self.assertEqual(self.client.get("/api/workbench?group=" + original_id).json["widgets"], legacy)
 
+    def test_file_center_group_spaces_and_types(self):
+        with jobs.transaction() as db:
+            doc = documents.create(db, "默认文档", "正文", format_name="文档")
+            doc["saved"] = True
+            documents.save(db, doc)
+        settings = self.post("/api/task-groups", {"action": "create", "name": "影音组",
+                             "previous": documents.preferences()["task_groups"]})
+        second = settings["task_groups"][-1]["id"]
+        payload = b"RIFF0000WAVEfmt "
+        job = jobs.create([{"kind": "file", "size": len(payload), "state": "done", "name": "录音.mp3"}],
+                          [{"indices": [0], "name": "录音.txt", "state": "done", "merge_media": False}],
+                          {"mode": "raw", "language": ""})
+        jobs.source_path(job["id"], 0).write_bytes(payload)
+        (jobs.directory(job["id"]) / "output-0.txt").write_text("转录正文", encoding="utf-8")
+        self.put(f"/api/jobs/{job['id']}/task-group", {"group_id": second})
+        # 分组文档引用的图片归该分组；未引用的图片归默认分组。
+        folder = jobs.DATA / "editor-images"
+        folder.mkdir(parents=True, exist_ok=True)
+        referenced, orphan = "a" * 32, "b" * 32
+        with jobs.transaction() as db:
+            for image_id in (referenced, orphan):
+                (folder / image_id).write_bytes(b"\x89PNG\r\n\x1a\n")
+                db.execute("INSERT INTO editor_images VALUES (?, ?, ?, ?)",
+                           (image_id, time.time(), "image/png", 8))
+            grouped = documents.create(db, "分组文档", f"![图](/editor/images/{referenced})", format_name="文档")
+            grouped["saved"] = True
+            grouped["group_id"] = second
+            documents.save(db, grouped)
+        default = self.client.get("/api/files").json
+        self.assertEqual(default["group_id"], documents.preferences()["task_groups"][0]["id"])
+        names = {file["name"] for file in default["files"]}
+        self.assertIn("默认文档", names)
+        self.assertIn(f"图片 {orphan[:8]}.png", names)
+        self.assertNotIn("录音.mp3", names)
+        self.assertNotIn(f"图片 {referenced[:8]}.png", names)
+        second_files = self.client.get("/api/files?group=" + second).json
+        by_name = {file["name"]: file for file in second_files["files"]}
+        self.assertEqual(by_name["录音.mp3"]["type"], "audio")
+        self.assertEqual(by_name["录音.mp3"]["url"], f"/api/jobs/{job['id']}/files/0")
+        self.assertEqual(by_name["录音.txt"]["type"], "text")
+        self.assertEqual(by_name["录音.txt"]["url"], f"/api/jobs/{job['id']}/outputs/0")
+        self.assertEqual(by_name["分组文档"]["type"], "document")
+        self.assertEqual(by_name[f"图片 {referenced[:8]}.png"]["type"], "image")
+        self.assertNotIn("默认文档", by_name)
+        self.assertEqual(self.client.get("/api/files?group=missing").status_code, 404)
+
     def test_task_group_migration_order_and_members(self):
         job = jobs.create([], [], {})
         content = {"words": ["紫荆"], "rules": {"紫金": "紫荆"}}

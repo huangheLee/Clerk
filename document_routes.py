@@ -1,6 +1,8 @@
 """HTTP routes for the transcription document workflow."""
 import http.client
+import json
 import mimetypes
+import re
 import uuid
 from email.message import Message
 from contextlib import closing
@@ -324,7 +326,7 @@ def workbench_widgets(data):
 def workbench_group(settings):
     key = request.args.get("group") or settings["task_groups"][0]["id"]
     if not any(group["id"] == key for group in settings["task_groups"]):
-        abort(404, "工作台分组不存在。")
+        abort(404, "分组不存在。")
     return key
 
 
@@ -345,6 +347,100 @@ def update_workbench():
         settings["workbenches"][key] = widgets
         documents.save_preferences(db, settings)
     return {"widgets": widgets, "group_id": key}
+
+
+FILE_IMAGE_SUFFIXES = {".png", ".jpg", ".jpeg", ".gif", ".webp", ".bmp", ".svg"}
+FILE_AUDIO_SUFFIXES = {".mp3", ".wav", ".m4a", ".aac", ".flac", ".ogg", ".opus", ".wma", ".amr", ".aiff"}
+FILE_VIDEO_SUFFIXES = {".mp4", ".mov", ".mkv", ".avi", ".webm", ".flv", ".ts", ".m4v", ".wmv", ".3gp",
+                       ".3g2", ".mpeg", ".mpg", ".m2ts", ".mts", ".asf", ".rm"}
+
+
+def uploaded_file_type(name, probe_video=None):
+    # 有 ffprobe 缓存时以探测结果为准，其余按扩展名归类；办公/文本文件统一归入「文本」。
+    if probe_video is not None:
+        return "video" if probe_video else "audio"
+    suffix = Path(name).suffix.lower()
+    if suffix in FILE_IMAGE_SUFFIXES:
+        return "image"
+    if suffix in FILE_AUDIO_SUFFIXES:
+        return "audio"
+    if suffix in FILE_VIDEO_SUFFIXES:
+        return "video"
+    return "text"
+
+
+@bp.get("/files")
+def file_center():
+    # 文件中心：每个分组一个文件空间，聚合在线文档、上传媒体、转录文本与编辑器图片。
+    settings = documents.preferences()
+    key = workbench_group(settings)
+    groups = settings["task_groups"]
+    default = next((g for g in groups if g["name"] == "默认"), groups[0])
+    files = []
+    with closing(jobs.connection()) as db:
+        docs = [(summary, documents.read(db, summary["id"])) for summary in documents.list_documents(db)]
+        doc_groups = {}
+        for summary, doc in docs:
+            group = documents.decision_group(db, doc, settings)
+            doc_groups[doc["id"]] = group["id"]
+            if group["id"] != key:
+                continue
+            files.append({"id": doc["id"], "name": doc["title"], "type": "document", "kind": doc["kind"],
+                          "updated": doc["updated"], "url": "#doc=" + doc["id"]})
+        rows = db.execute("SELECT id, data FROM jobs ORDER BY created DESC").fetchall()
+        members = documents.task_members(db, [row[0] for row in rows])
+        for job_id, data in rows:
+            if (members.get(job_id) or default["id"]) != key:
+                continue
+            job = json.loads(data)
+            root = jobs.directory(job_id)
+            for index, item in enumerate(job["items"]):
+                if "copy_of" in item:
+                    continue
+                path = root / f"source-{index}"
+                try:
+                    size = path.stat().st_size
+                except OSError:
+                    continue
+                if not size or (item["kind"] == "file" and size != item.get("size")):
+                    continue
+                probe_video = None
+                try:
+                    probe = json.loads((root / f"probe-{index}.json").read_text(encoding="utf-8"))
+                    if probe.get("v") == 2 and probe.get("size") == size:
+                        probe_video = bool(probe.get("video"))
+                except (OSError, ValueError):
+                    pass
+                files.append({"id": f"{job_id}-{index}", "name": item["name"],
+                              "type": uploaded_file_type(item["name"], probe_video), "size": size,
+                              "updated": path.stat().st_mtime,
+                              "url": f"/api/jobs/{job_id}/files/{index}", "job_id": job_id})
+            for index, group in enumerate(job["groups"]):
+                if group.get("state") != "done":
+                    continue
+                path = root / f"output-{index}.txt"
+                try:
+                    stat = path.stat()
+                except OSError:
+                    continue
+                files.append({"id": f"{job_id}-output-{index}", "name": group["name"], "type": "text",
+                              "size": stat.st_size, "updated": stat.st_mtime,
+                              "url": f"/api/jobs/{job_id}/outputs/{index}", "job_id": job_id})
+        # 编辑器图片归属引用它的文档所在分组；未被引用的图片归入默认分组。
+        image_groups = {}
+        for summary, doc in docs:
+            text = (doc.get("body") or "") + json.dumps(doc.get("lake") or "", ensure_ascii=False)
+            for image_id in re.findall(r"/editor/images/([a-f0-9]{32})", text):
+                image_groups.setdefault(image_id, doc_groups[doc["id"]])
+        for image_id, created, mime, size in db.execute(
+                "SELECT id, created, mime, size FROM editor_images ORDER BY created DESC"):
+            if image_groups.get(image_id, default["id"]) != key:
+                continue
+            extension = mimetypes.guess_extension(mime) or ".png"
+            files.append({"id": image_id, "name": f"图片 {image_id[:8]}{extension}", "type": "image",
+                          "size": size, "updated": created, "url": f"/editor/images/{image_id}"})
+    files.sort(key=lambda item: item["updated"], reverse=True)
+    return {"files": files, "group_id": key, "task_groups": groups}
 
 
 @bp.get("/task-groups/<key>/impact")

@@ -2499,6 +2499,17 @@ a.task-file-name:hover { text-decoration-thickness: 2px; color: var(--green); }
   .workbench-toolbar .workbench-actions { grid-column: 2; }
 }
 
+/* 文件中心与分组管理/工作台共用页宽、分组工具栏和按钮组规格。 */
+#document-center { width: min(100%, 80rem); padding: clamp(20px, 3vw, 36px) clamp(16px, 3vw, 40px) 48px; }
+.file-center-toolbar .dictionary-group-nav { justify-self: stretch; }
+.file-center-toolbar .file-center-filters { display: flex; grid-column: 2 / 4; }
+.file-filter { min-height: 32px; padding: 5px 12px; font-size: 13px; }
+.file-filter[aria-pressed="true"] { background: var(--pale); border-color: var(--green); color: var(--green-dark); font-weight: 650; }
+@media (max-width: 1024px) {
+  .dictionary-toolbar.file-center-toolbar { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: 56px auto; }
+  .file-center-toolbar .file-center-filters { grid-column: 1 / -1; grid-row: 2; justify-self: stretch; flex-wrap: wrap; }
+}
+
 /* 文本组件 */
 .workbench-text { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 14px; line-height: 1.6; color: var(--ink); }
 .workbench-text-widget { background: transparent; border: 1px solid transparent; padding: 8px 10px; cursor: grab; }

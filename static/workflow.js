@@ -707,9 +707,7 @@
   }
 
   function renderLibrary() {
-    const docs = sortLibrary();
-    message("library-message", docs.length ? "" : "还没有保存到平台的文档。");
-    $("library-list").replaceChildren(...docs.map((doc) => libraryItem(doc, true)));
+    if (!$("document-center").hidden) loadFileCenter();
     if (!$("library").hidden) {
       ensureWorkbench();
       renderWorkbench();
@@ -723,7 +721,7 @@
   let workbenchGroups = [];
   let workbenchLoad = 0;
   let workbenchSavePending = Promise.resolve(true);
-  let workbenchCreateGroup = false;
+  let pendingGroupCreate = false;
   let workbenchDraft = null;
   let workbenchDeleting = null;
   const workbenchDialog = $("workbench-table-dialog");
@@ -804,7 +802,7 @@
 
   $("workbench-group-create").onclick = async () => {
     if (workbenchWidgets && !await saveWorkbench({ trimTop: false })) return;
-    workbenchCreateGroup = true;
+    pendingGroupCreate = true;
     location.hash = "dictionary";
   };
 
@@ -5215,7 +5213,7 @@
   async function dictionary(generation, manageId = "") {
     window.scrollTo(0, 0);
     selectDictionaryTab("groups");
-    if (workbenchGroups.length && !taskGroups.length) taskGroups = workbenchGroups;
+    if (!taskGroups.length) taskGroups = workbenchGroups.length ? workbenchGroups : fileCenterGroups;
     if (taskGroups.length) {
       dictionaryGroupName = taskGroups.find(group => group.id === window.getSharedGroupId())?.name || taskGroups[0].name;
       renderDictionaryGroupTabs();
@@ -5242,8 +5240,8 @@
       $("dictionary-form").inert = false;
       $("group-create").disabled = false;
       message("dictionary-message");
-      if (workbenchCreateGroup) {
-        workbenchCreateGroup = false;
+      if (pendingGroupCreate) {
+        pendingGroupCreate = false;
         openGroupEditor(null);
       } else if (manageId) {
         const group = taskGroups.find(item => item.id === manageId);
@@ -5253,6 +5251,98 @@
       if (generation === navigation) message("dictionary-message", error.message);
     }
   }
+
+  // 文件中心：各分组独立的文件空间，聚合在线文档与上传/生成的文件，可按类型筛选。
+  let fileCenterGroups = [];
+  let fileCenterGroupId = null;
+  let fileCenterFiles = [];
+  let fileCenterFilter = "all";
+  let fileCenterLoad = 0;
+  const fileTypeNames = {image: "图片", audio: "音频", video: "视频", text: "文本", document: "文档"};
+
+  function renderFileCenterTabs() {
+    const host = $("file-center-group-tabs");
+    const scrollLeft = host.scrollLeft;
+    const selected = fileCenterGroupId || window.getSharedGroupId();
+    const existing = new Map([...host.children].map(tab => [tab.dataset.group, tab]));
+    const tabs = fileCenterGroups.map(group => {
+      const tab = existing.get(group.id) || node("button", "dictionary-group-tab");
+      tab.type = "button";
+      tab.role = "tab";
+      tab.dataset.group = group.id;
+      tab.textContent = group.name;
+      tab.setAttribute("aria-selected", String(group.id === selected));
+      tab.onclick = () => {
+        if (group.id === fileCenterGroupId) return;
+        window.setSharedGroupId(group.id);
+        renderFileCenterTabs();
+        loadFileCenter();
+      };
+      return tab;
+    });
+    host.replaceChildren(...tabs);
+    host.scrollLeft = scrollLeft;
+  }
+
+  async function loadFileCenter() {
+    const load = ++fileCenterLoad;
+    const requested = window.getSharedGroupId();
+    try {
+      await ensureTaskGroups();
+      const groups = (await api("/api/task-groups")).task_groups;
+      if (load !== fileCenterLoad) return;
+      fileCenterGroups = groups;
+      const group = groups.find(item => item.id === requested) || groups[0];
+      const data = await api("/api/files?group=" + encodeURIComponent(group.id));
+      if (load !== fileCenterLoad || $("document-center").hidden) return;
+      fileCenterGroupId = data.group_id;
+      window.setSharedGroupId(data.group_id);
+      fileCenterFiles = data.files;
+      $("file-center-group-create").disabled = false;
+      renderFileCenterTabs();
+      renderFileCenter();
+    } catch (error) {
+      if (load === fileCenterLoad) message("library-message", error.message);
+    }
+  }
+
+  function fileCenterItem(file) {
+    if (file.type === "document")
+      return libraryItem({id: file.id, title: file.name, kind: file.kind || "文档", updated: file.updated}, true);
+    const item = node("li");
+    const link = node("a", "history-row");
+    link.href = file.url;
+    link.target = "_blank";
+    link.rel = "noopener";
+    const title = node("span", "library-document-title");
+    const updated = new Date(file.updated * 1000);
+    const time = node("time", "meta", editTime.format(updated));
+    time.dateTime = updated.toISOString();
+    const size = file.size ? displaySize(file.size) + " · " : "";
+    title.append(node("strong", "", file.name), node("span", "meta", fileTypeNames[file.type] + " · " + size), time);
+    link.append(title, node("span", "button secondary", file.type === "image" ? "查看" : "下载"));
+    item.append(link);
+    return item;
+  }
+
+  function renderFileCenter() {
+    const files = fileCenterFiles.filter(file => fileCenterFilter === "all" || file.type === fileCenterFilter);
+    message("library-message", files.length ? "" : fileCenterFiles.length ? "没有该类型的文件。" : "该分组暂无文件。");
+    $("library-list").replaceChildren(...files.map(fileCenterItem));
+  }
+
+  const fileFilterButtons = [...$("file-center-filters").querySelectorAll(".file-filter")];
+  for (const button of fileFilterButtons) {
+    button.onclick = () => {
+      fileCenterFilter = button.dataset.filter;
+      for (const other of fileFilterButtons) other.setAttribute("aria-pressed", String(other === button));
+      renderFileCenter();
+    };
+  }
+  $("file-center-group-create").onclick = () => {
+    pendingGroupCreate = true;
+    location.hash = "dictionary";
+  };
 
   function workflowRoute() {
     const generation = ++navigation;

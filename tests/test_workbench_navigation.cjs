@@ -40,29 +40,39 @@ test('navigate between workbench and document center with the correct active men
   assert.equal($('document-center').hidden, true);
 });
 
-test('all documents live in document center, accessible from the sidebar heading', () => {
+test('file center owns the file list, group tabs and type filters, reachable from the sidebar heading', () => {
   const html = fs.readFileSync('static/index.html', 'utf8');
   const workbench = html.split('<section id="library"')[1].split('</section>')[0];
   const center = html.split('<section id="document-center"')[1].split('</section>')[0];
-  assert.doesNotMatch(workbench, /全部文档|id="library-list"/);
-  assert.match(center, /全部文档/);
+  assert.doesNotMatch(workbench, /id="library-list"/);
   assert.match(center, /id="library-list"/);
-  assert.match(html, /id="directory-documents-link" href="#documents"[^>]*>[\s\S]*?<\/svg>文档中心<\/a>/);
+  assert.match(center, /id="file-center-group-tabs"/);
+  assert.match(center, /id="file-center-group-create" class="dictionary-group-create"/);
+  const filters = [...center.matchAll(/data-filter="(\w+)"[^>]*>([^<]+)</g)].map(match => [match[1], match[2]]);
+  assert.deepEqual(filters, [['image', '图片'], ['audio', '音频'], ['video', '视频'],
+    ['text', '文本'], ['document', '文档'], ['all', '全部']]);
+  assert.match(html, /id="directory-documents-link" href="#documents"[^>]*>[\s\S]*?<\/svg>文件中心<\/a>/);
 });
 
-test('document list rendering does not initialize a hidden workbench', () => {
+test('file center rendering does not initialize a hidden workbench and vice versa', () => {
   const render = workflow.slice(workflow.indexOf('  function renderLibrary()'), workflow.indexOf('  // 工作台：最近编辑'));
-  let loads = 0, renders = 0, docs = [];
+  let loads = 0, renders = 0, fileLoads = 0;
   const context = vm.createContext({
-    sortLibrary: () => [{id: 'doc'}], message() {}, libraryItem: doc => doc,
-    $: id => id === 'library' ? {hidden: true} : {replaceChildren(...items) {docs = items;}},
+    loadFileCenter() {fileLoads++;},
+    $: id => ({hidden: id !== context.visible}),
     ensureWorkbench() {loads++;}, renderWorkbench() {renders++;},
   });
   vm.runInContext(render, context);
+  context.visible = 'document-center';
   context.renderLibrary();
-  assert.equal(docs.length, 1);
+  assert.equal(fileLoads, 1);
   assert.equal(loads, 0);
   assert.equal(renders, 0);
+  context.visible = 'library';
+  context.renderLibrary();
+  assert.equal(fileLoads, 1);
+  assert.equal(loads, 1);
+  assert.equal(renders, 1);
 });
 
 test('editing enables the dotted grid and saving disables it', async () => {
