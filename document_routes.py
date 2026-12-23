@@ -208,6 +208,57 @@ def workbench_color(value):
     return value
 
 
+def workbench_content(widget, entry, required):
+    # 卡片/区块内容：表格(rows) 或 步骤/时间线/链接(items)。区块内容可选。
+    style = widget.get("style", "grid")
+    if style not in ("grid", "steps", "timeline", "links"):
+        abort(400, "卡片样式无效。")
+    entry["style"] = style
+    if style == "grid":
+        rows = widget.get("rows")
+        if rows is None:
+            if required:
+                abort(400, "表格行数无效（1-50 行）。")
+            return
+        if not isinstance(rows, list) or not 1 <= len(rows) <= 50:
+            abort(400, "表格行数无效（1-50 行）。")
+        clean_rows = []
+        for row in rows:
+            if not isinstance(row, list) or not 1 <= len(row) <= 8:
+                abort(400, "表格列数无效（1-8 列）。")
+            clean = []
+            for cell in row:
+                if not isinstance(cell, dict):
+                    abort(400, "表格单元格格式无效。")
+                text = text_value(cell.get("text", ""), 480, allow_empty=True).strip()
+                url = text_value(cell.get("url", ""), 6144, allow_empty=True).strip()
+                if url and not url.startswith(("https://", "http://", "#")):
+                    abort(400, "超链接仅支持 http(s) 链接或 # 开头的页内地址。")
+                clean.append({"text": text, "url": url})
+            clean_rows.append(clean)
+        entry["rows"] = clean_rows
+        row_colors = widget.get("row_colors")
+        if row_colors is not None:
+            if not isinstance(row_colors, list) or len(row_colors) != len(rows):
+                abort(400, "行底色数量与行数不一致。")
+            entry["row_colors"] = [workbench_color(value) for value in row_colors]
+    else:
+        items = widget.get("items", [])
+        if not isinstance(items, list) or len(items) > 50:
+            abort(400, "条目数量无效（最多 50 项）。")
+        clean = []
+        for item in items:
+            if not isinstance(item, dict):
+                abort(400, "条目格式无效。")
+            text = text_value(item.get("text", ""), 480, allow_empty=True).strip()
+            url = text_value(item.get("url", ""), 6144, allow_empty=True).strip()
+            if url and not url.startswith(("https://", "http://", "#")):
+                abort(400, "超链接仅支持 http(s) 链接或 # 开头的页内地址。")
+            icon = text_value(item.get("icon", ""), 40, allow_empty=True).strip()
+            clean.append({"text": text, "url": url, "icon": icon})
+        entry["items"] = clean
+
+
 def workbench_widget(widget, seen, top=True):
     """校验单个组件：最近编辑 / 超链接表格 / 区块（可含子卡片，禁止嵌套区块）。"""
     if not isinstance(widget, dict):
@@ -227,52 +278,10 @@ def workbench_widget(widget, seen, top=True):
         entry["color"] = color
     if kind == "table":
         entry["title"] = text_value(widget.get("title", ""), 240).strip()
-        style = widget.get("style", "grid")
-        if style not in ("grid", "steps", "timeline", "links"):
-            abort(400, "卡片样式无效。")
-        entry["style"] = style
-        if style == "grid":
-            rows = widget.get("rows")
-            if not isinstance(rows, list) or not 1 <= len(rows) <= 50:
-                abort(400, "表格行数无效（1-50 行）。")
-            clean_rows = []
-            for row in rows:
-                if not isinstance(row, list) or not 1 <= len(row) <= 8:
-                    abort(400, "表格列数无效（1-8 列）。")
-                clean = []
-                for cell in row:
-                    if not isinstance(cell, dict):
-                        abort(400, "表格单元格格式无效。")
-                    text = text_value(cell.get("text", ""), 480, allow_empty=True).strip()
-                    url = text_value(cell.get("url", ""), 6144, allow_empty=True).strip()
-                    if url and not url.startswith(("https://", "http://", "#")):
-                        abort(400, "超链接仅支持 http(s) 链接或 # 开头的页内地址。")
-                    clean.append({"text": text, "url": url})
-                clean_rows.append(clean)
-            entry["rows"] = clean_rows
-            row_colors = widget.get("row_colors")
-            if row_colors is not None:
-                if not isinstance(row_colors, list) or len(row_colors) != len(rows):
-                    abort(400, "行底色数量与行数不一致。")
-                entry["row_colors"] = [workbench_color(value) for value in row_colors]
-        else:
-            # 步骤/时间线/超链接卡片：扁平条目列表（图标、文本、链接）。
-            items = widget.get("items", [])
-            if not isinstance(items, list) or len(items) > 50:
-                abort(400, "条目数量无效（最多 50 项）。")
-            clean = []
-            for item in items:
-                if not isinstance(item, dict):
-                    abort(400, "条目格式无效。")
-                text = text_value(item.get("text", ""), 480, allow_empty=True).strip()
-                url = text_value(item.get("url", ""), 6144, allow_empty=True).strip()
-                if url and not url.startswith(("https://", "http://", "#")):
-                    abort(400, "超链接仅支持 http(s) 链接或 # 开头的页内地址。")
-                icon = text_value(item.get("icon", ""), 40, allow_empty=True).strip()
-                clean.append({"text": text, "url": url, "icon": icon})
-            entry["items"] = clean
+        workbench_content(widget, entry, required=True)
     elif kind == "zone":
         entry["title"] = text_value(widget.get("title", ""), 240).strip()
+        workbench_content(widget, entry, required=False)
         children = widget.get("children", [])
         if not isinstance(children, list) or len(children) > 10:
             abort(400, "区块内卡片数量无效（最多 10 个）。")

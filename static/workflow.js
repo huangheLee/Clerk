@@ -779,6 +779,36 @@
     return found ? found.parent.splice(found.index, 1)[0] : null;
   }
 
+  // 复制卡片/区块：原样深拷贝（区块含全部子卡片），分配新 id。
+  function cloneWorkbenchWidget(widget) {
+    const clone = JSON.parse(JSON.stringify(widget));
+    clone.id = workbenchId();
+    if (clone.children) clone.children = clone.children.map(cloneWorkbenchWidget);
+    return clone;
+  }
+  function duplicateWorkbenchWidget(widget) {
+    const found = findWorkbenchWidget(widget.id);
+    if (!found) return;
+    const clone = cloneWorkbenchWidget(widget);
+    const added = 1 + (clone.children?.length || 0);
+    if (countWorkbenchWidgets() + added > 30) {
+      message("library-message", "工作台组件最多 30 个（含区块内卡片）。");
+      return;
+    }
+    if (found.parent === workbenchWidgets) {
+      clone.x = (widget.x || 0) + 20;
+      clone.y = (widget.y || 0) + 20;
+      workbenchWidgets.push(clone);
+    } else {
+      if (found.parent.length >= 10) { message("library-message", "区块内最多 10 个卡片。"); return; }
+      delete clone.x;
+      delete clone.y;
+      found.parent.splice(found.index + 1, 0, clone);
+    }
+    enterWorkbenchEdit();
+    saveWorkbench();
+  }
+
   function countWorkbenchWidgets() {
     return workbenchWidgets.reduce((sum, widget) => sum + 1 + (widget.type === "zone" ? widget.children.length : 0), 0);
   }
@@ -955,17 +985,20 @@
         const actions = node("div", "workbench-actions");
         const edit = node("button", "text-button", "编辑");
         edit.type = "button";
-        edit.onclick = () => widget.type === "zone" ? openWorkbenchZoneEditor(widget) : openWorkbenchEditor(widget);
+        edit.onclick = () => openWorkbenchEditor(widget);
+        const copy = node("button", "text-button", "复制");
+        copy.type = "button";
+        copy.onclick = () => duplicateWorkbenchWidget(widget);
         const remove = node("button", "text-button", "删除");
         remove.type = "button";
         remove.onclick = () => {
           workbenchDeleting = widget.id;
           $("workbench-delete-message").textContent = widget.type === "zone"
             ? `删除区块「${widget.title}」？区块内的卡片将移回画布。`
-            : `删除表格「${widget.title}」？其中的超链接将一并移除。`;
+            : `删除「${widget.title}」？`;
           workbenchDeleteDialog.showModal();
         };
-        actions.append(edit, remove);
+        actions.append(edit, copy, remove);
         head.append(actions);
       }
       card.append(head);
@@ -982,8 +1015,12 @@
       }
     } else if (widget.type === "zone") {
       body = node("div", "workbench-body workbench-zone-body");
+      const hasContent = widget.style && widget.style !== "grid"
+        ? widget.items?.length
+        : widget.rows?.some(row => row.some(cell => cell.text || cell.url));
+      if (hasContent) body.append(renderTableContent(widget));
       body.append(...widget.children.map((child) => workbenchWidgetCard(child, true)));
-      if (!widget.children.length) body.append(node("p", "meta workbench-zone-hint", "把卡片拖到这里归组"));
+      if (!widget.children.length && !hasContent) body.append(node("p", "meta workbench-zone-hint", "把卡片拖到这里归组"));
     } else if (widget.type === "text") {
       body = node("div", "workbench-body");
       body.append(node("div", "workbench-text", widget.text || ""));
@@ -1017,13 +1054,34 @@
       const cardRect = card.getBoundingClientRect();
       const grabX = event.clientX - cardRect.left, grabY = event.clientY - cardRect.top;
       const startX = event.clientX, startY = event.clientY;
+      const startPageX = event.pageX, startPageY = event.pageY;
       const originX = widget.x || 0, originY = widget.y || 0;
       const others = inZone ? [] : workbenchRects(widget.id);
       let moved = false, hoverZone = null, hoverChild = null, hoverBefore = false;
+      let lastPageX = event.pageX, lastPageY = event.pageY, lastClientY = event.clientY;
+      const placeTopLevel = () => {
+        widget.x = Math.max(0, Math.round((originX + (lastPageX - startPageX)) / 10) * 10);
+        widget.y = Math.max(0, Math.round((originY + (lastPageY - startPageY)) / 10) * 10);
+        card.style.left = widget.x + "px";
+        card.style.top = widget.y + "px";
+        sizeWorkbench();
+        const fits = workbenchFits({ x: widget.x, y: widget.y, w: card.offsetWidth, h: card.offsetHeight }, others);
+        card.classList.toggle("invalid-drop", !fits && !hoverZone);
+      };
+      // 拖到屏幕顶/底边缘时自动滚动画面，扩展可放置空间。
+      const edgeScroll = setInterval(() => {
+        if (!moved || inZone) return;
+        const margin = 64, speed = 22;
+        let dy = 0;
+        if (lastClientY < margin) dy = -speed;
+        else if (lastClientY > window.innerHeight - margin) dy = speed;
+        if (dy) { window.scrollBy(0, dy); lastPageY += dy; placeTopLevel(); }
+      }, 30);
       dragHandle.setPointerCapture(event.pointerId);
       const move = (moveEvent) => {
         if (!workbenchEditing) return;
         const dx = moveEvent.clientX - startX, dy = moveEvent.clientY - startY;
+        lastPageX = moveEvent.pageX; lastPageY = moveEvent.pageY; lastClientY = moveEvent.clientY;
         if (!moved && Math.abs(dx) < 3 && Math.abs(dy) < 3) return;
         if (!moved) {
           moved = true;
@@ -1033,12 +1091,7 @@
         if (inZone) {
           card.style.transform = `translate(${dx}px, ${dy}px)`;
         } else {
-          // 自由跟随光标（允许视觉重叠），重叠时标记禁放，松手回弹原位。
-          widget.x = Math.max(0, Math.round((originX + dx) / 10) * 10);
-          widget.y = Math.max(0, Math.round((originY + dy) / 10) * 10);
-          card.style.left = widget.x + "px";
-          card.style.top = widget.y + "px";
-          sizeWorkbench();
+          placeTopLevel();
         }
         clearWorkbenchDropHints();
         hoverZone = null;
@@ -1064,6 +1117,7 @@
         }
       };
       const finish = (upEvent) => {
+        clearInterval(edgeScroll);
         dragHandle.removeEventListener("pointermove", move);
         dragHandle.removeEventListener("pointerup", finish);
         dragHandle.removeEventListener("pointercancel", finish);
@@ -1172,15 +1226,19 @@
     layoutWorkbench();
   }
 
-  function openWorkbenchEditor(widget) {
+  function openWorkbenchEditor(widget, kind) {
+    const type = widget?.type || kind || "table";
+    const isZone = type === "zone";
     workbenchDraft = widget
-      ? { id: widget.id, title: widget.title, color: widget.color || "", style: widget.style || "grid",
-          rows: (widget.rows || [[{ text: "", url: "" }]]).map((row) => row.map((cell) => ({ ...cell }))),
+      ? { id: widget.id, type, title: widget.title, color: widget.color || "", style: widget.style || "grid",
+          rows: (widget.rows || []).map((row) => row.map((cell) => ({ ...cell }))),
           rowColors: (widget.rows || []).map((_, index) => widget.row_colors?.[index] || ""),
-          items: (widget.items || []).map((item) => ({ ...item })) }
-      : { id: workbenchId(), title: "", color: "", style: "grid",
-          rows: [[{ text: "", url: "" }], [{ text: "", url: "" }]], rowColors: ["", ""], items: [] };
-    if (!workbenchDraft.rows.length) { workbenchDraft.rows = [[{ text: "", url: "" }]]; workbenchDraft.rowColors = [""]; }
+          items: (widget.items || []).map((item) => ({ ...item })),
+          children: widget.children || [] }
+      : { id: workbenchId(), type, title: "", color: "", style: "grid",
+          rows: isZone ? [] : [[{ text: "", url: "" }], [{ text: "", url: "" }]],
+          rowColors: isZone ? [] : ["", ""], items: [], children: [] };
+    $("workbench-table-title").textContent = isZone ? "编辑区块" : "编辑卡片";
     $("workbench-name").value = workbenchDraft.title;
     $("workbench-color").value = workbenchDraft.color;
     $("workbench-style").value = workbenchDraft.style;
@@ -1188,11 +1246,22 @@
     renderWorkbenchEditor();
     workbenchDialog.showModal();
   }
+  // 切换样式时保留内容：表格单元格 ↔ 条目列表 互相转换。
   $("workbench-style").onchange = () => {
-    workbenchDraft.style = $("workbench-style").value;
-    if (workbenchDraft.style !== "grid" && !workbenchDraft.items.length) {
-      workbenchDraft.items = [{ text: "", url: "", icon: "" }];
+    const next = $("workbench-style").value;
+    const prev = workbenchDraft.style;
+    if (next === prev) return;
+    if (next === "grid") {
+      if (prev !== "grid" && workbenchDraft.items.length) {
+        workbenchDraft.rows = workbenchDraft.items.map(it => [{ text: it.text || "", url: it.url || "" }]);
+        workbenchDraft.rowColors = workbenchDraft.items.map(() => "");
+      }
+    } else if (prev === "grid") {
+      const flat = workbenchDraft.rows.flat().filter(c => c.text || c.url);
+      workbenchDraft.items = (flat.length ? flat : [{ text: "", url: "" }]).map(c => ({ text: c.text || "", url: c.url || "", icon: "" }));
     }
+    workbenchDraft.style = next;
+    if (next !== "grid" && !workbenchDraft.items.length) workbenchDraft.items = [{ text: "", url: "", icon: "" }];
     renderWorkbenchEditor();
   };
   $("workbench-add-item").onclick = () => {
@@ -1242,9 +1311,9 @@
     if (!isGrid) { renderWorkbenchItems(); return; }
     const wrap = $("workbench-cells");
     wrap.replaceChildren();
-    const cols = workbenchDraft.rows[0].length;
+    const cols = workbenchDraft.rows[0]?.length || 1;
     $("workbench-add-row").disabled = workbenchDraft.rows.length >= 50;
-    $("workbench-add-col").disabled = cols >= 8;
+    $("workbench-add-col").disabled = cols >= 8 || !workbenchDraft.rows.length;
     const head = node("div", "workbench-editor-row");
     head.append(node("span", "workbench-editor-corner"));
     for (let col = 0; col < cols; col += 1) {
@@ -1315,7 +1384,7 @@
     $("workbench-add").setAttribute("aria-expanded", "false");
   });
   $("workbench-add-table").onclick = () => { workbenchAddMenu.hidden = true; openWorkbenchEditor(null); };
-  $("workbench-add-zone").onclick = () => { workbenchAddMenu.hidden = true; openWorkbenchZoneEditor(null); };
+  $("workbench-add-zone").onclick = () => { workbenchAddMenu.hidden = true; openWorkbenchEditor(null, "zone"); };
   $("workbench-add-text").onclick = () => { workbenchAddMenu.hidden = true; openWorkbenchTextEditor(null); };
   $("workbench-add-spacer").onclick = async () => {
     workbenchAddMenu.hidden = true;
@@ -1394,7 +1463,8 @@
     await saveWorkbench();
   };
   $("workbench-add-row").onclick = () => {
-    workbenchDraft.rows.push(workbenchDraft.rows[0].map(() => ({ text: "", url: "" })));
+    const cols = workbenchDraft.rows[0]?.length || 1;
+    workbenchDraft.rows.push(Array.from({ length: cols }, () => ({ text: "", url: "" })));
     workbenchDraft.rowColors.push("");
     renderWorkbenchEditor();
   };
@@ -1415,7 +1485,9 @@
       return;
     }
     const style = workbenchDraft.style;
-    const widget = { id: workbenchDraft.id, type: "table", title, style };
+    const isZone = workbenchDraft.type === "zone";
+    const widget = { id: workbenchDraft.id, type: workbenchDraft.type, title, style };
+    if (isZone) widget.children = workbenchDraft.children || [];
     const validUrl = (url) => !url || /^(https?:\/\/|#)/.test(url);
     if (style === "grid") {
       for (const row of workbenchDraft.rows) {
@@ -1428,8 +1500,11 @@
           }
         }
       }
-      widget.rows = workbenchDraft.rows;
-      widget.row_colors = workbenchDraft.rowColors;
+      // 区块表格内容可选：空表格不写入 rows。
+      if (!isZone || workbenchDraft.rows.length) {
+        widget.rows = workbenchDraft.rows;
+        widget.row_colors = workbenchDraft.rowColors;
+      }
     } else {
       for (const item of workbenchDraft.items) {
         item.text = item.text.trim();
@@ -1447,6 +1522,7 @@
     const found = findWorkbenchWidget(widget.id);
     if (found) {
       if (Number.isFinite(found.widget.x)) { widget.x = found.widget.x; widget.y = found.widget.y; }
+      if (Number.isFinite(found.widget.w)) { widget.w = found.widget.w; widget.h = found.widget.h; }
       found.parent[found.index] = widget;
     } else {
       if (countWorkbenchWidgets() >= 30) {
