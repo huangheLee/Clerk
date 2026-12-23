@@ -229,7 +229,18 @@ function showTaskGroups() {
     };
     return target;
   }
-  $("history-custom").replaceChildren(...groupIds.map(groupButton));
+  const addGroup = node("button", "history-add-group", "+");
+  addGroup.type = "button";
+  addGroup.title = "添加分组";
+  addGroup.setAttribute("aria-label", "添加分组");
+  addGroup.disabled = historyGroups.length >= 50;
+  addGroup.onclick = () => {
+    $("history-create-group-form").reset();
+    message("history-create-group-error");
+    $("history-create-group-dialog").showModal();
+    $("history-create-group-name").focus();
+  };
+  $("history-custom").replaceChildren(...groupIds.map(groupButton), addGroup);
   const filters = $("history-default-filters");
   filters.replaceChildren(groupButton(null));
   if (hasUngrouped) filters.prepend(groupButton(""));
@@ -239,6 +250,35 @@ function showTaskGroups() {
   $("history-list").replaceChildren(...visible.map(entry =>
     historyTask(entry, historyJobs.get(entry.id), members[entry.id])));
 }
+
+$("history-create-group-cancel").onclick = () => $("history-create-group-dialog").close();
+$("history-create-group-form").onsubmit = async event => {
+  event.preventDefault();
+  const name = $("history-create-group-name").value.trim();
+  if (!name) {
+    message("history-create-group-error", "请输入分组名称。");
+    return;
+  }
+  const submit = $("history-create-group-submit");
+  submit.disabled = true;
+  try {
+    const settings = await api("/api/task-groups", {
+      method: "POST",
+      headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({action: "create", name, previous: historyGroups}),
+    });
+    historyGroups = settings.task_groups;
+    historyFilter = historyGroups[historyGroups.length - 1].id;
+    state.historySnapshot = null;
+    $("history-create-group-dialog").close();
+    showTaskGroups();
+    message("history-group-message", `已添加分组「${name}」。`);
+  } catch (error) {
+    message("history-create-group-error", error.message);
+  } finally {
+    submit.disabled = false;
+  }
+};
 
 $("history-scroll").addEventListener("wheel", event => {
   if (event.deltaX || event.ctrlKey || event.shiftKey) return;
