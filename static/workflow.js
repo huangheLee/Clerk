@@ -5342,7 +5342,8 @@
     time.dateTime = updated.toISOString();
     const size = file.size ? displaySize(file.size) + " · " : "";
     title.append(node("strong", "", file.name), node("span", "meta", fileTypeNames[file.type] + " · " + size), time);
-    link.append(title, node("span", "button secondary", "预览"));
+    // 点击文件行本身即预览，不再放单独的预览按钮。
+    link.append(title);
     const download = node("a", "button secondary file-center-download", "下载");
     download.href = file.url;
     download.download = file.name;

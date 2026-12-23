@@ -66,7 +66,7 @@ test('type filters narrow the file list and mark the active button', async () =>
   assert.deepEqual(messages.at(-1), ['library-message', '没有该类型的文件。']);
 });
 
-test('file rows preview in a new tab, keep a separate download link, and documents open in the editor', async () => {
+test('file rows preview by clicking the row itself, keep a horizontal download link, and documents open in the editor', async () => {
   const {$, read} = setup(async () => ({files: [
     ...files, {id: 'img', name: '图片 aaaaaaaa.png', type: 'image', size: 8, updated: 4, url: '/editor/images/img'},
   ], group_id: 'a'}));
@@ -74,17 +74,20 @@ test('file rows preview in a new tab, keep a separate download link, and documen
   const rows = $('library-list').children;
   const audio = rows.find(row => row.children?.[0]?.href === '/api/jobs/j/files/0?preview=1');
   assert.equal(audio.children[0].target, undefined);
-  assert.equal(audio.children[0].children[1].textContent, '预览');
+  // 行内只有标题，无单独预览按钮；下载是行的兄弟节点。
+  assert.equal(audio.children[0].children.length, 1);
   assert.equal(audio.children[1].href, '/api/jobs/j/files/0');
   assert.equal(audio.children[1].download, '录音.mp3');
-  const text = rows.find(row => row.children?.[0]?.href === '/api/jobs/j/outputs/0?preview=1');
-  assert.equal(text.children[0].children[1].textContent, '预览');
+  assert.equal(audio.children[1].textContent, '下载');
   const image = rows.find(row => row.children?.[0]?.href === '/editor/images/img');
-  assert.equal(image.children[0].children[1].textContent, '预览');
+  assert.equal(image.children[0].children.length, 1);
+  assert.equal(image.children[0].target, '_blank');
   assert.equal(image.children[1].download, '图片 aaaaaaaa.png');
   const doc = rows.find(row => row.doc);
   assert.equal(doc.doc.title, '讲稿');
   assert.equal(doc.doc.kind, '文档');
+  const css = fs.readFileSync('static/style.css', 'utf8');
+  assert.match(css, /\.file-center-download \{ flex: 0 0 auto; white-space: nowrap; \}/);
 });
 
 test('MOV click opens the media preview player instead of navigating to the download URL', async () => {

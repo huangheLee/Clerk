@@ -910,8 +910,12 @@ async function openQuickTask() {
   try {
     await ensureTaskGroups();
     const data = await api("/api/task-groups");
-    $("quick-group").replaceChildren(new Option("未分组", ""),
+    const select = $("quick-group");
+    select.replaceChildren(new Option("未分组", ""),
       ...data.task_groups.map(group => new Option(group.name, group.id)));
+    // 默认沿用外部已选中的分组，新建任务不必重新挑选。
+    const shared = window.getSharedGroupId();
+    if (shared && data.task_groups.some(group => group.id === shared)) select.value = shared;
   } catch (error) {
     message("quick-error", "任务分组读取失败：" + error.message);
   } finally {
