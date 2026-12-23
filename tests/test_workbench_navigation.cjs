@@ -47,7 +47,7 @@ test('all documents live in document center, accessible from the sidebar heading
   assert.doesNotMatch(workbench, /全部文档|id="library-list"/);
   assert.match(center, /全部文档/);
   assert.match(center, /id="library-list"/);
-  assert.match(html, /id="directory-documents-link" href="#documents"[^>]*>文档中心<\/a>/);
+  assert.match(html, /id="directory-documents-link" href="#documents"[^>]*>[\s\S]*?<\/svg>文档中心<\/a>/);
 });
 
 test('document list rendering does not initialize a hidden workbench', () => {
