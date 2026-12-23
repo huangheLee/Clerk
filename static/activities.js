@@ -1,5 +1,18 @@
 "use strict";
-if (new URLSearchParams(location.search).has('embed')) document.body.classList.add('embedded');
+if (new URLSearchParams(location.search).has('embed')) {
+  document.body.classList.add('embedded');
+  // 分组栏与外层菜单页对齐：iframe 内的 vw 是 iframe 宽度，clamp 留白须按外层视口计算。
+  const syncLayout = () => {
+    let vw = innerWidth;
+    try { vw = window.parent.innerWidth || vw; } catch { /* 跨域时退回本頁视口 */ }
+    const block = Math.min(36, Math.max(20, vw * 0.03));
+    const inline = Math.min(40, Math.max(16, vw * 0.03));
+    document.querySelector('main').style.padding = `${block}px ${inline}px 48px`;
+  };
+  document.documentElement.style.scrollbarGutter = 'stable';
+  syncLayout();
+  try { window.parent.addEventListener('resize', syncLayout); } catch { /* 忽略跨域 */ }
+}
 const $ = id => document.getElementById(id);
 const state = {categories: [], category: null, activity: null, editing: null, poster: null, photos: [], videos: []};
 const assetUrl = id => `/api/activity-assets/${id}`;

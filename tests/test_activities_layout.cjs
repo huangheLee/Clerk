@@ -1,0 +1,47 @@
+const assert = require('node:assert/strict');
+const {test} = require('node:test');
+const fs = require('node:fs');
+const vm = require('node:vm');
+const source = fs.readFileSync('static/activities.js', 'utf8');
+const block = source.slice(source.indexOf("if (new URLSearchParams"), source.indexOf('const $ ='));
+
+function setup(parentWidth, ownWidth) {
+  const main = {style: {}};
+  const classes = new Set();
+  let resize;
+  const parent = {innerWidth: parentWidth, addEventListener: (event, fn) => {if (event === 'resize') resize = fn;}};
+  const context = vm.createContext({
+    URLSearchParams, location: {search: '?embed=1'}, innerWidth: ownWidth,
+    window: {parent},
+    document: {body: {classList: {add: name => classes.add(name)}},
+      documentElement: {style: {}}, querySelector: selector => selector === 'main' ? main : null},
+  });
+  vm.runInContext(block, context);
+  return {main, classes, context, resize: () => resize && resize()};
+}
+
+test('embedded padding follows the outer viewport, not the iframe width', () => {
+  const {main, classes, context} = setup(1440, 860);
+  assert.ok(classes.has('embedded'));
+  // 外层 clamp(20px,3vw,36px) / clamp(16px,3vw,40px) 在 1440px 视口取上限。
+  assert.equal(main.style.padding, '36px 40px 48px');
+  assert.equal(context.document.documentElement.style.scrollbarGutter, 'stable');
+});
+
+test('parent resize keeps the group toolbar aligned with other menu pages', () => {
+  const {main, context, resize} = setup(1440, 860);
+  context.window.parent.innerWidth = 800;
+  resize();
+  assert.equal(main.style.padding, '24px 24px 48px');
+  context.window.parent.innerWidth = 500;
+  resize();
+  assert.equal(main.style.padding, '20px 16px 48px');
+});
+
+test('embedded activities share the menu page width cap and button panel', () => {
+  const css = fs.readFileSync('static/activities.css', 'utf8');
+  assert.match(css, /body\.embedded main\{width:min\(100%,80rem\);margin:0 auto/);
+  assert.match(css, /\.toolbar-actions\{[^}]*min-height:50px[^}]*border:1px solid #dfe8e2[^}]*border-radius:12px/);
+  const html = fs.readFileSync('static/activities.html', 'utf8');
+  assert.match(html, /<div class="toolbar-actions"[^>]*>\s*<button id="new-activity"/);
+});

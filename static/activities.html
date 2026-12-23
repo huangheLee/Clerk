@@ -14,7 +14,9 @@
     <div id="category-toolbar" class="dictionary-group-nav" role="group" aria-label="活动分组">
       <div id="categories" class="dictionary-group-tabs" role="group" aria-label="活动分组"></div>
       <button id="new-category" class="dictionary-group-create" type="button" aria-label="添加分组" title="添加分组"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
-      <button id="new-activity" class="new-activity" type="button">新增活动</button>
+      <div class="toolbar-actions" role="group" aria-label="活动操作">
+        <button id="new-activity" class="new-activity" type="button">新增活动</button>
+      </div>
     </div>
     <div class="table-wrap"><table class="activities-table"><thead><tr><th>标题</th><th>海报图</th><th>活动日期</th><th>活动时间</th><th>活动场地</th><th>报名人数</th></tr></thead><tbody id="activities"></tbody></table></div>
     <p id="activities-empty" class="muted" hidden>这个分组还没有活动，点击“新增活动”开始。</p>
