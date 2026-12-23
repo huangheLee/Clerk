@@ -22,7 +22,10 @@ async function route() {
     await loadCategories();
     if (version !== routeVersion) return;
     if (!hash || hash.startsWith('category=')) {
-      const selected = hash ? hash.slice(9) : state.categories[0]?.id;
+      // 默认沿用其他菜单页选中的分组（若本页存在），否则回退第一个。
+      const shared = window.parent !== window ? window.parent.getSharedGroupId?.() : null;
+      const fallback = state.categories.find(item => item.id === shared)?.id || state.categories[0]?.id;
+      const selected = hash ? hash.slice(9) : fallback;
       state.category = state.categories.find(item => item.id === selected) || null;
       if (hash && !state.category) throw new Error('分组不存在。');
       show('categories-page');
@@ -56,7 +59,10 @@ function renderCategories() {
     button.type = 'button';
     button.title = category.name;
     button.setAttribute('aria-pressed', String(category.id === state.category?.id));
-    button.onclick = () => { location.hash = `category=${category.id}`; };
+    button.onclick = () => {
+      if (window.parent !== window) window.parent.setSharedGroupId?.(category.id);
+      location.hash = `category=${category.id}`;
+    };
     return button;
   });
   $('categories').replaceChildren(...tabs);

@@ -102,6 +102,9 @@ function taskFile(name, path) {
 
 const historyGroupsKey = "zijing-asr-history-groups";
 let historyFilter = null;
+// 跨菜单页（含线下活动 iframe）共享当前选中分组；无对应分组时各页自行回退。
+window.getSharedGroupId = () => historyFilter;
+window.setSharedGroupId = (id) => { historyFilter = id; };
 let draggedTask = null;
 let historyEntries = [];
 let historyJobs = new Map();
