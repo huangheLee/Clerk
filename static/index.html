@@ -169,10 +169,6 @@
           <button id="prompts-tab" class="dictionary-tab" type="button" role="tab" aria-controls="prompts-panel" aria-selected="false" tabindex="-1">提示词配置</button>
           <button id="templates-tab" class="dictionary-tab" type="button" role="tab" aria-controls="templates-panel" aria-selected="false" tabindex="-1">模板配置</button>
         </div>
-        <div class="dictionary-actions-panel dictionary-prompt-actions" aria-label="提示词操作">
-          <button id="workflow-prompts-edit" class="button secondary" type="button">编辑</button>
-          <button id="workflow-prompts-save" class="button primary-small" type="submit" form="workflow-prompts-form" hidden disabled>保存</button>
-        </div>
         <a id="dictionary-return" href="#history" class="button secondary">返回</a>
         </div>
         <div class="dictionary-list-actions-row">
@@ -231,6 +227,10 @@
               <label id="prompt-panel-compose_notes" class="workflow-prompt-field" role="tabpanel" aria-labelledby="prompt-tab-compose-notes" hidden><textarea aria-label="成文 · 笔记" data-prompt-key="compose_notes" rows="18" maxlength="12000" readonly></textarea><div class="prompt-view" data-prompt-view="compose_notes"></div></label>
             </div>
             <div class="workflow-prompt-tools">
+              <div class="dictionary-actions-panel dictionary-prompt-actions" aria-label="提示词操作">
+                <button id="workflow-prompts-edit" class="button secondary" type="button">编辑</button>
+                <button id="workflow-prompts-save" class="button primary-small" type="submit" form="workflow-prompts-form" hidden disabled>保存</button>
+              </div>
               <aside class="workflow-prompt-variables" aria-label="插入变量">
                 <strong>插入变量</strong>
                 <button class="workflow-prompt-variable" type="button" data-prompt-variable="{{current_group}}"><span>当前分组</span><code>{{current_group}}</code></button>
