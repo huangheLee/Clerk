@@ -736,9 +736,10 @@
   }
 
   async function saveWorkbench() {
-    // 保存前裁剪顶部多余画面：最顶部元素上方保留 2 格（20px），重置上扩产生的负 margin。
-    // 每次保存都裁剪顶部空白：最顶部卡片/区块上方固定保留 2 格（20px），丢弃多余顶部画布。
+    // 仅裁剪顶部空白并保留 2 格（20px）；左侧留白、横坐标及横向滚动位置保持原样。
     const wrap = $("workbench");
+    const scrollLeft = wrap.scrollLeft;
+    const pageScrollX = window.scrollX;
     const oldMargin = parseFloat(wrap.style.marginTop) || 0;
     let shift = 0;
     if (workbenchWidgets?.length) {
@@ -756,7 +757,8 @@
       message("library-message", error.message);
     }
     renderWorkbench();
-    if (oldMargin < 0) window.scrollTo(0, 0);
+    wrap.scrollLeft = scrollLeft;
+    if (oldMargin < 0) window.scrollTo(pageScrollX, 0);
     else if (shift) window.scrollBy(0, shift);
   }
 
