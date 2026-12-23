@@ -1753,16 +1753,16 @@ a.task-file-name:hover { text-decoration-thickness: 2px; color: var(--green); }
   padding: clamp(20px, 3vw, 36px) clamp(16px, 3vw, 40px) 48px;
 }
 .dictionary-toolbar { display: grid; grid-template-columns: minmax(0, 280px) minmax(0, 1fr) 300px auto; align-items: center; gap: 16px; min-height: 56px; margin-bottom: 14px; }
-.dictionary-tabs { display: grid; grid-template-columns: 140px 140px 110px 110px; align-items: center; gap: 4px; min-width: 0; max-width: 100%; overflow-x: auto; padding: 6px; border: 1px solid var(--line); border-radius: 12px; background: #fff; }
+.dictionary-tabs { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 4px; width: max-content; max-width: 100%; padding: 6px; border: 1px solid var(--line); border-radius: 12px; background: #fff; }
 .dictionary-toolbar > .dictionary-tabs { grid-column: 2; justify-self: center; }
-.dictionary-tab { position: relative; min-width: 0; padding: 9px 13px; border: 0; border-radius: 8px; background: transparent; color: var(--muted); text-align: left; font: inherit; white-space: nowrap; cursor: pointer; }
+.dictionary-tab { position: relative; flex: none; padding: 9px 13px; border: 0; border-radius: 8px; background: transparent; color: var(--muted); text-align: left; font: inherit; font-weight: 650; white-space: nowrap; cursor: pointer; }
 .dictionary-tab[aria-selected="true"] { background: #eaf3ed; }
 .dictionary-tab[aria-selected="true"] { color: var(--ink); font-weight: 650; }
 .dictionary-tab[aria-selected="true"]::after { position: absolute; right: 0; bottom: 0; left: 0; height: 3px; border-radius: 0 0 8px 8px; background: var(--green); content: ""; }
 .dictionary-actions-panel { display: none; align-items: center; justify-content: flex-end; gap: 6px; grid-column: 3; justify-self: end; width: 300px; min-height: 50px; padding: 6px 8px; border: 1px solid var(--line); border-radius: 12px; background: #fff; }
 #dictionary-return { grid-column: 4; justify-self: end; white-space: nowrap; }
 #dictionary-list-page:has(#prompts-tab[aria-selected="true"]) .dictionary-prompt-actions { display: flex; }
-#dictionary-list-page:has(#templates-tab[aria-selected="true"]) .dictionary-template-actions { display: flex; }
+#templates-panel .dictionary-template-actions { display: flex; flex-direction: column; align-items: stretch; justify-content: flex-start; grid-column: auto; justify-self: stretch; width: 100%; min-height: 0; padding: 8px; }
 .dictionary-group-nav { display: flex; align-items: center; justify-content: flex-start; grid-column: 1; justify-self: start; gap: 6px; min-width: 0; max-width: 100%; }
 .dictionary-group-tabs { display: flex; align-items: center; justify-content: flex-start; gap: 4px; min-width: 0; overflow-x: auto; scrollbar-width: thin; }
 .dictionary-group-create { display: inline-grid; place-items: center; flex: 0 0 34px; width: 34px; height: 34px; padding: 0; border: 1px solid var(--line); border-radius: 9px; background: #fff; color: var(--green-dark); cursor: pointer; }

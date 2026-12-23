@@ -173,10 +173,6 @@
           <button id="workflow-prompts-edit" class="button secondary" type="button">编辑</button>
           <button id="workflow-prompts-save" class="button primary-small" type="submit" form="workflow-prompts-form" hidden disabled>保存</button>
         </div>
-        <div class="dictionary-actions-panel dictionary-template-actions" aria-label="模板操作">
-          <button id="workflow-templates-edit" class="button secondary" type="button">编辑</button>
-          <button id="workflow-templates-save" class="button primary-small" type="button" hidden disabled>保存</button>
-        </div>
         <a id="dictionary-return" href="#history" class="button secondary">返回</a>
         </div>
         <section id="groups-panel" class="dictionary-tab-panel" role="tabpanel" aria-labelledby="groups-tab">
@@ -259,6 +255,10 @@
               <label id="template-panel-notes" class="workflow-prompt-field" role="tabpanel" aria-labelledby="template-tab-notes" hidden><textarea aria-label="笔记模板" data-template-key="notes" rows="18" maxlength="12000" readonly></textarea></label>
             </div>
             <div class="workflow-prompt-tools">
+              <div class="dictionary-actions-panel dictionary-template-actions" aria-label="模板操作">
+                <button id="workflow-templates-edit" class="button secondary" type="button">编辑</button>
+                <button id="workflow-templates-save" class="button primary-small" type="button" hidden disabled>保存</button>
+              </div>
               <aside class="workflow-prompt-variables" aria-label="插入变量">
                 <strong>插入变量</strong>
                 <button class="workflow-prompt-variable" type="button" data-template-variable="{年月日}">{年月日}</button>
