@@ -2576,3 +2576,5 @@ a.workbench-link-card:hover { border-color: var(--green); background: #eef7f2; }
 .workbench-title-options .field-label { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--muted); }
 .workbench-title-hide { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; cursor: pointer; }
 .workbench-title-hide input { width: 16px; height: 16px; accent-color: var(--green); }
+/* 基础信息保存成功提示 */
+.config-group-status { margin: 0; color: var(--green); font-size: 13px; font-weight: 600; }

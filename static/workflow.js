@@ -3413,15 +3413,28 @@
     $("config-delete-group").hidden = taskGroups.length === 1;
     message("config-group-error");
   }
-  $("group-config-form").onsubmit = event => {
+  let configStatusTimer = null;
+  $("group-config-form").onsubmit = async event => {
     event.preventDefault();
     const group = currentConfigGroup();
     if (!group) return;
     const name = $("config-group-name").value.trim();
     if (!name) { message("config-group-error", "请填写分组名称。"); return; }
     const menus = ["transcription", "activities"].filter(key => $(`config-menu-${key}`).checked);
+    message("config-group-error");
+    $("config-group-status").hidden = true;
     dictionaryGroupName = name;
     changeTaskGroup("edit", {id: group.id, name, note: $("config-group-note").value.trim(), menus});
+    await groupWrite;
+    if (lastGroupWriteOk) {
+      const status = $("config-group-status");
+      status.textContent = "已保存 ✓";
+      status.hidden = false;
+      clearTimeout(configStatusTimer);
+      configStatusTimer = setTimeout(() => { status.hidden = true; }, 2000);
+    } else {
+      message("config-group-error", lastGroupWriteError || "保存失败，请重试。");
+    }
   };
   $("config-delete-group").onclick = () => {
     const group = currentConfigGroup();
@@ -4334,6 +4347,7 @@
     }
   };
 
+  let lastGroupWriteOk = false, lastGroupWriteError = "";
   function changeTaskGroup(action, fields) {
     const generation = navigation;
     const previous = taskGroups;
@@ -4342,6 +4356,8 @@
       try {
         if (!saved) throw new Error("分组内容未保存，请先修正或刷新页面。");
         const result = await api("/api/task-groups", json("POST", {action, previous, ...fields}));
+        lastGroupWriteOk = true;
+        lastGroupWriteError = "";
         if (generation === navigation) {
           const beforeIds = previous.map(group => group.id);
           fillDictionary(result);
@@ -4362,6 +4378,8 @@
           message("dictionary-message");
         }
       } catch (error) {
+        lastGroupWriteOk = false;
+        lastGroupWriteError = error.message;
         message(groupEditorOpen() ? "history-group-error" : "dictionary-message", error.message);
       } finally {
         $("group-create").disabled = $("dictionary-form").inert = $("history-group-form").inert = false;
