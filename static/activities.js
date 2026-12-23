@@ -24,10 +24,9 @@ async function route() {
     if (!hash || hash.startsWith('category=')) {
       const selected = hash ? hash.slice(9) : state.categories[0]?.id;
       state.category = state.categories.find(item => item.id === selected) || null;
-      if (hash && !state.category) throw new Error('类别不存在。');
+      if (hash && !state.category) throw new Error('分组不存在。');
       show('categories-page');
       renderCategories();
-      $('category-name').textContent = state.category?.name || '暂无分组';
       for (const id of ['rename-category', 'delete-category', 'new-activity']) $(id).disabled = !state.category;
       const items = state.category
         ? (await api(`/api/activity-categories/${state.category.id}/activities`)).items : [];
@@ -51,10 +50,14 @@ async function route() {
   } catch (error) { notice(error.message); }
 }
 function renderCategories() {
+  // 与「音频转录」页分组栏同款：下划线选中态按钮，无计数徽标。
   const tabs = state.categories.map(category => {
-    const a = element('a', undefined, 'category-tab'); a.href = `#category=${category.id}`;
-    a.setAttribute('aria-current', category.id === state.category?.id ? 'page' : 'false');
-    a.append(element('span', category.name), element('small', String(category.count))); return a;
+    const button = element('button', category.name, 'dictionary-group-tab');
+    button.type = 'button';
+    button.title = category.name;
+    button.setAttribute('aria-pressed', String(category.id === state.category?.id));
+    button.onclick = () => { location.hash = `category=${category.id}`; };
+    return button;
   });
   $('categories').replaceChildren(...tabs);
 }
@@ -292,15 +295,16 @@ $('activity-form').onsubmit = async event => {
   finally { submit.disabled = false; }
 };
 $('new-category').onclick = async () => {
-  const name = prompt('类别名称'); if (!name?.trim()) return;
+  const name = prompt('分组名称'); if (!name?.trim()) return;
   try { const item = await api('/api/activity-categories', json('POST', {name})); location.hash = `category=${item.id}`; } catch (error) { notice(error.message); }
 };
 $('rename-category').onclick = async () => {
-  const name = prompt('新类别名称', state.category.name); if (!name?.trim()) return;
+  const name = prompt('新分组名称', state.category.name); if (!name?.trim()) return;
   try { await api(`/api/activity-categories/${state.category.id}`, json('PATCH', {name})); route(); } catch (error) { notice(error.message); }
 };
 $('delete-category').onclick = async () => {
-  if (!confirm(`删除类别“${state.category.name}”？`)) return;
+  if (state.category.count > 0) { notice('分组中还有活动，请先移动或删除活动。'); return; }
+  if (!confirm(`删除分组“${state.category.name}”？`)) return;
   try { await api(`/api/activity-categories/${state.category.id}`, {method: 'DELETE'}); location.hash = ''; route(); } catch (error) { notice(error.message); }
 };
 $('new-activity').onclick = () => { location.hash = 'new'; };

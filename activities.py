@@ -8,6 +8,7 @@ from contextlib import closing
 
 from flask import Blueprint, abort, jsonify, request, send_file
 
+import documents
 import jobs
 
 bp = Blueprint('activities', __name__)
@@ -19,6 +20,8 @@ MAX_IMAGE = 20 * 1024 * 1024
 
 def initialize():
     ASSET_DIR.mkdir(parents=True, exist_ok=True)
+    # 活动分组复用任务分组数据，确保文档相关表已就绪。
+    documents.initialize()
     with closing(jobs.connection()) as db, db:
         db.execute('CREATE TABLE IF NOT EXISTS activity_categories (id TEXT PRIMARY KEY, name TEXT NOT NULL, created REAL NOT NULL)')
         db.execute('CREATE TABLE IF NOT EXISTS activities (id TEXT PRIMARY KEY, category_id TEXT NOT NULL, title TEXT NOT NULL, copy TEXT NOT NULL, poster TEXT, photos TEXT NOT NULL, videos TEXT NOT NULL, attendees TEXT NOT NULL, updated REAL NOT NULL)')
@@ -31,6 +34,22 @@ def initialize():
                            ('ended_at', 'REAL')):
             if name not in columns:
                 db.execute(f'ALTER TABLE activities ADD COLUMN {name} {decl}')
+        # 活动类别并入任务分组：按名称对应，无对应则建组，活动随之迁移。
+        legacy = db.execute('SELECT id, name FROM activity_categories').fetchall()
+        if legacy:
+            settings = documents.preferences(db)
+            groups = settings['task_groups']
+            contents = settings['groups']
+            by_name = {g['name']: g['id'] for g in groups}
+            for cid, name in legacy:
+                if name not in by_name:
+                    gid = uuid.uuid4().hex
+                    groups.append({'id': gid, 'name': name, 'note': ''})
+                    contents.setdefault(name, {'words': [], 'rules': {}})
+                    by_name[name] = gid
+                db.execute('UPDATE activities SET category_id=? WHERE category_id=?', (by_name[name], cid))
+            documents.save_preferences(db, settings)
+            db.execute('DELETE FROM activity_categories')
 
 
 def identifier(value):
@@ -40,10 +59,12 @@ def identifier(value):
 
 
 def category(db, value):
-    row = db.execute('SELECT id, name FROM activity_categories WHERE id=?', (identifier(value),)).fetchone()
-    if not row:
-        abort(404, '类别不存在。')
-    return {'id': row[0], 'name': row[1]}
+    # 活动分组与任务分组共用同一份数据。
+    identifier(value)
+    group = next((g for g in documents.preferences(db)['task_groups'] if g['id'] == value), None)
+    if not group:
+        abort(404, '分组不存在。')
+    return {'id': group['id'], 'name': group['name']}
 
 
 def activity(db, value):
@@ -70,17 +91,26 @@ def payload():
 @bp.get('/api/activity-categories')
 def categories():
     with closing(jobs.connection()) as db:
-        rows = db.execute('SELECT c.id, c.name, COUNT(a.id) FROM activity_categories c LEFT JOIN activities a ON a.category_id=c.id GROUP BY c.id ORDER BY c.created DESC').fetchall()
-    return {'items': [{'id': row[0], 'name': row[1], 'count': row[2]} for row in rows]}
+        groups = documents.preferences(db)['task_groups']
+        counts = dict(db.execute('SELECT category_id, COUNT(*) FROM activities GROUP BY category_id'))
+    return {'items': [{'id': g['id'], 'name': g['name'], 'count': counts.get(g['id'], 0)} for g in groups]}
 
 
 @bp.post('/api/activity-categories')
 def create_category():
     name = text(payload().get('name'))
-    key = uuid.uuid4().hex
     with jobs.transaction() as db:
-        db.execute('INSERT INTO activity_categories VALUES (?,?,?)', (key, name, time.time()))
-    return {'id': key, 'name': name, 'count': 0}, 201
+        settings = documents.preferences(db)
+        groups = settings['task_groups']
+        if len(groups) >= 50:
+            abort(400, '最多只能创建 50 个分组。')
+        if name in ('未分组', '全部任务') or any(g['name'] == name for g in groups):
+            abort(400, '分组名已使用，请更换名称。')
+        group = {'id': uuid.uuid4().hex, 'name': name, 'note': ''}
+        groups.append(group)
+        settings['groups'][name] = {'words': [], 'rules': {}}
+        documents.save_preferences(db, settings)
+    return {'id': group['id'], 'name': name, 'count': 0}, 201
 
 
 @bp.patch('/api/activity-categories/<key>')
@@ -88,7 +118,20 @@ def rename_category(key):
     name = text(payload().get('name'))
     with jobs.transaction() as db:
         category(db, key)
-        db.execute('UPDATE activity_categories SET name=? WHERE id=?', (name, key))
+        settings = documents.preferences(db)
+        groups = settings['task_groups']
+        target = next(g for g in groups if g['id'] == key)
+        old = target['name']
+        if name != old and (name in ('未分组', '全部任务') or any(g['name'] == name for g in groups)):
+            abort(400, '分组名已使用，请更换名称。')
+        contents = settings['groups']
+        contents[name] = contents.pop(old, {'words': [], 'rules': {}})
+        for field in ('workflow_prompts_by_group', 'workflow_templates_by_group'):
+            scoped = settings.get(field, {})
+            if old != name and old in scoped:
+                scoped[name] = scoped.pop(old)
+        target['name'] = name
+        documents.save_preferences(db, settings)
     return {'id': key, 'name': name}
 
 
@@ -97,8 +140,18 @@ def remove_category(key):
     with jobs.transaction() as db:
         category(db, key)
         if db.execute('SELECT 1 FROM activities WHERE category_id=? LIMIT 1', (key,)).fetchone():
-            abort(409, '类别中还有活动，请先移动或删除活动。')
-        db.execute('DELETE FROM activity_categories WHERE id=?', (key,))
+            abort(409, '分组中还有活动，请先移动或删除活动。')
+        settings = documents.preferences(db)
+        groups = settings['task_groups']
+        if len(groups) == 1:
+            abort(400, '请至少保留一个分组。')
+        target = next(g for g in groups if g['id'] == key)
+        groups.remove(target)
+        settings['groups'].pop(target['name'], None)
+        for field in ('workflow_prompts_by_group', 'workflow_templates_by_group'):
+            settings.get(field, {}).pop(target['name'], None)
+        db.execute("UPDATE task_group_members SET group_id='' WHERE group_id=?", (key,))
+        documents.save_preferences(db, settings)
     return {'deleted': True}
 
 

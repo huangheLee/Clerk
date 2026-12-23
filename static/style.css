@@ -2480,4 +2480,4 @@ a.task-file-name:hover { text-decoration-thickness: 2px; color: var(--green); }
 }
 
 /* tab 功能说明行 */
-.dictionary-tab-desc { margin: 0 0 12px; font-size: 13px; text-align: center; }
+.dictionary-tab-desc { grid-column: 2; grid-row: 2; margin: 0; font-size: 13px; text-align: right; }

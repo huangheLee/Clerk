@@ -11,12 +11,12 @@
 <main>
   <div id="notice" role="status" hidden></div>
   <section id="categories-page">
-    <div class="heading"><h1>线下活动</h1><button id="new-activity" type="button">新增活动</button></div>
-    <div class="category-toolbar" aria-label="活动分组">
-      <div id="categories" class="category-tabs" role="group" aria-label="活动类别"></div>
-      <button id="new-category" class="add-category" type="button">＋ 新建分组</button>
+    <div class="heading categories-heading"><button id="new-activity" type="button">新增活动</button></div>
+    <div id="category-toolbar" class="dictionary-group-nav" role="group" aria-label="活动分组">
+      <div id="categories" class="dictionary-group-tabs" role="group" aria-label="活动分组"></div>
+      <button id="new-category" class="dictionary-group-create" type="button" aria-label="添加分组" title="添加分组"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
     </div>
-    <div class="heading category-heading"><h2 id="category-name"></h2><div><button id="rename-category" type="button">重命名</button><button id="delete-category" type="button" class="danger">删除分组</button></div></div>
+    <div class="heading category-heading"><div><button id="rename-category" type="button">重命名</button><button id="delete-category" type="button" class="danger">删除分组</button></div></div>
     <div class="table-wrap"><table class="activities-table"><thead><tr><th>标题</th><th>海报图</th><th>活动日期</th><th>活动时间</th><th>活动场地</th><th>报名人数</th></tr></thead><tbody id="activities"></tbody></table></div>
     <p id="activities-empty" class="muted" hidden>这个分组还没有活动，点击“新增活动”开始。</p>
   </section>
