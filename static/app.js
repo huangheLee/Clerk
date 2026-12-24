@@ -575,8 +575,12 @@ function setupCapture(kind, ui) {
     startBtn.hidden = recording() || (kind === "video" && !stream);
     stopBtn.hidden = !recording();
     timeLabel.hidden = !recording();
-    // 摄像头开启时弹窗进入全屏拍摄态（移动端样式）。
-    if (kind === "video") quickDialog.classList.toggle("camera-open", Boolean(stream));
+    // 摄像头开启时弹窗进入全屏拍摄态，并提供镜像/全屏工具。
+    if (kind === "video") {
+      quickDialog.classList.toggle("camera-open", Boolean(stream));
+      $("capture-mirror").hidden = !stream;
+      $("capture-fullscreen").hidden = !stream;
+    }
     // 拍摄/录音进行中：标题行出现圆圈箭头，放弃后回到可重新选择标签的状态。
     const abandon = $("capture-abandon");
     abandon.hidden = !stream;
@@ -687,6 +691,40 @@ const recordCtl = setupCapture("audio", { start: "record-start", stop: "record-s
 
 // 放弃拍摄/录音：释放设备并丢弃未停止的录制，回到可重新选择标签的状态。
 $("capture-abandon").onclick = () => { captureCtl.release(); recordCtl.release(); };
+
+// 左右镜像：只翻转预览画面，不影响录制内容；设置在会话内保持。
+let captureMirrored = false;
+$("capture-mirror").onclick = () => {
+  captureMirrored = !captureMirrored;
+  $("capture-preview").classList.toggle("mirrored", captureMirrored);
+  $("capture-mirror").setAttribute("aria-pressed", String(captureMirrored));
+};
+
+// 全屏拍摄：优先整个取景框全屏，旧版 iOS 退回视频原生全屏。
+function syncCaptureFullscreen() {
+  const active = Boolean(document.fullscreenElement || document.webkitFullscreenElement);
+  const button = $("capture-fullscreen");
+  button.setAttribute("aria-pressed", String(active));
+  button.title = active ? "退出全屏" : "全屏";
+  button.setAttribute("aria-label", button.title);
+}
+$("capture-fullscreen").onclick = async () => {
+  const box = document.querySelector("#quick-capture-pane .quick-capture-box");
+  if (document.fullscreenElement || document.webkitFullscreenElement) {
+    if (document.exitFullscreen) await document.exitFullscreen().catch(() => {});
+    else if (document.webkitExitFullscreen) document.webkitExitFullscreen();
+    return;
+  }
+  try {
+    if (box.requestFullscreen) await box.requestFullscreen();
+    else if (box.webkitRequestFullscreen) box.webkitRequestFullscreen();
+    else $("capture-preview").webkitEnterFullscreen?.();
+  } catch {
+    $("capture-preview").webkitEnterFullscreen?.();
+  }
+};
+document.addEventListener("fullscreenchange", syncCaptureFullscreen);
+document.addEventListener("webkitfullscreenchange", syncCaptureFullscreen);
 
 function renderQuickList() {
   $("quick-list").hidden = !quickItems.length;

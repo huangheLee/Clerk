@@ -2785,6 +2785,25 @@ a.workbench-link-card:hover { border-color: var(--green); background: #eef7f2; }
 #quick-task-dialog.camera-open #quick-list { display: none; }
 /* 状态行平时预留高度（display:block!important），拍摄态须彻底隐藏让位给预览。 */
 #quick-task-dialog.camera-open #quick-status[hidden] { display: none !important; }
+/* 拍摄工具：镜像/全屏悬浮取景右上；圆形红钮开始录制，方形钮停止录制。 */
+.capture-tools { position: absolute; top: 12px; right: 12px; z-index: 2; display: flex; gap: 8px; }
+.capture-tool-btn { display: grid; place-items: center; width: 40px; height: 40px; padding: 0; border: 0; border-radius: 50%; background: rgba(0, 0, 0, .45); color: #fff; cursor: pointer; }
+.capture-tool-btn:hover { background: rgba(0, 0, 0, .6); }
+.capture-tool-btn[aria-pressed="true"] { background: rgba(20, 98, 79, .85); }
+.capture-tool-btn svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.capture-record-btn { width: 64px; height: 64px; padding: 0; border-radius: 50%; background: #e5484d; border: 4px solid #fff; box-shadow: 0 2px 10px rgba(0, 0, 0, .35); cursor: pointer; }
+.capture-record-btn:hover { background: #d93a3f; }
+.capture-stop-btn { position: relative; width: 56px; height: 56px; padding: 0; border: 0; border-radius: 12px; background: #e5484d; box-shadow: 0 2px 10px rgba(0, 0, 0, .35); cursor: pointer; }
+.capture-stop-btn::before { content: ""; position: absolute; inset: 0; margin: auto; width: 20px; height: 20px; border-radius: 3px; background: #fff; }
+.capture-stop-btn:hover { background: #d93a3f; }
+.capture-record-btn:disabled, .capture-stop-btn:disabled { opacity: .5; cursor: default; }
+#quick-task-dialog.camera-open .capture-time { color: #fff; font-size: 14px; text-shadow: 0 1px 4px rgba(0, 0, 0, .6); }
+/* 左右镜像：仅预览翻转；全屏拍摄态叠加居中位移。 */
+.capture-preview.mirrored { transform: scaleX(-1); }
+#quick-task-dialog.camera-open .capture-preview.mirrored { transform: translate(-50%, -50%) scaleX(-1); }
+/* 取景框全屏：铺满屏幕，覆盖几何与圆角裁切照常生效。 */
+.quick-capture-box:fullscreen { width: 100vw; height: 100vh; border-radius: 0; }
+.quick-capture-box:-webkit-full-screen { width: 100vw; height: 100vh; border-radius: 0; }
 
 @media (max-width: 480px) {
   :is(#library, #document-center, #dictionary, #history, .task-details, .library-content) { padding-inline: 10px; }

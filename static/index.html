@@ -955,10 +955,18 @@
         <div id="quick-capture-pane" class="quick-source-pane" hidden>
           <div class="quick-pane-box quick-capture-box">
             <video id="capture-preview" class="capture-preview" autoplay muted playsinline hidden></video>
+            <div class="capture-tools">
+              <button type="button" id="capture-mirror" class="capture-tool-btn" aria-label="左右镜像" title="左右镜像" aria-pressed="false" hidden>
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v18" stroke-dasharray="3 3"/><path d="M8 7l-5 5 5 5zM16 7l5 5-5 5z"/></svg>
+              </button>
+              <button type="button" id="capture-fullscreen" class="capture-tool-btn" aria-label="全屏" title="全屏" aria-pressed="false" hidden>
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>
+              </button>
+            </div>
             <div class="capture-controls">
               <button type="button" id="capture-open" class="button secondary">打开摄像头</button>
-              <button type="button" id="capture-start" class="button primary-small" hidden>开始录制</button>
-              <button type="button" id="capture-stop" class="button secondary" hidden>停止录制</button>
+              <button type="button" id="capture-start" class="capture-record-btn" aria-label="开始录制" title="开始录制" hidden></button>
+              <button type="button" id="capture-stop" class="capture-stop-btn" aria-label="停止录制" title="停止录制" hidden></button>
               <span id="capture-time" class="meta capture-time" hidden>00:00</span>
             </div>
             <p class="meta">使用电脑摄像头拍摄视频，停止后自动加入上传列表；切换标签或关闭弹窗会丢弃未停止的录制。</p>

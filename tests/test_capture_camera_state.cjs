@@ -53,11 +53,46 @@ test('opening the camera enters the full-screen capture state and shows abandon'
   assert.equal(elements['capture-preview'].hidden, false);
   assert.equal(elements['capture-preview'].playedWhileHidden, false);
   assert.equal(elements['capture-open'].hidden, true);
+  assert.equal(elements['capture-mirror'].hidden, false);
+  assert.equal(elements['capture-fullscreen'].hidden, false);
   ctl.release();
   assert.ok(!classes.has('camera-open'));
   assert.equal(elements['capture-abandon'].hidden, true);
   assert.equal(elements['capture-preview'].hidden, true);
   assert.equal(elements['capture-open'].hidden, false);
+  assert.equal(elements['capture-mirror'].hidden, true);
+  assert.equal(elements['capture-fullscreen'].hidden, true);
+});
+
+const mirrorSrc = app.slice(app.indexOf('// 左右镜像'), app.indexOf('// 全屏拍摄'));
+test('mirror toggle flips the preview and its pressed state', () => {
+  const elements = {};
+  const ctx = vm.createContext({
+    $: id => elements[id] ||= {
+      classList: {classes: new Set(), toggle(c, on) {on ? this.classes.add(c) : this.classes.delete(c);}},
+      setAttribute(name, value) {this[name] = value;},
+    },
+  });
+  vm.runInContext(mirrorSrc, ctx);
+  elements['capture-mirror'].onclick();
+  assert.ok(elements['capture-preview'].classList.classes.has('mirrored'));
+  assert.equal(elements['capture-mirror']['aria-pressed'], 'true');
+  elements['capture-mirror'].onclick();
+  assert.ok(!elements['capture-preview'].classList.classes.has('mirrored'));
+  assert.equal(elements['capture-mirror']['aria-pressed'], 'false');
+});
+
+test('record controls use a circular red start button and a square stop button', () => {
+  const html = fs.readFileSync('static/index.html', 'utf8');
+  assert.match(html, /id="capture-start" class="capture-record-btn" aria-label="开始录制"[^>]*><\/button>/);
+  assert.match(html, /id="capture-stop" class="capture-stop-btn" aria-label="停止录制"[^>]*><\/button>/);
+  assert.ok(html.includes('id="capture-mirror"'));
+  assert.ok(html.includes('id="capture-fullscreen"'));
+  const css = fs.readFileSync('static/style.css', 'utf8');
+  assert.match(css, /\.capture-record-btn \{[^}]*border-radius: 50%; background: #e5484d/);
+  assert.match(css, /\.capture-stop-btn \{[^}]*border-radius: 12px; background: #e5484d/);
+  assert.ok(css.includes('.capture-preview.mirrored { transform: scaleX(-1); }'));
+  assert.ok(css.includes('.quick-capture-box:fullscreen { width: 100vw; height: 100vh; border-radius: 0; }'));
 });
 
 test('recording audio shows the same abandon button without the camera state', async () => {
