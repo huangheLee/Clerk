@@ -156,7 +156,7 @@ test('mobile menu toolbars share a stable 50px first row and centered workbench 
   assert.ok(mobile.includes('.dictionary-toolbar .dictionary-group-nav { flex: 1 1 100%; width: 100%; min-width: 0; height: 50px; }'));
   assert.ok(mobile.includes('#history .card-heading { min-height: 50px; margin-bottom: 8px; }'));
   assert.ok(mobile.includes('.workbench-toolbar .workbench-actions { flex: 0 1 auto; width: max-content; max-width: 100%; margin-inline: auto; justify-content: center; flex-wrap: nowrap; }'));
-  assert.ok(css.includes('.drag-ghost { position: fixed; z-index: 40; pointer-events: none;'));
+  assert.ok(css.includes('.directory-row.drag-ghost { position: fixed; z-index: 40; pointer-events: none;'));
   const act = fs.readFileSync('static/activities.css', 'utf8');
   assert.ok(act.includes('#category-toolbar { flex-wrap: nowrap; width: 100%; min-height: 50px; }'));
 });

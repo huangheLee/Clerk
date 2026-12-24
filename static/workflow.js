@@ -555,6 +555,13 @@
     dropIntent = null;
   }
 
+  function rowAtPoint(x, y) {
+    const bounds = directory.getBoundingClientRect();
+    if (x < bounds.left || x > bounds.right || y < bounds.top || y > bounds.bottom) return null;
+    // 向左移动到缩进空白区时，仍以同一高度的文档为锚点，才能逐级外提。
+    return document.elementFromPoint(bounds.right - 24, y)?.closest(".directory-row");
+  }
+
   function previewDrop(row, x, y) {
     clearDrop();
     if (!row?.dataset.id || dragging.contains(row)) return;
@@ -606,9 +613,9 @@
     }
   }
 
-  function enableDrag(item, row, link, handle, id) {
+  function enableDrag(item, row, link, id) {
     row.dataset.id = id;
-    handle.title = "拖到文档中部成为其子文档；拖到顶部/底部为同级排序，左右移动可逐级提升层级";
+    link.title = "长按拖动：放到文档中部成为子文档，放到顶部/底部调整同级顺序，向左移动可提升层级";
     link.ondragstart = (event) => {
       if (moving || directoryLoading) return event.preventDefault();
       dragging = item;
@@ -617,24 +624,20 @@
       item.classList.add("dragging");
     };
     link.ondragend = endDrag;
-    // 触屏长按 1 秒后才进入拖动排序：短按/上下滑动仍是正常点击与滚动，避免误操作。
-    // 屏蔽链接的系统长按菜单（iOS 链接预览/安卓上下文菜单），否则会打断长按计时。
-    // 注意：触屏指针在 pointerdown 时就有隐式捕获，不能用 hasPointerCapture 判断是否进入拖动。
-    let pressTimer = null, pressX = 0, pressY = 0, activated = false;
+    // 触屏使用 touch 事件：浏览器即使取消 pointer 事件，长按后的移动仍能持续跟踪。
+    let pressTimer = null, pressX = 0, pressY = 0, activated = false, touchId = null;
     const cancelPress = () => { clearTimeout(pressTimer); pressTimer = null; };
     link.oncontextmenu = (event) => event.preventDefault();
-    handle.oncontextmenu = (event) => event.preventDefault();
-    handle.onpointerdown = (event) => {
-      if (event.pointerType === "mouse" || moving || directoryLoading || dragging) return;
-      pressX = event.clientX;
-      pressY = event.clientY;
+    function beginPress(x, y, capture) {
+      if (moving || directoryLoading || dragging) return;
+      pressX = x;
+      pressY = y;
       activated = false;
       cancelPress();
-      const pointerId = event.pointerId;
       pressTimer = setTimeout(() => {
         pressTimer = null;
         if (moving || directoryLoading || dragging) return;
-        handle.setPointerCapture(pointerId);
+        capture?.();
         activated = true;
         dragging = item;
         touchDragActive = true;
@@ -649,43 +652,77 @@
         dragGhost.style.left = rect.left + "px";
         dragGhost.style.top = rect.top + "px";
         document.body.append(dragGhost);
-        if (navigator.vibrate) navigator.vibrate(30);
-      }, 1000);
-    };
-    handle.onpointermove = (event) => {
-      if (pressTimer && Math.hypot(event.clientX - pressX, event.clientY - pressY) > 8) cancelPress();
+        navigator.vibrate?.(30);
+      }, 550);
+    }
+    function movePress(x, y) {
+      if (pressTimer && Math.hypot(x - pressX, y - pressY) > 16) cancelPress();
       if (!activated) return;
       if (dragGhost) {
-        dragGhost.style.left = (event.clientX - dragGhostOffset.x) + "px";
-        dragGhost.style.top = (event.clientY - dragGhostOffset.y) + "px";
+        dragGhost.style.left = (x - dragGhostOffset.x) + "px";
+        dragGhost.style.top = (y - dragGhostOffset.y) + "px";
       }
-      const element = document.elementFromPoint(event.clientX, event.clientY);
-      previewDrop(element?.closest(".directory-row"), event.clientX, event.clientY);
-    };
-    handle.onpointerup = () => {
+      previewDrop(rowAtPoint(x, y), x, y);
+    }
+    function finishPress() {
       cancelPress();
       if (!activated) return;
       activated = false;
       touchDragActive = false;
       // 长按进入过拖动就吞掉本次点击，避免松手时误跳转文档；限时清理防止吞掉后续点击。
       const suppress = (click) => { click.preventDefault(); click.stopPropagation(); };
-      handle.addEventListener("click", suppress, { once: true });
-      setTimeout(() => handle.removeEventListener("click", suppress), 500);
+      link.addEventListener("click", suppress, { once: true });
+      setTimeout(() => link.removeEventListener("click", suppress), 500);
       commitDrop();
+    }
+    function abortPress() {
+      const wasActive = activated;
+      cancelPress();
+      activated = false;
+      if (wasActive) {
+        touchDragActive = false;
+        endDrag();
+      }
+    }
+    const mouseDraggable = link.draggable;
+    link.ontouchstart = (event) => {
+      if (event.touches.length !== 1) return abortPress();
+      link.draggable = false;
+      touchId = event.touches[0].identifier;
+      beginPress(event.touches[0].clientX, event.touches[0].clientY);
     };
-    handle.onpointercancel = () => { cancelPress(); activated = false; touchDragActive = false; endDrag(); };
+    link.addEventListener("touchmove", (event) => {
+      const touch = [...event.touches].find((entry) => entry.identifier === touchId);
+      if (!touch) return;
+      if (activated) event.preventDefault();
+      movePress(touch.clientX, touch.clientY);
+    }, { passive: false });
+    link.ontouchend = (event) => {
+      if (![...event.changedTouches].some((entry) => entry.identifier === touchId)) return;
+      touchId = null;
+      link.draggable = mouseDraggable;
+      finishPress();
+    };
+    link.ontouchcancel = () => { touchId = null; link.draggable = mouseDraggable; abortPress(); };
+    link.onpointerdown = (event) => {
+      if (event.pointerType !== "pen") return;
+      beginPress(event.clientX, event.clientY, () => link.setPointerCapture(event.pointerId));
+    };
+    link.onpointermove = (event) => { if (event.pointerType === "pen") movePress(event.clientX, event.clientY); };
+    link.onpointerup = (event) => { if (event.pointerType === "pen") finishPress(); };
+    link.onpointercancel = (event) => { if (event.pointerType === "pen") abortPress(); };
   }
 
   directory.ondragover = (event) => {
     if (!dragging) return;
     event.preventDefault();
-    previewDrop(event.target.closest(".directory-row"), event.clientX, event.clientY);
+    previewDrop(rowAtPoint(event.clientX, event.clientY), event.clientX, event.clientY);
     event.dataTransfer.dropEffect = dropRow ? "move" : "none";
   };
   directory.ondrop = (event) => {
     if (!dragging) return;
     event.preventDefault();
-    previewDrop(event.target.closest(".directory-row"), event.clientX, event.clientY);
+    previewDrop(rowAtPoint(event.clientX, event.clientY), event.clientX, event.clientY);
     commitDrop();
   };
 
@@ -722,7 +759,7 @@
       const canDrag = directoryDocs.has(doc.id);
       // 触屏禁用原生拖拽，避免与长按手势冲突；桌面保留鼠标直接拖动。
       link.draggable = canDrag && window.matchMedia("(pointer: fine)").matches;
-      if (canDrag) enableDrag(item, row, link, title, doc.id);
+      if (canDrag) enableDrag(item, row, link, doc.id);
       if (doc.id === current?.id) link.setAttribute("aria-current", "page");
       if (visibleChildren.length) {
         const toggle = node("button", "directory-branch");

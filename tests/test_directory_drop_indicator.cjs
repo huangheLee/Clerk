@@ -121,6 +121,55 @@ test('after an expanded parent anchors below its last visible descendant', () =>
   assert.equal(parent.row.style.props['--drop-shift'], undefined);
 });
 
+test('the hierarchy examples place sibling lines at the chosen relationship', () => {
+  const {add, ctx} = setup();
+  const root = add('root', 0);
+  const first = add('first', 1, root);
+  add('grandchild-a', 2, first);
+  add('grandchild-b', 2, first);
+  const second = add('second', 1, root);
+  add('grandchild-c', 2, second);
+  const last = add('grandchild-d', 2, second).row;
+  const top = first.row.getBoundingClientRect();
+  ctx.previewDrop(first.row, top.left + 60, top.top + 2);
+  assert.equal(first.row.dataset.drop, 'before');
+  assert.deepEqual({...ctx.dropIntent}, {id: 'first', placement: 'before'});
+  const middle = second.row.getBoundingClientRect();
+  ctx.previewDrop(second.row, middle.left + 60, middle.top + 2);
+  assert.equal(second.row.dataset.drop, 'before');
+  assert.deepEqual({...ctx.dropIntent}, {id: 'second', placement: 'before'});
+  ctx.previewDrop(second.row, middle.left + 60, middle.top + 34);
+  assert.equal(last.dataset.drop, 'after');
+  assert.equal(last.style.props['--drop-shift'], '-18px');
+  assert.deepEqual({...ctx.dropIntent}, {id: 'second', placement: 'after'});
+  // 同一物理位置向左移，整棵父文档之后的线应与根级对齐。
+  ctx.previewDrop(second.row, middle.left + 5, middle.top + 34);
+  assert.equal(last.dataset.drop, 'after');
+  assert.equal(last.style.props['--drop-shift'], '-36px');
+  assert.deepEqual({...ctx.dropIntent}, {id: 'root', placement: 'after'});
+});
+
+test('outdenting keeps the row under the pointer when x enters the indent', () => {
+  const {add, ctx} = setup();
+  const root = add('root', 0);
+  const parent = add('parent', 1, root);
+  const child = add('child', 2, parent).row;
+  const bounds = child.getBoundingClientRect();
+  ctx.directory = {getBoundingClientRect: () => ({left: 0, right: 300, top: 0, bottom: 300})};
+  ctx.document = {elementFromPoint(x, y) {
+    assert.equal(x, 276);
+    assert.equal(y, bounds.top + 34);
+    return {closest: () => child};
+  }};
+  const x = bounds.left - 13;
+  const row = ctx.rowAtPoint(x, bounds.top + 34);
+  assert.equal(row, child);
+  ctx.previewDrop(row, x, bounds.top + 34);
+  assert.deepEqual({...ctx.dropIntent}, {id: 'root', placement: 'after'});
+  assert.equal(child.dataset.drop, 'after');
+  assert.equal(child.style.props['--drop-shift'], '-36px');
+});
+
 test('hovering the dragged subtree clears the indicator and drops nothing', () => {
   const {add, ctx} = setup();
   const root = add('root', 0);
