@@ -1035,7 +1035,8 @@ a.task-file-name:hover { text-decoration-thickness: 2px; color: var(--green); }
 .directory-list { margin: 0; padding: 0; list-style: none; }
 .directory-list .directory-list { margin-inline-start: 18px; padding-inline-start: 0; }
 .directory-row { display: flex; align-items: center; min-width: 0; }
-.directory-row[data-id] .directory-name { cursor: grab; touch-action: none; }
+/* 触屏允许上下滑动滚动（长按 1s 才进入拖动）；禁用文本选中与系统长按菜单。 */
+.directory-row[data-id] .directory-name { cursor: grab; touch-action: pan-y; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
 .directory-list li.dragging { opacity: .45; }
 .directory-row[data-drop="before"] { box-shadow: inset 0 2px var(--green); }
 .directory-row[data-drop="after"] { box-shadow: inset 0 -2px var(--green); }
@@ -1261,6 +1262,8 @@ a.task-file-name:hover { text-decoration-thickness: 2px; color: var(--green); }
 .quick-capture-box .capture-preview { flex: 1 1 auto; min-height: 0; max-height: none; width: 100%; object-fit: cover; }
 .quick-capture-box .capture-controls, .quick-record-box .capture-controls { justify-content: center; }
 .quick-capture-box .meta, .quick-record-box .meta { text-align: center; }
+/* 录音音波图：滚动波形条，录音时显示。 */
+.record-wave { flex: none; width: 100%; height: 72px; border-radius: 8px; background: #f6faf7; }
 #quick-task-dialog .quick-scan-side .meta { font-size: 12px; line-height: 1.6; }
 #quick-task-dialog #quick-scan-total { margin: 0; font-size: 12px; }
 #quick-task-dialog #quick-scan-list { margin: 0; }
@@ -1429,6 +1432,8 @@ a.task-file-name:hover { text-decoration-thickness: 2px; color: var(--green); }
   body:not(.document-page) .document-topbar { display: none; }
   body:not(.document-page) #history .history-toolbar { top: 0; }
 }
+/* 顶栏快捷入口：桌面隐藏（侧栏已有完整导航），移动端仅图标显示。 */
+.topbar-quick { display: none; }
 .document-top-actions {
   display: flex;
   align-items: center;
@@ -2645,7 +2650,12 @@ a.workbench-link-card:hover { border-color: var(--green); background: #eef7f2; }
   }
   :is(#library, #document-center, #dictionary, #history, .task-details) :is(img, video, canvas, iframe) { max-width: 100%; }
   .document-layout { grid-template-columns: minmax(0, 1fr); }
-  .document-topbar { min-width: 0; padding-inline: 10px; }
+  .document-topbar { min-width: 0; padding-inline: 10px; align-items: flex-start; }
+  /* 快捷入口图标排在「目录」右侧，点击区域与「目录」按钮一致，放不下时在导航内换行全部显示。 */
+  .topbar-quick { display: flex; flex: 1 1 0; flex-wrap: wrap; align-items: center; gap: 4px; min-width: 0; }
+  .topbar-quick-link { flex: 0 0 auto; display: inline-grid; place-items: center; width: 53px; min-height: 36px; padding: 0; border: 1px solid var(--line); border-radius: 8px; background: #fff; color: var(--muted); }
+  .topbar-quick-link svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.65; stroke-linecap: round; stroke-linejoin: round; }
+  .topbar-quick-link[aria-current="page"] { background: var(--pale); color: var(--green-dark); border-color: #bcd8c9; }
   .document-top-info { flex-basis: 0; }
   .document-top-actions { min-width: 0; flex-wrap: wrap; justify-content: flex-end; }
   .document-top-actions .button { min-height: 40px; }
@@ -2755,22 +2765,20 @@ a.workbench-link-card:hover { border-color: var(--green); background: #eef7f2; }
   :is(.directory-source-list, .directory-merge-order, .words-dialog-list) { max-width: 100%; overflow-x: auto; }
 }
 
-/* 触屏设备（含横屏手机）：摄像头开启后预览撑满整个弹窗（含原 tab 区），
+/* 摄像头开启后（PC 与移动端一致）：预览默认撑满整个弹窗（含原 tab 区），全屏拍摄，
    控件悬浮底部，放弃拍摄回到选标签状态；打开摄像头与开始录制布局保持一致。 */
-@media (pointer: coarse) {
-  #quick-task-dialog.camera-open { height: calc(100dvh - 20px); }
-  #quick-task-dialog.camera-open #quick-task-form { display: flex; flex-direction: column; height: 100%; }
-  #quick-task-dialog.camera-open #quick-capture-pane { flex: 1 1 auto; min-height: 0; }
-  #quick-task-dialog.camera-open .quick-capture-box { position: relative; height: 100%; padding: 0; border: 0; background: #000; }
-  /* cover 裁切铺满，消除黑边；圆角与外框一致。 */
-  #quick-task-dialog.camera-open .capture-preview { position: absolute; inset: 0; width: 100%; height: 100%; max-height: none; object-fit: cover; border-radius: 12px; }
-  #quick-task-dialog.camera-open .quick-capture-box .capture-controls { position: absolute; left: 0; right: 0; bottom: 12px; z-index: 1; }
-  #quick-task-dialog.camera-open .quick-capture-box .meta,
-  #quick-task-dialog.camera-open .quick-footer,
-  #quick-task-dialog.camera-open #quick-status { display: none; }
-  /* 状态行平时预留高度（display:block!important），拍摄态须彻底隐藏让位给预览。 */
-  #quick-task-dialog.camera-open #quick-status[hidden] { display: none !important; }
-}
+#quick-task-dialog.camera-open { height: calc(100dvh - 20px); }
+#quick-task-dialog.camera-open #quick-task-form { display: flex; flex-direction: column; height: 100%; }
+#quick-task-dialog.camera-open #quick-capture-pane { flex: 1 1 auto; min-height: 0; }
+#quick-task-dialog.camera-open .quick-capture-box { position: relative; height: 100%; padding: 0; border: 0; background: #000; }
+/* cover 裁切铺满，消除黑边；圆角与外框一致。 */
+#quick-task-dialog.camera-open .capture-preview { position: absolute; inset: 0; width: 100%; height: 100%; max-height: none; object-fit: cover; border-radius: 12px; }
+#quick-task-dialog.camera-open .quick-capture-box .capture-controls { position: absolute; left: 0; right: 0; bottom: 12px; z-index: 1; }
+#quick-task-dialog.camera-open .quick-capture-box .meta,
+#quick-task-dialog.camera-open .quick-footer,
+#quick-task-dialog.camera-open #quick-status { display: none; }
+/* 状态行平时预留高度（display:block!important），拍摄态须彻底隐藏让位给预览。 */
+#quick-task-dialog.camera-open #quick-status[hidden] { display: none !important; }
 
 @media (max-width: 480px) {
   :is(#library, #document-center, #dictionary, #history, .task-details, .library-content) { padding-inline: 10px; }

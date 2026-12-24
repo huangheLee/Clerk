@@ -15,7 +15,7 @@ function setup() {
     return elements.get(id);
   };
   const context = vm.createContext({$, location: {hash: '#library'},
-    document: {body: {classList: {toggle() {}}}}, state: {poll: 0}, quickDialog: {open: false}});
+    document: {body: {classList: {toggle() {}}}, querySelectorAll: () => []}, state: {poll: 0}, quickDialog: {open: false}});
   vm.runInContext(route, context);
   return {$, go(hash) {context.location.hash = hash; context.route();}};
 }

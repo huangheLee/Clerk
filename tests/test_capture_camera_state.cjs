@@ -8,6 +8,8 @@ const setup = app.slice(app.indexOf('function setupCapture('), app.indexOf('cons
 function context() {
   const elements = {};
   const classes = new Set();
+  const added = [];
+  const state = {modeChanged: false};
   const ctx = vm.createContext({
     $: id => elements[id] ||= {
       hidden: false, textContent: '', title: '', srcObject: null,
@@ -20,12 +22,19 @@ function context() {
     captureMime: () => 'audio/webm',
     MediaRecorder: class {
       constructor(stream, options) { this.state = 'recording'; this.mimeType = options?.mimeType || 'audio/webm'; }
-      start() {} stop() { this.state = 'inactive'; }
+      start() { if (this.ondataavailable) this.ondataavailable({data: {size: 10}}); }
+      stop() { this.state = 'inactive'; if (this.onstop) this.onstop(); }
     },
+    Blob: class { constructor(parts) { this.size = parts.reduce((sum, part) => sum + (part.size || 0), 0); } },
+    File: class { constructor(parts, name, options) { this.name = name; this.type = options?.type; } },
+    quickModeInputs: [{value: 'upload', checked: false}, {value: 'record', checked: true}],
+    addQuickFiles(files) { added.push(...files); },
+    updateQuickMode() { state.modeChanged = true; },
     setInterval: () => 0, clearInterval: () => {},
+    requestAnimationFrame: () => 0, cancelAnimationFrame: () => {},
   });
   vm.runInContext(setup, ctx);
-  return {ctx, elements, classes};
+  return {ctx, elements, classes, added, state};
 }
 
 test('opening the camera enters the full-screen capture state and shows abandon', async () => {
@@ -70,10 +79,37 @@ test('abandon, centered controls, and cover fit apply on desktop too', () => {
   assert.ok(css.includes('.quick-capture-box .capture-controls, .quick-record-box .capture-controls { justify-content: center; }'));
   const mobile = css.slice(css.lastIndexOf('@media (max-width: 780px)'));
   assert.ok(!mobile.includes('.quick-capture-box .capture-controls, .quick-record-box .capture-controls'));
-  // 全屏拍摄态按触屏指针生效，横屏手机（宽于 780px）同样覆盖。
-  const coarse = css.slice(css.indexOf('@media (pointer: coarse)'));
-  assert.ok(coarse.includes('#quick-task-dialog.camera-open .capture-preview'));
-  assert.ok(coarse.includes('object-fit: cover'));
+  // 全屏拍摄态 PC 与移动端一致：不再包在媒体查询里，打开摄像头即占满弹窗。
+  assert.ok(!css.includes('@media (pointer: coarse)'));
+  assert.ok(css.includes('#quick-task-dialog.camera-open .capture-preview'));
+  assert.ok(css.includes('#quick-task-dialog.camera-open { height: calc(100dvh - 20px); }'));
+});
+
+test('stopping a recording keeps the current tab and queues the file for upload', async () => {
+  const {ctx, elements, added, state} = context();
+  ctx.setupCapture('audio', {start: 'record-start', stop: 'record-stop', time: 'record-time'});
+  await elements['record-start'].onclick();
+  elements['record-stop'].onclick();
+  assert.equal(state.modeChanged, false);
+  assert.equal(ctx.quickModeInputs.find(input => input.value === 'upload').checked, false);
+  assert.equal(ctx.quickModeInputs.find(input => input.value === 'record').checked, true);
+  assert.equal(added.length, 1);
+  assert.match(added[0].name, /^录音 /);
+});
+
+const mediaReadySrc = app.slice(app.indexOf('function mediaReady()'), app.indexOf('function syncModeLock'));
+test('capture/record modes become ready once their recorded files finish uploading', () => {
+  const ctx = vm.createContext({
+    quickMode: () => 'capture', quickScanItems: [], quickLinkCount: 0,
+    fileModes: ['upload', 'capture', 'record'],
+    quickItems: [{}, {}], quickUploads: new Map([[0, {status: 'done'}], [1, {status: 'done'}]]),
+  });
+  vm.runInContext(mediaReadySrc, ctx);
+  assert.equal(ctx.mediaReady(), true);
+  ctx.quickUploads.set(1, {status: 'uploading'});
+  assert.equal(ctx.mediaReady(), false);
+  ctx.quickItems = [];
+  assert.equal(ctx.mediaReady(), false);
 });
 
 test('the abandon button sits left of the close button in the dialog head', () => {

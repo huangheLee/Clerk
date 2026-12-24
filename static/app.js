@@ -251,7 +251,7 @@ function showTaskGroups() {
   $("history-default-filters").replaceChildren();
   const visible = historyEntries.filter(entry => matches(entry, historyFilter));
   message("history-empty", visible.length ? "" : historyFilter === null
-    ? "此浏览器还没有转录任务。" : "此分组暂无任务。");
+    ? "还没有转录任务。" : "此分组暂无任务。");
   $("history-list").replaceChildren(...visible.map(entry =>
     historyTask(entry, historyJobs.get(entry.id), members[entry.id])));
 }
@@ -462,8 +462,8 @@ function mediaReady() {
   const mode = quickMode();
   if (mode === "scan") return quickScanItems.length > 0 && quickScanItems.every((item) => item.done);
   if (mode === "link") return quickLinkCount > 0;
-  // 拍摄/录音本身不持有媒体：停止录制后文件进入上传标签。
-  if (mode !== "upload") return false;
+  // 拍摄/录音停止后文件进入上传列表：与本地上传共用就绪判断，标签保持不变。
+  if (!fileModes.includes(mode)) return false;
   return quickItems.length > 0 && quickItems.every((_, i) => quickUploads.get(i)?.status === "done");
 }
 
@@ -516,8 +516,56 @@ function setupCapture(kind, ui) {
   const startBtn = $(ui.start), stopBtn = $(ui.stop), timeLabel = $(ui.time);
   const openBtn = ui.open ? $(ui.open) : null;
   const preview = ui.preview ? $(ui.preview) : null;
+  const wave = ui.wave ? $(ui.wave) : null;
   let stream = null, recorder = null, chunks = [], timer = null, startedAt = 0;
+  let waveCtx = null, waveAnalyser = null, waveRaf = 0, waveBuf = null;
   const recording = () => Boolean(recorder && recorder.state === "recording");
+
+  // 录音音波图：时域峰值画成竖条，逐帧左移形成滚动波形。
+  function stopWave() {
+    cancelAnimationFrame(waveRaf);
+    waveRaf = 0;
+    if (waveCtx) { waveCtx.close().catch(() => {}); waveCtx = null; }
+    waveAnalyser = null;
+    if (wave) wave.hidden = true;
+  }
+
+  function startWave() {
+    if (!wave || !stream) return;
+    const Ctx = window.AudioContext || window.webkitAudioContext;
+    if (!Ctx) return;
+    stopWave();
+    waveCtx = new Ctx();
+    waveCtx.resume().catch(() => {});
+    waveAnalyser = waveCtx.createAnalyser();
+    waveAnalyser.fftSize = 1024;
+    waveCtx.createMediaStreamSource(stream).connect(waveAnalyser);
+    waveBuf = new Uint8Array(waveAnalyser.fftSize);
+    // 先显示再量尺寸：hidden 状态下 clientWidth 为 0。
+    wave.hidden = false;
+    const dpr = window.devicePixelRatio || 1;
+    wave.width = Math.max(1, Math.round(wave.clientWidth * dpr));
+    wave.height = Math.max(1, Math.round(wave.clientHeight * dpr));
+    const ctx = wave.getContext("2d");
+    ctx.fillStyle = "#f6faf7";
+    ctx.fillRect(0, 0, wave.width, wave.height);
+    const bar = Math.max(2, Math.round(2 * dpr));
+    const draw = () => {
+      waveRaf = requestAnimationFrame(draw);
+      waveAnalyser.getByteTimeDomainData(waveBuf);
+      let peak = 0;
+      for (let i = 0; i < waveBuf.length; i++) peak = Math.max(peak, Math.abs(waveBuf[i] - 128));
+      const amp = Math.min(1, (peak / 128) * 2.5);
+      const w = wave.width, h = wave.height;
+      ctx.drawImage(wave, -bar, 0);
+      ctx.fillStyle = "#f6faf7";
+      ctx.fillRect(w - bar, 0, bar, h);
+      const barH = Math.max(bar, Math.round(amp * (h - 4 * dpr)));
+      ctx.fillStyle = "#14624f";
+      ctx.fillRect(w - bar, Math.round((h - barH) / 2), bar, barH);
+    };
+    draw();
+  }
 
   function paint() {
     if (openBtn) openBtn.hidden = Boolean(stream);
@@ -552,6 +600,7 @@ function setupCapture(kind, ui) {
       preview.srcObject = stream;
       preview.play().catch(() => {});
     }
+    startWave();
     paint();
     return true;
   }
@@ -591,6 +640,7 @@ function setupCapture(kind, ui) {
     timer = null;
     if (stream) { for (const track of stream.getTracks()) track.stop(); stream = null; }
     if (preview) preview.srcObject = null;
+    stopWave();
     paint();
   }
 
@@ -610,9 +660,7 @@ function setupCapture(kind, ui) {
     const pad = (value) => String(value).padStart(2, "0");
     const stamp = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())} ${pad(now.getHours())}-${pad(now.getMinutes())}-${pad(now.getSeconds())}`;
     const file = new File([blob], `${kind === "video" ? "拍摄" : "录音"} ${stamp}.${ext}`, { type });
-    // 回到「上传」标签展示进度并自动上传。
-    quickModeInputs.find((input) => input.value === "upload").checked = true;
-    updateQuickMode();
+    // 文件进入上传列表并后台上传；保持当前标签，不自动跳回第一个标签。
     addQuickFiles([file]);
   }
 
@@ -630,7 +678,7 @@ const captureCtl = setupCapture("video", {
   preview: "capture-preview", open: "capture-open",
   start: "capture-start", stop: "capture-stop", time: "capture-time",
 });
-const recordCtl = setupCapture("audio", { start: "record-start", stop: "record-stop", time: "record-time" });
+const recordCtl = setupCapture("audio", { start: "record-start", stop: "record-stop", time: "record-time", wave: "record-wave" });
 
 // 放弃拍摄/录音：释放设备并丢弃未停止的录制，回到可重新选择标签的状态。
 $("capture-abandon").onclick = () => { captureCtl.release(); recordCtl.release(); };
@@ -680,8 +728,10 @@ function renderQuickList() {
 }
 
 // 选择文件后即创建草稿并后台上传；上传完成前「开始转录」置灰。
+// 拍摄/录音停止后文件留在当前标签后台上传，三种持有文件的模式共用上传流程。
+const fileModes = ["upload", "capture", "record"];
 async function ensureDraftAndUpload() {
-  if (quickBusy || quickMode() !== "upload" || !quickItems.length) return;
+  if (quickBusy || !fileModes.includes(quickMode()) || !quickItems.length) return;
   const key = quickItems.map((item) => `${item.name}:${item.file.size}`).join("|");
   if (!quickDraft || quickDraftKey !== key) {
     try {
@@ -706,7 +756,7 @@ async function ensureDraftAndUpload() {
 }
 
 function uploadNext() {
-  if (quickBusy || quickMode() !== "upload" || !quickDialog.open) return;
+  if (quickBusy || !fileModes.includes(quickMode()) || !quickDialog.open) return;
   while (quickUploading < QUICK_UPLOAD_CONCURRENCY) {
     const index = quickItems.findIndex((_, i) => {
       const upload = quickUploads.get(i);
@@ -901,7 +951,7 @@ async function submitQuick(event) {
   if (!mediaReady()) {
     message("quick-error", quickMode() === "scan" ? "请先用手机扫码上传音视频。"
       : quickMode() === "link" ? "请输入有效的下载直链。"
-      : quickMode() === "capture" || quickMode() === "record" ? "请先停止录制，文件会自动加入上传列表。"
+      : (quickMode() === "capture" || quickMode() === "record") && !quickItems.length ? "请先停止录制，文件会自动加入上传列表。"
       : "请等待音视频上传完成后再开始转录。");
     return;
   }
@@ -1053,14 +1103,20 @@ function historyTask(entry, job, groupId) {
 }
 
 async function renderHistory(generation) {
-  const entries = readHistory().filter((entry) => /^[a-f0-9]{32}$/.test(entry.id) && Number.isFinite(entry.created))
-    .sort((a, b) => b.created - a.created);
-  historyEntries = entries;
+  const local = readHistory().filter((entry) => /^[a-f0-9]{32}$/.test(entry.id) && Number.isFinite(entry.created));
   if (state.historySnapshot === null) message("history-feedback", "正在读取任务…");
   try {
-    const query = new URLSearchParams(entries.map((entry) => ["id", entry.id]));
     await ensureTaskGroups();
-    const { jobs, task_groups, members } = await api("/api/jobs/history?" + query);
+    // 服务端最近任务与本地历史合并：换设备/移动端也能看到已有任务。
+    const { jobs, task_groups, members } = await api("/api/jobs/history");
+    const merged = new Map();
+    for (const job of jobs) {
+      merged.set(job.id, { id: job.id, created: job.created, name: job.groups[0]?.name || "转录任务",
+        count: job.groups.length, state: job.state });
+    }
+    for (const entry of local) if (!merged.has(entry.id)) merged.set(entry.id, entry);
+    const entries = [...merged.values()].sort((a, b) => b.created - a.created).slice(0, 100);
+    historyEntries = entries;
     if (generation !== state.poll) return;
     const snapshot = JSON.stringify([entries, jobs, task_groups, members]);
     if (snapshot !== state.historySnapshot && !draggedTask) {
@@ -1387,6 +1443,13 @@ function route() {
   ]) {
     if (current) $(link).setAttribute("aria-current", "page");
     else $(link).removeAttribute("aria-current");
+  }
+  // 顶栏快捷入口图标同步当前页高亮。
+  const quickCurrent = { library: isLibrary, dictionary: isDictionary, activities: isActivities,
+    history: taskSection, documents: isDocumentCenter };
+  for (const link of document.querySelectorAll("#topbar-quick [data-nav]")) {
+    if (quickCurrent[link.dataset.nav]) link.setAttribute("aria-current", "page");
+    else link.removeAttribute("aria-current");
   }
   state.poll++;
   state.visibleJob = null;

@@ -495,9 +495,11 @@ def job_history():
     if len(ids) > 100 or any(not re.fullmatch(r"[a-f0-9]{32}", job_id) for job_id in ids):
         abort(400, "任务记录无效。")
     with closing(jobs.connection()) as db:
-        return {"jobs": [public_job(job) for job in jobs.get_many(ids)],
+        # 不带 id 时列出服务端最近任务，移动端无本地历史也能看到数据。
+        listed = jobs.get_many(ids) if ids else jobs.recent(100)
+        return {"jobs": [public_job(job) for job in listed],
                 "task_groups": documents.preferences(db)["task_groups"],
-                "members": documents.task_members(db, ids)}
+                "members": documents.task_members(db, [job["id"] for job in listed])}
 
 
 @app.get("/api/jobs/<job_id>")

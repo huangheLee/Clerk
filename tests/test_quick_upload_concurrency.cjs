@@ -16,6 +16,7 @@ test('desktop file uploads send up to six chunks concurrently and account progre
     QUICK_UPLOAD_CHUNK: 2,
     quickBusy: false,
     quickMode: () => 'upload',
+    fileModes: ['upload', 'capture', 'record'],
     quickDialog: {open: true},
     quickItems: [item],
     quickDraft: 'draft',

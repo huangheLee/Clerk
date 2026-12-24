@@ -99,6 +99,13 @@ def get_many(ids):
         return [json.loads(row[0]) for row in rows]
 
 
+def recent(limit=100):
+    # 跨设备查看最近任务：移动端没有本地历史时也能列出服务端任务。
+    with closing(connection()) as db:
+        rows = db.execute("SELECT data FROM jobs ORDER BY created DESC LIMIT ?", (limit,)).fetchall()
+    return [json.loads(row[0]) for row in rows]
+
+
 def claim():
     with transaction() as db:
         row = db.execute("SELECT data FROM jobs WHERE state = 'queued' ORDER BY created LIMIT 1").fetchone()

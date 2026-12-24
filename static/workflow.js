@@ -509,6 +509,11 @@
   let dragging = null;
   let dropRow = null;
   let moving = false;
+  // 触屏长按进入拖动后才拦截页面滚动，之前的上下滑动保持正常。
+  let touchDragActive = false;
+  document.addEventListener("touchmove", (event) => {
+    if (touchDragActive) event.preventDefault();
+  }, { passive: false });
 
   // 与 .directory-list .directory-list 的 margin-inline-start 保持一致，作为每级缩进步长。
   const TREE_INDENT = 18;
@@ -579,27 +584,43 @@
       item.classList.add("dragging");
     };
     link.ondragend = endDrag;
-    // Keep touch sorting available from the title after removing the folder glyph.
+    // 触屏长按 1 秒后才进入拖动排序：短按/上下滑动仍是正常点击与滚动，避免误操作。
+    let pressTimer = null, pressX = 0, pressY = 0;
+    const cancelPress = () => { clearTimeout(pressTimer); pressTimer = null; };
+    handle.oncontextmenu = (event) => event.preventDefault();
     handle.onpointerdown = (event) => {
       if (event.pointerType === "mouse" || moving || directoryLoading || dragging) return;
-      handle.setPointerCapture(event.pointerId);
-      dragging = item;
-      item.classList.add("dragging");
+      pressX = event.clientX;
+      pressY = event.clientY;
+      cancelPress();
+      const pointerId = event.pointerId;
+      pressTimer = setTimeout(() => {
+        pressTimer = null;
+        if (moving || directoryLoading || dragging) return;
+        handle.setPointerCapture(pointerId);
+        dragging = item;
+        touchDragActive = true;
+        item.classList.add("dragging");
+        if (navigator.vibrate) navigator.vibrate(30);
+      }, 1000);
     };
     handle.onpointermove = (event) => {
+      if (pressTimer && Math.hypot(event.clientX - pressX, event.clientY - pressY) > 8) cancelPress();
       if (!handle.hasPointerCapture(event.pointerId)) return;
       const element = document.elementFromPoint(event.clientX, event.clientY);
       previewDrop(element?.closest(".directory-row"), event.clientX, event.clientY);
     };
     handle.onpointerup = (event) => {
+      cancelPress();
       if (!handle.hasPointerCapture(event.pointerId)) return;
+      touchDragActive = false;
       if (dropRow) handle.addEventListener("click", (click) => {
         click.preventDefault();
         click.stopPropagation();
       }, { once: true });
       commitDrop();
     };
-    handle.onpointercancel = endDrag;
+    handle.onpointercancel = () => { cancelPress(); touchDragActive = false; endDrag(); };
   }
 
   directory.ondragover = (event) => {
@@ -645,8 +666,10 @@
       const title = node("span", "directory-name", doc.title);
       link.title = doc.title;
       link.append(title);
-      link.draggable = directoryDocs.has(doc.id);
-      if (link.draggable) enableDrag(item, row, link, title, doc.id);
+      const canDrag = directoryDocs.has(doc.id);
+      // 触屏禁用原生拖拽，避免与长按手势冲突；桌面保留鼠标直接拖动。
+      link.draggable = canDrag && window.matchMedia("(pointer: fine)").matches;
+      if (canDrag) enableDrag(item, row, link, title, doc.id);
       if (doc.id === current?.id) link.setAttribute("aria-current", "page");
       if (visibleChildren.length) {
         const toggle = node("button", "directory-branch");

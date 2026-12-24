@@ -348,6 +348,17 @@ class WorkflowTest(unittest.TestCase):
         bad = self.client.post(url + "/merge-document", headers=self.headers, json={"order": [0, 0]})
         self.assertEqual(bad.status_code, 400)
 
+    def test_history_lists_server_jobs_without_local_ids(self):
+        # 移动端没有本地历史：不带 id 请求也能列出服务端最近任务。
+        created = self.client.post("/api/jobs", json={
+            "items": [{"kind": "file", "name": "recording.wav", "size": 4}],
+            "groups": [{"indices": [0], "name": "recording"}],
+        }, headers=self.headers)
+        self.assertEqual(created.status_code, 201, created.get_data(as_text=True))
+        listed = self.client.get("/api/jobs/history", headers=self.headers)
+        self.assertEqual(listed.status_code, 200)
+        self.assertIn(created.json["id"], [job["id"] for job in listed.json["jobs"]])
+
     def test_static_assets_revalidate_to_avoid_stale_mixed_versions(self):
         # 静态资源须每次协商校验，避免部署后浏览器缓存新旧 CSS/JS 混用。
         response = self.client.get("/static/style.css")
