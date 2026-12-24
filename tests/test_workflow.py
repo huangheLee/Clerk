@@ -359,6 +359,30 @@ class WorkflowTest(unittest.TestCase):
         self.assertEqual(listed.status_code, 200)
         self.assertIn(created.json["id"], [job["id"] for job in listed.json["jobs"]])
 
+    def test_profile_password_change_reissues_session(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            pw_path = Path(tmp) / "pw.json"
+            with patch.object(app, "PASSWORD_PATH", pw_path), patch.dict(os.environ, {"APP_PASSWORD": "old-pass-123"}):
+                auth = "Basic " + base64.b64encode(b"asr:old-pass-123").decode()
+                headers = {**self.headers, "Authorization": auth}
+                wrong = self.client.post("/api/profile/password", headers=headers,
+                                         json={"current_password": "nope", "new_password": "new-pass-456"})
+                self.assertEqual(wrong.status_code, 403)
+                short = self.client.post("/api/profile/password", headers=headers,
+                                         json={"current_password": "old-pass-123", "new_password": "123"})
+                self.assertEqual(short.status_code, 400)
+                ok = self.client.post("/api/profile/password", headers=headers,
+                                      json={"current_password": "old-pass-123", "new_password": "new-pass-456"})
+                self.assertEqual(ok.status_code, 200, ok.get_data(as_text=True))
+                self.assertEqual(app.app_password(), "new-pass-456")
+                # 重签的会话 cookie 本机继续可用。
+                self.assertEqual(self.client.get("/api/profile", headers=self.headers).status_code, 200)
+                # 旧密码失效，新密码可登录。
+                fresh = app.app.test_client()
+                self.assertEqual(fresh.get("/api/profile", headers={**self.headers, "Authorization": auth}).status_code, 401)
+                login = fresh.post("/login", data={"username": "asr", "password": "new-pass-456", "next": "/"})
+                self.assertEqual(login.status_code, 303)
+
     def test_static_assets_revalidate_to_avoid_stale_mixed_versions(self):
         # 静态资源须每次协商校验，避免部署后浏览器缓存新旧 CSS/JS 混用。
         response = self.client.get("/static/style.css")

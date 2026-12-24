@@ -5,8 +5,17 @@
 #profile-form { display: grid; gap: 14px; }
 .profile-heading { display: flex; align-items: center; justify-content: space-between; }
 .profile-heading h2 { margin: 0; font-size: 20px; }
-#profile-close { border: 0; background: transparent; color: var(--muted); font-size: 24px; cursor: pointer; }
-#profile-username { margin: -6px 0 0; }
+/* 关闭叉号：无边框、无选中/聚焦效果。 */
+#profile-close { border: 0; background: transparent; color: var(--muted); font-size: 24px; cursor: pointer; outline: none; -webkit-tap-highlight-color: transparent; }
+#profile-close:focus, #profile-close:focus-visible, #profile-close:hover { outline: none; background: transparent; }
+/* 账号只读展示，与可编辑昵称分开。 */
+.profile-account { display: flex; align-items: center; gap: 10px; }
+.profile-readonly { color: var(--muted); overflow-wrap: anywhere; }
+.profile-password { display: grid; gap: 10px; margin: 0; padding: 12px; border: 1px solid var(--line); border-radius: 10px; }
+.profile-password-field { display: grid; gap: 5px; font-size: 13px; color: var(--muted); }
+.profile-password-field input { width: 100%; min-height: 38px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; font: inherit; }
+.profile-password-actions { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+#profile-password-status { color: var(--green); }
 .profile-avatar-row { display: flex; align-items: center; gap: 18px; padding: 8px 0; }
 .profile-avatar-preview { display: grid; place-items: center; flex: 0 0 72px; width: 72px; height: 72px; overflow: hidden; border-radius: 50%; background: var(--pale); color: var(--green-dark); }
 .profile-avatar-preview svg { width: 42px; height: 42px; fill: currentColor; }

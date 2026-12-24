@@ -28,7 +28,7 @@ test('the directory toggle is the animated hamburger placed after the icon nav',
 });
 
 test('mobile drawer head shows the avatar and an X close button, brand row hidden', () => {
-  const head = html.slice(html.indexOf('class="mobile-directory-head"'), html.indexOf('</div>', html.indexOf('class="mobile-directory-head"')));
+  const head = html.slice(html.indexOf('class="mobile-directory-head"'), html.indexOf('id="document-directory"'));
   assert.ok(!head.includes('选择页面'));
   assert.ok(head.includes('id="directory-avatar-mobile"'));
   assert.ok(head.includes('id="mobile-avatar-image"'));
@@ -42,12 +42,44 @@ test('mobile drawer head shows the avatar and an X close button, brand row hidde
   assert.ok(mobile.includes('.directory-rules-link, .directory-heading .directory-rules-link { font-size: 16px; }'));
   assert.ok(mobile.includes('.document-directory .directory-link { font-size: 15px; }'));
   assert.ok(mobile.includes('margin-inline-end: auto;'));
+  // 头像右侧显示昵称。
+  assert.ok(head.includes('id="mobile-nickname"'));
+  assert.ok(head.indexOf('id="directory-avatar-mobile"') < head.indexOf('id="mobile-nickname"'));
   // 桌面品牌行与头像保留。
   assert.ok(html.includes('directory-brand-name'));
   assert.ok(html.includes('id="directory-avatar"'));
   const profile = fs.readFileSync('static/profile.js', 'utf8');
   assert.ok(profile.includes('directory-avatar-mobile'));
   assert.ok(profile.includes('mobile-avatar-image'));
+  assert.ok(profile.includes('$("mobile-nickname").textContent = data.nickname'));
+});
+
+test('profile dialog separates read-only account from nickname and allows password change', () => {
+  const dialog = html.slice(html.indexOf('id="profile-dialog"'), html.indexOf('</dialog>', html.indexOf('id="profile-dialog"')));
+  const account = dialog.slice(dialog.indexOf('class="profile-account"'), dialog.indexOf('</div>', dialog.indexOf('class="profile-account"')));
+  assert.ok(account.includes('id="profile-username"'));
+  assert.ok(!account.includes('<input'));
+  assert.ok(dialog.includes('for="profile-nickname"'));
+  for (const id of ['profile-password-current', 'profile-password-new', 'profile-password-confirm', 'profile-password-save']) {
+    assert.ok(dialog.includes(`id="${id}"`));
+  }
+  const css = fs.readFileSync('static/profile.css', 'utf8');
+  assert.match(css, /#profile-close \{[^}]*outline: none/);
+  assert.ok(css.includes('#profile-close:focus, #profile-close:focus-visible, #profile-close:hover { outline: none;'));
+  const profile = fs.readFileSync('static/profile.js', 'utf8');
+  assert.ok(profile.includes('/api/profile/password'));
+  assert.ok(profile.includes('current_password'));
+});
+
+test('mobile workbench actions hug their buttons and drop indicators are indent bars', () => {
+  const css = fs.readFileSync('static/style.css', 'utf8');
+  const mobile = css.slice(css.lastIndexOf('@media (max-width: 780px)'));
+  assert.ok(mobile.includes('.workbench-toolbar .workbench-actions { flex: 0 1 auto; width: max-content; max-width: 100%; margin-inline: auto; justify-content: center; flex-wrap: nowrap; }'));
+  assert.ok(mobile.includes('.directory-row[data-drop="before"]::before { top: -2px; }'));
+  assert.ok(mobile.includes('.directory-row[data-drop="after"]::after { bottom: -2px; }'));
+  assert.ok(mobile.includes('.directory-row[data-drop="inside"]::after { bottom: -2px; left: 18px; }'));
+  // 外链标记固定显示（PC 与移动端）。
+  assert.match(css, /\.directory-rules-link \.directory-external-mark \{[^}]*opacity: 1/);
 });
 
 test('mobile menu toolbars share a stable 50px first row and centered workbench actions', () => {
@@ -56,8 +88,7 @@ test('mobile menu toolbars share a stable 50px first row and centered workbench 
   assert.ok(mobile.includes('gap: 8px; width: 100%; min-height: 50px;'));
   assert.ok(mobile.includes('.dictionary-toolbar .dictionary-group-nav { flex: 1 1 100%; width: 100%; min-width: 0; height: 50px; }'));
   assert.ok(mobile.includes('#history .card-heading { min-height: 50px; margin-bottom: 8px; }'));
-  assert.ok(mobile.includes('.workbench-toolbar .workbench-actions { justify-content: center; }'));
-  assert.ok(mobile.includes('.directory-row[data-drop="before"] { box-shadow: inset 0 3px var(--green); }'));
+  assert.ok(mobile.includes('.workbench-toolbar .workbench-actions { flex: 0 1 auto; width: max-content; max-width: 100%; margin-inline: auto; justify-content: center; flex-wrap: nowrap; }'));
   assert.ok(css.includes('.drag-ghost { position: fixed; z-index: 40; pointer-events: none;'));
   const act = fs.readFileSync('static/activities.css', 'utf8');
   assert.ok(act.includes('#category-toolbar { flex-wrap: nowrap; width: 100%; min-height: 50px; }'));

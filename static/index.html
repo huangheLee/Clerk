@@ -72,10 +72,13 @@
 
       <aside id="editor-directory-slot" class="editor-directory-slot" aria-label="左侧文档目录">
         <div class="mobile-directory-head">
-          <button id="directory-avatar-mobile" class="directory-avatar" type="button" title="用户资料" aria-label="用户资料" aria-haspopup="dialog">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm0 2c-4.42 0-8 2.24-8 5v1h16v-1c0-2.76-3.58-5-8-5Z"/></svg>
-            <img id="mobile-avatar-image" alt="" hidden>
-          </button>
+          <div class="mobile-head-user">
+            <button id="directory-avatar-mobile" class="directory-avatar" type="button" title="用户资料" aria-label="用户资料" aria-haspopup="dialog">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm0 2c-4.42 0-8 2.24-8 5v1h16v-1c0-2.76-3.58-5-8-5Z"/></svg>
+              <img id="mobile-avatar-image" alt="" hidden>
+            </button>
+            <span id="mobile-nickname" class="mobile-nickname"></span>
+          </div>
           <button id="directory-close" class="directory-close-x" type="button" aria-label="关闭目录" title="关闭目录">
             <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><polyline fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round" points="3.5 3.5, 15 15"/><polyline fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round" points="3.5 15, 15 3.5"/></svg>
           </button>
@@ -1004,13 +1007,23 @@
     <dialog id="profile-dialog" aria-labelledby="profile-title">
       <form id="profile-form">
         <div class="profile-heading"><h2 id="profile-title">用户资料</h2><button id="profile-close" type="button" aria-label="关闭">×</button></div>
-        <p id="profile-username" class="meta"></p>
         <div class="profile-avatar-row">
           <div id="profile-avatar-preview" class="profile-avatar-preview" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm0 2c-4.42 0-8 2.24-8 5v1h16v-1c0-2.76-3.58-5-8-5Z"/></svg><img id="profile-avatar-image" alt="" hidden></div>
           <div><label class="button secondary profile-upload" for="profile-avatar-file">更换头像</label><input id="profile-avatar-file" type="file" accept="image/png,image/jpeg,image/webp" hidden><button id="profile-avatar-remove" class="profile-remove" type="button" hidden>移除头像</button><p class="meta">PNG、JPEG 或 WebP，最多 2 MB</p></div>
         </div>
+        <div class="profile-account">
+          <span class="profile-label">账号</span>
+          <span id="profile-username" class="profile-readonly"></span>
+        </div>
         <label class="profile-label" for="profile-nickname">昵称</label>
         <input id="profile-nickname" name="nickname" type="text" maxlength="40" required autocomplete="nickname">
+        <fieldset class="profile-password">
+          <legend class="profile-label">修改密码</legend>
+          <label class="profile-password-field">当前密码<input id="profile-password-current" type="password" autocomplete="current-password"></label>
+          <label class="profile-password-field">新密码<input id="profile-password-new" type="password" minlength="6" maxlength="128" autocomplete="new-password"></label>
+          <label class="profile-password-field">确认新密码<input id="profile-password-confirm" type="password" autocomplete="new-password"></label>
+          <div class="profile-password-actions"><span id="profile-password-status" class="meta" role="status"></span><button id="profile-password-save" class="button secondary" type="button">更新密码</button></div>
+        </fieldset>
         <p id="profile-error" class="error" role="alert" hidden></p>
         <div class="profile-actions"><button id="profile-logout" class="button secondary" type="button">退出登录</button><button id="profile-save" class="button primary-small" type="submit">保存</button></div>
       </form>

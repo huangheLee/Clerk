@@ -35,8 +35,10 @@
 
   function renderProfile(data) {
     profile = data;
-    $("profile-username").textContent = `账号：${data.username}`;
+    // 账号只读展示，昵称可编辑；移动端抽屉头像旁同步昵称。
+    $("profile-username").textContent = data.username;
     $("profile-nickname").value = data.nickname;
+    $("mobile-nickname").textContent = data.nickname;
     for (const button of avatarButtons) {
       button.title = data.nickname;
       button.setAttribute("aria-label", `${data.nickname}的用户资料`);
@@ -52,6 +54,28 @@
   };
   for (const button of avatarButtons) button.onclick = openProfile;
   $("profile-close").onclick = () => dialog.close();
+
+  // 修改密码：独立提交，成功后清空输入；服务端重签会话，本机不掉线。
+  $("profile-password-save").onclick = async () => {
+    const current = $("profile-password-current").value;
+    const next = $("profile-password-new").value;
+    const confirm = $("profile-password-confirm").value;
+    $("profile-password-status").textContent = "";
+    if (next.length < 6) { showError("新密码至少 6 个字符。"); return; }
+    if (next !== confirm) { showError("两次输入的新密码不一致。"); return; }
+    const button = $("profile-password-save");
+    button.disabled = true;
+    showError();
+    try {
+      await profileRequest("/api/profile/password", {
+        method: "POST", headers: {"Content-Type": "application/json"},
+        body: JSON.stringify({current_password: current, new_password: next}),
+      });
+      for (const id of ["profile-password-current", "profile-password-new", "profile-password-confirm"]) $(id).value = "";
+      $("profile-password-status").textContent = "密码已更新。";
+    } catch (cause) { showError(cause.message); }
+    finally { button.disabled = false; }
+  };
   dialog.onclose = () => {
     fileInput.value = "";
     if (previewUrl) URL.revokeObjectURL(previewUrl);

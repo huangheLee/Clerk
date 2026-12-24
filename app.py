@@ -51,7 +51,7 @@ DIRECT_READ_PATH = re.compile(
 
 
 def direct_read_ticket():
-    password = os.getenv("APP_PASSWORD", "")
+    password = app_password()
     return URLSafeTimedSerializer(password, salt="zijing-direct-read").dumps(os.getenv("APP_USER", "asr")) if password else ""
 
 
@@ -77,7 +77,7 @@ def authenticate():
     if request.path.startswith("/editor/images/"):
         return
     if request.method in {"GET", "HEAD"} and DIRECT_READ_PATH.fullmatch(request.path):
-        password = os.getenv("APP_PASSWORD", "")
+        password = app_password()
         try:
             user = URLSafeTimedSerializer(password, salt="zijing-direct-read").loads(
                 request.args.get("ticket", ""), max_age=8 * 3600) if password else None
@@ -96,7 +96,7 @@ def authenticate():
         "/static/vendor/jsqr.js",
     }:
         return
-    password = os.getenv("APP_PASSWORD")
+    password = app_password()
     if password:
         auth = request.authorization
         user = os.getenv("APP_USER", "asr").encode()
@@ -120,7 +120,7 @@ def authenticate():
 def login():
     if request.method == "GET":
         return send_from_directory(app.static_folder, "login.html", max_age=0)
-    password = os.getenv("APP_PASSWORD", "")
+    password = app_password()
     username = request.form.get("username", "")
     supplied = request.form.get("password", "")
     expected_user = os.getenv("APP_USER", "asr")
@@ -138,6 +138,18 @@ def login():
 
 PROFILE_PATH = jobs.DATA / "profile.json"
 AVATAR_PATH = jobs.DATA / "profile-avatar.png"
+PASSWORD_PATH = jobs.DATA / "profile-password.json"
+
+
+def app_password():
+    # 密码可在用户资料中修改：优先读取持久化覆盖值，未设置时回退环境变量。
+    try:
+        stored = json.loads(PASSWORD_PATH.read_text(encoding="utf-8")).get("password")
+        if isinstance(stored, str) and stored:
+            return stored
+    except (FileNotFoundError, ValueError):
+        pass
+    return os.getenv("APP_PASSWORD", "")
 
 
 def profile_data():
@@ -167,6 +179,28 @@ def update_profile():
         temporary = file.name
     os.replace(temporary, PROFILE_PATH)
     return profile_data()
+
+
+@app.post("/api/profile/password")
+def update_password():
+    data = request.get_json(silent=True) or {}
+    current, new = data.get("current_password"), data.get("new_password")
+    if not isinstance(current, str) or not isinstance(new, str):
+        return jsonify(error="密码参数无效。"), 400
+    if not hmac.compare_digest(current.encode(), app_password().encode()):
+        return jsonify(error="当前密码不正确。"), 403
+    if not 6 <= len(new) <= 128 or any(ord(char) < 32 for char in new):
+        return jsonify(error="新密码须为 6–128 个字符，且不能包含控制字符。"), 400
+    with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", dir=jobs.DATA, prefix="password-", delete=False) as file:
+        json.dump({"password": new}, file, ensure_ascii=False)
+        temporary = file.name
+    os.replace(temporary, PASSWORD_PATH)
+    # 用新密码重签会话，修改后本机不掉线；其他设备需重新登录。
+    response = jsonify(profile_data())
+    token = URLSafeTimedSerializer(new, salt="zijing-login").dumps(os.getenv("APP_USER", "asr"))
+    response.set_cookie("zijing_session", token, max_age=14 * 86400, httponly=True,
+                        secure=request.is_secure or request.headers.get("X-Forwarded-Proto") == "https", samesite="Lax")
+    return response
 
 
 @app.get("/api/profile/avatar")
@@ -752,7 +786,7 @@ DESKTOP_BEAT_WINDOW = 8
 
 
 def upload_sign_key():
-    secret = os.getenv("UPLOAD_SIGN_KEY") or os.getenv("APP_PASSWORD") or "zijing-asr-dev"
+    secret = os.getenv("UPLOAD_SIGN_KEY") or app_password() or "zijing-asr-dev"
     return hashlib.sha256(("zijing-upload:" + secret).encode()).digest()
 
 
