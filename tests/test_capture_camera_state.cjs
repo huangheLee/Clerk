@@ -13,7 +13,8 @@ function context() {
   const ctx = vm.createContext({
     $: id => elements[id] ||= {
       hidden: false, textContent: '', title: '', srcObject: null,
-      play: () => Promise.resolve(), setAttribute(name, value) { this[name] = value; },
+      play() { this.playedWhileHidden = this.hidden; return Promise.resolve(); },
+      setAttribute(name, value) { this[name] = value; },
     },
     message() {},
     quickDialog: {classList: {toggle: (name, on) => on ? classes.add(name) : classes.delete(name)}},
@@ -50,6 +51,7 @@ test('opening the camera enters the full-screen capture state and shows abandon'
   assert.equal(elements['capture-abandon'].hidden, false);
   assert.equal(elements['capture-abandon']['aria-label'], '放弃拍摄');
   assert.equal(elements['capture-preview'].hidden, false);
+  assert.equal(elements['capture-preview'].playedWhileHidden, false);
   assert.equal(elements['capture-open'].hidden, true);
   ctl.release();
   assert.ok(!classes.has('camera-open'));
@@ -83,6 +85,7 @@ test('abandon, centered controls, and cover fit apply on desktop too', () => {
   assert.ok(!css.includes('@media (pointer: coarse)'));
   assert.ok(css.includes('#quick-task-dialog.camera-open .capture-preview'));
   assert.ok(css.includes('#quick-task-dialog.camera-open { height: calc(100dvh - 20px); }'));
+  assert.ok(css.includes('#quick-task-dialog.camera-open #quick-list { display: none; }'));
 });
 
 test('stopping a recording keeps the current tab and queues the file for upload', async () => {
@@ -95,6 +98,28 @@ test('stopping a recording keeps the current tab and queues the file for upload'
   assert.equal(ctx.quickModeInputs.find(input => input.value === 'record').checked, true);
   assert.equal(added.length, 1);
   assert.match(added[0].name, /^录音 /);
+});
+
+const modeSrc = app.slice(app.indexOf('function updateQuickMode()'), app.indexOf('for (const input of quickModeInputs) input.onchange'));
+test('the file list follows the active source tab so recorded files stay visible', () => {
+  const panes = {};
+  const list = {id: 'quick-list'};
+  for (const id of ['quick-upload-pane', 'quick-link-pane', 'quick-scan-pane', 'quick-capture-pane', 'quick-record-pane']) {
+    panes[id] = {hidden: false, children: [], append(child) {this.children.push(child);}};
+  }
+  panes['quick-upload-pane'].children.push(list);
+  const ctx = vm.createContext({
+    $: id => id === 'quick-list' ? list : panes[id],
+    quickMode: () => 'capture',
+    fileModes: ['upload', 'capture', 'record'],
+    captureCtl: {release() {}}, recordCtl: {release() {}},
+    quickDraft: 'x', message() {}, startQuickScan() {}, stopQuickScan() {}, syncModeLock() {},
+  });
+  vm.runInContext(modeSrc, ctx);
+  ctx.updateQuickMode();
+  assert.ok(panes['quick-capture-pane'].children.includes(list));
+  assert.equal(panes['quick-capture-pane'].hidden, false);
+  assert.equal(panes['quick-upload-pane'].hidden, true);
 });
 
 const mediaReadySrc = app.slice(app.indexOf('function mediaReady()'), app.indexOf('function syncModeLock'));

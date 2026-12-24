@@ -2776,7 +2776,8 @@ a.workbench-link-card:hover { border-color: var(--green); background: #eef7f2; }
 #quick-task-dialog.camera-open .quick-capture-box .capture-controls { position: absolute; left: 0; right: 0; bottom: 12px; z-index: 1; }
 #quick-task-dialog.camera-open .quick-capture-box .meta,
 #quick-task-dialog.camera-open .quick-footer,
-#quick-task-dialog.camera-open #quick-status { display: none; }
+#quick-task-dialog.camera-open #quick-status,
+#quick-task-dialog.camera-open #quick-list { display: none; }
 /* 状态行平时预留高度（display:block!important），拍摄态须彻底隐藏让位给预览。 */
 #quick-task-dialog.camera-open #quick-status[hidden] { display: none !important; }
 

@@ -487,6 +487,8 @@ function updateQuickMode() {
   $("quick-scan-pane").hidden = mode !== "scan";
   $("quick-capture-pane").hidden = mode !== "capture";
   $("quick-record-pane").hidden = mode !== "record";
+  // 文件列表跟随当前来源标签：拍摄/录音停止后文件就地可见。
+  if (fileModes.includes(mode)) $(`quick-${mode}-pane`).append($("quick-list"));
   // 离开拍摄/录音标签即释放设备并丢弃未停止的录制。
   if (mode !== "capture") captureCtl.release();
   if (mode !== "record") recordCtl.release();
@@ -597,7 +599,10 @@ function setupCapture(kind, ui) {
       return false;
     }
     if (preview) {
+      // 先显示再绑流播放：display:none 时 play() 会让部分浏览器一直黑屏。
+      preview.hidden = false;
       preview.srcObject = stream;
+      preview.onloadedmetadata = () => preview.play().catch(() => {});
       preview.play().catch(() => {});
     }
     startWave();
