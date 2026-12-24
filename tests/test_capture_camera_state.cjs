@@ -63,6 +63,15 @@ test('recording audio shows the same abandon button without the camera state', a
   assert.equal(elements['record-start'].hidden, false);
 });
 
+test('abandon, centered controls, and cover fit apply on desktop too', () => {
+  const css = fs.readFileSync('static/style.css', 'utf8');
+  assert.ok(!css.includes('#capture-abandon { display: none; }'));
+  assert.match(css, /\.capture-preview \{[^}]*object-fit: cover/);
+  assert.ok(css.includes('.quick-capture-box .capture-controls, .quick-record-box .capture-controls { justify-content: center; }'));
+  const mobile = css.slice(css.lastIndexOf('@media (max-width: 780px)'));
+  assert.ok(!mobile.includes('.quick-capture-box .capture-controls, .quick-record-box .capture-controls'));
+});
+
 test('the abandon button sits left of the close button in the dialog head', () => {
   const html = fs.readFileSync('static/index.html', 'utf8');
   const head = html.slice(html.indexOf('class="quick-head-actions"'), html.indexOf('id="quick-upload-pane"'));

@@ -121,7 +121,7 @@ h3 { font-size: 15px; }
 .workbench-editor-colhead { flex: none; width: 220px; display: flex; align-items: center; justify-content: space-between; }
 .workbench-editor-cell { flex: none; width: 220px; display: grid; gap: 4px; }
 .workbench-editor-cell input { width: 100%; }
-.capture-preview { width: 100%; max-height: 340px; border-radius: 10px; background: #000; }
+.capture-preview { width: 100%; max-height: 340px; border-radius: 10px; background: #000; object-fit: cover; }
 .capture-controls { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .capture-time { font-variant-numeric: tabular-nums; }
 .quick-scan-box { display: flex; align-items: center; gap: 16px; padding: 14px; border: 1.5px dashed #a4beaf; border-radius: 12px; background: #f6faf7; }
@@ -1233,8 +1233,6 @@ a.task-file-name:hover { text-decoration-thickness: 2px; color: var(--green); }
 .quick-cancel-x { display: grid; place-items: center; width: 32px; height: 32px; border: 0; border-radius: 8px;
   background: transparent; color: var(--muted); cursor: pointer; }
 .quick-cancel-x svg { width: 16px; height: 16px; }
-/* 放弃拍摄仅移动端全屏拍摄态提供；桌面端沿用切换标签释放设备。 */
-#capture-abandon { display: none; }
 .quick-cancel-x:hover:not(:disabled) { background: #eef1ee; color: var(--ink); }
 .quick-cancel-x:disabled { opacity: .45; cursor: default; }
 .quick-cancel-x[hidden] { display: none; }
@@ -1259,7 +1257,10 @@ a.task-file-name:hover { text-decoration-thickness: 2px; color: var(--green); }
 .quick-pane-box .meta { margin: 0; }
 .quick-pane-box .field-label { margin-bottom: 0; }
 #quick-task-dialog .quick-link-box textarea { flex: 1 1 auto; min-height: 0; resize: none; }
-.quick-capture-box .capture-preview { flex: 1 1 auto; min-height: 0; max-height: none; width: 100%; object-fit: contain; }
+/* cover 裁切铺满消除黑边；拍摄/录音按钮与提示居中，PC 与移动端一致。 */
+.quick-capture-box .capture-preview { flex: 1 1 auto; min-height: 0; max-height: none; width: 100%; object-fit: cover; }
+.quick-capture-box .capture-controls, .quick-record-box .capture-controls { justify-content: center; }
+.quick-capture-box .meta, .quick-record-box .meta { text-align: center; }
 #quick-task-dialog .quick-scan-side .meta { font-size: 12px; line-height: 1.6; }
 #quick-task-dialog #quick-scan-total { margin: 0; font-size: 12px; }
 #quick-task-dialog #quick-scan-list { margin: 0; }
@@ -2661,10 +2662,6 @@ a.workbench-link-card:hover { border-color: var(--green); background: #eef7f2; }
   }
   .version-tabs button { flex: 1 1 0; min-width: 0; padding-inline: 4px; }
 
-  /* 拍摄/录音操作按钮居中。 */
-  .quick-capture-box .capture-controls, .quick-record-box .capture-controls { justify-content: center; }
-  .quick-capture-box .meta, .quick-record-box .meta { text-align: center; }
-  #capture-abandon { display: grid; }
   /* 摄像头开启后：预览撑满整个弹窗（含原 tab 区），控件悬浮底部，放弃拍摄回到选标签状态。 */
   #quick-task-dialog.camera-open { height: calc(100dvh - 20px); }
   #quick-task-dialog.camera-open #quick-task-form { display: flex; flex-direction: column; height: 100%; }
