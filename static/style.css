@@ -2639,6 +2639,9 @@ a.workbench-link-card:hover { border-color: var(--green); background: #eef7f2; }
     display: flex; flex-wrap: wrap; align-items: center; gap: 8px; width: 100%; min-height: 0;
   }
   .dictionary-toolbar .dictionary-group-nav { flex: 1 1 100%; width: 100%; min-width: 0; }
+  /* 音频转录：新建加号与分组同行靠右，分组多时标签在自身容器内滚动。 */
+  #history .dictionary-toolbar .dictionary-group-nav { flex: 1 1 auto; width: auto; }
+  #history-new-task { flex: 0 0 auto; }
   /* 分组管理页：tab 组在操作按钮组上方，描述紧跟 tab 组。 */
   .dictionary-toolbar .dictionary-tabs { flex: 1 1 100%; order: 2; width: 100%; min-width: 0; }
   .dictionary-toolbar .dictionary-tab-desc { order: 2; }
