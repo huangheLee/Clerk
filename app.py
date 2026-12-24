@@ -49,6 +49,16 @@ def activities_page():
 
 @app.before_request
 def authenticate():
+    if request.method == "OPTIONS" and re.fullmatch(r"/api/jobs/[a-f0-9]{32}/files/\d+", request.path):
+        return "", 204
+    if request.method == "PUT" and re.fullmatch(r"/api/jobs/[a-f0-9]{32}/files/\d+", request.path):
+        job_id = request.path.split("/")[3]
+        job = jobs.get(job_id)
+        supplied = request.headers.get("X-Upload-Token", "")
+        if (job and job["state"] == "draft" and time.time() - job["created"] < 24 * 60 * 60
+                and job.get("upload_token") and supplied
+                and hmac.compare_digest(job["upload_token"], supplied)):
+            return
     if request.path.startswith("/editor/images/"):
         return
     if request.endpoint in {"health", "lake_editor", "lake_asset",
@@ -76,12 +86,18 @@ def authenticate():
 
 @app.after_request
 def headers(response):
+    if (request.headers.get("Origin") == "https://asr.zijing.org.cn"
+            and re.fullmatch(r"/api/jobs/[a-f0-9]{32}/files/\d+", request.path)):
+        response.headers["Access-Control-Allow-Origin"] = "https://asr.zijing.org.cn"
+        response.headers["Access-Control-Allow-Methods"] = "PUT, OPTIONS"
+        response.headers["Access-Control-Allow-Headers"] = "Content-Type, Upload-Offset, X-Upload-Token, X-ASR-Request"
+        response.headers["Vary"] = "Origin"
     response.headers["X-Content-Type-Options"] = "nosniff"
     response.headers["Referrer-Policy"] = "no-referrer"
     if request.path.startswith(("/m/", "/api/upload-sessions")):
         response.headers["Cache-Control"] = "no-store"
     response.headers["Content-Security-Policy"] = (
-        "default-src 'self'; img-src 'self' data:; media-src 'self' blob: https://files.zijing.org.cn; connect-src 'self' https://files.zijing.org.cn; "
+        "default-src 'self'; img-src 'self' data:; media-src 'self' blob: https://files.zijing.org.cn; connect-src 'self' https://files.zijing.org.cn https://82.157.5.60; "
         "object-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'"
     )
     if request.endpoint == "activities_page":
@@ -312,7 +328,7 @@ def public_job(job):
         # 兼容早期按约定 ID 生成的合并文档。
         merged = documents.get(f"{job['id']}-merged")
         merged_id = merged["id"] if merged else None
-    return {**job, "items": items, "groups": groups,
+    return {**{key: value for key, value in job.items() if key != "upload_token"}, "items": items, "groups": groups,
             "merged_doc": merged_id,
             "merge_order": merged.get("merge_order") if merged else None}
 
@@ -329,7 +345,11 @@ def create_job():
             asr.text_settings()
         except asr.ServiceError as exc:
             abort(503, str(exc))
-    return jsonify(public_job(jobs.create(items, groups, options))), 201
+    job = jobs.create(items, groups, options)
+    response = public_job(job)
+    response["upload_token"] = job["upload_token"]
+    response["upload_origin"] = os.getenv("UPLOAD_DIRECT_ORIGIN", "")
+    return jsonify(response), 201
 
 
 @app.get("/api/jobs/history")

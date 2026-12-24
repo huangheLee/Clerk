@@ -1,6 +1,7 @@
 """Persistent queue shared by the web and transcription processes."""
 import json
 import os
+import secrets
 import sqlite3
 import time
 import uuid
@@ -71,6 +72,7 @@ def create(items, groups, options):
     job = {
         "id": job_id, "state": "draft", "created": time.time(), "items": items,
         "groups": groups, "options": options, "message": "等待上传",
+        "upload_token": secrets.token_urlsafe(32),
     }
     directory(job_id).mkdir(mode=0o700)
     with closing(connection()) as db, db:

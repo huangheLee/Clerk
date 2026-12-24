@@ -76,10 +76,11 @@ function remember(job) {
   try { localStorage.setItem(historyKey, JSON.stringify([entry, ...previous].slice(0, 100))); } catch { /* Optional local history. */ }
 }
 
-async function uploadPiece(path, file, offset, completed, total, statusId, chunkSize = state.limits.upload_chunk) {
+async function uploadPiece(path, file, offset, completed, total, statusId, chunkSize = state.limits.upload_chunk, token = "") {
   try {
     return await api(path, {
-      method: "PUT", headers: { "Upload-Offset": offset, "Content-Type": "application/octet-stream" },
+      method: "PUT", headers: { "Upload-Offset": offset, "Content-Type": "application/octet-stream",
+        ...(token ? {"X-Upload-Token": token} : {}) },
       body: file.slice(offset, offset + chunkSize),
     });
   } catch (error) {
@@ -325,6 +326,8 @@ let quickItems = [];
 let quickBusy = false;
 let quickDraft = null;
 let quickDraftKey = "";
+let quickUploadOrigin = "";
+let quickUploadToken = "";
 let quickUploads = new Map();
 let quickUploading = 0;
 const QUICK_UPLOAD_CONCURRENCY = 6;
@@ -728,6 +731,8 @@ async function ensureDraftAndUpload() {
       });
       quickDraft = draft.id;
       quickDraftKey = key;
+      quickUploadOrigin = draft.upload_origin || "";
+      quickUploadToken = draft.upload_token || "";
       quickUploads = new Map();
     } catch (error) {
       message("quick-error", error.message);
@@ -786,8 +791,15 @@ async function uploadFile(index) {
         await acquireQuickUploadSlot();
         try {
           if (quickAborted || !quickDialog.open) throw new Error("已中断上传。");
-          await uploadPiece(`/api/jobs/${quickDraft}/files/${index}`, item.file, offset,
-            upload.uploaded, item.file.size, "quick-status", chunkSize);
+          const path = `/api/jobs/${quickDraft}/files/${index}`;
+          try {
+            await uploadPiece(quickUploadOrigin && quickUploadToken ? quickUploadOrigin + path : path,
+              item.file, offset, upload.uploaded, item.file.size, "quick-status", chunkSize, quickUploadToken);
+          } catch (error) {
+            if (!quickUploadOrigin || !(error instanceof TypeError)) throw error;
+            quickUploadOrigin = "";
+            await uploadPiece(path, item.file, offset, upload.uploaded, item.file.size, "quick-status", chunkSize);
+          }
           upload.acknowledged.add(offset);
           upload.uploaded += Math.min(chunkSize, item.file.size - offset);
           renderQuickList();

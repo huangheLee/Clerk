@@ -69,6 +69,32 @@ class WorkflowTest(unittest.TestCase):
     def put(self, url, offset, payload):
         return self.client.put(url, data=payload, headers={**self.headers, "Upload-Offset": str(offset)})
 
+    def test_direct_upload_ticket_allows_only_draft_chunks(self):
+        with patch.dict(os.environ, {"APP_PASSWORD": "upload-test-password"}):
+            auth = "Basic " + base64.b64encode(b"asr:upload-test-password").decode()
+            response = self.client.post("/api/jobs", json={
+                "items": [{"kind": "file", "name": "recording.wav", "size": 4}],
+                "groups": [{"indices": [0], "name": "recording"}],
+                "mode": "raw", "language": "",
+            }, headers={**self.headers, "Authorization": auth})
+            self.assertEqual(response.status_code, 201, response.get_data(as_text=True))
+            url = "/api/jobs/" + response.json["id"] + "/files/0"
+            self.assertTrue(response.json["upload_token"])
+            preflight = self.client.options(url, headers={"Origin": "https://asr.zijing.org.cn"})
+            self.assertEqual(preflight.status_code, 204)
+            self.assertEqual(preflight.headers["Access-Control-Allow-Origin"], "https://asr.zijing.org.cn")
+            denied = self.client.put(url, data=b"test", headers={**self.headers, "Upload-Offset": "0"})
+            self.assertEqual(denied.status_code, 401)
+            accepted = self.client.put(url, data=b"test", headers={
+                **self.headers, "Upload-Offset": "0", "X-Upload-Token": response.json["upload_token"],
+                "Origin": "https://asr.zijing.org.cn",
+            })
+            self.assertEqual(accepted.status_code, 200, accepted.get_data(as_text=True))
+            self.assertEqual(accepted.json["offset"], 4)
+            self.assertEqual(accepted.headers["Access-Control-Allow-Origin"], "https://asr.zijing.org.cn")
+            visible = self.client.get("/api/jobs/" + response.json["id"], headers={"Authorization": auth})
+            self.assertNotIn("upload_token", visible.json)
+
     def test_partial_merge_with_video_chunking_translation_and_download(self):
         audio, video = self.wav.read_bytes(), self.video.read_bytes()
         url = self.prepare({

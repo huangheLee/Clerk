@@ -27,6 +27,10 @@ if [ "$(git rev-parse HEAD)" != "$1" ]; then
 fi
 git log -1 --oneline
 install -m 0644 deploy/nginx/asr.zijing.org.cn.conf /etc/nginx/conf.d/asr.zijing.org.cn.conf
+install -m 0644 deploy/nginx/upload-ip.conf /etc/nginx/conf.d/upload-ip.conf
+install -d /etc/letsencrypt/renewal-hooks/deploy
+printf '%s\n' '#!/bin/sh' 'systemctl reload nginx' > /etc/letsencrypt/renewal-hooks/deploy/reload-nginx.sh
+chmod 0755 /etc/letsencrypt/renewal-hooks/deploy/reload-nginx.sh
 if [ -f /data/app/minio/compose.yaml ]; then
     install -m 0644 deploy/nginx/files.zijing.org.cn.conf /etc/nginx/conf.d/files.zijing.org.cn.conf
 fi

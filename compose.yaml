@@ -29,6 +29,7 @@ services:
       <<: *asr-environment
       APP_USER: ${APP_USER:-asr}
       APP_PASSWORD: ${APP_PASSWORD:-}
+      UPLOAD_DIRECT_ORIGIN: ${UPLOAD_DIRECT_ORIGIN:-https://82.157.5.60}
     ports:
       - "${WEB_HOST:-127.0.0.1}:${WEB_PORT:-8080}:8080"
     healthcheck:

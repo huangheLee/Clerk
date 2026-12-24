@@ -19,6 +19,8 @@ test('desktop file uploads send up to six chunks concurrently and account progre
     quickDialog: {open: true},
     quickItems: [item],
     quickDraft: 'draft',
+    quickUploadOrigin: 'https://82.157.5.60',
+    quickUploadToken: 'ticket',
     quickUploads: new Map(),
     quickUploading: 0,
     quickUploadSlots: 0,
@@ -26,7 +28,9 @@ test('desktop file uploads send up to six chunks concurrently and account progre
     quickAborted: false,
     state: {limits: {upload_chunk: 2}},
     renderQuickList() {}, syncModeLock() {}, message() {},
-    uploadPiece: (_path, _file, offset, _completed, _total, _status, chunkSize) => new Promise(resolve => {
+    uploadPiece: (path, _file, offset, _completed, _total, _status, chunkSize, token) => new Promise(resolve => {
+      assert.equal(path, 'https://82.157.5.60/api/jobs/draft/files/0');
+      assert.equal(token, 'ticket');
       assert.equal(chunkSize, 2);
       const request = {offset, resolve: () => {active.splice(active.indexOf(request), 1); resolve({offset: offset + 2});}};
       active.push(request);
