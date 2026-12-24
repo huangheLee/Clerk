@@ -511,7 +511,8 @@
   }
 
   let dragging = null;
-  let dropRow = null;
+  let dropRow = null;    // 视觉锚点行：落点阴影（横线/圈）画在这一行上。
+  let dropIntent = null; // 实际落点 {id, placement}；「after」外提层级时与锚点行不同。
   let moving = false;
   // 触屏长按进入拖动后才拦截页面滚动，之前的上下滑动保持正常。
   let touchDragActive = false;
@@ -533,40 +534,65 @@
     return null;
   }
 
-  function previewDrop(row, x, y) {
-    if (dropRow) delete dropRow.dataset.drop;
+  // 「after」实际落在目标整棵子树之后：指示线画在子树最后一个可见行的下方。
+  function lastVisibleRow(row) {
+    let li = row.parentElement;
+    let last = row;
+    for (;;) {
+      const list = li.querySelector(":scope > .directory-list");
+      if (!list || list.hidden || !list.lastElementChild) return last;
+      li = list.lastElementChild;
+      last = li.querySelector(":scope > .directory-row");
+    }
+  }
+
+  function clearDrop() {
+    if (dropRow) {
+      delete dropRow.dataset.drop;
+      dropRow.style.removeProperty("--drop-shift");
+    }
     dropRow = null;
+    dropIntent = null;
+  }
+
+  function previewDrop(row, x, y) {
+    clearDrop();
     if (!row?.dataset.id || dragging.contains(row)) return;
     const bounds = row.getBoundingClientRect();
     const depth = Number(row.dataset.depth || 0);
-    // 横向拖动调整层级：向右一级成为子文档，向左逐级提升为父级/祖先级的同级文档。
-    const delta = Math.round((x - bounds.left) / TREE_INDENT);
-    const dropDepth = Math.max(0, Math.min(depth + 1, depth + delta));
     const ratio = (y - bounds.top) / bounds.height;
     let target = row;
     let placement;
-    if (dropDepth > depth) placement = "inside";
-    else {
+    if (ratio < 0.3) placement = "before";
+    else if (ratio > 0.7) placement = "after";
+    else placement = "inside";
+    if (placement !== "inside") {
+      // 顶部/底部为同级排序；左右移动调整落点层级：光标在标题上为本级，
+      // 移到行首缩进区提升为父级同级，继续左移逐级提升，指示线缩进随之对齐。
+      const lift = Math.max(0, 1 - Math.floor((x - bounds.left) / TREE_INDENT));
+      const dropDepth = Math.max(0, depth - lift);
       if (dropDepth < depth) target = ancestorRow(row, dropDepth) || row;
-      placement = ratio < 0.5 ? "before" : "after";
     }
-    target.dataset.drop = placement;
-    dropRow = target;
+    const anchor = placement === "after" ? lastVisibleRow(target) : target;
+    const shift = (Number(target.dataset.depth || 0) - Number(anchor.dataset.depth || 0)) * TREE_INDENT;
+    anchor.dataset.drop = placement;
+    if (shift) anchor.style.setProperty("--drop-shift", shift + "px");
+    dropRow = anchor;
+    dropIntent = { id: target.dataset.id, placement };
   }
 
   function endDrag() {
     dragging?.classList.remove("dragging");
     dragging = null;
-    if (dropRow) delete dropRow.dataset.drop;
-    dropRow = null;
+    clearDrop();
     dragGhost?.remove();
     dragGhost = null;
   }
 
   async function commitDrop() {
-    if (!dragging || !dropRow) return endDrag();
+    if (!dragging || !dropIntent) return endDrag();
     const source = dragging.firstElementChild.dataset.id;
-    const { id: target, drop: placement } = dropRow.dataset;
+    const { id: target, placement } = dropIntent;
     endDrag();
     moving = true;
     try {
@@ -582,7 +608,7 @@
 
   function enableDrag(item, row, link, handle, id) {
     row.dataset.id = id;
-    handle.title = "上下拖动排序，左右拖动调整层级：向右成为子文档，向左提升为上级同级文档";
+    handle.title = "拖到文档中部成为其子文档；拖到顶部/底部为同级排序，左右移动可逐级提升层级";
     link.ondragstart = (event) => {
       if (moving || directoryLoading) return event.preventDefault();
       dragging = item;

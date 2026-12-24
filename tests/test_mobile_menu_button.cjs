@@ -139,13 +139,12 @@ test('confirming a file-center preview delete closes the preview and refreshes t
   assert.equal(ctx.location.hash, 'history');
 });
 
-test('mobile workbench actions hug their buttons and drop indicators are indent bars', () => {
+test('mobile workbench actions hug their buttons', () => {
   const css = fs.readFileSync('static/style.css', 'utf8');
   const mobile = css.slice(css.lastIndexOf('@media (max-width: 780px)'));
   assert.ok(mobile.includes('.workbench-toolbar .workbench-actions { flex: 0 1 auto; width: max-content; max-width: 100%; margin-inline: auto; justify-content: center; flex-wrap: nowrap; }'));
-  assert.ok(mobile.includes('.directory-row[data-drop="before"]::before { top: -2px; }'));
-  assert.ok(mobile.includes('.directory-row[data-drop="after"]::after { bottom: -2px; }'));
-  assert.ok(mobile.includes('.directory-row[data-drop="inside"]::after { bottom: -2px; left: 18px; }'));
+  // 目录拖动落点指示已统一到基础样式（见 test_directory_drop_indicator.cjs），移动端不再单独覆盖。
+  assert.ok(!mobile.includes('.directory-row[data-drop'));
   // 外链标记固定显示（PC 与移动端）。
   assert.match(css, /\.directory-rules-link \.directory-external-mark \{[^}]*opacity: 1/);
 });
