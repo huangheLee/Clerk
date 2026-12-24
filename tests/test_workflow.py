@@ -348,6 +348,12 @@ class WorkflowTest(unittest.TestCase):
         bad = self.client.post(url + "/merge-document", headers=self.headers, json={"order": [0, 0]})
         self.assertEqual(bad.status_code, 400)
 
+    def test_static_assets_revalidate_to_avoid_stale_mixed_versions(self):
+        # 静态资源须每次协商校验，避免部署后浏览器缓存新旧 CSS/JS 混用。
+        response = self.client.get("/static/style.css")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.headers["Cache-Control"], "no-cache")
+
     def test_mobile_scan_upload_session_feeds_job(self):
         payload = self.wav.read_bytes()
         created = self.client.post("/api/upload-sessions", headers=self.headers)

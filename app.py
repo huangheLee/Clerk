@@ -229,6 +229,9 @@ def headers(response):
     response.headers["Referrer-Policy"] = "no-referrer"
     if request.path.startswith(("/m/", "/api/upload-sessions")):
         response.headers["Cache-Control"] = "no-store"
+    if request.path.startswith("/static/"):
+        # 静态资源每次协商校验（304），避免部署后浏览器新旧版本混用导致界面异常。
+        response.headers["Cache-Control"] = "no-cache"
     response.headers["Content-Security-Policy"] = (
         "default-src 'self'; img-src 'self' data: https://82.157.5.60; media-src 'self' blob: https://files.zijing.org.cn https://82.157.5.60; connect-src 'self' https://files.zijing.org.cn https://82.157.5.60; "
         "object-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'"

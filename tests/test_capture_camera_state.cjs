@@ -70,6 +70,10 @@ test('abandon, centered controls, and cover fit apply on desktop too', () => {
   assert.ok(css.includes('.quick-capture-box .capture-controls, .quick-record-box .capture-controls { justify-content: center; }'));
   const mobile = css.slice(css.lastIndexOf('@media (max-width: 780px)'));
   assert.ok(!mobile.includes('.quick-capture-box .capture-controls, .quick-record-box .capture-controls'));
+  // 全屏拍摄态按触屏指针生效，横屏手机（宽于 780px）同样覆盖。
+  const coarse = css.slice(css.indexOf('@media (pointer: coarse)'));
+  assert.ok(coarse.includes('#quick-task-dialog.camera-open .capture-preview'));
+  assert.ok(coarse.includes('object-fit: cover'));
 });
 
 test('the abandon button sits left of the close button in the dialog head', () => {
