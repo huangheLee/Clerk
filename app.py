@@ -16,10 +16,11 @@ import uuid
 from contextlib import closing
 from functools import lru_cache
 from pathlib import Path
-from urllib.parse import parse_qs, unquote, urlsplit
+from urllib.parse import parse_qs, unquote, urlencode, urlsplit
 
 import segno
-from flask import Flask, Response, abort, jsonify, request, send_file, send_from_directory
+from flask import Flask, Response, abort, jsonify, redirect, request, send_file, send_from_directory
+from itsdangerous import BadSignature, URLSafeTimedSerializer
 
 import asr
 import activities
@@ -49,6 +50,8 @@ def activities_page():
 
 @app.before_request
 def authenticate():
+    if request.path in {"/login", "/static/login.css", "/static/login.js"}:
+        return
     if request.method == "OPTIONS" and re.fullmatch(r"/api/jobs/[a-f0-9]{32}/files/\d+", request.path):
         return "", 204
     if request.method == "PUT" and re.fullmatch(r"/api/jobs/[a-f0-9]{32}/files/\d+", request.path):
@@ -76,12 +79,40 @@ def authenticate():
     if password:
         auth = request.authorization
         user = os.getenv("APP_USER", "asr").encode()
-        if (not auth or auth.type != "basic"
-                or not hmac.compare_digest((auth.username or "").encode(), user)
-                or not hmac.compare_digest((auth.password or "").encode(), password.encode())):
-            return "请登录转录工作台。", 401, {"WWW-Authenticate": 'Basic realm="Zijing ASR", charset="UTF-8"'}
+        basic_ok = (auth and auth.type == "basic"
+                    and hmac.compare_digest((auth.username or "").encode(), user)
+                    and hmac.compare_digest((auth.password or "").encode(), password.encode()))
+        try:
+            signed_user = URLSafeTimedSerializer(password, salt="zijing-login").loads(
+                request.cookies.get("zijing_session", ""), max_age=14 * 86400)
+        except BadSignature:
+            signed_user = None
+        if not basic_ok and signed_user != os.getenv("APP_USER", "asr"):
+            if request.path.startswith("/api/"):
+                return jsonify(error="请先登录。"), 401
+            return send_from_directory(app.static_folder, "login.html", max_age=0), 401
     if request.method in {"POST", "PUT"} and request.headers.get("X-ASR-Request") != "1":
         abort(403)
+
+
+@app.route("/login", methods=["GET", "POST"])
+def login():
+    if request.method == "GET":
+        return send_from_directory(app.static_folder, "login.html", max_age=0)
+    password = os.getenv("APP_PASSWORD", "")
+    username = request.form.get("username", "")
+    supplied = request.form.get("password", "")
+    expected_user = os.getenv("APP_USER", "asr")
+    target = request.form.get("next", "/")
+    if not target.startswith("/") or target.startswith("//") or "\\" in target:
+        target = "/"
+    if not password or not hmac.compare_digest(username.encode(), expected_user.encode()) or not hmac.compare_digest(supplied.encode(), password.encode()):
+        return redirect("/login?" + urlencode({"error": "1", "next": target}), code=303)
+    response = redirect(target, code=303)
+    token = URLSafeTimedSerializer(password, salt="zijing-login").dumps(username)
+    response.set_cookie("zijing_session", token, max_age=14 * 86400, httponly=True,
+                        secure=request.is_secure or request.headers.get("X-Forwarded-Proto") == "https", samesite="Lax")
+    return response
 
 
 @app.after_request

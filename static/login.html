@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f4f7f5">
+  <title>登录 · 紫荆工作台</title>
+  <link rel="icon" href="/static/icon-192.png">
+  <link rel="stylesheet" href="/static/login.css">
+  <script defer src="/static/login.js"></script>
+</head>
+<body>
+  <main class="login-shell">
+    <section class="login-card" aria-labelledby="login-title">
+      <div class="login-intro">
+        <div class="login-mark" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
+        <span class="login-eyebrow">ZIJING WORKSPACE</span>
+        <h1>让内容工作<br>从容展开。</h1>
+        <p>文档、转录、活动和文件，在一个地方继续。</p>
+        <div class="login-orbit" aria-hidden="true"></div>
+      </div>
+      <div class="login-panel">
+        <div class="login-mobile-brand">紫荆工作台</div>
+        <span class="login-kicker">欢迎回来</span>
+        <h2 id="login-title">登录工作台</h2>
+        <p class="login-subtitle">使用你的工作台账号继续</p>
+        <p id="login-error" class="login-error" role="alert" hidden>账号或密码不正确，请重试。</p>
+        <form action="/login" method="post">
+          <input id="login-next" type="hidden" name="next" value="/">
+          <label for="login-username">账号</label>
+          <input id="login-username" name="username" type="text" autocomplete="username" required autofocus placeholder="请输入账号">
+          <label for="login-password">密码</label>
+          <input id="login-password" name="password" type="password" autocomplete="current-password" required placeholder="请输入密码">
+          <button type="submit">登录</button>
+        </form>
+        <p class="login-note">仅限已授权的工作台成员使用</p>
+      </div>
+    </section>
+  </main>
+</body>
+</html>
