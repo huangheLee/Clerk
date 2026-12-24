@@ -2649,6 +2649,7 @@ a.workbench-link-card:hover { border-color: var(--green); background: #eef7f2; }
     justify-content: flex-start; overflow-x: auto; scrollbar-width: thin;
   }
   .dictionary-toolbar .dictionary-actions-panel { flex-wrap: wrap; order: 3; }
+  #dictionary-list-page .dictionary-toolbar .dictionary-actions-panel { justify-content: center; }
   .dictionary-group-tabs { flex: 1 1 auto; max-width: 100%; overflow-x: auto; }
   .dictionary-group-nav > button { flex: 0 0 auto; }
   .file-center-toolbar .file-center-filters { flex-wrap: nowrap; }
