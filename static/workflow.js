@@ -5444,6 +5444,12 @@
         if (file.type === "text") window.openTextPreview({id: file.job_id}, index, file.name, true);
         else window.openMediaPreview({id: file.job_id}, index, file.name, true);
       };
+    } else if (file.type === "image") {
+      // 图片也在弹窗内预览（不新开页面），但不提供删除按钮。
+      link.onclick = event => {
+        event.preventDefault();
+        window.openImagePreview(file.url, file.name);
+      };
     } else {
       link.target = "_blank";
       link.rel = "noopener";

@@ -75,7 +75,12 @@ test('file center previews carry a delete button and documents use the globe ico
   const dialog = html.slice(html.indexOf('id="task-preview-dialog"'), html.indexOf('</dialog>', html.indexOf('id="task-preview-dialog"')));
   assert.ok(dialog.includes('id="task-preview-delete"'));
   assert.ok(dialog.indexOf('id="task-preview-delete"') < dialog.indexOf('id="task-preview-close"'));
+  // 打开时焦点落在弹窗本身，删除按钮不出现自动聚焦描边。
+  assert.ok(html.includes('id="task-preview-dialog" aria-labelledby="task-preview-title" tabindex="-1"'));
   const app = fs.readFileSync('static/app.js', 'utf8');
+  assert.ok(app.includes('taskPreviewDialog.focus()'));
+  const css = fs.readFileSync('static/style.css', 'utf8');
+  assert.ok(css.includes('#task-preview-dialog:focus { outline: none; }'));
   assert.ok(app.includes('async function openMediaPreview(job, index, name, deletable = false)'));
   assert.ok(app.includes('async function openTextPreview(job, position, name, deletable = false)'));
   assert.ok(app.includes('window.refreshFileCenter?.()'));
@@ -83,11 +88,55 @@ test('file center previews carry a delete button and documents use the globe ico
   assert.ok(wf.includes('window.openMediaPreview({id: file.job_id}, index, file.name, true)'));
   assert.ok(wf.includes('window.openTextPreview({id: file.job_id}, index, file.name, true)'));
   assert.ok(wf.includes('window.refreshFileCenter = () => loadFileCenter()'));
+  // 图片在弹窗内预览（不新开页面），且无删除按钮。
+  assert.ok(app.includes('async function openImagePreview(url, name)'));
+  assert.ok(app.includes('setPreviewDelete(null, name, false)'));
+  assert.ok(wf.includes('window.openImagePreview(file.url, file.name)'));
+  const css2 = fs.readFileSync('static/style.css', 'utf8');
+  assert.ok(css2.includes('.task-preview-body img { display: block; max-width: 100%; max-height: 70dvh;'));
   // 文档图标为多元素 SVG（文档 + 地球标记）。
   assert.ok(wf.includes('fileTypeShapes'));
   assert.ok(wf.includes('M13 21H5a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h9l5 5v4'));
   assert.ok(wf.includes('["circle", {cx: "17.5", cy: "17.5", r: "4.5"}]'));
   assert.ok(wf.includes('["ellipse", {cx: "17.5", cy: "17.5", rx: "2", ry: "4.5"}]'));
+});
+
+test('confirming a file-center preview delete closes the preview and refreshes the list', async () => {
+  const app = fs.readFileSync('static/app.js', 'utf8');
+  const flow = app.slice(app.indexOf('// 删除任务使用自定义确认弹窗'), app.indexOf('function taskMediaRow('));
+  const elements = {};
+  const calls = [];
+  const state = {refreshed: false};
+  const el = id => elements[id] ||= {
+    open: false, textContent: '', disabled: false, hidden: false,
+    showModal() {this.open = true;}, close() {this.open = false;},
+  };
+  const ctx = vm.createContext({
+    $: el,
+    taskPreviewDialog: el('task-preview-dialog'),
+    visibleJob: {id: 'j1', items: [{name: 'task.wav'}]},
+    previewDelete: {job: {id: 'j2'}, name: 'file.wav'},
+    api: async (path, options) => {calls.push([path, options?.method]); return {};},
+    historyKey: 'history', readHistory: () => [], localStorage: {setItem() {}},
+    message() {}, location: {hash: ''},
+    window: {refreshFileCenter: () => {state.refreshed = true;}},
+  });
+  vm.runInContext(flow, ctx);
+  // 文件中心预览删除：确认后预览弹窗关闭、列表刷新、不跳转。
+  elements['task-preview-delete'].onclick();
+  assert.equal(elements['delete-task-dialog'].open, true);
+  assert.match(elements['delete-task-message'].textContent, /file\.wav/);
+  await elements['delete-task-confirm'].onclick();
+  assert.deepEqual(calls, [['/api/jobs/j2', 'DELETE']]);
+  assert.equal(elements['delete-task-dialog'].open, false);
+  assert.equal(elements['task-preview-dialog'].open, false);
+  assert.equal(state.refreshed, true);
+  assert.equal(ctx.location.hash, '');
+  // 任务详情页删除：仍跳转历史页。
+  elements['delete-task'].onclick();
+  await elements['delete-task-confirm'].onclick();
+  assert.deepEqual(calls[1], ['/api/jobs/j1', 'DELETE']);
+  assert.equal(ctx.location.hash, 'history');
 });
 
 test('mobile workbench actions hug their buttons and drop indicators are indent bars', () => {

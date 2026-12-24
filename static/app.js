@@ -1268,6 +1268,8 @@ async function openMediaPreview(job, index, name, deletable = false) {
   player.src = window.directMediaUrl(`/api/jobs/${job.id}/files/${index}?preview=1`);
   $("task-preview-body").replaceChildren(player);
   taskPreviewDialog.showModal();
+  // 焦点落在弹窗本身，避免自动聚焦删除按钮出现选中描边。
+  taskPreviewDialog.focus();
 }
 
 async function openTextPreview(job, position, name, deletable = false) {
@@ -1276,6 +1278,7 @@ async function openTextPreview(job, position, name, deletable = false) {
   const pre = node("pre", "task-preview-text", "正在加载…");
   $("task-preview-body").replaceChildren(pre);
   taskPreviewDialog.showModal();
+  taskPreviewDialog.focus();
   try {
     const response = await fetch(window.directMediaUrl(`/api/jobs/${job.id}/outputs/${position}?preview=1`));
     if (!response.ok) throw new Error(`加载失败（${response.status}）`);
@@ -1284,6 +1287,18 @@ async function openTextPreview(job, position, name, deletable = false) {
     pre.textContent = error.message;
   }
 }
+// 图片预览：弹窗内展示，不新开页面，也不提供删除入口。
+async function openImagePreview(url, name) {
+  $("task-preview-title").textContent = name;
+  setPreviewDelete(null, name, false);
+  const img = document.createElement("img");
+  img.src = window.directMediaUrl(url);
+  img.alt = name;
+  $("task-preview-body").replaceChildren(img);
+  taskPreviewDialog.showModal();
+  taskPreviewDialog.focus();
+}
+
 $("task-preview-close").onclick = () => taskPreviewDialog.close();
 taskPreviewDialog.onclose = () => {
   const player = $("task-preview-body").querySelector("video, audio");

@@ -31,7 +31,8 @@ function setup(api) {
   const context = vm.createContext({
     $, node: (tag, className, text) => {const el = make(tag); el.className = className; el.textContent = text || ''; return el;},
     shared: 'a',
-    window: {getSharedGroupId: () => context.shared, setSharedGroupId: id => {context.shared = id;}, directMediaUrl: url => url},
+    window: {getSharedGroupId: () => context.shared, setSharedGroupId: id => {context.shared = id;}, directMediaUrl: url => url,
+      openImagePreview: (...args) => {context.imagePreview = args;}},
     api: async (url, options) => {
       if (url === '/api/task-groups') return {task_groups: groups};
       return api(url, options);
@@ -76,7 +77,7 @@ test('type filters narrow the file list and mark the active button', async () =>
 });
 
 test('file rows preview by clicking the row itself, keep a horizontal download link, and documents open in the editor', async () => {
-  const {$, read, filters} = setup(async () => ({files: [
+  const {context, $, read, filters} = setup(async () => ({files: [
     ...files, {id: 'img', name: '图片 aaaaaaaa.png', type: 'image', size: 8, updated: 4, url: '/editor/images/img'},
   ], group_id: 'a'}));
   await read('loadFileCenter()');
@@ -98,7 +99,12 @@ test('file rows preview by clicking the row itself, keep a horizontal download l
   const image = rows.find(row => row.children?.[0]?.href === '/editor/images/img');
   assert.equal(image.children[0].children.length, 2);
   assert.equal(image.children[0].children[0].attrs['data-type'], 'image');
-  assert.equal(image.children[0].target, '_blank');
+  // 图片改为弹窗内预览：不再新开页面，点击调用 openImagePreview。
+  assert.equal(image.children[0].target, undefined);
+  let prevented = false;
+  image.children[0].onclick({preventDefault() {prevented = true;}});
+  assert.ok(prevented);
+  assert.deepEqual(context.imagePreview, ['/editor/images/img', '图片 aaaaaaaa.png']);
   assert.equal(image.children[1].download, '图片 aaaaaaaa.png');
   const doc = rows.find(row => row.doc);
   assert.equal(doc.doc.title, '讲稿');
