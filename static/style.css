@@ -2770,9 +2770,14 @@ a.workbench-link-card:hover { border-color: var(--green); background: #eef7f2; }
 #quick-task-dialog.camera-open { height: calc(100dvh - 20px); }
 #quick-task-dialog.camera-open #quick-task-form { display: flex; flex-direction: column; height: 100%; }
 #quick-task-dialog.camera-open #quick-capture-pane { flex: 1 1 auto; min-height: 0; }
-#quick-task-dialog.camera-open .quick-capture-box { position: relative; height: 100%; padding: 0; border: 0; background: #000; }
-/* cover 裁切铺满，消除黑边；圆角与外框一致。 */
-#quick-task-dialog.camera-open .capture-preview { position: absolute; inset: 0; width: 100%; height: 100%; max-height: none; object-fit: cover; border-radius: 12px; }
+#quick-task-dialog.camera-open .quick-capture-box { position: relative; height: 100%; padding: 0; border: 0; background: #000; overflow: hidden; }
+/* 不依赖 object-fit（部分手机浏览器对 MediaStream 视频不生效）：
+   用 min-width/min-height 100% + 固有比例把视频元素本身撑到覆盖外框，居中裁切，消除黑边。 */
+#quick-task-dialog.camera-open .capture-preview {
+  position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
+  width: auto; height: auto; min-width: 100%; min-height: 100%; max-height: none;
+  object-fit: cover; border-radius: 0;
+}
 #quick-task-dialog.camera-open .quick-capture-box .capture-controls { position: absolute; left: 0; right: 0; bottom: 12px; z-index: 1; }
 #quick-task-dialog.camera-open .quick-capture-box .meta,
 #quick-task-dialog.camera-open .quick-footer,

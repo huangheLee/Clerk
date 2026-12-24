@@ -84,6 +84,9 @@ test('abandon, centered controls, and cover fit apply on desktop too', () => {
   // 全屏拍摄态 PC 与移动端一致：不再包在媒体查询里，打开摄像头即占满弹窗。
   assert.ok(!css.includes('@media (pointer: coarse)'));
   assert.ok(css.includes('#quick-task-dialog.camera-open .capture-preview'));
+  // 不依赖 object-fit 的覆盖几何：min-width/min-height 100% + 居中裁切。
+  assert.ok(css.includes('min-width: 100%; min-height: 100%; max-height: none;'));
+  assert.ok(css.includes('#quick-task-dialog.camera-open .quick-capture-box { position: relative; height: 100%; padding: 0; border: 0; background: #000; overflow: hidden; }'));
   assert.ok(css.includes('#quick-task-dialog.camera-open { height: calc(100dvh - 20px); }'));
   assert.ok(css.includes('#quick-task-dialog.camera-open #quick-list { display: none; }'));
 });
