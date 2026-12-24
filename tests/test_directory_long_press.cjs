@@ -43,7 +43,7 @@ test('touch drag activates after a short long press anywhere on the link', async
   assert.equal(probe('dragging'), item);
   assert.equal(probe('touchDragActive'), true);
   assert.ok(item.classList.classes.has('dragging'));
-  // 激活即产生带阴影的悬浮副本，跟随手指移动，松手移除。
+  // 激活即产生轻浅半透明的悬浮副本，跟随手指移动，松手移除。
   assert.deepEqual(appended, [ghost]);
   assert.equal(ghost.style.width, '200px');
   let prevented = false;
@@ -77,7 +77,9 @@ test('the native long-press link menu is suppressed on the anchor', () => {
   assert.equal(prevented, 1);
   const css = fs.readFileSync('static/style.css', 'utf8');
   assert.match(css, /\.directory-row\[data-id\] \.directory-link \{[^}]*touch-action: pan-y;[^}]*-webkit-touch-callout: none;/);
-  assert.match(css, /\.directory-row\.drag-ghost \{[^}]*outline: 2px solid var\(--green\);[^}]*box-shadow:/);
+  assert.match(css, /\.directory-list li\.dragging > \.directory-row:hover \{[^}]*box-shadow: none; opacity: \.45;/);
+  assert.match(css, /\.directory-row\.drag-ghost \{[^}]*outline: none; box-shadow: none; opacity: \.58;/);
+  assert.match(css, /\.directory-row\.drag-ghost \.directory-link \{ background: transparent; font-weight: 400; \}/);
 });
 
 test('moving before the long press completes keeps normal scrolling', async () => {

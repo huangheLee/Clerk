@@ -204,8 +204,9 @@ test('hovering the dragged subtree clears the indicator and drops nothing', () =
 
 test('both platforms share the ring and shadow-line indicators', () => {
   const css = fs.readFileSync('static/style.css', 'utf8');
-  // 子文档落点：一圈阴影（内描边 + 外发光），桌面/触屏同款。
-  assert.ok(css.includes('box-shadow: inset 0 0 0 2px var(--green), 0 2px 10px rgba(20, 98, 79, .35);'));
+  // 子文档落点：仅目标链接有一圈阴影，展开图标在链接外。
+  assert.match(css, /\.directory-row\[data-drop="inside"\] \.directory-link \{[^}]*box-shadow: inset 0 0 0 2px var\(--green\), 0 2px 10px rgba\(20, 98, 79, \.35\);/);
+  assert.ok(!css.includes('.directory-row[data-drop="inside"] {'));
   // 上/下插入：带阴影横线，左缘可按层级外提。
   assert.ok(css.includes('left: var(--drop-shift, 0px);'));
   assert.ok(css.includes('.directory-row[data-drop="before"]::before { top: -2px; }'));
