@@ -2689,6 +2689,7 @@ a.workbench-link-card:hover { border-color: var(--green); background: #eef7f2; }
   .topbar-quick-link[aria-current="page"] { background: var(--pale); color: var(--green-dark); border-color: #bcd8c9; }
   #directory-toggle { display: inline-grid; place-items: center; width: 53px; min-height: 36px; padding: 0; }
   .document-page .document-top-navigation, .document-page .document-top-main { display: flex; align-items: center; gap: 8px; width: 100%; min-width: 0; }
+  .document-page .document-top-main { margin-block-start: 8px; }
   .document-top-info { flex: 1 1 0; text-align: start; }
   .document-top-actions { flex: 0 0 auto; min-width: 0; flex-wrap: nowrap; justify-content: flex-end; }
   .document-top-actions .button { min-height: 40px; }
