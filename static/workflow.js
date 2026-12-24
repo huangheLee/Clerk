@@ -477,9 +477,20 @@
   function showDirectory(open) {
     $("document").classList.toggle("directory-open", open);
     directoryToggle.setAttribute("aria-expanded", String(open));
+    const mobile = window.matchMedia("(max-width: 780px)").matches;
+    document.body.classList.toggle("mobile-directory-open", open && mobile);
+    if (open && mobile) $("directory-close").focus();
   }
 
   directoryToggle.onclick = () => showDirectory(directoryToggle.getAttribute("aria-expanded") !== "true");
+  $("directory-close").onclick = () => {
+    showDirectory(false);
+    directoryToggle.focus();
+  };
+  directory.addEventListener("click", (event) => {
+    const link = event.target.closest('a[href^="#"]');
+    if (link && link.hash === location.hash) showDirectory(false);
+  });
   $("document").addEventListener("keydown", (event) => {
     if (event.key === "Escape" && directoryToggle.getAttribute("aria-expanded") === "true") {
       showDirectory(false);
