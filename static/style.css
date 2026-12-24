@@ -2596,3 +2596,98 @@ a.workbench-link-card:hover { border-color: var(--green); background: #eef7f2; }
 .workbench-title-hide input { width: 16px; height: 16px; accent-color: var(--green); }
 /* 基础信息保存成功提示 */
 .config-group-status { margin: 0; color: var(--green); font-size: 13px; font-weight: 600; }
+
+/* 手机布局只在窄视口生效；桌面画布和工具栏维持原有尺寸。 */
+@media (max-width: 780px) {
+  html { scrollbar-gutter: auto; }
+  body, main.shell, .document-layout { min-width: 0; }
+  :is(#library, #document-center, #dictionary, #history, .task-details, .library-content) {
+    width: 100%; min-width: 0; padding: 16px 14px 32px;
+  }
+  :is(#library, #document-center, #dictionary, #history, .task-details) :is(img, video, canvas, iframe) { max-width: 100%; }
+  .document-layout { grid-template-columns: minmax(0, 1fr); }
+  .document-topbar { min-width: 0; padding-inline: 10px; }
+  .document-top-info { flex-basis: 0; }
+  .document-top-actions { min-width: 0; flex-wrap: wrap; justify-content: flex-end; }
+  .document-top-actions .button { min-height: 40px; }
+  #document-fields { width: 100%; justify-content: flex-end; }
+  .document-editor, .document-writing-area, #doc-reader { min-width: 0; }
+  .editor-directory-slot { width: min(88vw, 21rem); max-height: calc(100dvh - 56px); }
+  :is(.document-sidebar, .document-outline-panel) { min-width: 0; }
+
+  /* 内容页工具栏可以换行，分组标签在自身容器内滚动。 */
+  .dictionary-toolbar, .dictionary-toolbar.workbench-toolbar, .dictionary-toolbar.file-center-toolbar {
+    display: flex; flex-wrap: wrap; align-items: center; gap: 8px; width: 100%; min-height: 0;
+  }
+  .dictionary-toolbar .dictionary-group-nav { flex: 1 1 100%; width: 100%; min-width: 0; }
+  .dictionary-toolbar .dictionary-tabs { flex: 1 1 100%; order: 3; width: 100%; min-width: 0; }
+  .dictionary-toolbar .dictionary-actions-panel,
+  .workbench-toolbar .workbench-actions,
+  .file-center-toolbar .file-center-filters {
+    flex: 1 1 100%; order: 2; width: 100%; min-width: 0; max-width: 100%;
+    justify-content: flex-start; overflow-x: auto; scrollbar-width: thin;
+  }
+  .dictionary-toolbar .dictionary-actions-panel { flex-wrap: wrap; }
+  .dictionary-group-tabs { flex: 1 1 auto; max-width: 100%; overflow-x: auto; }
+  .dictionary-group-nav > button { flex: 0 0 auto; }
+  .file-center-toolbar .file-center-filters { flex-wrap: nowrap; }
+  .file-filter { flex: 0 0 auto; white-space: nowrap; }
+  .library-content .history-row { min-width: 0; }
+  .library-content .history-row > :is(.library-document-title, .history-row-title) { min-width: 0; }
+  #dictionary-form, .history-table-wrap { max-width: 100%; overflow-x: auto; }
+  .group-config-form { width: 100%; padding: 14px; }
+  .config-actions, .review-heading, .organize-heading { flex-wrap: wrap; }
+  .review-heading { grid-template-columns: minmax(0, 1fr) auto; }
+  .review-heading > #run-review { grid-column: 2; }
+  #history .history-heading-actions { display: flex; flex-wrap: wrap; justify-content: flex-start; width: 100%; }
+  #history .history-toolbar { max-width: 100%; overflow-x: auto; }
+  #history-default-filters { margin-left: 0; }
+
+  /* 画布阅读时按卡片纵向排；编辑时保留可横向滚动的原始坐标。 */
+  .workbench:not(.editing) { display: grid; gap: 12px; height: auto !important; min-height: 0; overflow: visible; }
+  .workbench:not(.editing) > .workbench-widget {
+    position: relative; inset: auto !important; width: 100% !important; height: auto !important;
+    min-height: 0; overflow: visible;
+  }
+  .workbench:not(.editing) > .workbench-widget .workbench-body { overflow: visible; }
+  .workbench:not(.editing) > .workbench-spacer { min-height: 36px; }
+  .workbench.editing { max-width: 100%; overflow-x: auto; overscroll-behavior-x: contain; }
+  .workbench-widget { max-width: none; }
+  .workbench-table { width: 100%; }
+  .workbench-head { min-width: 0; flex-wrap: wrap; }
+  .workbench-actions { flex-wrap: wrap; }
+
+  /* 所有主页面弹窗限制在视口内，正文滚动，操作按钮可换行。 */
+  dialog:not(#delete-task-dialog):not(#group-delete-dialog):not(#poster-viewer) {
+    width: calc(100vw - 20px); max-width: calc(100vw - 20px);
+    max-height: calc(100dvh - 20px); padding: 16px; overflow: auto;
+  }
+  #template-editor-dialog { height: calc(100dvh - 20px); }
+  .workbench-editor-form { padding: 0; }
+  .workbench-editor-meta { grid-template-columns: minmax(0, 1fr); }
+  .workbench-editor-meta > * { min-width: 0; }
+  :is(#delete-task-dialog, #group-delete-dialog) { max-width: calc(100vw - 20px); max-height: calc(100dvh - 20px); overflow: auto; }
+  .form-stack, .form-stack > *, .quick-source-pane, .quick-footer, .compare-source-grid { min-width: 0; }
+  .form-stack :is(input, textarea, select), .combo, .combo-button { max-width: 100%; }
+  .quick-footer, .compare-source-modes, .document-actions, .directory-dialog-actions,
+  .words-dialog-head, .template-editor-dialog-head { flex-wrap: wrap; }
+  .compare-source-modes { min-width: 0; }
+  .quick-footer .directory-dialog-actions { width: 100%; justify-content: flex-end; }
+  .scan-line { min-width: 0; }
+  #quick-list .quick-file-row { min-width: 0; }
+  #quick-task-dialog .dropzone { min-width: 0; }
+  :is(.directory-merge-fields, .compare-source-grid) { grid-template-columns: minmax(0, 1fr); }
+  :is(.directory-source-list, .directory-merge-order, .words-dialog-list) { max-width: 100%; overflow-x: auto; }
+}
+
+@media (max-width: 480px) {
+  :is(#library, #document-center, #dictionary, #history, .task-details, .library-content) { padding-inline: 10px; }
+  .document-topbar { gap: 5px; }
+  .document-top-actions { gap: 3px; }
+  .document-top-actions .button { min-width: 44px; padding-inline: 8px; }
+  .workbench-widget { padding: 10px; }
+  .workbench-head h2 { font-size: 14px; }
+  .dictionary-toolbar .dictionary-actions-panel { gap: 4px; }
+  .dictionary-group-tab { max-width: 140px; }
+  .quick-footer .compare-source-modes { max-width: 100%; }
+}

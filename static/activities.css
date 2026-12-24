@@ -106,3 +106,27 @@ body.embedded main{max-width:none;width:min(100%,80rem);margin:0 auto;padding:cl
 #poster-viewer::backdrop{background:rgba(23,41,34,.78)}
 #poster-viewer img{display:block;max-width:92vw;max-height:92dvh;object-fit:contain;border-radius:8px;cursor:zoom-out}
 #detail-page .detail-poster-block .poster,#detail-page .detail-galleries .gallery img{background:transparent;border:0;box-shadow:none;filter:none}
+
+@media (max-width: 620px) {
+  header { flex-wrap: wrap; gap: 8px; padding: 12px 14px; }
+  main { width: 100%; min-width: 0; margin: 16px auto; padding: 0 14px 28px; }
+  h1 { font-size: 22px; }
+  .heading { align-items: flex-start; }
+  .heading > div { width: 100%; }
+  .cards { grid-template-columns: minmax(0, 1fr); }
+  .card, .detail-media-copy > *, .detail-galleries > * { min-width: 0; }
+  .gallery img, .gallery video { width: 100%; }
+  .table-wrap, #attendees-dialog .table-wrap { max-width: 100%; overflow-x: auto; }
+  .table-wrap table { min-width: 560px; }
+  form, form > label, input, select, textarea { min-width: 0; max-width: 100%; }
+  input, select, textarea { font-size: 16px; }
+  .asset-row { flex-wrap: wrap; }
+  .attendee-row { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .attendee-row > :last-child { grid-column: 1 / -1; justify-self: start; }
+  #attendees-dialog, #attendee-editor-dialog {
+    width: calc(100vw - 20px); max-width: calc(100vw - 20px);
+    max-height: calc(100dvh - 20px); padding: 14px; overflow: auto;
+  }
+  .attendees-dialog-head { top: -14px; flex-wrap: wrap; gap: 8px; margin: -14px -14px 14px; padding: 12px 14px; }
+  .attendees-dialog-head > div, #attendees-dialog .attendees-actions { flex-wrap: wrap; }
+}

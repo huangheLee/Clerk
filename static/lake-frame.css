@@ -126,3 +126,14 @@ body :is(.ne-card-toolbar-arrow-down-icon, .ne-ui-toolbar-arrow-down, .ne-ui-too
   0%, 100% { opacity: 0; }
   45% { opacity: 1; }
 }
+
+@media (max-width: 780px) {
+  :root { --writing-gutter: 14px; }
+  #lake-root, #lake-root .ne-editor, #lake-root .ne-ui { min-width: 0; max-width: 100%; }
+  #lake-root .ne-ui { overflow-x: auto; overscroll-behavior-x: contain; }
+  #lake-root .ne-ui-toolbar { min-width: max-content; }
+  #lake-root .ne-editor-wrap-content { width: calc(100% - 28px); padding-block: 86px 36px; }
+  .lake-title { top: 69px; max-width: calc(100% - 28px); }
+  #lake-root .ne-engine :is(img, video, table) { max-width: 100%; }
+  #lake-root .ne-engine :is(pre, table) { overflow-x: auto; }
+}
