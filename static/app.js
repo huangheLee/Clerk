@@ -252,8 +252,6 @@ function showTaskGroups() {
     };
     return target;
   }
-  const addGroup = $("history-add-group");
-  addGroup.disabled = historyGroups.length >= 50;
   $("history-custom").replaceChildren(...groupIds.map(groupButton));
   const filters = $("history-default-filters");
   filters.replaceChildren(...(hasUngrouped ? [groupButton("")] : []), ...(showAll ? [groupButton(null)] : []));
@@ -263,62 +261,6 @@ function showTaskGroups() {
       ? "此分组暂无任务，可从「全部分组」拖入。" : "此分组暂无任务。");
   $("history-list").replaceChildren(...visible.map(entry =>
     historyTask(entry, historyJobs.get(entry.id), members[entry.id])));
-}
-
-const historyCreateForm = $("history-create-group-form");
-const historyCreateName = $("history-create-group-name");
-let historyCreateBusy = false;
-function closeHistoryCreate() {
-  historyCreateForm.hidden = true;
-  $("history-add-group").hidden = false;
-  historyCreateName.value = "";
-}
-$("history-add-group").onclick = () => {
-  message("history-group-message");
-  $("history-add-group").hidden = true;
-  historyCreateForm.hidden = false;
-  historyCreateName.focus();
-};
-historyCreateName.onkeydown = event => {
-  if (event.key === "Escape") {
-    event.preventDefault();
-    closeHistoryCreate();
-    $("history-add-group").focus();
-  }
-};
-historyCreateName.onblur = () => {
-  if (!historyCreateForm.hidden) saveHistoryCreate();
-};
-historyCreateForm.onsubmit = event => {
-  event.preventDefault();
-  saveHistoryCreate();
-};
-async function saveHistoryCreate() {
-  if (historyCreateForm.hidden || historyCreateBusy) return;
-  const name = $("history-create-group-name").value.trim();
-  if (!name) {
-    closeHistoryCreate();
-    return;
-  }
-  historyCreateBusy = true;
-  try {
-    const settings = await api("/api/task-groups", {
-      method: "POST",
-      headers: {"Content-Type": "application/json"},
-      body: JSON.stringify({action: "create", name, previous: historyGroups}),
-    });
-    historyGroups = settings.task_groups;
-    window.setSharedGroupId(historyGroups[historyGroups.length - 1].id);
-    state.historySnapshot = null;
-    closeHistoryCreate();
-    showTaskGroups();
-    message("history-group-message", `已添加分组「${name}」。`);
-  } catch (error) {
-    message("history-group-message", error.message);
-    historyCreateName.focus();
-  } finally {
-    historyCreateBusy = false;
-  }
 }
 
 $("history-scroll").addEventListener("wheel", event => {

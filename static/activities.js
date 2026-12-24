@@ -114,7 +114,7 @@ function renderActivities(items) {
   $('activities').replaceChildren(...rows);
   $('activities-empty').hidden = items.length > 0;
   $('activities-empty').textContent = state.category
-    ? '这个分组还没有活动，点击“新增活动”开始。' : '还没有分组，点击“新建分组”开始。';
+    ? '这个分组还没有活动，点击“＋”新增活动。' : '还没有可用的活动分组。';
 }
 function openPoster(id) {
   $('poster-viewer-img').src = assetReadUrl(id);
@@ -320,10 +320,6 @@ $('activity-form').onsubmit = async event => {
     location.hash = `activity=${item.id}`; if (state.editing?.id === item.id) route();
   } catch (error) { notice(error.message); }
   finally { submit.disabled = false; }
-};
-$('new-category').onclick = async () => {
-  const name = prompt('分组名称'); if (!name?.trim()) return;
-  try { const item = await api('/api/activity-categories', json('POST', {name})); location.hash = `category=${item.id}`; } catch (error) { notice(error.message); }
 };
 $('new-activity').onclick = () => { location.hash = 'new'; };
 $('edit-activity').onclick = () => { location.hash = `edit=${state.activity.id}`; };

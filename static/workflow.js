@@ -743,7 +743,6 @@
   let workbenchGroups = [];
   let workbenchLoad = 0;
   let workbenchSavePending = Promise.resolve(true);
-  let pendingGroupCreate = false;
   let workbenchDraft = null;
   let workbenchDeleting = null;
   const workbenchDialog = $("workbench-table-dialog");
@@ -805,7 +804,6 @@
       clearWorkbenchSelection();
       message("workbench-message");
       renderWorkbenchGroupTabs();
-      $("workbench-group-create").disabled = false;
       renderWorkbench();
     } catch (error) {
       if (load === workbenchLoad) {
@@ -821,12 +819,6 @@
       }
     }
   }
-
-  $("workbench-group-create").onclick = async () => {
-    if (workbenchWidgets && !await saveWorkbench({ trimTop: false })) return;
-    pendingGroupCreate = true;
-    location.hash = "dictionary";
-  };
 
   async function saveWorkbench({ trimTop = true } = {}) {
     if (!workbenchWidgets || !workbenchGroupId) return false;
@@ -5262,10 +5254,7 @@
       $("dictionary-form").inert = false;
       $("group-create").disabled = false;
       message("dictionary-message");
-      if (pendingGroupCreate) {
-        pendingGroupCreate = false;
-        openGroupEditor(null);
-      } else if (manageId) {
+      if (manageId) {
         const group = taskGroups.find(item => item.id === manageId);
         if (group) openGroupEditor(group);
       }
@@ -5342,7 +5331,6 @@
       fileCenterGroupId = data.group_id;
       window.setSharedGroupId(data.group_id);
       fileCenterFiles = data.files;
-      $("file-center-group-create").disabled = false;
       renderFileCenterTabs();
       renderFileCenter();
     } catch (error) {
@@ -5403,11 +5391,6 @@
       renderFileCenter();
     };
   }
-  $("file-center-group-create").onclick = () => {
-    pendingGroupCreate = true;
-    location.hash = "dictionary";
-  };
-
   function workflowRoute() {
     const generation = ++navigation;
     const hash = location.hash.slice(1);

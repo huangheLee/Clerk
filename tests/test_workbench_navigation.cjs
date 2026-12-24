@@ -47,7 +47,10 @@ test('file center owns the file list, group tabs and type filters, reachable fro
   assert.doesNotMatch(workbench, /id="library-list"/);
   assert.match(center, /id="library-list"/);
   assert.match(center, /id="file-center-group-tabs"/);
-  assert.match(center, /id="file-center-group-create" class="dictionary-group-create"/);
+  assert.doesNotMatch(workbench, /id="workbench-group-create"/);
+  assert.doesNotMatch(center, /id="file-center-group-create"/);
+  assert.doesNotMatch(html, /id="history-add-group"/);
+  assert.match(html, /id="history-new-task"[^>]*aria-label="新建转录"[^>]*>＋<\/button>/);
   const filters = [...center.matchAll(/data-filter="(\w+)"[^>]*>([^<]+)</g)].map(match => [match[1], match[2]]);
   assert.deepEqual(filters, [['image', '图片'], ['audio', '音频'], ['video', '视频'],
     ['text', '文本'], ['document', '文档'], ['all', '全部']]);

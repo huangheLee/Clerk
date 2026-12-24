@@ -150,7 +150,6 @@
         <div class="dictionary-toolbar workbench-toolbar">
           <div class="dictionary-group-nav">
             <div id="workbench-group-tabs" class="dictionary-group-tabs" role="tablist" aria-label="工作台分组"></div>
-            <button type="button" id="workbench-group-create" class="dictionary-group-create" aria-label="新建分组" title="新建分组" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
           </div>
         <div id="workbench-tools" class="dictionary-actions-panel workbench-actions" role="group" aria-label="画布操作">
           <div class="workbench-add-wrap">
@@ -174,7 +173,6 @@
         <div class="dictionary-toolbar file-center-toolbar">
           <div class="dictionary-group-nav">
             <div id="file-center-group-tabs" class="dictionary-group-tabs" role="tablist" aria-label="文件分组"></div>
-            <button type="button" id="file-center-group-create" class="dictionary-group-create" aria-label="新建分组" title="新建分组" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
           </div>
           <div id="file-center-filters" class="dictionary-actions-panel file-center-filters" role="group" aria-label="文件类型筛选">
             <button type="button" class="button secondary file-filter" data-filter="image" aria-pressed="false">图片</button>
@@ -463,16 +461,10 @@
           <div id="history-groups" class="dictionary-group-nav" role="group" aria-label="任务分组">
             <div id="history-scroll" class="dictionary-group-tabs">
               <div id="history-custom"></div>
-              <button type="button" id="history-add-group" class="dictionary-group-create" aria-label="添加分组" title="添加分组"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
-              <form id="history-create-group-form" hidden>
-                <label class="sr-only" for="history-create-group-name">分组名称</label>
-                <input id="history-create-group-name" type="text" maxlength="40" autocomplete="off" placeholder="分组名称">
-                <button type="submit" class="sr-only">添加分组</button>
-              </form>
               <div id="history-default-filters"></div>
             </div>
           </div>
-          <button id="history-new-task" type="button" class="button primary-small" aria-haspopup="dialog">新建转录</button>
+          <button id="history-new-task" type="button" class="button primary-small" aria-label="新建转录" title="新建转录" aria-haspopup="dialog">＋</button>
         </div>
         <p id="history-group-message" class="meta" role="status" hidden></p>
         <p id="history-empty" class="card meta">此浏览器还没有转录任务。</p>

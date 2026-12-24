@@ -4,7 +4,7 @@
 body.embedded main{max-width:none;width:min(100%,80rem);margin:0 auto;padding:clamp(20px,3vw,36px) clamp(16px,3vw,40px) 48px}
 #category-toolbar{min-height:56px;align-items:center}
 .toolbar-actions{display:flex;align-items:center;justify-content:flex-end;gap:6px;margin-left:auto;min-height:50px;padding:6px 8px;border:1px solid #dfe8e2;border-radius:12px;background:#fff}
-.toolbar-actions .new-activity{min-height:32px;padding:5px 12px;font-size:13px}
+.toolbar-actions .new-activity{width:34px;min-height:34px;padding:0;font-size:22px;line-height:1}
 /* 分组栏与「音频转录」页完全同款（样式值同 style.css） */
 .dictionary-group-nav{display:flex;align-items:center;justify-content:flex-start;gap:6px;min-width:0;max-width:100%;font-family:"Inter","PingFang SC","Microsoft YaHei","Noto Sans CJK SC",system-ui,sans-serif;line-height:1.5}
 .dictionary-group-tabs{display:flex;align-items:center;justify-content:flex-start;gap:4px;min-width:0;min-height:42px;overflow-x:auto;scrollbar-width:thin}
@@ -134,7 +134,7 @@ body.embedded main{max-width:none;width:min(100%,80rem);margin:0 auto;padding:cl
   #category-toolbar .dictionary-group-tabs { flex: 1 1 calc(100% - 44px); max-width: calc(100% - 44px); }
   /* 新增活动按钮保持紧凑尺寸，靠右放置，不撑满整行。 */
   #category-toolbar .toolbar-actions { flex: 0 0 auto; margin-left: auto; min-height: 0; padding: 4px 6px; }
-  #category-toolbar .new-activity { width: auto; }
+  #category-toolbar .new-activity { width: 34px; }
   #categories-page .table-wrap { overflow: visible; }
   #categories-page .activities-table { display: block; width: 100%; min-width: 0; margin-top: 12px; }
   #categories-page .activities-table thead { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }

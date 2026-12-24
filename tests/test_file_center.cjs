@@ -31,7 +31,7 @@ function setup(api) {
   const context = vm.createContext({
     $, node: (tag, className, text) => {const el = make(tag); el.className = className; el.textContent = text || ''; return el;},
     shared: 'a',
-    window: {getSharedGroupId: () => context.shared, setSharedGroupId: id => {context.shared = id;}},
+    window: {getSharedGroupId: () => context.shared, setSharedGroupId: id => {context.shared = id;}, directMediaUrl: url => url},
     api: async (url, options) => {
       if (url === '/api/task-groups') return {task_groups: groups};
       return api(url, options);
@@ -146,11 +146,4 @@ test('late file response cannot overwrite a newer group selection', async () => 
   assert.equal(read('fileCenterFiles')[0].id, 'b-file');
   assert.equal($('file-center-group-tabs').children.length, 2);
   assert.equal($('file-center-group-tabs').children[1].attrs['aria-selected'], 'true');
-});
-
-test('group create jumps to group management with the editor pending', () => {
-  const {context, $} = setup(async () => ({files: [], group_id: 'a'}));
-  $('file-center-group-create').onclick();
-  assert.equal(context.pendingGroupCreate, true);
-  assert.equal(context.location.hash, 'dictionary');
 });
