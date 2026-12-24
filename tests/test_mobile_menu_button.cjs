@@ -147,19 +147,41 @@ test('mobile workbench actions hug their buttons', () => {
   assert.match(css, /\.directory-rules-link \.directory-external-mark \{[^}]*opacity: 1/);
 });
 
-test('mobile document info sits to the left of the action buttons on the second line', () => {
+test('mobile document title contains the actions and saved time beneath the navigation divider', () => {
   const css = fs.readFileSync('static/style.css', 'utf8');
   const mobile = css.slice(css.lastIndexOf('@media (max-width: 780px)'));
-  assert.ok(css.includes('.document-top-navigation, .document-top-main { display: contents; }'));
-  assert.ok(mobile.includes('.document-page .document-top-navigation, .document-page .document-top-main { display: flex; align-items: center; gap: 8px; width: 100%; min-width: 0; }'));
-  assert.ok(mobile.includes('.document-top-info { flex: 1 1 0; text-align: start; }'));
+  assert.ok(mobile.includes('.document-page .document-topbar { padding-bottom: 0; border-bottom: 0; }'));
+  assert.match(mobile, /\.document-page \.document-top-navigation \{[^}]*border-bottom: 1px solid var\(--document-line\);/);
+  assert.ok(mobile.includes('.document-editor .document-title-row, .document-editor.lake-layout .document-title-row { display: grid;'));
+  assert.ok(mobile.includes('.document-top-info { grid-column: 1 / -1; grid-row: 2; text-align: start; }'));
   assert.ok(mobile.includes('.document-top-actions { flex: 0 0 auto; min-width: 0; flex-wrap: nowrap;'));
+  assert.ok(mobile.includes('.document-title-row .document-top-actions { grid-column: 2; grid-row: 1;'));
+  assert.ok(mobile.includes('.document-top-info .document-top-title { display: none; }'));
+  const lakeCss = fs.readFileSync('static/lake-frame.css', 'utf8');
+  assert.ok(lakeCss.slice(lakeCss.indexOf('@media (max-width: 780px)')).includes('.lake-title { display: none; }'));
   const navigation = html.slice(html.indexOf('class="document-top-navigation"'), html.indexOf('class="document-top-main"'));
   const main = html.slice(html.indexOf('class="document-top-main"'), html.indexOf('id="document-fields"'));
   assert.ok(navigation.includes('id="topbar-quick"'));
   assert.ok(navigation.includes('id="directory-toggle"'));
+  assert.ok(html.includes('id="document-title-row"'));
   assert.ok(main.indexOf('id="document-top-title"') < main.indexOf('id="document-top-actions"'));
   assert.ok(main.includes('id="document-top-saved"'));
+});
+
+test('document actions move into the content title on mobile and return to the topbar on desktop', () => {
+  const code = wf.slice(wf.indexOf('const mobileDocumentLayout ='), wf.indexOf('const json =', wf.indexOf('const mobileDocumentLayout =')));
+  const main = {};
+  const titleRow = {append(child) {child.parent = this;}};
+  const topbar = {insertBefore(child, fieldset) {assert.equal(fieldset, fields); child.parent = this;}};
+  const fields = {};
+  const elements = {'document-top-main': main, 'document-title-row': titleRow, 'document-topbar': topbar, 'document-fields': fields};
+  const media = {matches: true, addEventListener(type, listener) {assert.equal(type, 'change'); this.changed = listener;}};
+  vm.runInNewContext(code, {window: {matchMedia: () => media}, $: id => elements[id]});
+  assert.equal(main.parent, titleRow);
+  media.matches = false;
+  media.changed();
+  assert.equal(main.parent, topbar);
+  assert.match(wf, /\$\("doc-title"\)\.addEventListener\("input", \(\) => \{\s*renderTopInfo\(\);\s*editor\.syncTitle\(\);/);
 });
 
 test('mobile menu toolbars share a stable 50px first row and centered workbench actions', () => {

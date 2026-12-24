@@ -23,6 +23,14 @@
   const endpoint = () => `/api/documents/${current.id}`;
   const editor = createLakeEditor(copyText);
   const workflowReadonlyPreview = createLakeReadonlyPreview();
+  const mobileDocumentLayout = window.matchMedia("(max-width: 780px)");
+  function placeDocumentTopMain() {
+    const main = $("document-top-main");
+    if (mobileDocumentLayout.matches) $("document-title-row").append(main);
+    else $("document-topbar").insertBefore(main, $("document-fields"));
+  }
+  placeDocumentTopMain();
+  mobileDocumentLayout.addEventListener("change", placeDocumentTopMain);
   const json = (method, body) => ({ method, body: JSON.stringify(body), headers: { "Content-Type": "application/json" } });
 
   function renderOutline(body = "", html = "") {
@@ -2595,7 +2603,10 @@
     else time.removeAttribute("datetime");
   }
 
-  $("doc-title").addEventListener("input", renderTopInfo);
+  $("doc-title").addEventListener("input", () => {
+    renderTopInfo();
+    editor.syncTitle();
+  });
 
   function showControls() {
     renderTopInfo();

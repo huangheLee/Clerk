@@ -2678,16 +2678,20 @@ a.workbench-link-card:hover { border-color: var(--green); background: #eef7f2; }
   :is(#library, #document-center, #dictionary, #history, .task-details) :is(img, video, canvas, iframe) { max-width: 100%; }
   .document-layout { grid-template-columns: minmax(0, 1fr); }
   .document-topbar { min-width: 0; padding-inline: 10px; }
+  .document-page .document-topbar { padding-bottom: 0; border-bottom: 0; }
   /* 快捷入口图标居左，目录汉堡居右，点击区域一致。 */
   .topbar-quick { display: flex; flex: 0 1 auto; flex-wrap: wrap; align-items: center; gap: 4px; min-width: 0; margin-inline-end: auto; }
   .topbar-quick-link { flex: 0 0 auto; display: inline-grid; place-items: center; width: 53px; min-height: 36px; padding: 0; border: 1px solid var(--line); border-radius: 8px; background: #fff; color: var(--muted); }
   .topbar-quick-link svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.65; stroke-linecap: round; stroke-linejoin: round; }
   .topbar-quick-link[aria-current="page"] { background: var(--pale); color: var(--green-dark); border-color: #bcd8c9; }
   #directory-toggle { display: inline-grid; place-items: center; width: 53px; min-height: 36px; padding: 0; }
-  .document-page .document-top-navigation, .document-page .document-top-main { display: flex; align-items: center; gap: 8px; width: 100%; min-width: 0; }
-  .document-page .document-top-main { margin-block-start: 8px; }
-  .document-top-info { flex: 1 1 0; text-align: start; }
+  .document-page .document-top-navigation { display: flex; align-items: center; gap: 8px; box-sizing: border-box; width: calc(100% + 20px); margin-inline: -10px; padding: 0 10px 8px; border-bottom: 1px solid var(--document-line); }
+  .document-editor .document-title-row, .document-editor.lake-layout .document-title-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 8px; row-gap: 4px; align-items: center; }
+  #doc-title { grid-column: 1; grid-row: 1; box-sizing: border-box; width: 100%; min-width: 0; }
+  .document-top-info { grid-column: 1 / -1; grid-row: 2; text-align: start; }
+  .document-top-info .document-top-title { display: none; }
   .document-top-actions { flex: 0 0 auto; min-width: 0; flex-wrap: nowrap; justify-content: flex-end; }
+  .document-title-row .document-top-actions { grid-column: 2; grid-row: 1; margin-inline-start: 0; }
   .document-top-actions .button { min-height: 40px; }
   #document-fields { width: 100%; justify-content: flex-end; }
   .document-editor, .document-writing-area, #doc-reader { min-width: 0; }
