@@ -9,10 +9,11 @@ const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
 function setup() {
   const item = {classList: {classes: new Set(), add(c) {this.classes.add(c);}, remove(c) {this.classes.delete(c);}},
     firstElementChild: {dataset: {id: 'doc1'}}};
-  const handle = {captured: null, title: '',
+  const handle = {captured: null, title: '', clickSuppressors: 0,
     setPointerCapture(id) {this.captured = id;},
     hasPointerCapture(id) {return this.captured === id;},
-    addEventListener() {}};
+    addEventListener(type) {if (type === 'click') this.clickSuppressors++;},
+    removeEventListener(type) {if (type === 'click') this.clickSuppressors--;}};
   const state = {committed: false};
   const ctx = vm.createContext({
     moving: false, directoryLoading: false, dragging: null, dropRow: null, touchDragActive: false,
@@ -21,9 +22,10 @@ function setup() {
     navigator: {vibrate() {}},
     setTimeout, clearTimeout,
   });
+  const link = {title: ''};
   vm.runInContext(enableDrag, ctx);
-  ctx.enableDrag(item, {dataset: {}}, {title: ''}, handle, 'doc1');
-  return {ctx, item, handle, state, probe: expr => vm.runInContext(expr, ctx)};
+  ctx.enableDrag(item, {dataset: {}}, link, handle, 'doc1');
+  return {ctx, item, handle, link, state, probe: expr => vm.runInContext(expr, ctx)};
 }
 
 test('touch drag activates only after a 1s long press', async () => {
@@ -39,6 +41,29 @@ test('touch drag activates only after a 1s long press', async () => {
   handle.onpointerup({pointerId: 1});
   assert.equal(state.committed, true);
   assert.equal(probe('touchDragActive'), false);
+  assert.equal(handle.clickSuppressors, 1);
+});
+
+test('a short tap neither commits a drop nor swallows the navigation click', async () => {
+  // 触屏指针自带隐式捕获：短按松手不得触发提交（曾误用 hasPointerCapture 判断）。
+  const {handle, state, probe} = setup();
+  handle.onpointerdown({pointerType: 'touch', clientX: 10, clientY: 10, pointerId: 5});
+  await wait(300);
+  handle.onpointerup({pointerId: 5});
+  assert.equal(state.committed, false);
+  assert.equal(handle.clickSuppressors, 0);
+  assert.equal(probe('dragging'), null);
+});
+
+test('the native long-press link menu is suppressed on the anchor', () => {
+  const {link, handle} = setup();
+  let prevented = 0;
+  const event = {preventDefault() {prevented++;}};
+  link.oncontextmenu(event);
+  handle.oncontextmenu(event);
+  assert.equal(prevented, 2);
+  const css = fs.readFileSync('static/style.css', 'utf8');
+  assert.ok(css.includes('.directory-row[data-id] .directory-link { -webkit-touch-callout: none;'));
 });
 
 test('moving before the long press completes keeps normal scrolling', async () => {

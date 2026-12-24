@@ -585,19 +585,24 @@
     };
     link.ondragend = endDrag;
     // 触屏长按 1 秒后才进入拖动排序：短按/上下滑动仍是正常点击与滚动，避免误操作。
-    let pressTimer = null, pressX = 0, pressY = 0;
+    // 屏蔽链接的系统长按菜单（iOS 链接预览/安卓上下文菜单），否则会打断长按计时。
+    // 注意：触屏指针在 pointerdown 时就有隐式捕获，不能用 hasPointerCapture 判断是否进入拖动。
+    let pressTimer = null, pressX = 0, pressY = 0, activated = false;
     const cancelPress = () => { clearTimeout(pressTimer); pressTimer = null; };
+    link.oncontextmenu = (event) => event.preventDefault();
     handle.oncontextmenu = (event) => event.preventDefault();
     handle.onpointerdown = (event) => {
       if (event.pointerType === "mouse" || moving || directoryLoading || dragging) return;
       pressX = event.clientX;
       pressY = event.clientY;
+      activated = false;
       cancelPress();
       const pointerId = event.pointerId;
       pressTimer = setTimeout(() => {
         pressTimer = null;
         if (moving || directoryLoading || dragging) return;
         handle.setPointerCapture(pointerId);
+        activated = true;
         dragging = item;
         touchDragActive = true;
         item.classList.add("dragging");
@@ -606,21 +611,22 @@
     };
     handle.onpointermove = (event) => {
       if (pressTimer && Math.hypot(event.clientX - pressX, event.clientY - pressY) > 8) cancelPress();
-      if (!handle.hasPointerCapture(event.pointerId)) return;
+      if (!activated) return;
       const element = document.elementFromPoint(event.clientX, event.clientY);
       previewDrop(element?.closest(".directory-row"), event.clientX, event.clientY);
     };
-    handle.onpointerup = (event) => {
+    handle.onpointerup = () => {
       cancelPress();
-      if (!handle.hasPointerCapture(event.pointerId)) return;
+      if (!activated) return;
+      activated = false;
       touchDragActive = false;
-      if (dropRow) handle.addEventListener("click", (click) => {
-        click.preventDefault();
-        click.stopPropagation();
-      }, { once: true });
+      // 长按进入过拖动就吞掉本次点击，避免松手时误跳转文档；限时清理防止吞掉后续点击。
+      const suppress = (click) => { click.preventDefault(); click.stopPropagation(); };
+      handle.addEventListener("click", suppress, { once: true });
+      setTimeout(() => handle.removeEventListener("click", suppress), 500);
       commitDrop();
     };
-    handle.onpointercancel = () => { cancelPress(); touchDragActive = false; endDrag(); };
+    handle.onpointercancel = () => { cancelPress(); activated = false; touchDragActive = false; endDrag(); };
   }
 
   directory.ondragover = (event) => {
