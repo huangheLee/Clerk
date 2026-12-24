@@ -153,9 +153,10 @@ test('mobile document title contains the actions and saved time beneath the navi
   assert.ok(mobile.includes('.document-page .document-topbar { padding-bottom: 0; border-bottom: 0; }'));
   assert.match(mobile, /\.document-page \.document-top-navigation \{[^}]*border-bottom: 1px solid var\(--document-line\);/);
   assert.ok(mobile.includes('.document-editor .document-title-row, .document-editor.lake-layout .document-title-row { display: grid;'));
-  assert.ok(mobile.includes('.document-top-info { grid-column: 1 / -1; grid-row: 2; text-align: start; }'));
+  assert.ok(mobile.includes('.document-top-info { grid-column: 1; grid-row: 2; text-align: start; }'));
   assert.ok(mobile.includes('.document-top-actions { flex: 0 0 auto; min-width: 0; flex-wrap: nowrap;'));
-  assert.ok(mobile.includes('.document-title-row .document-top-actions { grid-column: 2; grid-row: 1;'));
+  assert.ok(mobile.includes('.document-title-row .document-top-actions { grid-column: 2; grid-row: 1 / 3;'));
+  assert.ok(mobile.includes('.document-title-row .document-top-actions .button { flex: 0 0 53px; width: 53px; min-width: 53px; height: 36px; min-height: 36px;'));
   assert.ok(mobile.includes('.document-top-info .document-top-title { display: none; }'));
   const lakeCss = fs.readFileSync('static/lake-frame.css', 'utf8');
   assert.ok(lakeCss.slice(lakeCss.indexOf('@media (max-width: 780px)')).includes('.lake-title { display: none; }'));
