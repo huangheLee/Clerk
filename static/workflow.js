@@ -479,6 +479,10 @@
     directoryToggle.setAttribute("aria-expanded", String(open));
     const mobile = window.matchMedia("(max-width: 780px)").matches;
     document.body.classList.toggle("mobile-directory-open", open && mobile);
+    // 汉堡按钮动画：两条横线 ↔ 叉号（SMIL beginElement）。
+    for (const line of ["top", "bottom"]) {
+      document.getElementById(`globalnav-anim-menutrigger-bread-${line}-${open ? "open" : "close"}`)?.beginElement?.();
+    }
     if (open && mobile) $("directory-close").focus();
   }
 

@@ -1434,8 +1434,6 @@ a.task-file-name:hover { text-decoration-thickness: 2px; color: var(--green); }
   body:not(.document-page) .document-topbar { display: none; }
   body:not(.document-page) #history .history-toolbar { top: 0; }
 }
-/* 顶栏快捷入口：桌面隐藏（侧栏已有完整导航），移动端仅图标显示。 */
-.topbar-quick { display: none; }
 .document-top-actions {
   display: flex;
   align-items: center;
@@ -2653,12 +2651,9 @@ a.workbench-link-card:hover { border-color: var(--green); background: #eef7f2; }
   }
   :is(#library, #document-center, #dictionary, #history, .task-details) :is(img, video, canvas, iframe) { max-width: 100%; }
   .document-layout { grid-template-columns: minmax(0, 1fr); }
-  .document-topbar { min-width: 0; padding-inline: 10px; align-items: flex-start; }
-  /* 快捷入口图标排在「目录」右侧，点击区域与「目录」按钮一致，放不下时在导航内换行全部显示。 */
-  .topbar-quick { display: flex; flex: 1 1 0; flex-wrap: wrap; align-items: center; gap: 4px; min-width: 0; }
-  .topbar-quick-link { flex: 0 0 auto; display: inline-grid; place-items: center; width: 53px; min-height: 36px; padding: 0; border: 1px solid var(--line); border-radius: 8px; background: #fff; color: var(--muted); }
-  .topbar-quick-link svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.65; stroke-linecap: round; stroke-linejoin: round; }
-  .topbar-quick-link[aria-current="page"] { background: var(--pale); color: var(--green-dark); border-color: #bcd8c9; }
+  .document-topbar { min-width: 0; padding-inline: 10px; }
+  /* 目录按钮为汉堡图标：保持原点击区域，图标居中。 */
+  #directory-toggle { display: inline-grid; place-items: center; width: 53px; min-height: 36px; padding: 0; }
   .document-top-info { flex-basis: 0; }
   .document-top-actions { min-width: 0; flex-wrap: wrap; justify-content: flex-end; }
   .document-top-actions .button { min-height: 40px; }
