@@ -138,6 +138,22 @@ function lakePerf(stage, details = {}) {
     let measuredRevision = null;
     let measuredHeight = 0;
     let originalMarkup = "";
+    let directOrigin = "";
+    let directTicket = "";
+    const imagePath = /\/editor\/images\/[a-f0-9]{32}/g;
+    function directImages(markup) {
+      if (!directOrigin || !directTicket) return markup;
+      return markup.replace(imagePath, (path, offset) => {
+        // Existing absolute direct links have already been rewritten.
+        if (offset >= directOrigin.length && markup.slice(offset - directOrigin.length, offset) === directOrigin) return path;
+        return `${directOrigin}${path}?ticket=${encodeURIComponent(directTicket)}`;
+      });
+    }
+    function canonicalImages(markup) {
+      if (!directOrigin) return markup;
+      return markup.replaceAll(`${directOrigin}/editor/images/`, "/editor/images/")
+        .replace(/(\/editor\/images\/[a-f0-9]{32})\?ticket=[A-Za-z0-9._%-]+/g, "$1");
+    }
     let bilingual = false;
     let layoutWidth = 0;
     let resizeTimer;
@@ -164,7 +180,7 @@ function lakePerf(stage, details = {}) {
     function formatParagraphs(markup) {
       layoutWidth = writingWidth();
       const area = root.querySelector(".ne-engine") || root;
-      return layoutDocumentMarkup(markup, layoutWidth, getComputedStyle(area).fontFamily, bilingual);
+      return directImages(layoutDocumentMarkup(markup, layoutWidth, getComputedStyle(area).fontFamily, bilingual));
     }
 
     function reportHeight() {
@@ -201,6 +217,8 @@ function lakePerf(stage, details = {}) {
         if (data.type === "load") {
           loading = loading.catch(() => {}).then(async () => {
             const loadStartedAt = performance.now();
+            directOrigin = data.directOrigin || "";
+            directTicket = data.directTicket || "";
             originalMarkup = data.lake || data.html || "<p></p>";
             bilingual = data.bilingual;
             lakePerf("document-load-start", { markupChars: originalMarkup.length, bilingual });
@@ -288,7 +306,8 @@ function lakePerf(stage, details = {}) {
               markup = lake;
             }
             send("snapshot", { id: data.id, revision, changed: true, title: titleInput.value,
-              body: markdown.turndown(typeof markup === "string" && markup ? markup : lake), lake });
+              body: canonicalImages(markdown.turndown(typeof markup === "string" && markup ? markup : lake)),
+              lake: canonicalImages(lake) });
           }
         } else if (data.type === "image-upload-result") {
           const pending = imageUploads.get(data.id);

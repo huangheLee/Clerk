@@ -2242,7 +2242,7 @@
   }
 
   async function downloadDocument(url, filename, generation = navigation) {
-    const response = await fetch(url);
+    const response = await fetch(window.directMediaUrl(url));
     if (!response.ok) {
       const error = await response.json().catch(() => ({}));
       throw new Error(error.error || "导出失败。");
@@ -5359,7 +5359,7 @@
     const item = node("li");
     const link = node("a", "history-row");
     const previewable = ["audio", "video", "text"].includes(file.type);
-    link.href = previewable ? file.url + (file.url.includes("?") ? "&" : "?") + "preview=1" : file.url;
+    link.href = window.directMediaUrl(previewable ? file.url + (file.url.includes("?") ? "&" : "?") + "preview=1" : file.url);
     if (file.type === "audio" || file.type === "video" || file.type === "text") {
       link.onclick = event => {
         event.preventDefault();
@@ -5381,7 +5381,7 @@
     // 点击文件行本身即预览，不再放单独的预览按钮。
     link.append(fileTypeIcon(file.type), title);
     const download = node("a", "button secondary file-center-download", "下载");
-    download.href = file.url;
+    download.href = window.directMediaUrl(file.url + (file.type === "image" ? "?download=1" : ""));
     download.download = file.name;
     download.title = `下载 ${file.name}`;
     item.append(link, download);

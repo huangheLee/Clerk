@@ -364,4 +364,5 @@ def get_asset(key):
     mime = mimetypes.guess_type(row[3])[0] or 'application/octet-stream'
     if not mime.startswith(row[0] + '/'):
         mime = 'application/octet-stream'
-    return storage.serve(path, mimetype=mime, conditional=True)
+    return storage.serve(path, mimetype=mime, conditional=True,
+                         as_attachment=bool(request.args.get('download')), download_name=row[3])

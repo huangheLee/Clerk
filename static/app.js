@@ -5,6 +5,15 @@ const state = {
   poll: 0, visibleJob: null, historySnapshot: null,
   limits: { file_limit: 8 * 1024 ** 3, job_limit: 16 * 1024 ** 3, file_count: 100, upload_chunk: 16 * 1024 ** 2 },
 };
+window.directMediaUrl = (path) => {
+  const origin = state.limits.direct_origin;
+  const ticket = state.limits.direct_read_ticket;
+  if (!origin || !ticket || !path.startsWith("/")) return path;
+  const url = new URL(path, origin);
+  if (!/^(?:\/api\/jobs\/[a-f0-9]{32}\/(?:files\/\d+(?:\/cover)?|outputs\/\d+)|\/api\/activity-assets\/[a-f0-9]{32}|\/editor\/images\/[a-f0-9]{32}|\/api\/documents\/[a-f0-9]{32}\/export\/(?:txt|md|docx|pdf|jpg))$/.test(url.pathname)) return path;
+  url.searchParams.set("ticket", ticket);
+  return url.href;
+};
 const states = {
   waiting: "等待处理", draft: "待上传", queued: "排队中", running: "处理中",
   done: "已完成", failed: "失败", partial: "部分完成",
@@ -95,7 +104,7 @@ function taskFile(name, path) {
   const file = node(path ? "a" : "span", "task-file-name", name);
   file.title = name;
   if (path) {
-    file.href = path;
+    file.href = window.directMediaUrl(path);
     file.download = name;
   }
   return file;
@@ -1219,7 +1228,7 @@ function taskFileLine(name, url, onPreview) {
   line.append(label);
   if (url) {
     const download = node("a", "task-download", "下载");
-    download.href = url;
+    download.href = window.directMediaUrl(url);
     download.download = name;
     download.title = `下载 ${name}`;
     download.setAttribute("aria-label", `下载 ${name}`);
@@ -1241,7 +1250,7 @@ async function openMediaPreview(job, index, name) {
   player.controls = true;
   player.preload = "metadata";
   if (isVideo) player.playsInline = true;
-  player.src = `/api/jobs/${job.id}/files/${index}?preview=1`;
+  player.src = window.directMediaUrl(`/api/jobs/${job.id}/files/${index}?preview=1`);
   $("task-preview-body").replaceChildren(player);
   taskPreviewDialog.showModal();
 }
@@ -1252,7 +1261,7 @@ async function openTextPreview(job, position, name) {
   $("task-preview-body").replaceChildren(pre);
   taskPreviewDialog.showModal();
   try {
-    const response = await fetch(`/api/jobs/${job.id}/outputs/${position}`);
+    const response = await fetch(window.directMediaUrl(`/api/jobs/${job.id}/outputs/${position}?preview=1`));
     if (!response.ok) throw new Error(`加载失败（${response.status}）`);
     pre.textContent = await response.text();
   } catch (error) {
@@ -1316,7 +1325,7 @@ function taskMediaRow(job, item, index) {
       meta.hidden = !meta.textContent;
       if (probe.video) {
         const cover = node("img", "task-cover");
-        cover.src = `/api/jobs/${job.id}/files/${index}/cover`;
+        cover.src = window.directMediaUrl(`/api/jobs/${job.id}/files/${index}/cover`);
         cover.alt = "";
         cover.loading = "lazy";
         cover.onerror = () => cover.remove();
@@ -1587,6 +1596,7 @@ $("merge-order-form").onsubmit = async event => {
 window.addEventListener("hashchange", route);
 
 document.body.classList.add("document-open");
-route();
 api("/api/config").then((result) => { state.limits = result; })
-  .catch(() => { /* The initial upload defaults remain available. */ });
+  .catch(() => { /* The initial upload defaults remain available. */ })
+  .finally(route);
+setInterval(() => api("/api/config").then((result) => { state.limits = result; }).catch(() => {}), 60 * 60 * 1000);

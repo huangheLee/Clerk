@@ -16,6 +16,13 @@ if (new URLSearchParams(location.search).has('embed')) {
 const $ = id => document.getElementById(id);
 const state = {categories: [], category: null, activity: null, editing: null, poster: null, photos: [], videos: []};
 const assetUrl = id => `/api/activity-assets/${id}`;
+let directConfig = {};
+const assetReadUrl = id => {
+  if (!directConfig.direct_origin || !directConfig.direct_read_ticket) return assetUrl(id);
+  const url = new URL(assetUrl(id), directConfig.direct_origin);
+  url.searchParams.set('ticket', directConfig.direct_read_ticket);
+  return url.href;
+};
 function element(tag, text, className) { const node = document.createElement(tag); if (text !== undefined) node.textContent = text; if (className) node.className = className; return node; }
 function notice(text = '') { $('notice').textContent = text; $('notice').hidden = !text; }
 async function api(path, options = {}) {
@@ -92,7 +99,7 @@ function renderActivities(items) {
       const zoom = element('button', undefined, 'poster-zoom');
       zoom.type = 'button';
       zoom.title = '点击放大查看';
-      const img = element('img', undefined, 'list-poster'); img.src = assetUrl(item.poster); img.alt = ''; img.loading = 'lazy';
+      const img = element('img', undefined, 'list-poster'); img.src = assetReadUrl(item.poster); img.alt = ''; img.loading = 'lazy';
       zoom.append(img);
       zoom.onclick = () => openPoster(item.poster);
       poster.append(zoom);
@@ -110,7 +117,7 @@ function renderActivities(items) {
     ? '这个分组还没有活动，点击“新增活动”开始。' : '还没有分组，点击“新建分组”开始。';
 }
 function openPoster(id) {
-  $('poster-viewer-img').src = assetUrl(id);
+  $('poster-viewer-img').src = assetReadUrl(id);
   $('poster-viewer').showModal();
 }
 $('poster-viewer').onclick = () => $('poster-viewer').close();
@@ -146,10 +153,10 @@ function renderDetail(item) {
   if (ended) $('ended-badge').textContent = `已结束 · ${new Date(item.ended_at * 1000).toLocaleDateString('zh-CN')}`;
   $('detail-copy').textContent = item.copy || '暂无招募文案';
   const poster = $('detail-poster'); poster.hidden = !item.poster;
-  if (item.poster) { poster.src = assetUrl(item.poster); poster.title = '点击放大查看'; poster.onclick = () => openPoster(item.poster); }
+  if (item.poster) { poster.src = assetReadUrl(item.poster); poster.title = '点击放大查看'; poster.onclick = () => openPoster(item.poster); }
   else poster.onclick = null;
-  $('detail-photos').replaceChildren(...item.photos.map(id => { const img = element('img'); img.src = assetUrl(id); img.alt = '现场照片'; img.loading = 'lazy'; return img; }));
-  $('detail-videos').replaceChildren(...item.videos.map(id => { const video = element('video'); video.src = assetUrl(id); video.controls = true; video.preload = 'metadata'; return video; }));
+  $('detail-photos').replaceChildren(...item.photos.map(id => { const img = element('img'); img.src = assetReadUrl(id); img.alt = '现场照片'; img.loading = 'lazy'; return img; }));
+  $('detail-videos').replaceChildren(...item.videos.map(id => { const video = element('video'); video.src = assetReadUrl(id); video.controls = true; video.preload = 'metadata'; return video; }));
   // 空相册整块隐藏，页面更干净。
   $('detail-photos').closest('section').hidden = !item.photos.length;
   $('detail-videos').closest('section').hidden = !item.videos.length;
@@ -232,7 +239,7 @@ function renderAssets(kind) {
   const parent = $(`${kind}-preview`);
   parent.replaceChildren(...ids.map(id => {
     const row = element('span', undefined, 'asset-row');
-    const link = element('a', id.slice(0, 8)); link.href = assetUrl(id); link.target = '_blank';
+    const link = element('a', id.slice(0, 8)); link.href = assetReadUrl(id); link.target = '_blank';
     const remove = element('button', '移除'); remove.type = 'button';
     remove.onclick = () => { if (kind === 'poster') state.poster = null; else state[kind] = state[kind].filter(value => value !== id); renderAssets(kind); };
     row.append(link, remove); return row;
@@ -350,4 +357,5 @@ $('attendee-editor-form').onsubmit = async event => {
   finally { submit.disabled = false; }
 };
 window.addEventListener('hashchange', route);
-route();
+api('/api/config').then(config => { directConfig = config; }).catch(() => {}).finally(route);
+setInterval(() => api('/api/config').then(config => { directConfig = config; }).catch(() => {}), 60 * 60 * 1000);

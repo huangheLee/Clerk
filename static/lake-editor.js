@@ -43,7 +43,7 @@ async function relayImageUpload(data, send) {
     } else {
       throw new Error("不支持的图片来源。");
     }
-    reply({url: result.url});
+    reply({url: window.directMediaUrl(result.url)});
   } catch (error) {
     reply({error: error.message || "图片上传失败。"});
   }
@@ -397,7 +397,8 @@ function createLakeEditor(copyText) {
     message("editor-status", $("doc-loading-preview").hidden || !source.body ? "正在载入正文…" : "");
     logStartup("send-document", { revision, bodyChars: source.body.length, htmlChars: source.html?.length || 0,
       lakeChars: source.lake.length });
-    send("load", { revision, html: source.html, lake: source.lake, bilingual: source.bilingual });
+    send("load", { revision, html: source.html, lake: source.lake, bilingual: source.bilingual,
+      directOrigin: state.limits.direct_origin, directTicket: state.limits.direct_read_ticket });
     send("lock", { locked: true });
     timeout = setTimeout(() => fallback("content"), 12000);
   }
@@ -588,7 +589,8 @@ function createLakeReadonlyPreview() {
     if (!ready || !currentMarkup || failed) return;
     revision += 1;
     send("lock", {locked: true});
-    send("load", {revision, html: currentMarkup, lake: "", bilingual: false});
+    send("load", {revision, html: currentMarkup, lake: "", bilingual: false,
+      directOrigin: state.limits.direct_origin, directTicket: state.limits.direct_read_ticket});
   };
   window.addEventListener("message", event => {
     const data = event.data;

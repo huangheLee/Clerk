@@ -42,6 +42,17 @@ activities.initialize()
 app.register_blueprint(document_routes.bp)
 app.register_blueprint(activities.bp)
 
+DIRECT_READ_PATH = re.compile(
+    r"(?:/api/jobs/[a-f0-9]{32}/(?:files/\d+(?:/cover)?|outputs/\d+)"
+    r"|/api/activity-assets/[a-f0-9]{32}|/editor/images/[a-f0-9]{32}"
+    r"|/api/documents/[a-f0-9]{32}/export/(?:txt|md|docx|pdf|jpg))"
+)
+
+
+def direct_read_ticket():
+    password = os.getenv("APP_PASSWORD", "")
+    return URLSafeTimedSerializer(password, salt="zijing-direct-read").dumps(os.getenv("APP_USER", "asr")) if password else ""
+
 
 @app.get('/activities')
 def activities_page():
@@ -64,6 +75,15 @@ def authenticate():
             return
     if request.path.startswith("/editor/images/"):
         return
+    if request.method in {"GET", "HEAD"} and DIRECT_READ_PATH.fullmatch(request.path):
+        password = os.getenv("APP_PASSWORD", "")
+        try:
+            user = URLSafeTimedSerializer(password, salt="zijing-direct-read").loads(
+                request.args.get("ticket", ""), max_age=8 * 3600) if password else None
+        except BadSignature:
+            user = None
+        if user == os.getenv("APP_USER", "asr"):
+            return
     if request.endpoint in {"health", "lake_editor", "lake_asset",
                             "mobile_upload_page", "mobile_upload_item", "mobile_upload_chunk",
                             "mobile_upload_status", "mobile_upload_cover",
@@ -124,11 +144,15 @@ def headers(response):
         response.headers["Access-Control-Allow-Headers"] = "Content-Type, Upload-Offset, X-Upload-Token, X-ASR-Request"
         response.headers["Vary"] = "Origin"
     response.headers["X-Content-Type-Options"] = "nosniff"
+    if request.method in {"GET", "HEAD"} and DIRECT_READ_PATH.fullmatch(request.path):
+        if request.headers.get("Origin") == "https://asr.zijing.org.cn":
+            response.headers["Access-Control-Allow-Origin"] = "https://asr.zijing.org.cn"
+            response.headers["Vary"] = "Origin"
     response.headers["Referrer-Policy"] = "no-referrer"
     if request.path.startswith(("/m/", "/api/upload-sessions")):
         response.headers["Cache-Control"] = "no-store"
     response.headers["Content-Security-Policy"] = (
-        "default-src 'self'; img-src 'self' data:; media-src 'self' blob: https://files.zijing.org.cn; connect-src 'self' https://files.zijing.org.cn https://82.157.5.60; "
+        "default-src 'self'; img-src 'self' data: https://82.157.5.60; media-src 'self' blob: https://files.zijing.org.cn https://82.157.5.60; connect-src 'self' https://files.zijing.org.cn https://82.157.5.60; "
         "object-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'"
     )
     if request.endpoint == "activities_page":
@@ -205,7 +229,8 @@ def health():
 @app.get("/api/config")
 def config():
     return {"file_limit": jobs.FILE_LIMIT, "job_limit": jobs.JOB_LIMIT, "file_count": jobs.FILE_COUNT,
-            "upload_chunk": jobs.UPLOAD_CHUNK, "languages": documents.LANGUAGES}
+            "upload_chunk": jobs.UPLOAD_CHUNK, "languages": documents.LANGUAGES,
+            "direct_origin": os.getenv("UPLOAD_DIRECT_ORIGIN", ""), "direct_read_ticket": direct_read_ticket()}
 
 
 def filename(value, fallback, output=False):
@@ -1054,7 +1079,9 @@ def editor_image(image_id):
     path = jobs.DATA / "editor-images" / image_id
     if row is None or not storage.exists(path):
         abort(404)
-    return storage.serve(path, mimetype=row[0], max_age=31536000)
+    return storage.serve(path, mimetype=row[0], max_age=31536000,
+                         as_attachment=bool(request.args.get("download")),
+                         download_name=f"{image_id}{mimetypes.guess_extension(row[0]) or '.png'}")
 
 
 @app.post("/api/upload-sessions/<token>/commit")

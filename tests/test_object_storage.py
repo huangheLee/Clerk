@@ -110,6 +110,20 @@ class ObjectStorageTest(unittest.TestCase):
         self.assertEqual(response.location, 'https://files.zijing.org.cn/private-signed-object')
         self.assertFalse(path.exists())
 
+    def test_large_media_on_direct_host_uses_direct_signer(self):
+        path = jobs.DATA / 'activity-assets' / 'large'
+        with closing(storage.index()) as db, db:
+            db.execute('INSERT INTO objects VALUES (?,?,?,?)', ('activity-assets/large', 40 * 1024 * 1024, 1, 'digest'))
+        with patch.dict(os.environ, {'S3_DIRECT_ENDPOINT': 'https://82.157.5.60'}), \
+                patch.object(storage, 'direct_client') as signer, \
+                app.app.test_request_context('/', base_url='https://82.157.5.60'):
+            signer.return_value.presigned_get_object.return_value = 'https://82.157.5.60/zijing-asr/signed'
+            response = storage.serve(path, as_attachment=False, download_name='video.mp4')
+        self.assertEqual(response.status_code, 307)
+        self.assertEqual(response.location, 'https://82.157.5.60/zijing-asr/signed')
+        signer.return_value.presigned_get_object.assert_called_once()
+        self.assertFalse(path.exists())
+
     def test_partial_upload_stays_local_until_complete(self):
         job = jobs.create([{'kind': 'file', 'name': 'test.wav', 'size': 8, 'state': 'waiting'}], [], {})
         url = f"/api/jobs/{job['id']}/files/0"

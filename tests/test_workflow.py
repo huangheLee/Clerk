@@ -95,6 +95,31 @@ class WorkflowTest(unittest.TestCase):
             visible = self.client.get("/api/jobs/" + response.json["id"], headers={"Authorization": auth})
             self.assertNotIn("upload_token", visible.json)
 
+    def test_direct_read_ticket_allows_media_but_not_other_api(self):
+        with patch.dict(os.environ, {"APP_PASSWORD": "read-test-password", "UPLOAD_DIRECT_ORIGIN": "https://82.157.5.60"}):
+            auth = "Basic " + base64.b64encode(b"asr:read-test-password").decode()
+            created = self.client.post("/api/jobs", json={
+                "items": [{"kind": "file", "name": "recording.wav", "size": 4}],
+                "groups": [{"indices": [0], "name": "recording"}],
+            }, headers={**self.headers, "Authorization": auth})
+            self.assertEqual(created.status_code, 201)
+            path = f"/api/jobs/{created.json['id']}/files/0"
+            uploaded = self.client.put(path, data=b"test", headers={
+                **self.headers, "Upload-Offset": "0", "X-Upload-Token": created.json["upload_token"],
+            })
+            self.assertEqual(uploaded.status_code, 200)
+            config = self.client.get("/api/config", headers={"Authorization": auth}).json
+            self.assertEqual(config["direct_origin"], "https://82.157.5.60")
+            ticket = config["direct_read_ticket"]
+            self.assertEqual(self.client.get(path + "?preview=1").status_code, 401)
+            preview = self.client.get(path + "?preview=1&ticket=" + ticket, headers={
+                "Origin": "https://asr.zijing.org.cn", "Range": "bytes=1-2"}, base_url="https://82.157.5.60")
+            self.assertEqual(preview.status_code, 206)
+            self.assertEqual(preview.data, b"es")
+            self.assertEqual(preview.headers["Access-Control-Allow-Origin"], "https://asr.zijing.org.cn")
+            self.assertEqual(self.client.get(path + "?ticket=bad").status_code, 401)
+            self.assertEqual(self.client.get("/api/config?ticket=" + ticket).status_code, 401)
+
     def test_partial_merge_with_video_chunking_translation_and_download(self):
         audio, video = self.wav.read_bytes(), self.video.read_bytes()
         url = self.prepare({

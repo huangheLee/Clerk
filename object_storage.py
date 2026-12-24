@@ -30,6 +30,14 @@ def client(public=False):
                  secret_key=os.environ['S3_SECRET_KEY'], secure=endpoint.scheme == 'https', region='us-east-1')
 
 
+@lru_cache(maxsize=1)
+def direct_client():
+    from minio import Minio
+    endpoint = urlsplit(os.environ['S3_DIRECT_ENDPOINT'])
+    return Minio(endpoint.netloc, access_key=os.environ['S3_ACCESS_KEY'],
+                 secret_key=os.environ['S3_SECRET_KEY'], secure=endpoint.scheme == 'https', region='us-east-1')
+
+
 def key(path):
     return Path(path).resolve().relative_to(jobs.DATA.resolve()).as_posix()
 
@@ -128,7 +136,7 @@ def materialize(path):
 def serve(path, **options):
     # Keep authentication, Content-Type and HTTP Range semantics at the original application URL.
     # Small files are cached; large media is served through a short-lived signed URL.
-    from flask import redirect, send_file
+    from flask import redirect, request, send_file
     path = Path(path)
     if record(path) and stat(path).st_size > 32 * 1024 * 1024:
         disposition = 'attachment' if options.get('as_attachment') else 'inline'
@@ -137,7 +145,9 @@ def serve(path, **options):
         response_headers = {'response-content-disposition': disposition + "; filename*=UTF-8''" + quote(name)}
         if options.get('mimetype'):
             response_headers['response-content-type'] = options['mimetype']
-        url = client(True).presigned_get_object(bucket(), key(path), expires=timedelta(hours=1),
+        direct = os.getenv('S3_DIRECT_ENDPOINT', '')
+        signer = direct_client() if direct and request.host == urlsplit(direct).netloc else client(True)
+        url = signer.presigned_get_object(bucket(), key(path), expires=timedelta(hours=1),
                                                 response_headers=response_headers)
         response = redirect(url, code=307)
         response.headers['Cache-Control'] = 'no-store'
