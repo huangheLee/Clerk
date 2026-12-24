@@ -393,6 +393,9 @@ function renderQuickScanState(scanned) {
   $("quick-qr").classList.toggle("expired", Boolean(scanned));
 }
 
+// 扫码上传直连源站：二维码指向直连源（IP），手机页面与分片上传都走直连源；未配置时退回本页域名。
+const quickScanOrigin = () => state.limits.direct_origin || location.origin;
+
 async function renewQuickScan() {
   if (!quickScanToken) return;
   try {
@@ -403,7 +406,7 @@ async function renewQuickScan() {
     quickScanItems = [];
     renderQuickScanList();
     renderQuickScanState(false);
-    $("quick-qr").src = `/api/upload-sessions/${quickScanToken}/qr.svg?url=${encodeURIComponent(`${location.origin}/m/${quickScanToken}?t=${quickScanTicket}&e=${session.exp}&s=${session.sig}`)}`;
+    $("quick-qr").src = `/api/upload-sessions/${quickScanToken}/qr.svg?url=${encodeURIComponent(`${quickScanOrigin()}/m/${quickScanToken}?t=${quickScanTicket}&e=${session.exp}&s=${session.sig}`)}`;
     // 重新上传刷新二维码时巡检/心跳已停止，需重启。
     stopQuickScan();
     quickScanTimer = setInterval(pollQuickScan, 1200);
@@ -487,7 +490,7 @@ async function startQuickScan() {
     quickScanTicket = session.ticket;
     quickScanAborted = false;
     renderQuickScanState(false);
-    $("quick-qr").src = `/api/upload-sessions/${quickScanToken}/qr.svg?url=${encodeURIComponent(`${location.origin}/m/${quickScanToken}?t=${quickScanTicket}&e=${session.exp}&s=${session.sig}`)}`;
+    $("quick-qr").src = `/api/upload-sessions/${quickScanToken}/qr.svg?url=${encodeURIComponent(`${quickScanOrigin()}/m/${quickScanToken}?t=${quickScanTicket}&e=${session.exp}&s=${session.sig}`)}`;
     stopQuickScan();
     quickScanTimer = setInterval(pollQuickScan, 1200);
     startQuickScanBeat();

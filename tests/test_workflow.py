@@ -381,6 +381,25 @@ class WorkflowTest(unittest.TestCase):
             self.assertEqual(self.client.get(
                 f"/api/upload-sessions/{token}/qr.svg?url={urllib.parse.quote(bad, safe='')}",
                 headers=self.headers).status_code, 400)
+        # 配置直连源后，二维码与照片解码可指向直连源（IP）；其他主机仍拒绝。
+        with patch.dict("os.environ", {"UPLOAD_DIRECT_ORIGIN": "https://203.0.113.7"}):
+            direct = urllib.parse.quote(f"https://203.0.113.7/m/{token}?{query(current)}", safe="")
+            self.assertEqual(self.client.get(
+                f"/api/upload-sessions/{token}/qr.svg?url={direct}",
+                headers=self.headers).status_code, 200)
+            foreign = urllib.parse.quote(f"https://evil.example/m/{token}?{query(current)}", safe="")
+            self.assertEqual(self.client.get(
+                f"/api/upload-sessions/{token}/qr.svg?url={foreign}",
+                headers=self.headers).status_code, 400)
+            import segno
+            direct_qr = io.BytesIO()
+            segno.make(f"https://203.0.113.7/m/{token}?{query(current)}", error="m").save(
+                direct_qr, kind="png", scale=4)
+            direct_photo = self.client.post(f"/m/{token}/scan-photo", headers=mheaders(current),
+                                            data={"file": (io.BytesIO(direct_qr.getvalue()), "qr.png")},
+                                            content_type="multipart/form-data")
+            self.assertEqual(direct_photo.status_code, 200, direct_photo.get_data(as_text=True))
+            self.assertEqual(direct_photo.json["url"], f"https://203.0.113.7/m/{token}?{query(current)}")
         # 手机接口无签名拒绝。
         self.assertEqual(self.client.get(f"/m/{token}/status").status_code, 403)
         # 系统相机拍摄二维码照片 → 服务端 zbar 解码跳转链接。

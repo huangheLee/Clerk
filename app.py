@@ -648,6 +648,11 @@ def upload_sign_key():
     return hashlib.sha256(("zijing-upload:" + secret).encode()).digest()
 
 
+def upload_direct_netloc():
+    # 扫码上传直连源站（IP）的 host：二维码与照片解码允许指向它；未配置时为空。
+    return urlsplit(os.getenv("UPLOAD_DIRECT_ORIGIN", "")).netloc
+
+
 def sign_link(token, ticket, exp):
     return hmac.new(upload_sign_key(), f"{token}|{ticket}|{exp}".encode(), hashlib.sha256).hexdigest()
 
@@ -755,7 +760,7 @@ def upload_session_qr(token):
     parsed = urlsplit(url)
     # 仅允许为本站本次会话生成二维码，避免被当作任意链接的二维码生成器。
     query = {key: values[0] for key, values in parse_qs(parsed.query).items()}
-    if (parsed.scheme not in {"http", "https"} or parsed.netloc != request.host
+    if (parsed.scheme not in {"http", "https"} or parsed.netloc not in {request.host, upload_direct_netloc()}
             or parsed.path != f"/m/{token}" or len(url) > 2048
             or not check_link(token, query.get)):
         abort(400, "二维码地址无效。")
@@ -887,7 +892,7 @@ def mobile_scan_photo(token):
                     url = urlsplit(line)
                 except ValueError:
                     continue
-                if (url.scheme in {"http", "https"} and url.netloc == request.host
+                if (url.scheme in {"http", "https"} and url.netloc in {request.host, upload_direct_netloc()}
                         and re.fullmatch(r"/m/[a-f0-9]{32}", url.path)):
                     return {"url": line}
     finally:
