@@ -3,8 +3,8 @@
 /* 嵌入时与外层菜单页同宽同居中；padding 由 activities.js 按外层视口同步（iframe 内 vw 与外层不一致）。 */
 body.embedded main{max-width:none;width:min(100%,80rem);margin:0 auto;padding:clamp(20px,3vw,36px) clamp(16px,3vw,40px) 48px}
 #category-toolbar{min-height:56px;align-items:center}
-.toolbar-actions{display:flex;align-items:center;justify-content:flex-end;gap:6px;margin-left:auto;min-height:50px;padding:6px 8px;border:1px solid #dfe8e2;border-radius:12px;background:#fff}
-.toolbar-actions .new-activity{width:34px;min-height:34px;padding:0;font-size:22px;line-height:1}
+/* 加号与分组管理同款（dictionary-group-create）：外层不再套边框盒子。 */
+.toolbar-actions{display:flex;align-items:center;justify-content:flex-end;gap:6px;margin-left:auto}
 /* 分组栏与「音频转录」页完全同款（样式值同 style.css） */
 .dictionary-group-nav{display:flex;align-items:center;justify-content:flex-start;gap:6px;min-width:0;max-width:100%;font-family:"Inter","PingFang SC","Microsoft YaHei","Noto Sans CJK SC",system-ui,sans-serif;line-height:1.5}
 .dictionary-group-tabs{display:flex;align-items:center;justify-content:flex-start;gap:4px;min-width:0;min-height:42px;overflow-x:auto;scrollbar-width:thin}
@@ -137,8 +137,7 @@ body.embedded main{max-width:none;width:min(100%,80rem);margin:0 auto;padding:cl
   /* 新增活动加号与分组同行靠右；分组多时标签在自身容器内滚动，加号不换行。 */
   #category-toolbar { flex-wrap: nowrap; width: 100%; }
   #category-toolbar .dictionary-group-tabs { flex: 1 1 auto; min-width: 0; max-width: none; }
-  #category-toolbar .toolbar-actions { flex: 0 0 auto; margin-left: auto; min-height: 0; padding: 4px 6px; }
-  #category-toolbar .new-activity { width: 34px; }
+  #category-toolbar .toolbar-actions { flex: 0 0 auto; margin-left: auto; }
   #categories-page .table-wrap { overflow: visible; }
   #categories-page .activities-table { display: block; width: 100%; min-width: 0; margin-top: 12px; }
   #categories-page .activities-table thead { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }

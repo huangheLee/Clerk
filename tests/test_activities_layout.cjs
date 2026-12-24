@@ -68,10 +68,11 @@ test('embedded activities share the menu page width cap and button panel', () =>
   const css = fs.readFileSync('static/activities.css', 'utf8');
   // max-width:none 必须保留：基础 main 规则的 1080px 上限会把嵌入页收窄。
   assert.match(css, /body\.embedded main\{max-width:none;width:min\(100%,80rem\);margin:0 auto/);
-  assert.match(css, /\.toolbar-actions\{[^}]*min-height:50px[^}]*border:1px solid #dfe8e2[^}]*border-radius:12px/);
+  // 加号与分组管理同款：外层不再套边框盒子，按钮用 dictionary-group-create + SVG。
+  assert.match(css, /\.toolbar-actions\{display:flex;align-items:center;justify-content:flex-end;gap:6px;margin-left:auto\}/);
   const html = fs.readFileSync('static/activities.html', 'utf8');
   assert.doesNotMatch(html, /id="new-category"/);
-  assert.match(html, /<div class="toolbar-actions"[^>]*>\s*<button id="new-activity"[^>]*aria-label="新增活动"[^>]*>＋<\/button>/);
+  assert.match(html, /<div class="toolbar-actions"[^>]*>\s*<button id="new-activity" class="new-activity dictionary-group-create"[^>]*aria-label="新增活动"[^>]*>\s*<svg/);
 });
 
 test('detail page poster and gallery images have no background, border, shadow, or filter', () => {

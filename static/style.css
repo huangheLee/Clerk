@@ -2573,7 +2573,8 @@ a.task-file-name:hover { text-decoration-thickness: 2px; color: var(--green); }
 .workbench-text-widget { cursor: pointer; }
 .workbench.editing .workbench-text-widget { cursor: grab; }
 /* 新建转录加号靠右，不被网格拉伸 */
-#history-new-task { justify-self: end; align-self: center; width: 34px; height: 34px; padding: 0; font-size: 22px; line-height: 1; }
+/* 加号与分组管理同款（dictionary-group-create），此处仅定位。 */
+#history-new-task { justify-self: end; align-self: center; }
 /* 拖拽重叠禁放：红框 + 禁止光标，松手回弹 */
 .workbench-widget.invalid-drop { outline: 2px solid var(--error); outline-offset: -2px; opacity: .85; }
 #workbench.editing:has(.invalid-drop) { cursor: no-drop; }
