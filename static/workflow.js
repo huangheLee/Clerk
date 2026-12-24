@@ -2534,17 +2534,35 @@
       }
     });
   };
+  const mobileSidebarQuery = window.matchMedia("(max-width: 780px)");
   function syncSidebarToggle(collapsed) {
     $("toggle-sidebar").setAttribute("aria-expanded", String(!collapsed));
     $("toggle-sidebar").title = collapsed ? "展开右侧边栏" : "收起右侧边栏";
     $("toggle-sidebar").setAttribute("aria-label", $("toggle-sidebar").title);
+    // 手机上右边栏是全屏浮层：展开时锁定页面滚动。
+    document.body.classList.toggle("mobile-sidebar-open", mobileSidebarQuery.matches && !collapsed);
   }
   $("toggle-sidebar").onclick = () => {
     const collapsed = !$("document").classList.contains("sidebar-collapsed");
     $("document").classList.toggle("sidebar-collapsed", collapsed);
     localStorage.setItem("zijing-sidebar-collapsed", String(collapsed));
     syncSidebarToggle(collapsed);
+    if (!collapsed && mobileSidebarQuery.matches) $("sidebar-close").focus();
   };
+  $("sidebar-close").onclick = () => {
+    $("document").classList.add("sidebar-collapsed");
+    localStorage.setItem("zijing-sidebar-collapsed", "true");
+    syncSidebarToggle(true);
+    $("toggle-sidebar").focus();
+  };
+  mobileSidebarQuery.addEventListener("change", () => {
+    syncSidebarToggle($("document").classList.contains("sidebar-collapsed"));
+  });
+  $("document").addEventListener("keydown", (event) => {
+    if (event.key === "Escape" && document.body.classList.contains("mobile-sidebar-open")) {
+      $("sidebar-close").click();
+    }
+  });
 
   // 导出：点击弹出格式选择浮层，每个格式带大图标；点击外部、Escape 或滚动时关闭。
   const exportFormats = [
