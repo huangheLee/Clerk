@@ -9,11 +9,19 @@ function context() {
   const elements = {};
   const classes = new Set();
   const ctx = vm.createContext({
-    $: id => elements[id] ||= {hidden: false, textContent: '', srcObject: null, play: () => Promise.resolve()},
+    $: id => elements[id] ||= {
+      hidden: false, textContent: '', title: '', srcObject: null,
+      play: () => Promise.resolve(), setAttribute(name, value) { this[name] = value; },
+    },
     message() {},
     quickDialog: {classList: {toggle: (name, on) => on ? classes.add(name) : classes.delete(name)}},
     navigator: {mediaDevices: {getUserMedia: async () => ({getTracks: () => [{stop() {}}]})}},
     window: {},
+    captureMime: () => 'audio/webm',
+    MediaRecorder: class {
+      constructor(stream, options) { this.state = 'recording'; this.mimeType = options?.mimeType || 'audio/webm'; }
+      start() {} stop() { this.state = 'inactive'; }
+    },
     setInterval: () => 0, clearInterval: () => {},
   });
   vm.runInContext(setup, ctx);
@@ -31,6 +39,7 @@ test('opening the camera enters the full-screen capture state and shows abandon'
   await elements['capture-open'].onclick();
   assert.ok(classes.has('camera-open'));
   assert.equal(elements['capture-abandon'].hidden, false);
+  assert.equal(elements['capture-abandon']['aria-label'], '放弃拍摄');
   assert.equal(elements['capture-preview'].hidden, false);
   assert.equal(elements['capture-open'].hidden, true);
   ctl.release();
@@ -40,11 +49,18 @@ test('opening the camera enters the full-screen capture state and shows abandon'
   assert.equal(elements['capture-open'].hidden, false);
 });
 
-test('audio recording never enters the camera state', () => {
+test('recording audio shows the same abandon button without the camera state', async () => {
   const {ctx, elements, classes} = context();
-  ctx.setupCapture('audio', {start: 'record-start', stop: 'record-stop', time: 'record-time'});
+  const ctl = ctx.setupCapture('audio', {start: 'record-start', stop: 'record-stop', time: 'record-time'});
+  assert.equal(elements['capture-abandon'].hidden, true);
+  await elements['record-start'].onclick();
   assert.ok(!classes.has('camera-open'));
-  assert.ok(!('capture-abandon' in elements));
+  assert.equal(elements['capture-abandon'].hidden, false);
+  assert.equal(elements['capture-abandon']['aria-label'], '放弃录音');
+  assert.equal(elements['record-stop'].hidden, false);
+  ctl.release();
+  assert.equal(elements['capture-abandon'].hidden, true);
+  assert.equal(elements['record-start'].hidden, false);
 });
 
 test('the abandon button sits left of the close button in the dialog head', () => {

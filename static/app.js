@@ -525,10 +525,15 @@ function setupCapture(kind, ui) {
     startBtn.hidden = recording() || (kind === "video" && !stream);
     stopBtn.hidden = !recording();
     timeLabel.hidden = !recording();
-    // 摄像头开启时弹窗进入全屏拍摄态（移动端样式），标题行出现「放弃拍摄」。
-    if (kind === "video") {
-      quickDialog.classList.toggle("camera-open", Boolean(stream));
-      $("capture-abandon").hidden = !stream;
+    // 摄像头开启时弹窗进入全屏拍摄态（移动端样式）。
+    if (kind === "video") quickDialog.classList.toggle("camera-open", Boolean(stream));
+    // 拍摄/录音进行中：标题行出现圆圈箭头，放弃后回到可重新选择标签的状态。
+    const abandon = $("capture-abandon");
+    abandon.hidden = !stream;
+    if (stream) {
+      const label = kind === "video" ? "放弃拍摄" : "放弃录音";
+      abandon.title = label;
+      abandon.setAttribute("aria-label", label);
     }
   }
 
@@ -627,8 +632,8 @@ const captureCtl = setupCapture("video", {
 });
 const recordCtl = setupCapture("audio", { start: "record-start", stop: "record-stop", time: "record-time" });
 
-// 放弃拍摄：释放摄像头并丢弃未停止的录制，回到可重新选择标签的状态。
-$("capture-abandon").onclick = () => captureCtl.release();
+// 放弃拍摄/录音：释放设备并丢弃未停止的录制，回到可重新选择标签的状态。
+$("capture-abandon").onclick = () => { captureCtl.release(); recordCtl.release(); };
 
 function renderQuickList() {
   $("quick-list").hidden = !quickItems.length;
