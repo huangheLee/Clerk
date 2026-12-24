@@ -1756,7 +1756,9 @@ a.task-file-name:hover { text-decoration-thickness: 2px; color: var(--green); }
 .dictionary-toolbar { display: grid; grid-template-columns: minmax(auto, 1fr) minmax(0, 400px) minmax(auto, 1fr); grid-template-rows: 56px auto; align-items: center; gap: 12px; min-height: 56px; margin-bottom: 8px; }
 .dictionary-tabs { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 4px; width: max-content; max-width: 100%; padding: 6px; border: 1px solid var(--line); border-radius: 12px; background: #fff; }
 .dictionary-toolbar .dictionary-tabs { grid-column: 2; width: 100%; }
-.dictionary-tab { position: relative; flex: none; padding: 9px 13px; border: 0; border-radius: 8px; background: transparent; color: var(--muted); text-align: left; font: inherit; font-weight: 650; white-space: nowrap; cursor: pointer; }
+/* tab 组与操作按钮组文字、颜色统一：同为 14px/650/深绿，悬浮同为浅绿底。 */
+.dictionary-tab { position: relative; flex: none; padding: 9px 13px; border: 0; border-radius: 8px; background: transparent; color: var(--green-dark); text-align: left; font: inherit; font-weight: 650; white-space: nowrap; cursor: pointer; }
+.dictionary-tab:hover:not([aria-selected="true"]) { background: var(--pale); }
 .dictionary-tab[aria-selected="true"] { background: var(--pale); color: var(--green-dark); font-weight: 650; }
 .dictionary-actions-panel { display: none; align-items: center; justify-content: flex-end; gap: 6px; grid-column: 3; justify-self: end; width: 300px; min-height: 50px; padding: 6px 8px; border: 1px solid var(--line); border-radius: 12px; background: #fff; }
 #dictionary-list-page:has(#prompts-tab[aria-selected="true"]) .dictionary-prompt-actions,
@@ -2459,11 +2461,12 @@ a.task-file-name:hover { text-decoration-thickness: 2px; color: var(--green); }
 .directory-rules-link:hover .directory-external-mark, .directory-rules-link:focus-visible .directory-external-mark { opacity: 1; }
 /* 整理规则 tab 组：单行等宽，不折行不横向滚动，字号小于分组 tab */
 .dictionary-tabs { flex-wrap: nowrap; width: min(100%, 400px); height: 50px; padding: 4px; }
-.dictionary-tab { flex: 1 1 0; min-width: 0; height: 100%; padding: 0 8px; display: inline-flex; align-items: center; justify-content: center; font-size: 13px; text-align: center; }
+.dictionary-tab { flex: 1 1 0; min-width: 0; height: 100%; padding: 0 8px; display: inline-flex; align-items: center; justify-content: center; font-size: 14px; text-align: center; }
 /* 计数缩小置于按钮右下角，不占布局宽度，切换分组时 tab 组宽度不跳动 */
 .dictionary-tab .manage-count { position: absolute; top: 3px; right: 6px; font-size: 10px; line-height: 1; font-weight: 600; color: var(--muted); }
 @media (max-width: 480px) {
-  .dictionary-tab { padding: 7px 6px; font-size: 12px; }
+  /* 与按钮组同为 14px；收窄左右留白保证 4 字标签在窄屏单行放下。 */
+  .dictionary-tab { padding: 7px 4px; font-size: 14px; }
   .dictionary-tab .manage-count { display: none; }
 }
 /* 提示词/模板操作区：仅一个可见按钮时去掉区块边框，避免边框套边框 */
