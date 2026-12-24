@@ -196,22 +196,18 @@ window.addEventListener("scroll", hideGroupTip, { passive: true });
 
 function showTaskGroups() {
   hideGroupTip();
-  // 分组栏只显示勾选了「音频转录」菜单的分组；移动任务仍可选全部分组。
+  // 分组栏只显示勾选了「音频转录」菜单的分组；任务按分组查看，不再提供未分组/全部标签。
   const groupIds = historyGroups
     .filter(group => (group.menus || ["transcription", "activities"]).includes("transcription"))
     .map(group => group.id);
   const members = historyMembers;
-  if (historyFilter && !groupIds.includes(historyFilter)) historyFilter = null;
+  if (!groupIds.includes(historyFilter)) historyFilter = groupIds[0] || null;
   const matches = (entry, groupId) => groupId === null || (members[entry.id] || "") === groupId;
-  const hasUngrouped = historyEntries.some(entry => matches(entry, ""));
-  const showAll = groupIds.length > 1 || hasUngrouped;
-  if (historyFilter === "" && !hasUngrouped) historyFilter = null;
-  if (historyFilter === null && !showAll) historyFilter = groupIds[0] || null;
 
   function groupButton(groupId) {
     const button = node("button", "dictionary-group-tab");
     const group = historyGroups.find(g => g.id === groupId);
-    const title = groupId === null ? "全部分组" : group?.name || "未分组";
+    const title = group?.name || "";
     button.type = "button";
     if (group?.note) {
       button.dataset.note = group.note;
@@ -231,7 +227,6 @@ function showTaskGroups() {
       showTaskGroups();
       $("history-groups").querySelector('[aria-pressed="true"]').focus({preventScroll: true});
     };
-    if (groupId === null) return button;
     const target = node("div", "history-tab");
     target.append(button);
     target.ondragover = event => {
@@ -253,12 +248,10 @@ function showTaskGroups() {
     return target;
   }
   $("history-custom").replaceChildren(...groupIds.map(groupButton));
-  const filters = $("history-default-filters");
-  filters.replaceChildren(...(hasUngrouped ? [groupButton("")] : []), ...(showAll ? [groupButton(null)] : []));
+  $("history-default-filters").replaceChildren();
   const visible = historyEntries.filter(entry => matches(entry, historyFilter));
   message("history-empty", visible.length ? "" : historyFilter === null
-    ? "此浏览器还没有转录任务。" : showAll
-      ? "此分组暂无任务，可从「全部分组」拖入。" : "此分组暂无任务。");
+    ? "此浏览器还没有转录任务。" : "此分组暂无任务。");
   $("history-list").replaceChildren(...visible.map(entry =>
     historyTask(entry, historyJobs.get(entry.id), members[entry.id])));
 }
@@ -802,7 +795,7 @@ function closeGroupCombo() {
 
 function syncGroupCombo() {
   const select = $("quick-group");
-  $("quick-group-label").textContent = select.selectedOptions[0]?.textContent || "未分组";
+  $("quick-group-label").textContent = select.selectedOptions[0]?.textContent || "请选择分组";
   groupList.replaceChildren(...[...select.options].map((opt) => {
     const item = node("li");
     const option = node("button", "combo-option", opt.textContent);
@@ -909,7 +902,7 @@ async function openQuickTask() {
   updateQuickMode();
   $("quick-file").value = "";
   $("quick-urls").value = "";
-  $("quick-group").replaceChildren(new Option("未分组", ""));
+  $("quick-group").replaceChildren();
   syncGroupCombo();
   message("quick-error");
   message("quick-status");
@@ -921,9 +914,8 @@ async function openQuickTask() {
     await ensureTaskGroups();
     const data = await api("/api/task-groups");
     const select = $("quick-group");
-    select.replaceChildren(new Option("未分组", ""),
-      ...data.task_groups.map(group => new Option(group.name, group.id)));
-    // 默认沿用外部已选中的分组，新建任务不必重新挑选。
+    // 分组为必选项：不提供「未分组」，默认选中外部已选分组，否则取第一个分组。
+    select.replaceChildren(...data.task_groups.map(group => new Option(group.name, group.id)));
     const shared = window.getSharedGroupId();
     if (shared && data.task_groups.some(group => group.id === shared)) select.value = shared;
   } catch (error) {
@@ -943,6 +935,12 @@ async function submitQuick(event) {
       : quickMode() === "link" ? "请输入有效的下载直链。"
       : quickMode() === "capture" || quickMode() === "record" ? "请先停止录制，文件会自动加入上传列表。"
       : "请等待音视频上传完成后再开始转录。");
+    return;
+  }
+  // 分组必选：无分组时提示先去分组管理创建。
+  if (!$("quick-group").value) {
+    message("quick-error", $("quick-group").options.length
+      ? "请选择任务分组。" : "还没有任务分组，请先在「分组管理」中新建分组。");
     return;
   }
   message("quick-error");

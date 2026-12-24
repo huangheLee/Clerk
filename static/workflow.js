@@ -5238,7 +5238,7 @@
     message("dictionary-message", "正在读取词表…");
     try {
       await ensureTaskGroups();
-      // 带入「音频转录」选中的分组；全部/未分组无对应时置空，由 fillDictionary 回退第一个已添加分组。
+      // 带入「音频转录」选中的分组；未选中分组时置空，由 fillDictionary 回退第一个已添加分组。
       // 刷新后 historyGroups 可能尚未加载，直接拉取分组以恢复选中。
       dictionaryGroupName = historyFilter
         ? ((await api("/api/task-groups")).task_groups.find(group => group.id === historyFilter)?.name || "")

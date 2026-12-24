@@ -6,7 +6,7 @@ const app = fs.readFileSync('static/app.js', 'utf8');
 const open = app.slice(app.indexOf('async function openQuickTask()'), app.indexOf('async function submitQuick('));
 const groups = [{id: 'a', name: '皇道瑜伽'}, {id: 'b', name: '紫荆'}];
 
-function setup(shared) {
+function setup(shared, taskGroups = groups) {
   const select = {options: [], disabled: false, _value: '',
     replaceChildren(...options) {this.options = options; this._value = options[0]?.value ?? '';},
     get value() {return this._value;},
@@ -20,9 +20,9 @@ function setup(shared) {
     quickAborted: false, quickBusy: false,
     cleanupQuickScan() {}, quickModeInputs: [{checked: false}], updateQuickMode() {},
     message() {}, quickLocked() {}, quickDialog: {showModal() {}},
-    syncGroupCombo() {labels.push(select.selectedOptions[0]?.textContent || '未分组');},
+    syncGroupCombo() {labels.push(select.selectedOptions[0]?.textContent || '请选择分组');},
     ensureTaskGroups: async () => {},
-    api: async () => ({task_groups: groups}),
+    api: async () => ({task_groups: taskGroups}),
     window: {getSharedGroupId: () => shared},
   });
   vm.runInContext(open, context);
@@ -36,15 +36,23 @@ test('new transcription task preselects the group chosen outside the dialog', as
   assert.equal(labels.at(-1), '紫荆');
 });
 
-test('without a shared selection the dialog keeps 未分组', async () => {
+test('without a shared selection the required group defaults to the first group', async () => {
   const {context, select, labels} = setup(null);
   await context.openQuickTask();
-  assert.equal(select.value, '');
-  assert.equal(labels.at(-1), '未分组');
+  assert.equal(select.value, 'a');
+  assert.equal(labels.at(-1), '皇道瑜伽');
 });
 
-test('a shared group missing from the list falls back to 未分组', async () => {
+test('a shared group missing from the list falls back to the first group', async () => {
   const {context, select} = setup('gone');
   await context.openQuickTask();
+  assert.equal(select.value, 'a');
+});
+
+test('with no groups the select stays empty and the label asks to pick one', async () => {
+  const {context, select, labels} = setup(null, []);
+  await context.openQuickTask();
   assert.equal(select.value, '');
+  assert.equal(select.options.length, 0);
+  assert.equal(labels.at(-1), '请选择分组');
 });
