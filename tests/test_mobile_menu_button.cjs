@@ -149,13 +149,19 @@ test('mobile workbench actions hug their buttons', () => {
   assert.match(css, /\.directory-rules-link \.directory-external-mark \{[^}]*opacity: 1/);
 });
 
-test('mobile document title and last saved time start on the line below the directory button', () => {
+test('mobile document info sits to the left of the action buttons on the second line', () => {
   const css = fs.readFileSync('static/style.css', 'utf8');
   const mobile = css.slice(css.lastIndexOf('@media (max-width: 780px)'));
-  assert.ok(mobile.includes('.document-top-info { flex: 1 0 100%; text-align: start; }'));
-  assert.ok(html.indexOf('id="directory-toggle"') < html.indexOf('id="document-top-info"'));
-  assert.ok(html.includes('id="document-top-title"'));
-  assert.ok(html.includes('id="document-top-saved"'));
+  assert.ok(css.includes('.document-top-navigation, .document-top-main { display: contents; }'));
+  assert.ok(mobile.includes('.document-page .document-top-navigation, .document-page .document-top-main { display: flex; align-items: center; gap: 8px; width: 100%; min-width: 0; }'));
+  assert.ok(mobile.includes('.document-top-info { flex: 1 1 0; text-align: start; }'));
+  assert.ok(mobile.includes('.document-top-actions { flex: 0 0 auto; min-width: 0; flex-wrap: nowrap;'));
+  const navigation = html.slice(html.indexOf('class="document-top-navigation"'), html.indexOf('class="document-top-main"'));
+  const main = html.slice(html.indexOf('class="document-top-main"'), html.indexOf('id="document-fields"'));
+  assert.ok(navigation.includes('id="topbar-quick"'));
+  assert.ok(navigation.includes('id="directory-toggle"'));
+  assert.ok(main.indexOf('id="document-top-title"') < main.indexOf('id="document-top-actions"'));
+  assert.ok(main.includes('id="document-top-saved"'));
 });
 
 test('mobile menu toolbars share a stable 50px first row and centered workbench actions', () => {

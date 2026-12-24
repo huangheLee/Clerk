@@ -1420,6 +1420,7 @@ a.task-file-name:hover { text-decoration-thickness: 2px; color: var(--green); }
   background: white;
 }
 .document-topbar .primary-small:disabled { background: #698b7d; }
+.document-top-navigation, .document-top-main { display: contents; }
 #edit-document { background: rgb(0, 185, 107); color: white; }
 .editing-document #edit-document { background: white; color: var(--ink); border: 1px solid var(--line); }
 .document-top-info { flex: 1 1 140px; min-width: 0; overflow: hidden; }
@@ -2687,8 +2688,9 @@ a.workbench-link-card:hover { border-color: var(--green); background: #eef7f2; }
   .topbar-quick-link svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.65; stroke-linecap: round; stroke-linejoin: round; }
   .topbar-quick-link[aria-current="page"] { background: var(--pale); color: var(--green-dark); border-color: #bcd8c9; }
   #directory-toggle { display: inline-grid; place-items: center; width: 53px; min-height: 36px; padding: 0; }
-  .document-top-info { flex: 1 0 100%; text-align: start; }
-  .document-top-actions { min-width: 0; flex-wrap: wrap; justify-content: flex-end; }
+  .document-page .document-top-navigation, .document-page .document-top-main { display: flex; align-items: center; gap: 8px; width: 100%; min-width: 0; }
+  .document-top-info { flex: 1 1 0; text-align: start; }
+  .document-top-actions { flex: 0 0 auto; min-width: 0; flex-wrap: nowrap; justify-content: flex-end; }
   .document-top-actions .button { min-height: 40px; }
   #document-fields { width: 100%; justify-content: flex-end; }
   .document-editor, .document-writing-area, #doc-reader { min-width: 0; }
