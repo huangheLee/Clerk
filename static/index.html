@@ -886,6 +886,7 @@
       <form id="quick-task-form" class="form-stack">
         <div class="quick-dialog-head">
           <h2 id="quick-task-title">新建转录任务</h2>
+          <span id="quick-group-name" class="quick-group-name" title="任务分组（固定为当前分组）"></span>
           <div class="quick-head-actions">
             <button type="button" id="quick-reupload" class="quick-cancel-x" aria-label="重新上传" title="重新上传" hidden>
               <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
@@ -905,8 +906,10 @@
           <ul id="quick-list" class="sources-list" hidden></ul>
         </div>
         <div id="quick-link-pane" class="quick-source-pane" hidden>
-          <label class="field-label" for="quick-urls">下载直链（每行一条）</label>
-          <textarea id="quick-urls" rows="4" placeholder="https://example.com/audio.mp3"></textarea>
+          <div class="quick-pane-box quick-link-box">
+            <label class="field-label" for="quick-urls">下载直链（每行一条）</label>
+            <textarea id="quick-urls" rows="4" placeholder="https://example.com/audio.mp3"></textarea>
+          </div>
         </div>
         <div id="quick-scan-pane" class="quick-source-pane" hidden>
           <div class="quick-scan-box">
@@ -920,33 +923,26 @@
           <ul id="quick-scan-list" class="sources-list" hidden></ul>
         </div>
         <div id="quick-capture-pane" class="quick-source-pane" hidden>
-          <video id="capture-preview" class="capture-preview" autoplay muted playsinline hidden></video>
-          <div class="capture-controls">
-            <button type="button" id="capture-open" class="button secondary">打开摄像头</button>
-            <button type="button" id="capture-start" class="button primary-small" hidden>开始录制</button>
-            <button type="button" id="capture-stop" class="button secondary" hidden>停止录制</button>
-            <span id="capture-time" class="meta capture-time" hidden>00:00</span>
+          <div class="quick-pane-box quick-capture-box">
+            <video id="capture-preview" class="capture-preview" autoplay muted playsinline hidden></video>
+            <div class="capture-controls">
+              <button type="button" id="capture-open" class="button secondary">打开摄像头</button>
+              <button type="button" id="capture-start" class="button primary-small" hidden>开始录制</button>
+              <button type="button" id="capture-stop" class="button secondary" hidden>停止录制</button>
+              <span id="capture-time" class="meta capture-time" hidden>00:00</span>
+            </div>
+            <p class="meta">使用电脑摄像头拍摄视频，停止后自动加入上传列表；切换标签或关闭弹窗会丢弃未停止的录制。</p>
           </div>
-          <p class="meta">使用电脑摄像头拍摄视频，停止后自动加入上传列表；切换标签或关闭弹窗会丢弃未停止的录制。</p>
         </div>
         <div id="quick-record-pane" class="quick-source-pane" hidden>
-          <div class="capture-controls">
-            <button type="button" id="record-start" class="button primary-small">开始录音</button>
-            <button type="button" id="record-stop" class="button secondary" hidden>停止录音</button>
-            <span id="record-time" class="meta capture-time" hidden>00:00</span>
+          <div class="quick-pane-box quick-record-box">
+            <div class="capture-controls">
+              <button type="button" id="record-start" class="button primary-small">开始录音</button>
+              <button type="button" id="record-stop" class="button secondary" hidden>停止录音</button>
+              <span id="record-time" class="meta capture-time" hidden>00:00</span>
+            </div>
+            <p class="meta">使用电脑麦克风录音，停止后自动加入上传列表；切换标签或关闭弹窗会丢弃未停止的录制。</p>
           </div>
-          <p class="meta">使用电脑麦克风录音，停止后自动加入上传列表；切换标签或关闭弹窗会丢弃未停止的录制。</p>
-        </div>
-        <div>
-          <label class="field-label" for="quick-group-button">任务分组</label>
-          <div class="combo" id="quick-group-combo">
-            <button type="button" id="quick-group-button" class="combo-button" aria-haspopup="listbox" aria-expanded="false">
-              <span id="quick-group-label">请选择分组</span>
-              <svg viewBox="0 0 12 8" aria-hidden="true"><path d="M1 1l5 5 5-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
-            </button>
-            <ul id="quick-group-list" class="combo-list" role="listbox" hidden></ul>
-          </div>
-          <select id="quick-group" hidden></select>
         </div>
         <p id="quick-status" class="meta" role="status" hidden></p>
         <p id="quick-error" class="error" role="alert" hidden></p>

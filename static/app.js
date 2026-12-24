@@ -279,6 +279,9 @@ const QUICK_UPLOAD_CHUNK = 4 * 1024 ** 2;
 let quickUploadSlots = 0;
 const quickUploadWaiters = [];
 let quickLinkCount = 0;
+// 分组固定为当前选中分组（弹窗内不可改）；加载完成前禁止提交。
+let quickGroupId = "";
+let quickGroupsReady = false;
 // 上传 / 链接 / 扫码上传为同一单选组的三个选项，提交时只取当前方式的来源。
 const quickModeInputs = [...quickDialog.querySelectorAll('input[name="quick-source-mode"]')];
 const quickMode = () => quickModeInputs.find((input) => input.checked).value;
@@ -775,57 +778,12 @@ async function uploadFile(index) {
 
 function quickLocked(locked) {
   quickBusy = locked;
-  for (const id of ["quick-file", "quick-urls", "quick-group", "quick-cancel"]) $(id).disabled = locked;
+  for (const id of ["quick-file", "quick-urls", "quick-cancel"]) $(id).disabled = locked;
   for (const input of quickModeInputs) input.disabled = locked;
   $("quick-submit").textContent = locked ? "正在提交…" : "开始转录";
   renderQuickList();
   syncModeLock();
-  syncGroupCombo();
 }
-
-// 任务分组自定义下拉：替代原生 select 弹层，样式与弹窗统一。
-const groupCombo = $("quick-group-combo");
-const groupButton = $("quick-group-button");
-const groupList = $("quick-group-list");
-
-function closeGroupCombo() {
-  groupList.hidden = true;
-  groupButton.setAttribute("aria-expanded", "false");
-}
-
-function syncGroupCombo() {
-  const select = $("quick-group");
-  $("quick-group-label").textContent = select.selectedOptions[0]?.textContent || "请选择分组";
-  groupList.replaceChildren(...[...select.options].map((opt) => {
-    const item = node("li");
-    const option = node("button", "combo-option", opt.textContent);
-    option.type = "button";
-    option.setAttribute("role", "option");
-    option.setAttribute("aria-selected", String(opt.selected));
-    option.classList.toggle("selected", opt.selected);
-    option.onclick = () => {
-      select.value = opt.value;
-      syncGroupCombo();
-      closeGroupCombo();
-    };
-    item.append(option);
-    return item;
-  }));
-  groupButton.disabled = select.disabled;
-}
-
-groupButton.onclick = () => {
-  if (groupButton.disabled) return;
-  syncGroupCombo();
-  groupList.hidden = !groupList.hidden;
-  groupButton.setAttribute("aria-expanded", String(!groupList.hidden));
-};
-document.addEventListener("click", (event) => {
-  if (!groupCombo.contains(event.target)) closeGroupCombo();
-});
-groupCombo.addEventListener("keydown", (event) => {
-  if (event.key === "Escape") closeGroupCombo();
-});
 
 // 「重新上传」：扫码会话通知服务端关闭（手机端巡检后终止）并刷新二维码；本地上传置中断标志停循环。
 // 瞬态提示：2s 后自动消失；期间若有新提示则不覆盖清除。
@@ -902,27 +860,24 @@ async function openQuickTask() {
   updateQuickMode();
   $("quick-file").value = "";
   $("quick-urls").value = "";
-  $("quick-group").replaceChildren();
-  syncGroupCombo();
+  quickGroupId = "";
+  quickGroupsReady = false;
+  $("quick-group-name").textContent = "";
   message("quick-error");
   message("quick-status");
   quickLocked(false);
-  $("quick-group").disabled = true;
-  syncGroupCombo();
   quickDialog.showModal();
   try {
     await ensureTaskGroups();
     const data = await api("/api/task-groups");
-    const select = $("quick-group");
-    // 分组为必选项：不提供「未分组」，默认选中外部已选分组，否则取第一个分组。
-    select.replaceChildren(...data.task_groups.map(group => new Option(group.name, group.id)));
+    // 分组固定为当前选中分组；未选中时取第一个分组，弹窗内不提供切换。
     const shared = window.getSharedGroupId();
-    if (shared && data.task_groups.some(group => group.id === shared)) select.value = shared;
+    const group = data.task_groups.find(item => item.id === shared) || data.task_groups[0];
+    quickGroupId = group?.id || "";
+    $("quick-group-name").textContent = group?.name || "";
+    quickGroupsReady = true;
   } catch (error) {
     message("quick-error", "任务分组读取失败：" + error.message);
-  } finally {
-    $("quick-group").disabled = quickBusy;
-    syncGroupCombo();
   }
 }
 
@@ -937,10 +892,10 @@ async function submitQuick(event) {
       : "请等待音视频上传完成后再开始转录。");
     return;
   }
-  // 分组必选：无分组时提示先去分组管理创建。
-  if (!$("quick-group").value) {
-    message("quick-error", $("quick-group").options.length
-      ? "请选择任务分组。" : "还没有任务分组，请先在「分组管理」中新建分组。");
+  // 分组固定为当前分组：未加载或无分组时阻止提交。
+  if (!quickGroupId) {
+    message("quick-error", !quickGroupsReady ? "任务分组加载中，请稍候。"
+      : "还没有任务分组，请先在「分组管理」中新建分组。");
     return;
   }
   message("quick-error");
@@ -962,7 +917,7 @@ async function submitQuick(event) {
       draftId = draft.id;
     }
     if (!draftId) throw new Error("任务创建失败，请重试。");
-    await assignTask(draftId, $("quick-group").value);
+    await assignTask(draftId, quickGroupId);
     const job = await api(`/api/jobs/${draftId}/start`, { method: "POST" });
     remember(job);
     quickDialog.close();

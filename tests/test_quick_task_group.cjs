@@ -7,52 +7,54 @@ const open = app.slice(app.indexOf('async function openQuickTask()'), app.indexO
 const groups = [{id: 'a', name: '皇道瑜伽'}, {id: 'b', name: '紫荆'}];
 
 function setup(shared, taskGroups = groups) {
-  const select = {options: [], disabled: false, _value: '',
-    replaceChildren(...options) {this.options = options; this._value = options[0]?.value ?? '';},
-    get value() {return this._value;},
-    set value(value) {if (this.options.some(option => option.value === value)) this._value = value;},
-    get selectedOptions() {return this.options.filter(option => option.value === this._value);}};
-  const labels = [];
+  const elements = {};
   const context = vm.createContext({
-    Option: class {constructor(text, value) {this.textContent = text; this.value = value;}},
-    $: id => id === 'quick-group' ? select : {value: ''},
+    $: id => elements[id] ||= {value: '', textContent: '', disabled: false},
     quickItems: [], quickDraft: null, quickDraftKey: '', quickUploads: new Map(), quickLinkCount: 0,
-    quickAborted: false, quickBusy: false,
+    quickAborted: false, quickBusy: false, quickGroupId: '', quickGroupsReady: false,
     cleanupQuickScan() {}, quickModeInputs: [{checked: false}], updateQuickMode() {},
     message() {}, quickLocked() {}, quickDialog: {showModal() {}},
-    syncGroupCombo() {labels.push(select.selectedOptions[0]?.textContent || '请选择分组');},
     ensureTaskGroups: async () => {},
     api: async () => ({task_groups: taskGroups}),
     window: {getSharedGroupId: () => shared},
   });
   vm.runInContext(open, context);
-  return {context, select, labels};
+  return {context, elements};
 }
 
-test('new transcription task preselects the group chosen outside the dialog', async () => {
-  const {context, select, labels} = setup('b');
+test('the dialog fixes the group to the one selected outside', async () => {
+  const {context, elements} = setup('b');
   await context.openQuickTask();
-  assert.equal(select.value, 'b');
-  assert.equal(labels.at(-1), '紫荆');
+  assert.equal(context.quickGroupId, 'b');
+  assert.equal(context.quickGroupsReady, true);
+  assert.equal(elements['quick-group-name'].textContent, '紫荆');
 });
 
-test('without a shared selection the required group defaults to the first group', async () => {
-  const {context, select, labels} = setup(null);
+test('without a shared selection the group fixes to the first group', async () => {
+  const {context, elements} = setup(null);
   await context.openQuickTask();
-  assert.equal(select.value, 'a');
-  assert.equal(labels.at(-1), '皇道瑜伽');
+  assert.equal(context.quickGroupId, 'a');
+  assert.equal(elements['quick-group-name'].textContent, '皇道瑜伽');
 });
 
 test('a shared group missing from the list falls back to the first group', async () => {
-  const {context, select} = setup('gone');
+  const {context} = setup('gone');
   await context.openQuickTask();
-  assert.equal(select.value, 'a');
+  assert.equal(context.quickGroupId, 'a');
 });
 
-test('with no groups the select stays empty and the label asks to pick one', async () => {
-  const {context, select, labels} = setup(null, []);
+test('with no groups the fixed group stays empty and submission is blocked', async () => {
+  const {context, elements} = setup(null, []);
   await context.openQuickTask();
-  assert.equal(select.value, '');
-  assert.equal(select.options.length, 0);
-  assert.equal(labels.at(-1), '请选择分组');
+  assert.equal(context.quickGroupId, '');
+  assert.equal(context.quickGroupsReady, true);
+  assert.equal(elements['quick-group-name'].textContent, '');
+});
+
+test('the group selector markup is gone and the name sits in the dialog head', () => {
+  const html = fs.readFileSync('static/index.html', 'utf8');
+  assert.ok(!html.includes('id="quick-group"'));
+  assert.ok(!html.includes('quick-group-combo'));
+  const head = html.slice(html.indexOf('class="quick-dialog-head"'), html.indexOf('id="quick-upload-pane"'));
+  assert.match(head, /id="quick-group-name"/);
 });
