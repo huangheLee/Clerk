@@ -581,9 +581,13 @@
       if (dropDepth < depth) target = ancestorRow(row, dropDepth) || row;
     }
     const anchor = placement === "after" ? lastVisibleRow(target) : target;
-    const shift = (Number(target.dataset.depth || 0) - Number(anchor.dataset.depth || 0)) * TREE_INDENT;
     anchor.dataset.drop = placement;
-    if (shift) anchor.style.setProperty("--drop-shift", shift + "px");
+    if (placement !== "inside") {
+      // 横线对齐实际同级目标的标题，而不是展开图标；跨子树时也以目标标题为准。
+      const titleLeft = target.querySelector(".directory-name").getBoundingClientRect().left;
+      const shift = titleLeft - anchor.getBoundingClientRect().left;
+      anchor.style.setProperty("--drop-shift", shift + "px");
+    }
     dropRow = anchor;
     dropIntent = { id: target.dataset.id, placement };
   }

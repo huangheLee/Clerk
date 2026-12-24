@@ -1044,8 +1044,7 @@ a.task-file-name:hover { text-decoration-thickness: 2px; color: var(--green); }
 .directory-list li.dragging > .directory-row .directory-link { cursor: grabbing; }
 /* 激活后悬浮副本抬起并加重阴影，清楚显示正在拖动的文档。 */
 .directory-row.drag-ghost { position: fixed; z-index: 40; pointer-events: none; margin: 0; background: #fff; border-radius: 8px; outline: 2px solid var(--green); box-shadow: 0 12px 28px rgba(23, 41, 34, .32); opacity: .98; transform: translateY(-4px) scale(1.02); }
-/* 拖动落点（桌面/触屏同款）：成为子文档时目标行一圈阴影；上/下方插入时一条带阴影的横线。
-   --drop-shift 为负值时横线左缘外提到父级缩进，体现「左右移动调整层级」。 */
+/* 拖动落点（桌面/触屏同款）：成为子文档时目标行一圈阴影；上/下方插入时横线从同级目标的标题左缘开始。 */
 .directory-row[data-drop] { z-index: 1; }
 .directory-row[data-drop="before"]::before, .directory-row[data-drop="after"]::after {
   content: ""; position: absolute; left: var(--drop-shift, 0px); right: 0; height: 3px;

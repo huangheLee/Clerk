@@ -8,7 +8,7 @@ const code = source.slice(source.indexOf('function ancestorRow('), source.indexO
 // 伪造目录树：li/row 结构与 renderDirectory 生成的一致（row + 嵌套 ul.directory-list）。
 function setup() {
   const rows = [];
-  function add(id, depth, parentLi) {
+  function add(id, depth, parentLi, titleOffset = 32) {
     const li = {parentElement: parentLi || null, list: null,
       querySelector(sel) {
         if (sel === ':scope > .directory-row') return this.row;
@@ -20,6 +20,7 @@ function setup() {
     const row = {dataset: {id, depth: String(depth)},
       style: {props: {}, setProperty(k, v) {this.props[k] = v;}, removeProperty(k) {delete this.props[k];}},
       getBoundingClientRect: () => ({left: depth * 18, top, height: 36, width: 240}),
+      querySelector: sel => sel === '.directory-name' ? {getBoundingClientRect: () => ({left: depth * 18 + titleOffset})} : null,
       parentElement: li, closest: sel => (sel === 'li' ? li : null)};
     li.row = row;
     if (parentLi) {
@@ -51,10 +52,25 @@ test('top and bottom bands over the title sort as siblings', () => {
   const b = row.getBoundingClientRect();
   ctx.previewDrop(row, b.left + 60, b.top + 2);
   assert.equal(row.dataset.drop, 'before');
+  assert.equal(row.style.props['--drop-shift'], '32px');
   assert.deepEqual({...ctx.dropIntent}, {id: 'root', placement: 'before'});
   ctx.previewDrop(row, b.left + 60, b.top + 34);
   assert.equal(row.dataset.drop, 'after');
+  assert.equal(row.style.props['--drop-shift'], '32px');
   assert.deepEqual({...ctx.dropIntent}, {id: 'root', placement: 'after'});
+});
+
+test('sibling shadow starts at the target title, including a parent with descendants', () => {
+  const {add, ctx} = setup();
+  const parent = add('parent', 0, null, 40);
+  const child = add('child', 1, parent).row;
+  const bounds = parent.row.getBoundingClientRect();
+  ctx.previewDrop(parent.row, bounds.left + 60, bounds.top + 2);
+  assert.equal(parent.row.style.props['--drop-shift'], '40px');
+  ctx.previewDrop(parent.row, bounds.left + 60, bounds.top + 34);
+  assert.equal(child.dataset.drop, 'after');
+  assert.equal(child.style.props['--drop-shift'], '22px');
+  assert.deepEqual({...ctx.dropIntent}, {id: 'parent', placement: 'after'});
 });
 
 // 需求 4：最后一个子文档下方，左右移动切换「与目标对齐/与父级对齐」两种阴影。
@@ -70,21 +86,21 @@ test('below the last child, moving left outdents the line while it stays below t
   ctx.previewDrop(b, bounds.left + 60, y);
   assert.equal(b.dataset.drop, 'after');
   assert.deepEqual({...ctx.dropIntent}, {id: 'b', placement: 'after'});
-  assert.equal(b.style.props['--drop-shift'], undefined);
+  assert.equal(b.style.props['--drop-shift'], '32px');
   // 左移到行首缩进区：线仍在目标下方，但缩进对齐父级，作为父级的兄弟文档。
   ctx.previewDrop(b, bounds.left + 5, y);
   assert.equal(b.dataset.drop, 'after');
   assert.equal(ctx.dropRow, b);
   assert.deepEqual({...ctx.dropIntent}, {id: 'parent', placement: 'after'});
-  assert.equal(b.style.props['--drop-shift'], '-18px');
+  assert.equal(b.style.props['--drop-shift'], '14px');
   // 继续左移：提升到根级同级。
   ctx.previewDrop(b, bounds.left - 13, y);
   assert.deepEqual({...ctx.dropIntent}, {id: 'root', placement: 'after'});
-  assert.equal(b.style.props['--drop-shift'], '-36px');
+  assert.equal(b.style.props['--drop-shift'], '-4px');
   // 移回右侧：恢复目标层级，外提缩进清除。
   ctx.previewDrop(b, bounds.left + 60, y);
   assert.deepEqual({...ctx.dropIntent}, {id: 'b', placement: 'after'});
-  assert.equal(b.style.props['--drop-shift'], undefined);
+  assert.equal(b.style.props['--drop-shift'], '32px');
 });
 
 test('before band outdent anchors the line above the ancestor row', () => {
@@ -97,7 +113,7 @@ test('before band outdent anchors the line above the ancestor row', () => {
   assert.equal(parent.row.dataset.drop, 'before');
   assert.equal(a.dataset.drop, undefined);
   assert.deepEqual({...ctx.dropIntent}, {id: 'parent', placement: 'before'});
-  assert.equal(parent.row.style.props['--drop-shift'], undefined);
+  assert.equal(parent.row.style.props['--drop-shift'], '32px');
 });
 
 // 「after」落在整棵子树之后：指示线画在子树最后一个可见行下方，缩进对齐目标层级。
@@ -112,13 +128,13 @@ test('after an expanded parent anchors below its last visible descendant', () =>
   assert.equal(last.dataset.drop, 'after');
   assert.equal(parent.row.dataset.drop, undefined);
   assert.deepEqual({...ctx.dropIntent}, {id: 'parent', placement: 'after'});
-  assert.equal(last.style.props['--drop-shift'], '-18px');
+  assert.equal(last.style.props['--drop-shift'], '14px');
   // 折叠后子树不可见：线回到父行下方。
   parent.list.hidden = true;
   ctx.previewDrop(parent.row, b.left + 60, b.top + 34);
   assert.equal(last.dataset.drop, undefined);
   assert.equal(parent.row.dataset.drop, 'after');
-  assert.equal(parent.row.style.props['--drop-shift'], undefined);
+  assert.equal(parent.row.style.props['--drop-shift'], '32px');
 });
 
 test('the hierarchy examples place sibling lines at the chosen relationship', () => {
@@ -140,12 +156,12 @@ test('the hierarchy examples place sibling lines at the chosen relationship', ()
   assert.deepEqual({...ctx.dropIntent}, {id: 'second', placement: 'before'});
   ctx.previewDrop(second.row, middle.left + 60, middle.top + 34);
   assert.equal(last.dataset.drop, 'after');
-  assert.equal(last.style.props['--drop-shift'], '-18px');
+  assert.equal(last.style.props['--drop-shift'], '14px');
   assert.deepEqual({...ctx.dropIntent}, {id: 'second', placement: 'after'});
   // 同一物理位置向左移，整棵父文档之后的线应与根级对齐。
   ctx.previewDrop(second.row, middle.left + 5, middle.top + 34);
   assert.equal(last.dataset.drop, 'after');
-  assert.equal(last.style.props['--drop-shift'], '-36px');
+  assert.equal(last.style.props['--drop-shift'], '-4px');
   assert.deepEqual({...ctx.dropIntent}, {id: 'root', placement: 'after'});
 });
 
@@ -167,7 +183,7 @@ test('outdenting keeps the row under the pointer when x enters the indent', () =
   ctx.previewDrop(row, x, bounds.top + 34);
   assert.deepEqual({...ctx.dropIntent}, {id: 'root', placement: 'after'});
   assert.equal(child.dataset.drop, 'after');
-  assert.equal(child.style.props['--drop-shift'], '-36px');
+  assert.equal(child.style.props['--drop-shift'], '-4px');
 });
 
 test('hovering the dragged subtree clears the indicator and drops nothing', () => {
