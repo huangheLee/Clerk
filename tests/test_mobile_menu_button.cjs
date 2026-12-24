@@ -149,6 +149,15 @@ test('mobile workbench actions hug their buttons', () => {
   assert.match(css, /\.directory-rules-link \.directory-external-mark \{[^}]*opacity: 1/);
 });
 
+test('mobile document title and last saved time start on the line below the directory button', () => {
+  const css = fs.readFileSync('static/style.css', 'utf8');
+  const mobile = css.slice(css.lastIndexOf('@media (max-width: 780px)'));
+  assert.ok(mobile.includes('.document-top-info { flex: 1 0 100%; text-align: start; }'));
+  assert.ok(html.indexOf('id="directory-toggle"') < html.indexOf('id="document-top-info"'));
+  assert.ok(html.includes('id="document-top-title"'));
+  assert.ok(html.includes('id="document-top-saved"'));
+});
+
 test('mobile menu toolbars share a stable 50px first row and centered workbench actions', () => {
   const css = fs.readFileSync('static/style.css', 'utf8');
   const mobile = css.slice(css.lastIndexOf('@media (max-width: 780px)'));
