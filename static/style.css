@@ -2667,10 +2667,6 @@ a.workbench-link-card:hover { border-color: var(--green); background: #eef7f2; }
   .directory-close-x:hover { background: var(--pale); color: var(--green-dark); }
   /* 移动端隐藏品牌行（自媒体工作台），头像已移至抽屉头部。 */
   .directory-brand { display: none; }
-  /* 左边栏字体适当放大。 */
-  .directory-rules-link, .directory-heading .directory-rules-link { font-size: 16px; }
-  .document-directory .directory-link { font-size: 15px; }
-  .directory-search input { font-size: 16px; }
   #document-directory { height: auto; min-height: 0; padding-bottom: 24px; }
   #directory-list { max-height: none; overflow: visible; }
   #directory-add-menu { z-index: 25; }

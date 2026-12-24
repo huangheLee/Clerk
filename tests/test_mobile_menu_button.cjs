@@ -39,8 +39,6 @@ test('mobile drawer head shows the avatar and an X close button, brand row hidde
   const css = fs.readFileSync('static/style.css', 'utf8');
   const mobile = css.slice(css.lastIndexOf('@media (max-width: 780px)'));
   assert.ok(mobile.includes('.directory-brand { display: none; }'));
-  assert.ok(mobile.includes('.directory-rules-link, .directory-heading .directory-rules-link { font-size: 16px; }'));
-  assert.ok(mobile.includes('.document-directory .directory-link { font-size: 15px; }'));
   assert.ok(mobile.includes('margin-inline-end: auto;'));
   // 头像右侧显示昵称。
   assert.ok(head.includes('id="mobile-nickname"'));
