@@ -27,6 +27,29 @@ test('the directory toggle is the animated hamburger placed after the icon nav',
   assert.ok(css.includes('.topbar-quick-link[aria-current="page"]'));
 });
 
+test('mobile drawer head shows the avatar and an X close button, brand row hidden', () => {
+  const head = html.slice(html.indexOf('class="mobile-directory-head"'), html.indexOf('</div>', html.indexOf('class="mobile-directory-head"')));
+  assert.ok(!head.includes('选择页面'));
+  assert.ok(head.includes('id="directory-avatar-mobile"'));
+  assert.ok(head.includes('id="mobile-avatar-image"'));
+  const close = head.slice(head.indexOf('id="directory-close"'));
+  assert.match(close, /points="3.5 3.5, 15 15"/);
+  assert.match(close, /points="3.5 15, 15 3.5"/);
+  assert.ok(!close.includes('>关闭</button>'));
+  const css = fs.readFileSync('static/style.css', 'utf8');
+  const mobile = css.slice(css.lastIndexOf('@media (max-width: 780px)'));
+  assert.ok(mobile.includes('.directory-brand { display: none; }'));
+  assert.ok(mobile.includes('.directory-rules-link, .directory-heading .directory-rules-link { font-size: 16px; }'));
+  assert.ok(mobile.includes('.document-directory .directory-link { font-size: 15px; }'));
+  assert.ok(mobile.includes('margin-inline-end: auto;'));
+  // 桌面品牌行与头像保留。
+  assert.ok(html.includes('directory-brand-name'));
+  assert.ok(html.includes('id="directory-avatar"'));
+  const profile = fs.readFileSync('static/profile.js', 'utf8');
+  assert.ok(profile.includes('directory-avatar-mobile'));
+  assert.ok(profile.includes('mobile-avatar-image'));
+});
+
 test('workbench and publish use the new house and document-up icons on both platforms', () => {
   const library = html.slice(html.indexOf('id="directory-library-link"'), html.indexOf('</a>', html.indexOf('id="directory-library-link"')));
   assert.ok(library.includes('M2 11L12 3L22 11M5 9V21H19V9'));

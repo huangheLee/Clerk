@@ -19,8 +19,11 @@
     return data;
   }
 
+  // 桌面侧栏与移动端抽屉头部各有一个头像按钮，行为与头像同步一致。
+  const avatarButtons = [$("directory-avatar"), $("directory-avatar-mobile")];
+
   function renderAvatar(url) {
-    for (const imageId of ["directory-avatar-image", "profile-avatar-image"]) {
+    for (const imageId of ["directory-avatar-image", "mobile-avatar-image", "profile-avatar-image"]) {
       const image = $(imageId);
       image.hidden = !url;
       image.parentElement.querySelector("svg").hidden = Boolean(url);
@@ -34,17 +37,20 @@
     profile = data;
     $("profile-username").textContent = `账号：${data.username}`;
     $("profile-nickname").value = data.nickname;
-    $("directory-avatar").title = data.nickname;
-    $("directory-avatar").setAttribute("aria-label", `${data.nickname}的用户资料`);
+    for (const button of avatarButtons) {
+      button.title = data.nickname;
+      button.setAttribute("aria-label", `${data.nickname}的用户资料`);
+    }
     renderAvatar(data.avatar_url ? `${data.avatar_url}?v=${Date.now()}` : null);
   }
 
-  $("directory-avatar").onclick = async () => {
+  const openProfile = async () => {
     showError();
     dialog.showModal();
     try { renderProfile(await profileRequest("/api/profile")); }
     catch (cause) { showError(cause.message); }
   };
+  for (const button of avatarButtons) button.onclick = openProfile;
   $("profile-close").onclick = () => dialog.close();
   dialog.onclose = () => {
     fileInput.value = "";

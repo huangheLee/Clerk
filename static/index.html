@@ -72,8 +72,13 @@
 
       <aside id="editor-directory-slot" class="editor-directory-slot" aria-label="左侧文档目录">
         <div class="mobile-directory-head">
-          <strong>选择页面</strong>
-          <button id="directory-close" class="button secondary" type="button" aria-label="关闭目录">关闭</button>
+          <button id="directory-avatar-mobile" class="directory-avatar" type="button" title="用户资料" aria-label="用户资料" aria-haspopup="dialog">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm0 2c-4.42 0-8 2.24-8 5v1h16v-1c0-2.76-3.58-5-8-5Z"/></svg>
+            <img id="mobile-avatar-image" alt="" hidden>
+          </button>
+          <button id="directory-close" class="directory-close-x" type="button" aria-label="关闭目录" title="关闭目录">
+            <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><polyline fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round" points="3.5 3.5, 15 15"/><polyline fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round" points="3.5 15, 15 3.5"/></svg>
+          </button>
         </div>
         <nav id="document-directory" class="document-directory" aria-labelledby="directory-title">
           <div class="directory-brand">
