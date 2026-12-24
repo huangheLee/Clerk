@@ -76,11 +76,11 @@ function remember(job) {
   try { localStorage.setItem(historyKey, JSON.stringify([entry, ...previous].slice(0, 100))); } catch { /* Optional local history. */ }
 }
 
-async function uploadPiece(path, file, offset, completed, total, statusId) {
+async function uploadPiece(path, file, offset, completed, total, statusId, chunkSize = state.limits.upload_chunk) {
   try {
     return await api(path, {
       method: "PUT", headers: { "Upload-Offset": offset, "Content-Type": "application/octet-stream" },
-      body: file.slice(offset, offset + state.limits.upload_chunk),
+      body: file.slice(offset, offset + chunkSize),
     });
   } catch (error) {
     if (Number.isSafeInteger(error.offset) && error.offset >= 0 && error.offset <= file.size &&
@@ -327,7 +327,8 @@ let quickDraft = null;
 let quickDraftKey = "";
 let quickUploads = new Map();
 let quickUploading = 0;
-const QUICK_UPLOAD_CONCURRENCY = 4;
+const QUICK_UPLOAD_CONCURRENCY = 6;
+const QUICK_UPLOAD_CHUNK = 4 * 1024 ** 2;
 let quickUploadSlots = 0;
 const quickUploadWaiters = [];
 let quickLinkCount = 0;
@@ -773,7 +774,7 @@ async function uploadFile(index) {
   renderQuickList();
   syncModeLock();
   try {
-    const chunkSize = state.limits.upload_chunk;
+    const chunkSize = Math.min(QUICK_UPLOAD_CHUNK, state.limits.upload_chunk);
     const offsets = [];
     for (let offset = 0; offset < item.file.size; offset += chunkSize)
       if (!upload.acknowledged.has(offset)) offsets.push(offset);
@@ -786,7 +787,7 @@ async function uploadFile(index) {
         try {
           if (quickAborted || !quickDialog.open) throw new Error("已中断上传。");
           await uploadPiece(`/api/jobs/${quickDraft}/files/${index}`, item.file, offset,
-            upload.uploaded, item.file.size, "quick-status");
+            upload.uploaded, item.file.size, "quick-status", chunkSize);
           upload.acknowledged.add(offset);
           upload.uploaded += Math.min(chunkSize, item.file.size - offset);
           renderQuickList();

@@ -40,7 +40,8 @@ test('upload progress bar spans the row, info and actions share one line above i
   assert.equal(info.children[2].textContent, '上传中 50%');
   assert.equal(actions.className, 'scan-controls');
   const css = fs.readFileSync('static/style.css', 'utf8');
-  assert.match(css, /#quick-list \.quick-file-row \{ display: grid; gap: 6px; align-items: stretch; \}/);
+  assert.match(css, /#quick-list \{ width: 100%; min-width: 0; \}/);
+  assert.match(css, /#quick-list \.quick-file-row \{ display: grid; grid-template-columns: minmax\(0, 1fr\); width: 100%; min-width: 0;/);
 });
 
 test('failed upload keeps retry action on the info line, bar still full width', () => {
