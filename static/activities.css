@@ -132,8 +132,9 @@ body.embedded main{max-width:none;width:min(100%,80rem);margin:0 auto;padding:cl
 
   #category-toolbar { flex-wrap: wrap; width: 100%; }
   #category-toolbar .dictionary-group-tabs { flex: 1 1 calc(100% - 44px); max-width: calc(100% - 44px); }
-  #category-toolbar .toolbar-actions { flex: 1 1 100%; }
-  #category-toolbar .new-activity { width: 100%; min-height: 42px; }
+  /* 新增活动按钮保持紧凑尺寸，靠右放置，不撑满整行。 */
+  #category-toolbar .toolbar-actions { flex: 0 0 auto; margin-left: auto; min-height: 0; padding: 4px 6px; }
+  #category-toolbar .new-activity { width: auto; }
   #categories-page .table-wrap { overflow: visible; }
   #categories-page .activities-table { display: block; width: 100%; min-width: 0; margin-top: 12px; }
   #categories-page .activities-table thead { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }

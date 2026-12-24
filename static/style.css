@@ -2636,14 +2636,16 @@ a.workbench-link-card:hover { border-color: var(--green); background: #eef7f2; }
     display: flex; flex-wrap: wrap; align-items: center; gap: 8px; width: 100%; min-height: 0;
   }
   .dictionary-toolbar .dictionary-group-nav { flex: 1 1 100%; width: 100%; min-width: 0; }
-  .dictionary-toolbar .dictionary-tabs { flex: 1 1 100%; order: 3; width: 100%; min-width: 0; }
+  /* 分组管理页：tab 组在操作按钮组上方，描述紧跟 tab 组。 */
+  .dictionary-toolbar .dictionary-tabs { flex: 1 1 100%; order: 2; width: 100%; min-width: 0; }
+  .dictionary-toolbar .dictionary-tab-desc { order: 2; }
   .dictionary-toolbar .dictionary-actions-panel,
   .workbench-toolbar .workbench-actions,
   .file-center-toolbar .file-center-filters {
     flex: 1 1 100%; order: 2; width: 100%; min-width: 0; max-width: 100%;
     justify-content: flex-start; overflow-x: auto; scrollbar-width: thin;
   }
-  .dictionary-toolbar .dictionary-actions-panel { flex-wrap: wrap; }
+  .dictionary-toolbar .dictionary-actions-panel { flex-wrap: wrap; order: 3; }
   .dictionary-group-tabs { flex: 1 1 auto; max-width: 100%; overflow-x: auto; }
   .dictionary-group-nav > button { flex: 0 0 auto; }
   .file-center-toolbar .file-center-filters { flex-wrap: nowrap; }
