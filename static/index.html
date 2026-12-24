@@ -23,6 +23,23 @@
   <main class="shell">
     <section id="document" class="document-layout" aria-label="文档库">
       <header id="document-topbar" class="document-topbar">
+        <nav id="topbar-quick" class="topbar-quick" aria-label="快捷入口">
+          <a href="#library" class="topbar-quick-link" data-nav="library" title="工作台" aria-label="工作台">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 11L12 3L22 11M5 9V21H19V9"/><path d="M10 16H14"/></svg>
+          </a>
+          <a href="#dictionary" class="topbar-quick-link" data-nav="dictionary" title="分组管理" aria-label="分组管理">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3h8l10 10-8 8L3 11ZM7 7h.01M15 3l7 7M16 21l6-6"/></svg>
+          </a>
+          <a href="#activities" class="topbar-quick-link" data-nav="activities" title="线下活动" aria-label="线下活动">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 22V3M4 4c5-5 10 5 16 0v12c-6 5-11-5-16 0"/></svg>
+          </a>
+          <a href="#history" class="topbar-quick-link" data-nav="history" title="音频转录" aria-label="音频转录">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3a3 3 0 0 1 3 3v5a3 3 0 0 1-6 0V6a3 3 0 0 1 3-3ZM2 10v1a6 6 0 0 0 12 0v-1M8 17v4M4 21h8M17 5h5M17 10h5M17 15h5M17 20h5"/></svg>
+          </a>
+          <a href="#documents" class="topbar-quick-link" data-nav="documents" title="文件中心" aria-label="文件中心">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 6a2 2 0 0 1 2-2h5l3 3h8a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2ZM2 11h20"/></svg>
+          </a>
+        </nav>
         <button id="directory-toggle" class="button secondary" type="button"
           aria-controls="editor-directory-slot" aria-expanded="false" aria-label="目录" title="目录">
           <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><polyline id="globalnav-menutrigger-bread-bottom" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round" points="2 12, 16 12" class="globalnav-menutrigger-bread globalnav-menutrigger-bread-bottom"><animate id="globalnav-anim-menutrigger-bread-bottom-open" attributeName="points" keyTimes="0;0.5;1" dur="0.24s" begin="indefinite" fill="freeze" calcMode="spline" keySplines="0.42, 0, 1, 1;0, 0, 0.58, 1" values=" 2 12, 16 12; 2 9, 16 9; 3.5 15, 15 3.5"></animate><animate id="globalnav-anim-menutrigger-bread-bottom-close" attributeName="points" keyTimes="0;0.5;1" dur="0.24s" begin="indefinite" fill="freeze" calcMode="spline" keySplines="0.42, 0, 1, 1;0, 0, 0.58, 1" values=" 3.5 15, 15 3.5; 2 9, 16 9; 2 12, 16 12"></animate></polyline><polyline id="globalnav-menutrigger-bread-top" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round" points="2 5, 16 5" class="globalnav-menutrigger-bread globalnav-menutrigger-bread-top"><animate id="globalnav-anim-menutrigger-bread-top-open" attributeName="points" keyTimes="0;0.5;1" dur="0.24s" begin="indefinite" fill="freeze" calcMode="spline" keySplines="0.42, 0, 1, 1;0, 0, 0.58, 1" values=" 2 5, 16 5; 2 9, 16 9; 3.5 3.5, 15 15"></animate><animate id="globalnav-anim-menutrigger-bread-top-close" attributeName="points" keyTimes="0;0.5;1" dur="0.24s" begin="indefinite" fill="freeze" calcMode="spline" keySplines="0.42, 0, 1, 1;0, 0, 0.58, 1" values=" 3.5 3.5, 15 15; 2 9, 16 9; 2 5, 16 5"></animate></polyline></svg>
@@ -67,7 +84,7 @@
             </button>
           </div>
           <a id="directory-library-link" href="#library" class="directory-rules-link">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3h7v10H3zM14 3h7v6h-7zM3 17h7v4H3zM14 13h7v8h-7z"/></svg>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 11L12 3L22 11M5 9V21H19V9"/><path d="M10 16H14"/></svg>
             工作台
           </a>
           <a id="dictionary-link" href="#dictionary" class="directory-rules-link">
@@ -90,7 +107,7 @@
             <span class="directory-external-label">视频剪辑<svg class="directory-external-mark" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M18 13v5a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h5"/></svg></span>
           </a>
           <a id="unified-publish-link" href="http://publish.zijing.org.cn/" class="directory-rules-link" target="_blank" rel="noopener noreferrer">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 9 14-5v16L3 15V9ZM7 16l2 6h3l-2-5M21 9v6"/></svg>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h6"/><path d="M14 2v6h6"/><path d="m14 2 6 6v3"/><path d="M8 12h5M8 16h3"/><path d="M17 22V12m-4 4 4-4 4 4"/></svg>
             <span class="directory-external-label">内容发布<svg class="directory-external-mark" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M18 13v5a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h5"/></svg></span>
           </a>
           <div class="directory-heading">

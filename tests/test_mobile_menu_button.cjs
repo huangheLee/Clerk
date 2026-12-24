@@ -6,7 +6,7 @@ const html = fs.readFileSync('static/index.html', 'utf8');
 const wf = fs.readFileSync('static/workflow.js', 'utf8');
 const showDir = wf.slice(wf.indexOf('function showDirectory('), wf.indexOf('directoryToggle.onclick'));
 
-test('the directory toggle is the animated hamburger icon, quick icons removed', () => {
+test('the directory toggle is the animated hamburger placed after the icon nav', () => {
   const button = html.slice(html.indexOf('id="directory-toggle"'), html.indexOf('</button>', html.indexOf('id="directory-toggle"')));
   assert.match(button, /aria-label="目录"/);
   assert.match(button, /<svg width="18" height="18" viewBox="0 0 18 18"/);
@@ -15,9 +15,27 @@ test('the directory toggle is the animated hamburger icon, quick icons removed',
       assert.ok(button.includes(`id="globalnav-anim-menutrigger-bread-${line}-${state}"`));
     }
   }
-  assert.ok(!html.includes('topbar-quick'));
+  // 图标导航：工作台/分组管理/线下活动/音频转录/文件中心，目录汉堡在末尾；无视频剪辑/内容发布。
+  const nav = html.slice(html.indexOf('id="topbar-quick"'), html.indexOf('</nav>', html.indexOf('id="topbar-quick"')));
+  const order = [...nav.matchAll(/data-nav="(\w+)"/g)].map(match => match[1]);
+  assert.deepEqual(order, ['library', 'dictionary', 'activities', 'history', 'documents']);
+  assert.ok(!nav.includes('freecut'));
+  assert.ok(!nav.includes('publish.zijing'));
+  assert.ok(html.indexOf('id="topbar-quick"') < html.indexOf('id="directory-toggle"'));
   const css = fs.readFileSync('static/style.css', 'utf8');
-  assert.ok(!css.includes('.topbar-quick'));
+  assert.ok(css.includes('.topbar-quick { display: none; }'));
+  assert.ok(css.includes('.topbar-quick-link[aria-current="page"]'));
+});
+
+test('workbench and publish use the new house and document-up icons on both platforms', () => {
+  const library = html.slice(html.indexOf('id="directory-library-link"'), html.indexOf('</a>', html.indexOf('id="directory-library-link"')));
+  assert.ok(library.includes('M2 11L12 3L22 11M5 9V21H19V9'));
+  assert.ok(library.includes('M10 16H14'));
+  const publish = html.slice(html.indexOf('id="unified-publish-link"'), html.indexOf('</a>', html.indexOf('id="unified-publish-link"')));
+  assert.ok(publish.includes('M17 22V12m-4 4 4-4 4 4'));
+  assert.ok(publish.includes('M8 12h5M8 16h3'));
+  const nav = html.slice(html.indexOf('id="topbar-quick"'), html.indexOf('</nav>', html.indexOf('id="topbar-quick"')));
+  assert.ok(nav.includes('M2 11L12 3L22 11M5 9V21H19V9'));
 });
 
 test('opening and closing the directory triggers the matching SMIL animations', () => {

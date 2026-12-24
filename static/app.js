@@ -1487,6 +1487,13 @@ function route() {
     if (current) $(link).setAttribute("aria-current", "page");
     else $(link).removeAttribute("aria-current");
   }
+  // 顶栏快捷入口图标同步当前页高亮。
+  const quickCurrent = { library: isLibrary, dictionary: isDictionary, activities: isActivities,
+    history: taskSection, documents: isDocumentCenter };
+  for (const link of document.querySelectorAll("#topbar-quick [data-nav]")) {
+    if (quickCurrent[link.dataset.nav]) link.setAttribute("aria-current", "page");
+    else link.removeAttribute("aria-current");
+  }
   state.poll++;
   state.visibleJob = null;
   if (quickDialog.open && !quickBusy) quickDialog.close();
