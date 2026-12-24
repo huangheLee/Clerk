@@ -2650,6 +2650,7 @@ a.workbench-link-card:hover { border-color: var(--green); background: #eef7f2; }
     min-height: 0; overflow: visible;
   }
   .workbench:not(.editing) > .workbench-widget .workbench-body { overflow: visible; }
+  .workbench:not(.editing) .workbench-head { touch-action: pan-y; cursor: default; }
   .workbench:not(.editing) > .workbench-spacer { min-height: 36px; }
   .workbench.editing { max-width: 100%; overflow-x: auto; overscroll-behavior-x: contain; }
   .workbench-widget { max-width: none; }
