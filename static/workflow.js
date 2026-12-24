@@ -30,7 +30,10 @@
     else $("document-topbar").insertBefore(main, $("document-fields"));
   }
   placeDocumentTopMain();
-  mobileDocumentLayout.addEventListener("change", placeDocumentTopMain);
+  mobileDocumentLayout.addEventListener("change", () => {
+    placeDocumentTopMain();
+    renderTopInfo();
+  });
   const json = (method, body) => ({ method, body: JSON.stringify(body), headers: { "Content-Type": "application/json" } });
 
   function renderOutline(body = "", html = "") {
@@ -287,6 +290,7 @@
   }
 
   const editTime = new Intl.DateTimeFormat("zh-CN", { dateStyle: "medium", timeStyle: "short" });
+  const mobileEditTime = new Intl.DateTimeFormat("zh-CN", { dateStyle: "short", timeStyle: "short" });
 
   function libraryItem(doc, showEdit = false) {
     const item = node("li");
@@ -2598,7 +2602,7 @@
     $("document-top-title").title = title;
     const time = $("document-top-saved");
     const updated = current?.updated ? new Date(current.updated * 1000) : null;
-    time.textContent = updated ? `最近保存：${editTime.format(updated)}` : "";
+    time.textContent = updated ? `最近保存：${(mobileDocumentLayout.matches ? mobileEditTime : editTime).format(updated)}` : "";
     if (updated) time.dateTime = updated.toISOString();
     else time.removeAttribute("datetime");
   }

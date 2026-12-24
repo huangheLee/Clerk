@@ -2686,9 +2686,13 @@ a.workbench-link-card:hover { border-color: var(--green); background: #eef7f2; }
   .topbar-quick-link[aria-current="page"] { background: var(--pale); color: var(--green-dark); border-color: #bcd8c9; }
   #directory-toggle { display: inline-grid; place-items: center; width: 53px; min-height: 36px; padding: 0; }
   .document-page .document-top-navigation { display: flex; align-items: center; gap: 8px; box-sizing: border-box; width: calc(100% + 20px); margin-inline: -10px; padding: 0 10px 8px; border-bottom: 1px solid var(--document-line); }
-  .document-editor .document-title-row, .document-editor.lake-layout .document-title-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 8px; row-gap: 4px; align-items: center; }
-  #doc-title { grid-column: 1; grid-row: 1; box-sizing: border-box; width: 100%; min-width: 0; }
+  .document-editor .document-title-row, .document-editor.lake-layout .document-title-row {
+    display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 8px; row-gap: 0; align-items: center;
+    width: min(var(--writing-width), calc(100% - 16px)); padding-block: 10px 6px;
+  }
+  #doc-title { grid-column: 1; grid-row: 1; box-sizing: border-box; width: 100%; min-width: 0; font-size: 22px; line-height: 1.15; }
   .document-top-info { grid-column: 1; grid-row: 2; text-align: start; }
+  .document-top-saved { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11px; line-height: 1.2; }
   .document-top-info .document-top-title { display: none; }
   .document-top-actions { flex: 0 0 auto; min-width: 0; flex-wrap: nowrap; justify-content: flex-end; }
   .document-title-row .document-top-actions { grid-column: 2; grid-row: 1 / 3; align-self: center; margin-inline-start: 0; }

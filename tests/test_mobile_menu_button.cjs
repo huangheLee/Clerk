@@ -152,8 +152,11 @@ test('mobile document title contains the actions and saved time beneath the navi
   const mobile = css.slice(css.lastIndexOf('@media (max-width: 780px)'));
   assert.ok(mobile.includes('.document-page .document-topbar { padding-bottom: 0; border-bottom: 0; }'));
   assert.match(mobile, /\.document-page \.document-top-navigation \{[^}]*border-bottom: 1px solid var\(--document-line\);/);
-  assert.ok(mobile.includes('.document-editor .document-title-row, .document-editor.lake-layout .document-title-row { display: grid;'));
+  assert.match(mobile, /\.document-editor \.document-title-row, \.document-editor\.lake-layout \.document-title-row \{[^}]*width: min\(var\(--writing-width\), calc\(100% - 16px\)\); padding-block: 10px 6px;/);
+  assert.ok(mobile.includes('column-gap: 8px; row-gap: 0;'));
+  assert.ok(mobile.includes('font-size: 22px; line-height: 1.15;'));
   assert.ok(mobile.includes('.document-top-info { grid-column: 1; grid-row: 2; text-align: start; }'));
+  assert.ok(mobile.includes('.document-top-saved { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11px; line-height: 1.2; }'));
   assert.ok(mobile.includes('.document-top-actions { flex: 0 0 auto; min-width: 0; flex-wrap: nowrap;'));
   assert.ok(mobile.includes('.document-title-row .document-top-actions { grid-column: 2; grid-row: 1 / 3;'));
   assert.ok(mobile.includes('.document-title-row .document-top-actions .button { flex: 0 0 53px; width: 53px; min-width: 53px; height: 36px; min-height: 36px;'));
@@ -177,12 +180,33 @@ test('document actions move into the content title on mobile and return to the t
   const fields = {};
   const elements = {'document-top-main': main, 'document-title-row': titleRow, 'document-topbar': topbar, 'document-fields': fields};
   const media = {matches: true, addEventListener(type, listener) {assert.equal(type, 'change'); this.changed = listener;}};
-  vm.runInNewContext(code, {window: {matchMedia: () => media}, $: id => elements[id]});
+  let renders = 0;
+  vm.runInNewContext(code, {window: {matchMedia: () => media}, $: id => elements[id], renderTopInfo() {renders++;}});
   assert.equal(main.parent, titleRow);
   media.matches = false;
   media.changed();
   assert.equal(main.parent, topbar);
+  assert.equal(renders, 1);
   assert.match(wf, /\$\("doc-title"\)\.addEventListener\("input", \(\) => \{\s*renderTopInfo\(\);\s*editor\.syncTitle\(\);/);
+});
+
+test('saved time uses a compact complete date and time on mobile', () => {
+  const code = wf.slice(wf.indexOf('function renderTopInfo()'), wf.indexOf('$("doc-title").addEventListener("input"'));
+  const elements = {
+    'document-top-info': {}, 'document-top-title': {}, 'document-top-saved': {removeAttribute() {}},
+    'doc-title': {value: '测试标题'},
+  };
+  const mobileDocumentLayout = {matches: true};
+  const ctx = vm.createContext({
+    $: id => elements[id], current: {title: '旧标题', updated: 1798091640}, mobileDocumentLayout,
+    mobileEditTime: {format: () => '2026/12/24 12:34'}, editTime: {format: () => '2026年12月24日 12:34'},
+  });
+  vm.runInContext(code, ctx);
+  ctx.renderTopInfo();
+  assert.equal(elements['document-top-saved'].textContent, '最近保存：2026/12/24 12:34');
+  mobileDocumentLayout.matches = false;
+  ctx.renderTopInfo();
+  assert.equal(elements['document-top-saved'].textContent, '最近保存：2026年12月24日 12:34');
 });
 
 test('mobile menu toolbars share a stable 50px first row and centered workbench actions', () => {
