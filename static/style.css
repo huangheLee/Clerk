@@ -1040,6 +1040,8 @@ a.task-file-name:hover { text-decoration-thickness: 2px; color: var(--green); }
 .directory-row[data-id] .directory-link { -webkit-touch-callout: none; user-select: none; -webkit-user-select: none; }
 .directory-row[data-id] .directory-name { cursor: grab; touch-action: pan-y; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
 .directory-list li.dragging { opacity: .45; }
+/* 触屏拖动的悬浮副本：跟随手指、带阴影，明确「正在移动」。 */
+.drag-ghost { position: fixed; z-index: 40; pointer-events: none; margin: 0; background: #fff; border-radius: 8px; box-shadow: 0 8px 24px rgba(23, 41, 34, .3); opacity: .95; }
 .directory-row[data-drop="before"] { box-shadow: inset 0 2px var(--green); }
 .directory-row[data-drop="after"] { box-shadow: inset 0 -2px var(--green); }
 .directory-row[data-drop="inside"] { background: var(--pale); outline: 1px solid var(--green); border-radius: 6px; }
@@ -2702,14 +2704,21 @@ a.workbench-link-card:hover { border-color: var(--green); background: #eef7f2; }
   }
   .mobile-sidebar-head .button { min-height: 40px; }
 
-  /* 内容页工具栏可以换行，分组标签在自身容器内滚动。 */
+  /* 内容页工具栏可以换行，分组标签在自身容器内滚动。
+     各菜单首行统一 50px 高、垂直居中：切换菜单时分组与加号位置不跳动。 */
   .dictionary-toolbar, .dictionary-toolbar.workbench-toolbar, .dictionary-toolbar.file-center-toolbar {
-    display: flex; flex-wrap: wrap; align-items: center; gap: 8px; width: 100%; min-height: 0;
+    display: flex; flex-wrap: wrap; align-items: center; gap: 8px; width: 100%; min-height: 50px;
   }
-  .dictionary-toolbar .dictionary-group-nav { flex: 1 1 100%; width: 100%; min-width: 0; }
+  #history .card-heading { min-height: 50px; margin-bottom: 8px; }
+  /* 分组行固定 50px 高、内容垂直居中：无论下方有无操作行，分组与加号位置一致。 */
+  .dictionary-toolbar .dictionary-group-nav { flex: 1 1 100%; width: 100%; min-width: 0; height: 50px; }
   /* 音频转录：新建加号与分组同行靠右，分组多时标签在自身容器内滚动。 */
   #history .dictionary-toolbar .dictionary-group-nav { flex: 1 1 auto; width: auto; }
   #history-new-task { flex: 0 0 auto; }
+  /* 拖动落点提示加粗：两文档之间/顶部/底部绿线，层级内为绿框。 */
+  .directory-row[data-drop="before"] { box-shadow: inset 0 3px var(--green); }
+  .directory-row[data-drop="after"] { box-shadow: inset 0 -3px var(--green); }
+  .directory-row[data-drop="inside"] { outline: 2px solid var(--green); }
   /* 分组管理页：tab 组在操作按钮组上方，描述紧跟 tab 组。 */
   .dictionary-toolbar .dictionary-tabs { flex: 1 1 100%; order: 2; width: 100%; min-width: 0; }
   .dictionary-toolbar .dictionary-tab-desc { order: 2; }
@@ -2720,6 +2729,8 @@ a.workbench-link-card:hover { border-color: var(--green); background: #eef7f2; }
     justify-content: flex-start; overflow-x: auto; scrollbar-width: thin;
   }
   .dictionary-toolbar .dictionary-actions-panel { flex-wrap: wrap; order: 3; }
+  /* 工作台按钮组居中（须在共用 flex-start 规则之后）。 */
+  .workbench-toolbar .workbench-actions { justify-content: center; }
   #dictionary-list-page .dictionary-toolbar .dictionary-actions-panel {
     flex: 0 1 auto; width: max-content; max-width: 100%; margin-inline: auto;
     justify-content: center; flex-wrap: nowrap;

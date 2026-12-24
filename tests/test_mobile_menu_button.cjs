@@ -50,6 +50,19 @@ test('mobile drawer head shows the avatar and an X close button, brand row hidde
   assert.ok(profile.includes('mobile-avatar-image'));
 });
 
+test('mobile menu toolbars share a stable 50px first row and centered workbench actions', () => {
+  const css = fs.readFileSync('static/style.css', 'utf8');
+  const mobile = css.slice(css.lastIndexOf('@media (max-width: 780px)'));
+  assert.ok(mobile.includes('gap: 8px; width: 100%; min-height: 50px;'));
+  assert.ok(mobile.includes('.dictionary-toolbar .dictionary-group-nav { flex: 1 1 100%; width: 100%; min-width: 0; height: 50px; }'));
+  assert.ok(mobile.includes('#history .card-heading { min-height: 50px; margin-bottom: 8px; }'));
+  assert.ok(mobile.includes('.workbench-toolbar .workbench-actions { justify-content: center; }'));
+  assert.ok(mobile.includes('.directory-row[data-drop="before"] { box-shadow: inset 0 3px var(--green); }'));
+  assert.ok(css.includes('.drag-ghost { position: fixed; z-index: 40; pointer-events: none;'));
+  const act = fs.readFileSync('static/activities.css', 'utf8');
+  assert.ok(act.includes('#category-toolbar { flex-wrap: nowrap; width: 100%; min-height: 50px; }'));
+});
+
 test('workbench and publish use the new house and document-up icons on both platforms', () => {
   const library = html.slice(html.indexOf('id="directory-library-link"'), html.indexOf('</a>', html.indexOf('id="directory-library-link"')));
   assert.ok(library.includes('M2 11L12 3L22 11M5 9V21H19V9'));

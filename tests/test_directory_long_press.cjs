@@ -9,6 +9,10 @@ const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
 function setup() {
   const item = {classList: {classes: new Set(), add(c) {this.classes.add(c);}, remove(c) {this.classes.delete(c);}},
     firstElementChild: {dataset: {id: 'doc1'}}};
+  const ghost = {classList: {add() {}}, setAttribute() {}, style: {}, removed: false, remove() {this.removed = true;}};
+  const row = {dataset: {}, getBoundingClientRect: () => ({left: 5, top: 10, width: 200}),
+    cloneNode: () => ghost};
+  const appended = [];
   const handle = {captured: null, title: '', clickSuppressors: 0,
     setPointerCapture(id) {this.captured = id;},
     hasPointerCapture(id) {return this.captured === id;},
@@ -17,19 +21,22 @@ function setup() {
   const state = {committed: false};
   const ctx = vm.createContext({
     moving: false, directoryLoading: false, dragging: null, dropRow: null, touchDragActive: false,
-    endDrag() {this.dragging = null; this.touchDragActive = false;},
+    dragGhost: null, dragGhostOffset: {x: 0, y: 0},
+    endDrag() {this.dragging = null; this.touchDragActive = false; this.dragGhost?.remove(); this.dragGhost = null;},
     previewDrop() {}, commitDrop() {state.committed = true;},
     navigator: {vibrate() {}},
+    document: {body: {append(node) {appended.push(node);}}, elementFromPoint: () => null},
     setTimeout, clearTimeout,
   });
+  ctx.commitDrop = () => {state.committed = true; ctx.endDrag();};
   const link = {title: ''};
   vm.runInContext(enableDrag, ctx);
-  ctx.enableDrag(item, {dataset: {}}, link, handle, 'doc1');
-  return {ctx, item, handle, link, state, probe: expr => vm.runInContext(expr, ctx)};
+  ctx.enableDrag(item, row, link, handle, 'doc1');
+  return {ctx, item, handle, link, state, ghost, appended, probe: expr => vm.runInContext(expr, ctx)};
 }
 
 test('touch drag activates only after a 1s long press', async () => {
-  const {item, handle, state, probe} = setup();
+  const {item, handle, state, ghost, appended, probe} = setup();
   handle.onpointerdown({pointerType: 'touch', clientX: 10, clientY: 10, pointerId: 1});
   assert.equal(probe('dragging'), null);
   assert.equal(handle.captured, null);
@@ -38,10 +45,17 @@ test('touch drag activates only after a 1s long press', async () => {
   assert.equal(probe('touchDragActive'), true);
   assert.equal(handle.captured, 1);
   assert.ok(item.classList.classes.has('dragging'));
+  // 激活即产生带阴影的悬浮副本，跟随手指移动，松手移除。
+  assert.deepEqual(appended, [ghost]);
+  assert.equal(ghost.style.width, '200px');
+  handle.onpointermove({pointerId: 1, clientX: 40, clientY: 60});
+  assert.equal(ghost.style.left, '35px');
+  assert.equal(ghost.style.top, '60px');
   handle.onpointerup({pointerId: 1});
   assert.equal(state.committed, true);
   assert.equal(probe('touchDragActive'), false);
   assert.equal(handle.clickSuppressors, 1);
+  assert.equal(ghost.removed, true);
 });
 
 test('a short tap neither commits a drop nor swallows the navigation click', async () => {

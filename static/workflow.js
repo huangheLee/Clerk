@@ -515,6 +515,7 @@
   let moving = false;
   // 触屏长按进入拖动后才拦截页面滚动，之前的上下滑动保持正常。
   let touchDragActive = false;
+  let dragGhost = null, dragGhostOffset = {x: 0, y: 0};
   document.addEventListener("touchmove", (event) => {
     if (touchDragActive) event.preventDefault();
   }, { passive: false });
@@ -558,6 +559,8 @@
     dragging = null;
     if (dropRow) delete dropRow.dataset.drop;
     dropRow = null;
+    dragGhost?.remove();
+    dragGhost = null;
   }
 
   async function commitDrop() {
@@ -610,12 +613,26 @@
         dragging = item;
         touchDragActive = true;
         item.classList.add("dragging");
+        // 悬浮副本跟随手指并带阴影，让「正在移动」一目了然。
+        const rect = row.getBoundingClientRect();
+        dragGhost = row.cloneNode(true);
+        dragGhost.classList.add("drag-ghost");
+        dragGhost.setAttribute("aria-hidden", "true");
+        dragGhost.style.width = rect.width + "px";
+        dragGhostOffset = {x: pressX - rect.left, y: pressY - rect.top};
+        dragGhost.style.left = rect.left + "px";
+        dragGhost.style.top = rect.top + "px";
+        document.body.append(dragGhost);
         if (navigator.vibrate) navigator.vibrate(30);
       }, 1000);
     };
     handle.onpointermove = (event) => {
       if (pressTimer && Math.hypot(event.clientX - pressX, event.clientY - pressY) > 8) cancelPress();
       if (!activated) return;
+      if (dragGhost) {
+        dragGhost.style.left = (event.clientX - dragGhostOffset.x) + "px";
+        dragGhost.style.top = (event.clientY - dragGhostOffset.y) + "px";
+      }
       const element = document.elementFromPoint(event.clientX, event.clientY);
       previewDrop(element?.closest(".directory-row"), event.clientX, event.clientY);
     };

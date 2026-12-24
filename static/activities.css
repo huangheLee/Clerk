@@ -134,8 +134,9 @@ body.embedded main{max-width:none;width:min(100%,80rem);margin:0 auto;padding:cl
   .attendees-dialog-head { top: -14px; flex-wrap: wrap; gap: 8px; margin: -14px -14px 14px; padding: 12px 14px; }
   .attendees-dialog-head > div, #attendees-dialog .attendees-actions { flex-wrap: wrap; }
 
-  /* 新增活动加号与分组同行靠右；分组多时标签在自身容器内滚动，加号不换行。 */
-  #category-toolbar { flex-wrap: nowrap; width: 100%; }
+  /* 新增活动加号与分组同行靠右；分组多时标签在自身容器内滚动，加号不换行。
+     首行高度与其他菜单页一致，切换菜单不跳动。 */
+  #category-toolbar { flex-wrap: nowrap; width: 100%; min-height: 50px; }
   #category-toolbar .dictionary-group-tabs { flex: 1 1 auto; min-width: 0; max-width: none; }
   #category-toolbar .toolbar-actions { flex: 0 0 auto; margin-left: auto; }
   #categories-page .table-wrap { overflow: visible; }
