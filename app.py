@@ -21,6 +21,7 @@ from urllib.parse import parse_qs, unquote, urlencode, urlsplit
 import segno
 from flask import Flask, Response, abort, jsonify, redirect, request, send_file, send_from_directory
 from itsdangerous import BadSignature, URLSafeTimedSerializer
+from PIL import Image, ImageOps, UnidentifiedImageError
 
 import asr
 import activities
@@ -132,6 +133,83 @@ def login():
     token = URLSafeTimedSerializer(password, salt="zijing-login").dumps(username)
     response.set_cookie("zijing_session", token, max_age=14 * 86400, httponly=True,
                         secure=request.is_secure or request.headers.get("X-Forwarded-Proto") == "https", samesite="Lax")
+    return response
+
+
+PROFILE_PATH = jobs.DATA / "profile.json"
+AVATAR_PATH = jobs.DATA / "profile-avatar.png"
+
+
+def profile_data():
+    try:
+        data = json.loads(PROFILE_PATH.read_text(encoding="utf-8"))
+    except (FileNotFoundError, ValueError):
+        data = {}
+    return {"username": os.getenv("APP_USER", "asr"),
+            "nickname": data.get("nickname") or os.getenv("APP_USER", "asr"),
+            "avatar_url": "/api/profile/avatar" if AVATAR_PATH.is_file() else None}
+
+
+@app.get("/api/profile")
+def get_profile():
+    return profile_data()
+
+
+@app.put("/api/profile")
+def update_profile():
+    data = request.get_json(silent=True) or {}
+    nickname = data.get("nickname")
+    if not isinstance(nickname, str) or not 1 <= len(nickname.strip()) <= 40 or any(ord(char) < 32 for char in nickname):
+        return jsonify(error="昵称须为 1–40 个字符，且不能包含控制字符。"), 400
+    nickname = nickname.strip()
+    with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", dir=jobs.DATA, prefix="profile-", delete=False) as file:
+        json.dump({"nickname": nickname}, file, ensure_ascii=False)
+        temporary = file.name
+    os.replace(temporary, PROFILE_PATH)
+    return profile_data()
+
+
+@app.get("/api/profile/avatar")
+def get_profile_avatar():
+    if not AVATAR_PATH.is_file():
+        abort(404)
+    return send_file(AVATAR_PATH, mimetype="image/png", max_age=0)
+
+
+@app.post("/api/profile/avatar")
+def update_profile_avatar():
+    upload = request.files.get("avatar")
+    if not upload:
+        return jsonify(error="请选择头像图片。"), 400
+    content = upload.read(2 * 1024 * 1024 + 1)
+    if len(content) > 2 * 1024 * 1024:
+        return jsonify(error="头像图片不能超过 2 MB。"), 400
+    try:
+        with Image.open(io.BytesIO(content)) as source:
+            if source.format not in {"PNG", "JPEG", "WEBP"} or source.width * source.height > 16_000_000:
+                raise ValueError()
+            avatar = ImageOps.fit(ImageOps.exif_transpose(source).convert("RGB"), (256, 256))
+    except (UnidentifiedImageError, OSError, ValueError, Image.DecompressionBombError):
+        return jsonify(error="请选择有效的 PNG、JPEG 或 WebP 图片。"), 400
+    with tempfile.NamedTemporaryFile(dir=jobs.DATA, prefix="avatar-", suffix=".png", delete=False) as file:
+        temporary = file.name
+        avatar.save(file, format="PNG")
+    os.replace(temporary, AVATAR_PATH)
+    return profile_data()
+
+
+@app.delete("/api/profile/avatar")
+def delete_profile_avatar():
+    if request.headers.get("X-ASR-Request") != "1":
+        abort(403)
+    AVATAR_PATH.unlink(missing_ok=True)
+    return profile_data()
+
+
+@app.post("/logout")
+def logout():
+    response = redirect("/login", code=303)
+    response.delete_cookie("zijing_session", httponly=True, samesite="Lax")
     return response
 
 

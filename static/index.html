@@ -9,7 +9,9 @@
   <link rel="icon" href="/static/icon-192.png" type="image/png">
   <link rel="apple-touch-icon" href="/static/icon-192.png">
   <link rel="stylesheet" href="/static/style.css">
+  <link rel="stylesheet" href="/static/profile.css">
   <script defer src="/static/app.js"></script>
+  <script defer src="/static/profile.js"></script>
   <script defer src="/static/paragraphs.js"></script>
   <script defer src="/static/lake-editor.js"></script>
   <script defer src="/static/workflow.js"></script>
@@ -57,8 +59,9 @@
         <nav id="document-directory" class="document-directory" aria-labelledby="directory-title">
           <div class="directory-brand">
             <span class="directory-brand-name">自媒体工作台</span>
-            <button id="directory-avatar" class="directory-avatar" type="button" title="用户" aria-label="用户头像">
+            <button id="directory-avatar" class="directory-avatar" type="button" title="用户资料" aria-label="用户资料" aria-haspopup="dialog">
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm0 2c-4.42 0-8 2.24-8 5v1h16v-1c0-2.76-3.58-5-8-5Z"/></svg>
+              <img id="directory-avatar-image" alt="" hidden>
             </button>
           </div>
           <a id="directory-library-link" href="#library" class="directory-rules-link">
@@ -960,6 +963,20 @@
             <button type="submit" id="quick-submit" class="button primary-small">开始转录</button>
           </div>
         </div>
+      </form>
+    </dialog>
+    <dialog id="profile-dialog" aria-labelledby="profile-title">
+      <form id="profile-form">
+        <div class="profile-heading"><h2 id="profile-title">用户资料</h2><button id="profile-close" type="button" aria-label="关闭">×</button></div>
+        <p id="profile-username" class="meta"></p>
+        <div class="profile-avatar-row">
+          <div id="profile-avatar-preview" class="profile-avatar-preview" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm0 2c-4.42 0-8 2.24-8 5v1h16v-1c0-2.76-3.58-5-8-5Z"/></svg><img id="profile-avatar-image" alt="" hidden></div>
+          <div><label class="button secondary profile-upload" for="profile-avatar-file">更换头像</label><input id="profile-avatar-file" type="file" accept="image/png,image/jpeg,image/webp" hidden><button id="profile-avatar-remove" class="profile-remove" type="button" hidden>移除头像</button><p class="meta">PNG、JPEG 或 WebP，最多 2 MB</p></div>
+        </div>
+        <label class="profile-label" for="profile-nickname">昵称</label>
+        <input id="profile-nickname" name="nickname" type="text" maxlength="40" required autocomplete="nickname">
+        <p id="profile-error" class="error" role="alert" hidden></p>
+        <div class="profile-actions"><button id="profile-logout" class="button secondary" type="button">退出登录</button><button id="profile-save" class="button primary-small" type="submit">保存</button></div>
       </form>
     </dialog>
     <dialog id="merge-order-dialog" aria-labelledby="merge-order-title">
