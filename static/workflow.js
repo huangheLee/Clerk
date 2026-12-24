@@ -5347,17 +5347,36 @@
     all: "M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z",
   };
 
+  // 文档图标：带地球标记的多元素 SVG（文件中心文档统一使用）。
+  const fileTypeShapes = {
+    document: [
+      ["path", {d: "M13 21H5a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h9l5 5v4"}],
+      ["path", {d: "M14 3v5h5M8 8h2M8 12h5M8 16h3"}],
+      ["circle", {cx: "17.5", cy: "17.5", r: "4.5"}],
+      ["ellipse", {cx: "17.5", cy: "17.5", rx: "2", ry: "4.5"}],
+      ["path", {d: "M13 17.5h9"}],
+    ],
+  };
   function fileTypeIcon(type) {
-    const icon = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    const ns = "http://www.w3.org/2000/svg";
+    const icon = document.createElementNS(ns, "svg");
     icon.classList.add("file-type-icon");
     icon.setAttribute("viewBox", "0 0 24 24");
     icon.setAttribute("width", "20");
     icon.setAttribute("height", "20");
     icon.setAttribute("data-type", type);
     icon.setAttribute("aria-hidden", "true");
-    const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
-    path.setAttribute("d", fileTypePaths[type] || fileTypePaths.document);
-    icon.append(path);
+    if (fileTypeShapes[type]) {
+      for (const [tag, attrs] of fileTypeShapes[type]) {
+        const shape = document.createElementNS(ns, tag);
+        for (const [key, value] of Object.entries(attrs)) shape.setAttribute(key, value);
+        icon.append(shape);
+      }
+    } else {
+      const path = document.createElementNS(ns, "path");
+      path.setAttribute("d", fileTypePaths[type] || fileTypePaths.document);
+      icon.append(path);
+    }
     return icon;
   }
 
@@ -5421,8 +5440,9 @@
         event.preventDefault();
         const index = Number(file.url.match(/\/(?:files|outputs)\/(\d+)$/)?.[1]);
         if (!Number.isInteger(index)) return;
-        if (file.type === "text") window.openTextPreview({id: file.job_id}, index, file.name);
-        else window.openMediaPreview({id: file.job_id}, index, file.name);
+        // 文件中心预览附带删除入口（删除其所属转录任务）。
+        if (file.type === "text") window.openTextPreview({id: file.job_id}, index, file.name, true);
+        else window.openMediaPreview({id: file.job_id}, index, file.name, true);
       };
     } else {
       link.target = "_blank";
@@ -5443,6 +5463,9 @@
     item.append(link, download);
     return item;
   }
+
+  // 预览弹窗删除文件后刷新文件中心列表。
+  window.refreshFileCenter = () => loadFileCenter();
 
   function renderFileCenter() {
     const files = fileCenterFiles.filter(file => fileCenterFilter === "all" || file.type === fileCenterFilter);

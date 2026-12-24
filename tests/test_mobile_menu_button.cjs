@@ -71,6 +71,25 @@ test('profile dialog separates read-only account from nickname and allows passwo
   assert.ok(profile.includes('current_password'));
 });
 
+test('file center previews carry a delete button and documents use the globe icon', () => {
+  const dialog = html.slice(html.indexOf('id="task-preview-dialog"'), html.indexOf('</dialog>', html.indexOf('id="task-preview-dialog"')));
+  assert.ok(dialog.includes('id="task-preview-delete"'));
+  assert.ok(dialog.indexOf('id="task-preview-delete"') < dialog.indexOf('id="task-preview-close"'));
+  const app = fs.readFileSync('static/app.js', 'utf8');
+  assert.ok(app.includes('async function openMediaPreview(job, index, name, deletable = false)'));
+  assert.ok(app.includes('async function openTextPreview(job, position, name, deletable = false)'));
+  assert.ok(app.includes('window.refreshFileCenter?.()'));
+  const wf = fs.readFileSync('static/workflow.js', 'utf8');
+  assert.ok(wf.includes('window.openMediaPreview({id: file.job_id}, index, file.name, true)'));
+  assert.ok(wf.includes('window.openTextPreview({id: file.job_id}, index, file.name, true)'));
+  assert.ok(wf.includes('window.refreshFileCenter = () => loadFileCenter()'));
+  // 文档图标为多元素 SVG（文档 + 地球标记）。
+  assert.ok(wf.includes('fileTypeShapes'));
+  assert.ok(wf.includes('M13 21H5a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h9l5 5v4'));
+  assert.ok(wf.includes('["circle", {cx: "17.5", cy: "17.5", r: "4.5"}]'));
+  assert.ok(wf.includes('["ellipse", {cx: "17.5", cy: "17.5", rx: "2", ry: "4.5"}]'));
+});
+
 test('mobile workbench actions hug their buttons and drop indicators are indent bars', () => {
   const css = fs.readFileSync('static/style.css', 'utf8');
   const mobile = css.slice(css.lastIndexOf('@media (max-width: 780px)'));

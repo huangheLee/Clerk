@@ -1248,8 +1248,16 @@ const taskPreviewDialog = $("task-preview-dialog");
 
 const AUDIO_EXT = /\.(mp3|m4a|m4b|aac|wav|flac|ogg|oga|opus|amr|wma|qta|aiff?|wv)$/i;
 
-async function openMediaPreview(job, index, name) {
+// 文件中心打开的预览附带删除入口；任务详情页打开的不显示（详情页另有删除任务）。
+let previewDelete = null;
+function setPreviewDelete(job, name, deletable) {
+  previewDelete = deletable ? {job, name} : null;
+  $("task-preview-delete").hidden = !deletable;
+}
+
+async function openMediaPreview(job, index, name, deletable = false) {
   $("task-preview-title").textContent = name;
+  setPreviewDelete(job, name, deletable);
   const probe = await taskMediaMeta(job, index);
   // 音频用 audio 播放器，避免 video 元素的黑框；探测失败时按扩展名兜底。
   const isVideo = probe ? probe.video : !AUDIO_EXT.test(name);
@@ -1262,8 +1270,9 @@ async function openMediaPreview(job, index, name) {
   taskPreviewDialog.showModal();
 }
 
-async function openTextPreview(job, position, name) {
+async function openTextPreview(job, position, name, deletable = false) {
   $("task-preview-title").textContent = name;
+  setPreviewDelete(job, name, deletable);
   const pre = node("pre", "task-preview-text", "正在加载…");
   $("task-preview-body").replaceChildren(pre);
   taskPreviewDialog.showModal();
@@ -1279,19 +1288,31 @@ $("task-preview-close").onclick = () => taskPreviewDialog.close();
 taskPreviewDialog.onclose = () => {
   const player = $("task-preview-body").querySelector("video, audio");
   if (player) player.pause();
+  previewDelete = null;
+  $("task-preview-delete").hidden = true;
 };
 
-// 删除任务使用自定义确认弹窗（非浏览器默认 confirm）。
+// 删除任务使用自定义确认弹窗（非浏览器默认 confirm）；文件中心预览删除共用确认。
 const deleteTaskDialog = $("delete-task-dialog");
+let pendingDelete = null, deleteOrigin = "task";
 $("delete-task").onclick = () => {
   const job = visibleJob;
   if (!job) return;
+  pendingDelete = job;
+  deleteOrigin = "task";
   $("delete-task-message").textContent = `删除任务「${job.items[0]?.name || job.id}」及其媒体文件？`;
+  deleteTaskDialog.showModal();
+};
+$("task-preview-delete").onclick = () => {
+  if (!previewDelete) return;
+  pendingDelete = previewDelete.job;
+  deleteOrigin = "file-center";
+  $("delete-task-message").textContent = `删除「${previewDelete.name}」？其所属转录任务的全部文件将一并删除。`;
   deleteTaskDialog.showModal();
 };
 $("delete-task-cancel").onclick = () => deleteTaskDialog.close();
 $("delete-task-confirm").onclick = async () => {
-  const job = visibleJob;
+  const job = pendingDelete;
   if (!job) return deleteTaskDialog.close();
   const button = $("delete-task-confirm");
   button.disabled = true;
@@ -1301,12 +1322,18 @@ $("delete-task-confirm").onclick = async () => {
       localStorage.setItem(historyKey, JSON.stringify(readHistory().filter(entry => entry.id !== job.id)));
     } catch (error) { /* 本地历史可选 */ }
     deleteTaskDialog.close();
-    location.hash = "history";
+    if (deleteOrigin === "file-center") {
+      taskPreviewDialog.close();
+      window.refreshFileCenter?.();
+    } else {
+      location.hash = "history";
+    }
   } catch (error) {
     deleteTaskDialog.close();
     message("task-message", error.message);
   } finally {
     button.disabled = false;
+    pendingDelete = null;
   }
 };
 

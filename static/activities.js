@@ -5,8 +5,14 @@ if (new URLSearchParams(location.search).has('embed')) {
   const syncLayout = () => {
     let vw = innerWidth;
     try { vw = window.parent.innerWidth || vw; } catch { /* 跨域时退回本頁视口 */ }
-    const block = Math.min(36, Math.max(20, vw * 0.03));
-    const inline = Math.min(40, Math.max(16, vw * 0.03));
+    // 移动端与外层菜单页留白一致（16px 14px / 窄屏 10px），切换菜单时分组与加号位置对齐。
+    let block, inline;
+    if (vw <= 480) { block = 16; inline = 10; }
+    else if (vw <= 780) { block = 16; inline = 14; }
+    else {
+      block = Math.min(36, Math.max(20, vw * 0.03));
+      inline = Math.min(40, Math.max(16, vw * 0.03));
+    }
     document.querySelector('main').style.padding = `${block}px ${inline}px 48px`;
   };
   // 外层页面已预留滚动条槽位，iframe 内不再重复预留，否则内容比外层菜单页窄一条滚动条。

@@ -34,9 +34,13 @@ test('parent resize keeps the group toolbar aligned with other menu pages', () =
   context.window.parent.innerWidth = 800;
   resize();
   assert.equal(main.style.padding, '24px 24px 48px');
+  // 移动端与外层菜单页留白一致：≤780 用 16px 14px，≤480 用 16px 10px。
   context.window.parent.innerWidth = 500;
   resize();
-  assert.equal(main.style.padding, '20px 16px 48px');
+  assert.equal(main.style.padding, '16px 14px 48px');
+  context.window.parent.innerWidth = 390;
+  resize();
+  assert.equal(main.style.padding, '16px 10px 48px');
 });
 
 test('only activities-enabled groups render, packed left without placeholder gaps', () => {
