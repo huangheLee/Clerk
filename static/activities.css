@@ -184,8 +184,8 @@ body.embedded main{max-width:none;width:min(100%,80rem);margin:0 auto;padding:cl
 /* 表单输入组件优化：统一圆角边框、悬浮/聚焦反馈、拖拽上传、下拉自定义箭头。 */
 #activity-form { display: grid; gap: 24px; max-width: 1080px; }
 #activity-form label { display: grid; gap: 8px; font-weight: 600; font-size: 14px; color: #172922; }
-/* 海报置于输入框右侧，下边沿与招募文案下边沿对齐。 */
-.form-main { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 24px; align-items: end; }
+/* 海报置于输入框右侧：左栏缩小约 15%，把宽度让给海报以完整显示图片。 */
+.form-main { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr); gap: 24px; align-items: end; }
 .form-fields { display: grid; gap: 20px; min-width: 0; }
 /* 海报撑满右栏：宽度 100%，高度从标题到文案；有图时只显示图片。 */
 #activity-form .poster-field { align-self: stretch; min-width: 0; display: flex; flex-direction: column; gap: 8px; }
@@ -194,7 +194,7 @@ body.embedded main{max-width:none;width:min(100%,80rem);margin:0 auto;padding:cl
 #activity-form .poster-field .asset-drop.has-poster #poster-preview { position: absolute; inset: 0; margin: 0; }
 #activity-form .poster-field #poster-preview { flex: 1; display: flex; width: 100%; margin-top: 0; }
 #activity-form .poster-field #poster-preview .asset-thumb { width: 100%; height: 100%; }
-#activity-form .poster-field #poster-preview .asset-thumb img { width: 100%; height: 100%; object-fit: cover; background: none; border: 0; border-radius: 8px; }
+#activity-form .poster-field #poster-preview .asset-thumb img { width: 100%; height: 100%; object-fit: contain; background: none; border: 0; border-radius: 8px; }
 /* 照片、视频同一行，内容过多放不下时自动换行；保存按钮单独成行居右。 */
 .form-media-row { display: flex; flex-wrap: wrap; gap: 20px; align-items: flex-start; }
 .form-media-row > label { flex: 1 1 280px; min-width: 240px; }

@@ -14,5 +14,5 @@ test('poster fills column, single display, no background/border', () => {
   // 撑满右栏宽度与高度（标题到文案）。
   assert.match(css, /#activity-form \.poster-field \{ align-self: stretch;[^}]*display: flex; flex-direction: column;/);
   assert.match(css, /#activity-form \.poster-field \.asset-drop\.has-poster \{ border: 0; background: none; padding: 0;/);
-  assert.match(css, /#activity-form \.poster-field #poster-preview \.asset-thumb img \{ width: 100%; height: 100%; object-fit: cover; background: none; border: 0;/);
+  assert.match(css, /#activity-form \.poster-field #poster-preview \.asset-thumb img \{ width: 100%; height: 100%; object-fit: contain; background: none; border: 0;/);
 });

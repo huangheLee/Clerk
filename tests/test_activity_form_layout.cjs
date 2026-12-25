@@ -9,7 +9,7 @@ test('activity form: poster right of fields bottom-aligned, media row wraps, sav
   // 海报在输入框右侧（form-main 两栏），下边沿对齐。
   assert.ok(form.indexOf('class="form-main"') < form.indexOf('class="form-fields"'));
   assert.ok(form.indexOf('class="poster-field"') > form.indexOf('id="edit-copy"'));
-  assert.match(css, /\.form-main \{ display: grid; grid-template-columns: minmax\(0, 1fr\) 300px; gap: 24px; align-items: end; \}/);
+  assert.match(css, /\.form-main \{ display: grid; grid-template-columns: minmax\(0, 1\.55fr\) minmax\(0, 1fr\); gap: 24px; align-items: end; \}/);
   assert.match(css, /#activity-form \.poster-field \{ align-self: stretch;/);
   // 现场照片更名为照片。
   assert.ok(!form.includes('现场照片'));
