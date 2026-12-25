@@ -179,3 +179,47 @@ class OrgManagementTest(unittest.TestCase):
         # 非成员组织拒绝切换。
         outsider = tenancy.create_org("外部组织", None)
         self.assertEqual(self.client.post("/api/session/org", json={"org_id": outsider}, headers=self.headers).status_code, 403)
+
+
+class SuperuserTest(unittest.TestCase):
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        data = patch.object(jobs, "DATA", Path(temp.name))
+        data.start()
+        self.addCleanup(data.stop)
+        env = patch.dict("os.environ", {"APP_PASSWORD": "", "ADMIN_PASSWORD": "admin-test-pw"})
+        env.start()
+        self.addCleanup(env.stop)
+        tenancy.bootstrap()
+        tenancy.initialize_all()
+        self.headers = {"X-ASR-Request": "1"}
+        self.admin = app.app.test_client()
+        login = self.admin.post("/login", data={"username": "admin", "password": "admin-test-pw", "next": "/"})
+        self.assertEqual(login.status_code, 303)
+
+    def test_admin_provisioned_as_superuser_idempotently(self):
+        admin = tenancy.get_user_by_name("admin")
+        self.assertIsNotNone(admin)
+        self.assertTrue(admin["superuser"])
+        self.assertTrue(tenancy.is_superuser(admin["id"]))
+        tenancy.bootstrap()  # 再次引导不重复创建。
+        self.assertIsNotNone(tenancy.get_user_by_name("admin"))
+
+    def test_admin_manages_org_without_membership(self):
+        owner_client = app.app.test_client()  # 开放模式即默认组织所有者
+        org_id = owner_client.post("/api/orgs", json={"name": "某组织"}, headers=self.headers).json["id"]
+        self.assertIsNone(tenancy.role_in(tenancy.get_user_by_name("admin")["id"], org_id))
+        renamed = self.admin.put(f"/api/orgs/{org_id}", json={"name": "改名组织"}, headers=self.headers)
+        self.assertEqual(renamed.status_code, 200)
+        added = self.admin.post(f"/api/orgs/{org_id}/members", headers=self.headers,
+                                json={"username": "carol", "password": "pw123456", "role": "member"})
+        self.assertEqual(added.status_code, 201)
+        reset = self.admin.post(f"/api/orgs/{org_id}/members/{added.json['id']}/password",
+                                json={"password": "newpw123"}, headers=self.headers)
+        self.assertEqual(reset.status_code, 200)
+        listed = self.admin.get("/api/orgs", headers=self.headers).json["orgs"]
+        self.assertIn(org_id, [o["org_id"] for o in listed])
+        switched = self.admin.post("/api/session/org", json={"org_id": org_id}, headers=self.headers)
+        self.assertEqual(switched.status_code, 200)
+        self.assertEqual(self.admin.get("/api/orgs", headers=self.headers).json["current"], org_id)

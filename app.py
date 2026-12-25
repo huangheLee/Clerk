@@ -77,6 +77,13 @@ def enter_org(org_id):
 
 
 def adopt(user, org_id=None):
+    # 超级管理员可进入任意组织，行使所有者权限。
+    if user.get("superuser"):
+        if not org_id or not tenancy.get_org(org_id):
+            org_id = tenancy.DEFAULT_ORG
+        request.user, request.org, request.role = user, org_id, "owner"
+        enter_org(org_id)
+        return
     role = tenancy.role_in(user["id"], org_id) if org_id else None
     if role is None:
         ms = tenancy.memberships(user["id"])

@@ -97,8 +97,11 @@ def initialize_global():
         )""")
         db.execute("""CREATE TABLE IF NOT EXISTS users (
             id TEXT PRIMARY KEY, username TEXT UNIQUE NOT NULL, password_hash TEXT NOT NULL,
-            nickname TEXT NOT NULL, created REAL NOT NULL
+            nickname TEXT NOT NULL, created REAL NOT NULL, superuser INTEGER NOT NULL DEFAULT 0
         )""")
+        # 旧库补齐超级管理员标记列。
+        if "superuser" not in {row[1] for row in db.execute("PRAGMA table_info(users)")}:
+            db.execute("ALTER TABLE users ADD COLUMN superuser INTEGER NOT NULL DEFAULT 0")
         db.execute("""CREATE TABLE IF NOT EXISTS memberships (
             user_id TEXT NOT NULL, org_id TEXT NOT NULL, role TEXT NOT NULL,
             PRIMARY KEY (user_id, org_id)
@@ -146,18 +149,34 @@ def verify_password(stored, password):
         return False
 
 
+def _user_row(row):
+    return {"id": row[0], "username": row[1], "password_hash": row[2], "nickname": row[3],
+            "superuser": bool(row[4])} if row else None
+
+
 def get_user_by_name(username):
     with closing(global_db()) as db:
-        row = db.execute("SELECT id, username, password_hash, nickname FROM users WHERE username = ?",
+        row = db.execute("SELECT id, username, password_hash, nickname, superuser FROM users WHERE username = ?",
                          (username,)).fetchone()
-    return {"id": row[0], "username": row[1], "password_hash": row[2], "nickname": row[3]} if row else None
+    return _user_row(row)
 
 
 def get_user(user_id):
     with closing(global_db()) as db:
-        row = db.execute("SELECT id, username, password_hash, nickname FROM users WHERE id = ?",
+        row = db.execute("SELECT id, username, password_hash, nickname, superuser FROM users WHERE id = ?",
                          (user_id,)).fetchone()
-    return {"id": row[0], "username": row[1], "password_hash": row[2], "nickname": row[3]} if row else None
+    return _user_row(row)
+
+
+def is_superuser(user_id):
+    user = get_user(user_id)
+    return bool(user and user["superuser"])
+
+
+def all_orgs():
+    with closing(global_db()) as db:
+        rows = db.execute("SELECT id, name FROM organizations ORDER BY created").fetchall()
+    return [{"org_id": row[0], "name": row[1], "role": "owner"} for row in rows]
 
 
 def memberships(user_id):
@@ -175,11 +194,11 @@ def role_in(user_id, org_id):
     return row[0] if row else None
 
 
-def create_user(username, password, nickname=None):
+def create_user(username, password, nickname=None, superuser=False):
     user_id = uuid.uuid4().hex
     with closing(global_db()) as db, db:
-        db.execute("INSERT INTO users VALUES (?, ?, ?, ?, ?)",
-                   (user_id, username, hash_password(password), nickname or username, time.time()))
+        db.execute("INSERT INTO users VALUES (?, ?, ?, ?, ?, ?)",
+                   (user_id, username, hash_password(password), nickname or username, time.time(), int(superuser)))
     return user_id
 
 
@@ -199,6 +218,24 @@ def add_member(user_id, org_id, role):
         raise ValueError("invalid role")
     with closing(global_db()) as db, db:
         db.execute("INSERT OR REPLACE INTO memberships VALUES (?, ?, ?)", (user_id, org_id, role))
+
+
+def ensure_superuser():
+    """Provision the global `admin` superuser (creates and manages all orgs).
+
+    Password comes from ADMIN_PASSWORD; otherwise a random one is generated and
+    written once to DATA/admin-initial-password.txt (0600) for retrieval. Idempotent.
+    Returns the initial plaintext password only when the account is first created.
+    """
+    if get_user_by_name("admin"):
+        return None
+    password = os.getenv("ADMIN_PASSWORD") or secrets.token_urlsafe(12)
+    create_user("admin", password, "管理员", superuser=True)
+    if not os.getenv("ADMIN_PASSWORD"):
+        path = jobs.DATA / "admin-initial-password.txt"
+        path.write_text(password + "\n", encoding="utf-8")
+        path.chmod(0o600)
+    return password
 
 
 # --- session secret -------------------------------------------------------
@@ -224,32 +261,34 @@ def bootstrap():
     """
     initialize_global()
     with closing(global_db()) as db:
-        if db.execute("SELECT 1 FROM users LIMIT 1").fetchone():
-            return
-    username = os.getenv("APP_USER", "asr")
-    password = os.getenv("APP_PASSWORD", "")
-    nickname = username
-    # 迁移历史资料：用户曾在资料页改密/改昵称/上传头像，沿用以免所有者被锁。
-    try:
-        password = json.loads((jobs.DATA / "profile-password.json").read_text(encoding="utf-8")).get("password") or password
-    except (FileNotFoundError, ValueError):
-        pass
-    try:
-        nickname = json.loads((jobs.DATA / "profile.json").read_text(encoding="utf-8")).get("nickname") or username
-    except (FileNotFoundError, ValueError):
-        pass
-    try:
-        owner_id = create_user(username, password or secrets.token_urlsafe(16), nickname)
-        create_org("默认组织", owner_id, org_id=DEFAULT_ORG, bucket=org_bucket(DEFAULT_ORG))
-    except sqlite3.IntegrityError:
-        # web 与 worker 同时启动时仅一方完成引导，另一方直接复用。
-        return
-    legacy_avatar = jobs.DATA / "profile-avatar.png"
-    if legacy_avatar.is_file():
-        target = jobs.DATA / "avatars" / f"{owner_id}.png"
-        target.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copyfile(legacy_avatar, target)
-    initialize_org(DEFAULT_ORG)
+        has_users = bool(db.execute("SELECT 1 FROM users LIMIT 1").fetchone())
+    if not has_users:
+        username = os.getenv("APP_USER", "asr")
+        password = os.getenv("APP_PASSWORD", "")
+        nickname = username
+        # 迁移历史资料：用户曾在资料页改密/改昵称/上传头像，沿用以免所有者被锁。
+        try:
+            password = json.loads((jobs.DATA / "profile-password.json").read_text(encoding="utf-8")).get("password") or password
+        except (FileNotFoundError, ValueError):
+            pass
+        try:
+            nickname = json.loads((jobs.DATA / "profile.json").read_text(encoding="utf-8")).get("nickname") or username
+        except (FileNotFoundError, ValueError):
+            pass
+        try:
+            owner_id = create_user(username, password or secrets.token_urlsafe(16), nickname)
+            create_org("默认组织", owner_id, org_id=DEFAULT_ORG, bucket=org_bucket(DEFAULT_ORG))
+        except sqlite3.IntegrityError:
+            # web 与 worker 同时启动时仅一方完成引导，另一方直接复用。
+            pass
+        else:
+            legacy_avatar = jobs.DATA / "profile-avatar.png"
+            if legacy_avatar.is_file():
+                target = jobs.DATA / "avatars" / f"{owner_id}.png"
+                target.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copyfile(legacy_avatar, target)
+            initialize_org(DEFAULT_ORG)
+    ensure_superuser()
 
 
 def initialize_org(org_id):

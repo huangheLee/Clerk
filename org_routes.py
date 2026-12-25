@@ -14,6 +14,11 @@ def _role(org_id):
 
 
 def _require(org_id, *roles):
+    # 超级管理员可管理所有组织，视同所有者。
+    if request.user.get("superuser"):
+        if not tenancy.get_org(org_id):
+            abort(404, "组织不存在。")
+        return "owner"
     role = _role(org_id)
     if role is None:
         abort(404, "组织不存在。")
@@ -32,7 +37,8 @@ def _valid_name(name, limit=60):
 
 @bp.get("/api/orgs")
 def list_orgs():
-    return {"orgs": tenancy.memberships(request.user["id"]), "current": request.org}
+    orgs = tenancy.all_orgs() if request.user.get("superuser") else tenancy.memberships(request.user["id"])
+    return {"orgs": orgs, "current": request.org}
 
 
 @bp.post("/api/orgs")
@@ -148,7 +154,8 @@ def remove_member(org_id, user_id):
 def switch_org():
     data = request.get_json(silent=True) or {}
     org_id = data.get("org_id")
-    if tenancy.role_in(request.user["id"], org_id) is None:
+    allowed = tenancy.get_org(org_id) if request.user.get("superuser") else tenancy.role_in(request.user["id"], org_id)
+    if not allowed:
         abort(403, "你不是该组织成员。")
     from app import issue_session
     response = jsonify({"current": org_id})
