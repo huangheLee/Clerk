@@ -101,7 +101,7 @@ test('editing enables the dotted grid and saving disables it', async () => {
   let saves = 0;
   vm.runInNewContext(workflow.slice(start, end), {
     $: id => id === 'workbench' ? wrap : button,
-    clearWorkbenchSelection() {}, layoutWorkbench() {}, saveWorkbench: async () => {saves++; return true;},
+    clearWorkbenchSelection() {}, renderWorkbench() {}, saveWorkbench: async () => {saves++; return true;},
   });
   await button.onclick();
   assert.ok(classes.has('editing'));

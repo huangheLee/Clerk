@@ -1231,7 +1231,7 @@
       card.append(remove);
     }
     if (head) {
-      head.title = inZone ? "按住拖动：区块内排序、拖入其他区块或拖出到画布" : "按住拖动，位置按 10px 网格吸附；拖入区块可归组";
+      head.title = inZone ? "进入编辑模式后拖动：区块内排序或移出" : "进入编辑模式后拖动组件";
       if (!(widget.type !== "recent" && widget.title_hidden)) {
         const h2 = node("h2", "", widget.type === "recent" ? "最近编辑" : widget.title);
         h2.style.flex = "1";
@@ -1305,9 +1305,10 @@
     // 文本组件以整卡为拖拽手柄，未移动即视为单击 → 打开编辑。
     const dragHandle = (isText || isSpacer) ? card : head;
     const onTap = isText ? () => openWorkbenchTextEditor(widget) : null;
+    if (onTap) dragHandle.onclick = () => { if (!workbenchEditing) onTap(); };
     dragHandle.onpointerdown = (event) => {
       if (event.button !== 0 || event.target.closest("button, a, input, select")) return;
-      if (!workbenchEditing && window.matchMedia("(max-width: 780px)").matches) return;
+      if (!workbenchEditing) return;
       if (workbenchEditing && !inZone) {
         if (event.shiftKey) { event.preventDefault(); toggleWorkbenchSelect(widget.id); return; }
         if (workbenchSelection.size > 1 && workbenchSelection.has(widget.id)) {
@@ -1361,7 +1362,7 @@
       }, 30);
       dragHandle.setPointerCapture(event.pointerId);
       const move = (moveEvent) => {
-        if (!workbenchEditing && window.matchMedia("(max-width: 780px)").matches) return;
+        if (!workbenchEditing) return;
         const dx = moveEvent.clientX - startX, dy = moveEvent.clientY - startY;
         lastPageX = moveEvent.pageX; lastPageY = moveEvent.pageY; lastClientY = moveEvent.clientY;
         if (!moved && Math.abs(dx) < 3 && Math.abs(dy) < 3) return;
@@ -1689,7 +1690,7 @@
   function enterWorkbenchEdit() {
     workbenchEditing = true;
     $("workbench").classList.add("editing");
-    layoutWorkbench();
+    renderWorkbench();
     $("workbench-edit").textContent = "保存";
   }
   $("workbench-edit").onclick = async () => {
