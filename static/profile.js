@@ -60,8 +60,14 @@
   const qrButton = $("directory-qr");
   const qrPopover = $("directory-qr-popover");
   const qrImage = $("directory-qr-image");
+  const positionQr = () => {
+    const bounds = qrButton.getBoundingClientRect();
+    qrPopover.style.left = `${bounds.left}px`;
+    qrPopover.style.top = `${bounds.bottom + 8}px`;
+  };
   const showQr = () => {
     qrImage.src = `/api/qr.svg?url=${encodeURIComponent(location.href)}`;
+    positionQr();
     qrPopover.hidden = false;
     qrButton.setAttribute("aria-expanded", "true");
   };
@@ -70,10 +76,13 @@
     qrButton.setAttribute("aria-expanded", "false");
   };
   if (qrWrap && qrButton && qrPopover && qrImage) {
+    // Place the popover outside the scrolling sidebar so it can cross the divider.
+    document.body.append(qrPopover);
     qrWrap.onmouseenter = showQr;
     qrWrap.onmouseleave = hideQr;
     qrButton.onclick = () => { qrPopover.hidden ? showQr() : hideQr(); };
     document.addEventListener("keydown", (event) => { if (event.key === "Escape") hideQr(); });
+    window.addEventListener("resize", () => { if (!qrPopover.hidden) positionQr(); });
   }
 
   // 修改密码：独立提交，成功后清空输入；服务端重签会话，本机不掉线。

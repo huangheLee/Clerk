@@ -965,10 +965,8 @@ a.task-file-name:hover { text-decoration-thickness: 2px; color: var(--green); }
 .directory-qr-button:hover, .directory-qr-button[aria-expanded="true"] { background: var(--pale); color: var(--green-dark); }
 .directory-qr-button:focus-visible { outline: 2px solid var(--green); outline-offset: 2px; }
 .directory-qr-popover {
-  position: absolute;
-  top: calc(100% + 8px);
-  left: 0;
-  z-index: 30;
+  position: fixed;
+  z-index: 100;
   display: grid;
   justify-items: center;
   gap: 8px;
