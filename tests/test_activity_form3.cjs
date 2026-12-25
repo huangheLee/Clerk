@@ -12,7 +12,7 @@ test('activity form: save right-aligned, default time, next-Saturday button', ()
   assert.match(js, /\(item\?\.time \|\| \(item \? '' : '14:00-18:00'\)\)\.split\('-'\)/);
   // 日期旁「下一个周六」按钮，每次点击向后推移一周。
   assert.ok(html.includes('id="next-saturday"'));
-  assert.match(html, /class="date-with-btn"/);
+  assert.match(html, /class="date-label"/);
   assert.match(js, /\$\('next-saturday'\)\.onclick/);
   assert.match(js, /let add = \(targetDay - base\.getDay\(\) \+ 7\) % 7;/);
   assert.match(js, /if \(add === 0\) add = 7;/);

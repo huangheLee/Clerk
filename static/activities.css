@@ -231,9 +231,9 @@ body.embedded main{max-width:none;width:min(100%,80rem);margin:0 auto;padding:cl
 .asset-drop-hint { color: #53675f; font-size: 14px; font-weight: 400; }
 #activity-form .time-range { display: flex; align-items: center; gap: 8px; font-weight: 400; }
 #activity-form .time-range input { flex: 1; min-width: 0; }
-#activity-form .date-with-btn { display: flex; align-items: center; gap: 8px; }
-#activity-form .date-with-btn input { flex: 1; min-width: 0; }
-#activity-form .date-btns { display: flex; flex-direction: column; gap: 6px; flex: none; }
-#activity-form .date-with-btn button { flex: none; padding: 5px 10px; font-size: 12px; font-weight: 600; white-space: nowrap; }
+/* 「下一个周六/周日」紧跟「活动日期」文案右侧，横向排列、小尺寸。 */
+#activity-form .date-label { display: flex; align-items: center; gap: 8px; }
+#activity-form .date-btns { display: flex; flex-direction: row; gap: 6px; flex: none; }
+#activity-form .date-btns button { flex: none; padding: 2px 8px; font-size: 11px; font-weight: 600; white-space: nowrap; }
 #activity-form .form-actions { display: flex; justify-content: flex-end; margin: 8px 0 40px; }
 #activity-form .form-actions button { padding: 11px 28px; font-size: 15px; font-weight: 600; }
