@@ -257,14 +257,6 @@ function renderAssets(kind) {
     row.append(link, remove); return row;
   }));
 }
-function addAttendee(person = {}) {
-  const row = element('div', undefined, 'attendee-row');
-  for (const [key, placeholder] of [['name','名字'],['career','职业'],['note','备注']]) {
-    const input = element('input'); input.dataset.field = key; input.placeholder = placeholder; input.value = person[key] || ''; if (key === 'name') input.required = true; row.append(input);
-  }
-  const remove = element('button', '移除'); remove.type = 'button'; remove.onclick = () => row.remove(); row.append(remove);
-  $('attendee-editor').append(row);
-}
 function renderForm() {
   const item = state.editing;
   $('edit-title').textContent = item ? '编辑活动' : '新建活动';
@@ -284,7 +276,6 @@ function renderForm() {
   $('edit-copy').value = item?.copy || '';
   state.poster = item?.poster || null; state.photos = [...(item?.photos || [])]; state.videos = [...(item?.videos || [])];
   for (const kind of ['poster','photos','videos']) renderAssets(kind);
-  $('attendee-editor').replaceChildren(); (item?.attendees || []).forEach(addAttendee);
 }
 async function uploadFile(file, kind, onProgress) {
   const record = await api('/api/activity-assets', json('POST', {name: file.name, size: file.size, kind}));
@@ -315,12 +306,12 @@ async function pickAssets(kind, input) {
 $('poster-file').onchange = event => pickAssets('poster', event.target);
 $('photos-file').onchange = event => pickAssets('photos', event.target);
 $('videos-file').onchange = event => pickAssets('videos', event.target);
-$('add-attendee').onclick = () => addAttendee();
 $('activity-form').onsubmit = async event => {
   event.preventDefault();
   const submit = $('save-activity'); submit.disabled = true;
   try {
-    const attendees = [...$('attendee-editor').children].map(row => Object.fromEntries([...row.querySelectorAll('input')].map(input => [input.dataset.field, input.value])));
+    // 报名清单不在本页编辑：新建为空，编辑时保留原有报名人（在详情页报名清单管理）。
+    const attendees = state.editing?.attendees || [];
     const timeStart = $('edit-time-start').value, timeEnd = $('edit-time-end').value;
     if (timeEnd && !timeStart) { notice('请先填写活动开始时间。'); return; }
     const data = {category_id: $('edit-category').value, title: $('edit-name').value, copy: $('edit-copy').value,
