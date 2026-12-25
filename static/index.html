@@ -90,12 +90,8 @@
         </div>
         <nav id="document-directory" class="document-directory" aria-labelledby="directory-title">
           <div class="directory-brand">
-            <span id="org-members-link" class="directory-brand-name" hidden></span>
+            <span id="org-members-link" class="directory-brand-name org-name-button" role="button" tabindex="0" title="查看组织信息" hidden></span>
             <div class="directory-brand-actions">
-              <button id="directory-avatar" class="directory-avatar" type="button" title="用户资料" aria-label="用户资料" aria-haspopup="dialog">
-                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm0 2c-4.42 0-8 2.24-8 5v1h16v-1c0-2.76-3.58-5-8-5Z"/></svg>
-                <img id="directory-avatar-image" alt="" hidden>
-              </button>
               <div class="directory-qr-wrap">
                 <button id="directory-qr" class="directory-qr-button" type="button" title="手机扫码打开当前页" aria-label="手机扫码打开当前页" aria-haspopup="true" aria-expanded="false">
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6" y="2" width="12" height="20" rx="2" ry="2"/><line x1="12" y1="18" x2="12.01" y2="18"/></svg>
@@ -105,6 +101,10 @@
                   <span class="directory-qr-hint">手机扫码打开当前页</span>
                 </div>
               </div>
+              <button id="directory-avatar" class="directory-avatar" type="button" title="用户资料" aria-label="用户资料" aria-haspopup="dialog">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm0 2c-4.42 0-8 2.24-8 5v1h16v-1c0-2.76-3.58-5-8-5Z"/></svg>
+                <img id="directory-avatar-image" alt="" hidden>
+              </button>
             </div>
           </div>
           <a id="directory-library-link" href="#library" class="directory-rules-link">
@@ -225,11 +225,11 @@
           <p id="org-info-message" class="meta" role="status"></p>
           <div class="table-wrap">
             <table class="orgs-table">
-              <thead><tr><th>昵称</th><th>账号</th><th>角色</th></tr></thead>
+              <thead><tr><th>昵称</th><th>账号</th><th>角色</th><th id="org-info-actions-head" hidden>操作</th></tr></thead>
               <tbody id="org-info-members"></tbody>
             </table>
           </div>
-          <div class="orgs-dialog-actions"><button id="org-info-close" class="button secondary" type="button">关闭</button></div>
+          <div class="orgs-dialog-actions"><button id="org-info-add" class="button" type="button" hidden>添加成员</button><button id="org-info-close" class="button secondary" type="button">关闭</button></div>
         </div>
       </dialog>
       <dialog id="orgs-member-dialog" aria-labelledby="orgs-member-title">

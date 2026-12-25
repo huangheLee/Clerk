@@ -926,6 +926,10 @@ a.task-file-name:hover { text-decoration-thickness: 2px; color: var(--green); }
   padding: 0 8px;
 }
 .directory-brand-name { color: var(--ink); font-size: 15px; font-weight: 700; }
+.org-name-button { cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 160px; }
+.org-name-button:hover { color: var(--green-dark); text-decoration: underline; }
+.org-name-button:focus-visible { outline: 2px solid var(--green); outline-offset: 2px; border-radius: 4px; }
+#org-info-dialog { width: min(560px, calc(100% - 28px)); }
 .directory-avatar {
   display: grid;
   place-items: center;

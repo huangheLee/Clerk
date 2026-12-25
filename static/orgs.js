@@ -5,6 +5,7 @@
   if (!section) return;
   const ROLE_LABEL = {owner: "所有者", admin: "管理员", member: "成员"};
   let current = null, role = null, orgs = [], canAssignAdmin = false, managementOrg = null;
+  let sessionOrg = null, infoOrg = null, infoRole = null, memberTargetOrg = null, passwordTargetOrg = null;
 
   async function orgFetch(path, options = {}) {
     const response = await fetch(path, {...options, headers: {"X-ASR-Request": "1", ...(options.headers || {})}});
@@ -78,6 +79,7 @@
     try {
       const data = await orgFetch("/api/orgs");
       orgs = data.orgs;
+      sessionOrg = data.current;
       current = managementOrg || data.current;
       const organization = orgs.find(o => o.org_id === current);
       const displayOrganization = data.display_org;
@@ -102,26 +104,97 @@
       $("orgs-member-role").querySelector('[value="admin"]').disabled = !canAssignAdmin;
       const result = await orgFetch(`/api/orgs/${current}/members`);
       renderMembers(result.members);
-      if ($("org-info-dialog").open) renderOrgInfo(result.members);
+      if ($("org-info-dialog").open) refreshOrgInfo();
       message("");
     } catch (error) { message(error.message); }
   }
 
+  const infoCanManage = () => infoRole === "owner" || infoRole === "admin";
+
   function renderOrgInfo(members) {
-    const organization = orgs.find(org => org.org_id === current);
-    $("org-info-title").textContent = organization?.name || "组织信息";
-    $("org-info-members").replaceChildren(...members.map(member => {
+    const manage = infoCanManage();
+    $("org-info-actions-head").hidden = !manage;
+    $("org-info-add").hidden = !manage;
+    const rows = members.map(member => {
       const row = document.createElement("tr");
-      for (const value of [member.nickname, member.username, ROLE_LABEL[member.role]]) {
-        const cell = document.createElement("td");
-        cell.textContent = value;
-        row.append(cell);
+      const nickname = document.createElement("td"); nickname.textContent = member.nickname;
+      const username = document.createElement("td"); username.textContent = member.username;
+      const roleCell = document.createElement("td");
+      const protectedAdmin = member.role === "admin" && !canAssignAdmin;
+      if (manage) {
+        const select = document.createElement("select");
+        select.setAttribute("aria-label", `${member.nickname} 的角色`);
+        for (const value of ["owner", "admin", "member"]) {
+          const option = document.createElement("option");
+          option.value = value; option.textContent = ROLE_LABEL[value]; option.selected = member.role === value;
+          option.disabled = (value === "owner" && infoRole !== "owner") || (value === "admin" && !canAssignAdmin);
+          select.append(option);
+        }
+        select.disabled = protectedAdmin || (member.role === "owner" && infoRole !== "owner");
+        select.onchange = async () => {
+          try { await orgFetch(`/api/orgs/${infoOrg}/members/${member.id}`, {method: "PUT", headers: {"Content-Type": "application/json"}, body: JSON.stringify({role: select.value})}); await refreshOrgInfo(); await load(); }
+          catch (error) { $("org-info-message").textContent = error.message; select.value = member.role; }
+        };
+        roleCell.append(select);
+      } else {
+        roleCell.textContent = ROLE_LABEL[member.role];
+      }
+      row.append(nickname, username, roleCell);
+      if (manage) {
+        const actions = document.createElement("td");
+        actions.className = "orgs-row-actions";
+        if (!protectedAdmin) {
+          const reset = document.createElement("button");
+          reset.type = "button"; reset.className = "button secondary"; reset.textContent = "重置密码";
+          reset.onclick = () => openPassword(member, infoOrg);
+          actions.append(reset);
+        }
+        if (!protectedAdmin && member.role !== "owner" && !(member.role === "admin" && infoRole !== "owner")) {
+          const remove = document.createElement("button");
+          remove.type = "button"; remove.className = "button secondary danger"; remove.textContent = "移除";
+          remove.onclick = async () => {
+            if (!confirm(`将 ${member.nickname} 移出组织？`)) return;
+            try { await orgFetch(`/api/orgs/${infoOrg}/members/${member.id}`, {method: "DELETE"}); await refreshOrgInfo(); await load(); }
+            catch (error) { $("org-info-message").textContent = error.message; }
+          };
+          actions.append(remove);
+        }
+        row.append(actions);
       }
       return row;
-    }));
+    });
+    $("org-info-members").replaceChildren(...rows);
+  }
+
+  async function refreshOrgInfo() {
+    if (!$("org-info-dialog").open || !infoOrg) return;
+    try { renderOrgInfo((await orgFetch(`/api/orgs/${infoOrg}/members`)).members); }
+    catch (error) { $("org-info-message").textContent = error.message; }
+  }
+
+  async function openOrgInfo() {
+    infoOrg = sessionOrg;
+    const organization = orgs.find(o => o.org_id === infoOrg);
+    infoRole = organization?.role || null;
+    $("org-info-title").textContent = organization?.name || $("org-members-link").textContent || "组织信息";
+    $("org-info-message").textContent = "";
+    $("org-info-members").replaceChildren();
+    $("org-info-add").hidden = !infoCanManage();
+    $("org-info-actions-head").hidden = !infoCanManage();
+    $("org-info-dialog").showModal();
+    await refreshOrgInfo();
   }
 
   $("org-info-close").onclick = () => $("org-info-dialog").close();
+  const orgNameLink = $("org-members-link");
+  orgNameLink.onclick = openOrgInfo;
+  orgNameLink.onkeydown = event => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); openOrgInfo(); } };
+  $("org-info-add").onclick = () => {
+    memberTargetOrg = infoOrg;
+    $("orgs-member-form").reset();
+    $("orgs-member-error").textContent = "";
+    $("orgs-member-dialog").showModal();
+  };
 
   // 切换组织：重签会话后整页刷新，使所有模块加载该组织数据。
   $("orgs-switch").onchange = async event => {
@@ -171,8 +244,9 @@
     } catch (error) { $("orgs-name-error").textContent = error.message; }
   };
 
-  // 添加成员。
+  // 添加成员（组织管理页或组织信息弹窗，目标组织由 memberTargetOrg 决定）。
   $("orgs-add-member").onclick = () => {
+    memberTargetOrg = current;
     $("orgs-member-form").reset();
     $("orgs-member-error").textContent = "";
     $("orgs-member-dialog").showModal();
@@ -187,16 +261,18 @@
       role: $("orgs-member-role").value,
     };
     try {
-      await orgFetch(`/api/orgs/${current}/members`, {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body)});
+      await orgFetch(`/api/orgs/${memberTargetOrg || current}/members`, {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body)});
       $("orgs-member-dialog").close();
       await load();
+      await refreshOrgInfo();
     } catch (error) { $("orgs-member-error").textContent = error.message; }
   };
 
   // 重置密码。
   let passwordTarget = null;
-  const openPassword = member => {
+  const openPassword = (member, orgId) => {
     passwordTarget = member;
+    passwordTargetOrg = orgId || current;
     $("orgs-password-who").textContent = `为 ${member.nickname}（${member.username}）设置新密码`;
     $("orgs-password-value").value = "";
     $("orgs-password-error").textContent = "";
@@ -206,9 +282,10 @@
   $("orgs-password-form").onsubmit = async event => {
     event.preventDefault();
     try {
-      await orgFetch(`/api/orgs/${current}/members/${passwordTarget.id}/password`, {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({password: $("orgs-password-value").value})});
+      await orgFetch(`/api/orgs/${passwordTargetOrg || current}/members/${passwordTarget.id}/password`, {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({password: $("orgs-password-value").value})});
       $("orgs-password-dialog").close();
       message(`已重置 ${passwordTarget.nickname} 的密码。`);
+      await refreshOrgInfo();
     } catch (error) { $("orgs-password-error").textContent = error.message; }
   };
 
