@@ -36,14 +36,14 @@
   <section id="edit-page" hidden>
     <div class="edit-head">
       <h1 id="edit-title">新建活动</h1>
+      <span id="edit-category-name" class="edit-category-name"></span>
       <a id="edit-back" href="#" class="back">← 返回</a>
     </div>
     <form id="activity-form">
-      <label>类别<select id="edit-category" required></select></label>
       <label>标题<input id="edit-name" maxlength="200" required></label>
       <label>活动场地<input id="edit-venue" maxlength="200" placeholder="例如：紫荆书院一楼报告厅"></label>
       <div class="form-row">
-        <label>活动日期<input id="edit-date" type="date"></label>
+        <label>活动日期<input id="edit-date" type="date" min="1000-01-01" max="9999-12-31"></label>
         <label>活动时间<span class="time-range"><input id="edit-time-start" type="time" aria-label="开始时间"><span aria-hidden="true">–</span><input id="edit-time-end" type="time" aria-label="结束时间"></span></label>
       </div>
       <div class="form-row">
@@ -51,9 +51,18 @@
         <label>收款人<input id="edit-payee" maxlength="100" placeholder="例如：张老师"></label>
       </div>
       <label>招募文案<textarea id="edit-copy" rows="7" maxlength="20000"></textarea></label>
-      <label>海报<input id="poster-file" type="file" accept="image/*"><span id="poster-preview"></span></label>
-      <label>现场照片<input id="photos-file" type="file" accept="image/*" multiple><span id="photos-preview"></span></label>
-      <label>视频<input id="videos-file" type="file" accept="video/*" multiple><span id="videos-preview"></span></label>
+      <label>海报
+        <div class="asset-drop" id="poster-drop" data-kind="poster"><input id="poster-file" type="file" accept="image/*" hidden><span class="asset-drop-hint">拖拽图片到此处，或点击选择</span></div>
+        <span id="poster-preview"></span>
+      </label>
+      <label>现场照片
+        <div class="asset-drop" id="photos-drop" data-kind="photos"><input id="photos-file" type="file" accept="image/*" multiple hidden><span class="asset-drop-hint">拖拽图片到此处，或点击选择（可多选）</span></div>
+        <span id="photos-preview"></span>
+      </label>
+      <label>视频
+        <div class="asset-drop" id="videos-drop" data-kind="videos"><input id="videos-file" type="file" accept="video/*" multiple hidden><span class="asset-drop-hint">拖拽视频到此处，或点击选择（可多选）</span></div>
+        <span id="videos-preview"></span>
+      </label>
       <div class="form-actions"><button id="save-activity" type="submit">保存活动</button></div>
     </form>
   </section>

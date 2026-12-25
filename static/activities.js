@@ -261,10 +261,9 @@ function renderForm() {
   const item = state.editing;
   $('edit-title').textContent = item ? '编辑活动' : '新建活动';
   $('edit-back').href = item ? `#activity=${item.id}` : `#category=${state.category?.id || state.categories[0]?.id || ''}`;
-  $('edit-category').replaceChildren(...state.categories.map(category => {
-    const option = element('option', category.name); option.value = category.id; return option;
-  }));
-  $('edit-category').value = item?.category_id || state.category?.id || state.categories[0]?.id || '';
+  // 类别字段移除：标题行居中显示当前分组名；保存时沿用当前分组（编辑时沿用活动原分组）。
+  const categoryId = item?.category_id || state.category?.id || state.categories[0]?.id || '';
+  $('edit-category-name').textContent = state.categories.find(category => category.id === categoryId)?.name || '';
   $('edit-name').value = item?.title || '';
   $('edit-venue').value = item?.venue || '';
   $('edit-date').value = item?.date || '';
@@ -288,24 +287,39 @@ async function uploadFile(file, kind, onProgress) {
   }
   return record.id;
 }
-async function pickAssets(kind, input) {
-  const files = Array.from(input.files); input.value = '';
-  if (!files.length) return;
-  input.disabled = true;
+async function handleFiles(kind, fileList) {
+  const accept = kind === 'videos' ? 'video' : 'image';
+  let files = Array.from(fileList).filter(file => file.type.startsWith(accept + '/'));
+  if (kind === 'poster') files = files.slice(0, 1);
+  if (!files.length) { notice('文件类型不符。'); return; }
+  const drop = $(`${kind}-drop`);
+  drop.classList.add('uploading');
   try {
     for (const file of files) {
       notice(`正在上传 ${file.name}`);
-      const id = await uploadFile(file, kind === 'videos' ? 'video' : 'image', (done, total) => notice(`正在上传 ${file.name} ${Math.floor(done / total * 100)}%`));
+      const id = await uploadFile(file, accept, (done, total) => notice(`正在上传 ${file.name} ${Math.floor(done / total * 100)}%`));
       if (kind === 'poster') state.poster = id; else state[kind].push(id);
       renderAssets(kind);
     }
     notice('附件上传完成，请保存活动。');
   } catch (error) { notice(error.message); }
-  finally { input.disabled = false; }
+  finally { drop.classList.remove('uploading'); }
 }
-$('poster-file').onchange = event => pickAssets('poster', event.target);
-$('photos-file').onchange = event => pickAssets('photos', event.target);
-$('videos-file').onchange = event => pickAssets('videos', event.target);
+// 拖拽上传组件：拖入文件或点击选择。
+for (const kind of ['poster', 'photos', 'videos']) {
+  const drop = $(`${kind}-drop`), input = $(`${kind}-file`);
+  input.onclick = event => event.stopPropagation();
+  drop.onclick = () => input.click();
+  input.onchange = () => { handleFiles(kind, input.files); input.value = ''; };
+  drop.ondragover = event => { event.preventDefault(); drop.classList.add('dragover'); };
+  drop.ondragleave = () => drop.classList.remove('dragover');
+  drop.ondrop = event => { event.preventDefault(); drop.classList.remove('dragover'); handleFiles(kind, event.dataTransfer.files); };
+}
+// 日期年份限 4 位：截断超长年份输入（避免 6 位年份）。
+$('edit-date').addEventListener('input', () => {
+  const match = $('edit-date').value.match(/^(\d+)-(\d{2})-(\d{2})$/);
+  if (match && match[1].length > 4) $('edit-date').value = `${match[1].slice(0, 4)}-${match[2]}-${match[3]}`;
+});
 $('activity-form').onsubmit = async event => {
   event.preventDefault();
   const submit = $('save-activity'); submit.disabled = true;
@@ -314,7 +328,7 @@ $('activity-form').onsubmit = async event => {
     const attendees = state.editing?.attendees || [];
     const timeStart = $('edit-time-start').value, timeEnd = $('edit-time-end').value;
     if (timeEnd && !timeStart) { notice('请先填写活动开始时间。'); return; }
-    const data = {category_id: $('edit-category').value, title: $('edit-name').value, copy: $('edit-copy').value,
+    const data = {category_id: state.editing?.category_id || state.category?.id || state.categories[0]?.id || '', title: $('edit-name').value, copy: $('edit-copy').value,
       venue: $('edit-venue').value.trim(), date: $('edit-date').value,
       time: timeStart && timeEnd ? `${timeStart}-${timeEnd}` : timeStart,
       price: $('edit-price').value === '' ? null : Number($('edit-price').value), payee: $('edit-payee').value.trim(),
