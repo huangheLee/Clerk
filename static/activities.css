@@ -74,9 +74,17 @@ body.embedded main{max-width:none;width:min(100%,80rem);margin:0 auto;padding:cl
 #detail-page .detail-poster-block .poster{background:#f4f7f5;border-radius:8px;max-height:380px}
 #detail-page .gallery img,#detail-page .gallery video{width:min(100%,280px);height:180px;object-fit:cover;border-radius:8px;background:#eef2f0}
 /* 删除活动移至页面最底部：与正文用分隔线隔开，右对齐与顶部操作按钮呼应。 */
-.detail-danger-zone{display:flex;justify-content:flex-end;margin-top:28px;padding-top:18px;border-top:1px solid #e9eeeb}
+.detail-danger-zone{display:flex;justify-content:flex-end;gap:12px;margin-top:28px;padding-top:18px;border-top:1px solid #e9eeeb}
 .detail-meta{padding:16px 20px;gap:16px}
 .detail-meta dd{font-size:15px}
+/* 详情页参照编辑页：上方左（6 字段两行各三 + 文案）右（封面图），下方照片|视频。 */
+.detail-main{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);gap:24px;align-items:stretch}
+.detail-left{display:grid;gap:20px;min-width:0;align-content:start}
+#detail-page .detail-meta{grid-template-columns:repeat(3,minmax(0,1fr));margin:0}
+#detail-page .detail-poster-block{display:flex;flex-direction:column;padding:0;background:none;border:0}
+#detail-page .detail-poster-block .poster{flex:1;width:100%;height:100%;max-height:none;object-fit:contain;background:none;border:0;border-radius:8px}
+@media(max-width:780px){.detail-main{grid-template-columns:1fr}}
+@media(max-width:620px){#detail-page .detail-meta{grid-template-columns:1fr 1fr}}
 /* 报名表把备注紧邻操作列，签到表的名字和手写签到区域均分可用宽度。 */
 .attendees-table:not(.checkin){table-layout:fixed;width:100%}
 .attendees-table:not(.checkin) th:nth-child(1),.attendees-table:not(.checkin) td:nth-child(1){width:7%}

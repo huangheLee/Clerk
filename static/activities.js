@@ -165,6 +165,7 @@ function renderDetail(item) {
   if (ended) $('ended-badge').textContent = `已结束 · ${new Date(item.ended_at * 1000).toLocaleDateString('zh-CN')}`;
   $('detail-copy').textContent = item.copy || '暂无招募文案';
   const poster = $('detail-poster'); poster.hidden = !item.poster;
+  poster.closest('section').hidden = !item.poster;
   if (item.poster) { poster.src = assetReadUrl(item.poster); poster.title = '点击放大查看'; poster.onclick = () => openPoster(item.poster); }
   else poster.onclick = null;
   $('detail-photos').replaceChildren(...item.photos.map(id => { const img = element('img'); img.src = assetReadUrl(id); img.alt = '现场照片'; img.loading = 'lazy'; return img; }));

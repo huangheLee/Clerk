@@ -192,12 +192,12 @@ test('detail page swaps back into the heading and moves delete to the page botto
   assert.ok(!heading.includes('delete-activity'));
   // 删除活动独占页面最底部，且全页只出现一次。
   assert.equal(html.split('id="delete-activity"').length, 2);
-  const danger = '<div class="detail-danger-zone"><button id="delete-activity" type="button" class="danger">删除活动</button></div>';
+  const danger = '<div class="detail-danger-zone"><button id="end-activity" type="button" class="button secondary">结束活动</button><button id="delete-activity" type="button" class="danger">删除活动</button></div>';
   assert.ok(detail.includes(danger));
   assert.ok(detail.indexOf('detail-galleries') < detail.indexOf('detail-danger-zone'));
   assert.ok(detail.trimEnd().endsWith(danger + '\n  </section>'));
   const css = fs.readFileSync('static/activities.css', 'utf8');
-  assert.match(css, /\.detail-danger-zone\{display:flex;justify-content:flex-end;margin-top:28px;padding-top:18px;border-top:1px solid #e9eeeb\}/);
+  assert.match(css, /\.detail-danger-zone\{display:flex;justify-content:flex-end;gap:12px;margin-top:28px;padding-top:18px;border-top:1px solid #e9eeeb\}/);
 });
 
 test('detail back button returns to the activity category and delete still confirms', async () => {
