@@ -470,7 +470,7 @@ def new_group(name):
     return {"id": uuid.uuid4().hex, "name": name, "note": ""}
 
 
-TASK_GROUP_MENUS = ("transcription", "activities")
+TASK_GROUP_MENUS = ("workbench", "dictionary", "transcription", "activities", "files")
 
 
 def task_group_menus(value):

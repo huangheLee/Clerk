@@ -918,8 +918,9 @@
       await ensureTaskGroups();
       const groups = (await api("/api/task-groups")).task_groups;
       if (load !== workbenchLoad) return;
-      workbenchGroups = groups;
-      const group = groups.find(group => group.id === requestedGroup) || groups[0];
+      workbenchGroups = groups.filter(group => !group.menus || group.menus.includes("workbench"));
+      const group = workbenchGroups.find(group => group.id === requestedGroup) || workbenchGroups[0];
+      if (!group) { renderWorkbenchGroupTabs(); return; }
       const data = await api(`/api/workbench?group=${encodeURIComponent(group.id)}`);
       if (load !== workbenchLoad || $("library").hidden) return;
       workbenchGroupId = group.id;
@@ -3444,7 +3445,9 @@
     const host = $("dictionary-group-tabs");
     const scrollLeft = host.scrollLeft;
     const existing = new Map([...host.children].map(tab => [tab.dataset.group, tab]));
-    host.replaceChildren(...taskGroups.map(group => {
+    const configOpen = $("config-tab").getAttribute("aria-selected") === "true";
+    const visibleGroups = configOpen ? taskGroups : taskGroups.filter(group => !group.menus || group.menus.includes("dictionary"));
+    host.replaceChildren(...visibleGroups.map(group => {
       const tab = existing.get(group.id) || node("button", "dictionary-group-tab");
       tab.dataset.group = group.id;
       tab.textContent = group.name;
@@ -3719,9 +3722,10 @@
     if (!group) return;
     $("config-group-name").value = group.name;
     $("config-group-note").value = group.note || "";
-    const menus = group.menus || ["transcription", "activities"];
-    $("config-menu-transcription").checked = menus.includes("transcription");
-    $("config-menu-activities").checked = menus.includes("activities");
+    const menus = group.menus || ["workbench", "dictionary", "transcription", "activities", "files"];
+    for (const key of ["workbench", "dictionary", "transcription", "activities", "files"]) {
+      $("config-menu-" + key).checked = menus.includes(key);
+    }
     $("config-delete-group").hidden = taskGroups.length === 1;
     message("config-group-error");
   }
@@ -3732,7 +3736,8 @@
     if (!group) return;
     const name = $("config-group-name").value.trim();
     if (!name) { message("config-group-error", "请填写分组名称。"); return; }
-    const menus = ["transcription", "activities"].filter(key => $(`config-menu-${key}`).checked);
+    const menus = ["workbench", "dictionary", "transcription", "activities", "files"]
+      .filter(key => $("config-menu-" + key).checked);
     message("config-group-error");
     $("config-group-status").hidden = true;
     dictionaryGroupName = name;
@@ -3804,6 +3809,14 @@
     }
     for (const [key, panel] of Object.entries(dictionaryPanels)) panel.hidden = (key === "groups" ? !["groups", "rules"].includes(name) : key !== name);
     $("groups-panel").classList.toggle("show-rules", name === "rules");
+    if (name !== "config") {
+      const visible = taskGroups.filter(group => !group.menus || group.menus.includes("dictionary"));
+      if (!visible.some(group => group.name === dictionaryGroupName)) {
+        dictionaryGroupName = visible[0]?.name || "";
+        applyDictionaryGroup();
+      }
+    }
+    renderDictionaryGroupTabs();
     $("group-create").hidden = false;
     if (name === "prompts") setWorkflowPromptTab(activeWorkflowPromptKey);
     if (name === "templates") setWorkflowTemplateTab(activeWorkflowTemplateKey);
@@ -5493,8 +5506,9 @@
       await ensureTaskGroups();
       const groups = (await api("/api/task-groups")).task_groups;
       if (load !== fileCenterLoad) return;
-      fileCenterGroups = groups;
-      const group = groups.find(item => item.id === requested) || groups[0];
+      fileCenterGroups = groups.filter(group => !group.menus || group.menus.includes("files"));
+      const group = fileCenterGroups.find(item => item.id === requested) || fileCenterGroups[0];
+      if (!group) { renderFileCenterTabs(); return; }
       const data = await api("/api/files?group=" + encodeURIComponent(group.id));
       if (load !== fileCenterLoad || $("document-center").hidden) return;
       fileCenterGroupId = data.group_id;
