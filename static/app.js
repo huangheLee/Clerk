@@ -1509,22 +1509,24 @@ function route() {
   const isDocument = /^doc=[a-f0-9]{32}(?:-\d+)?(?:&correct=1)?$/.test(destination);
   const isActivities = destination === "activities";
   const isDocumentCenter = destination === "documents";
+  const isOrgs = destination === "orgs";
   const taskSection = history || Boolean(id);
   // 未匹配的地址仍落到工作台首页。
-  const isLibrary = !taskSection && !isDictionary && !isDocument && !isActivities && !isDocumentCenter;
+  const isLibrary = !taskSection && !isDictionary && !isDocument && !isActivities && !isDocumentCenter && !isOrgs;
   $("activities-panel").hidden = !isActivities;
   $("history").hidden = !history;
   $("task").hidden = !id;
   $("dictionary").hidden = !isDictionary;
   $("library").hidden = !isLibrary;
   $("document-center").hidden = !isDocumentCenter;
+  $("orgs").hidden = !isOrgs;
   for (const panel of ["document-fields", "document-top-actions", "document-editor", "document-sidebar", "sidebar-resizer", "version-tabs"]) {
     $(panel).hidden = !isDocument;
   }
   document.body.classList.toggle("document-page", isDocument);
   for (const [link, current] of [
     ["dictionary-link", isDictionary], ["activities-link", isActivities], ["history-link", taskSection],
-    ["directory-library-link", isLibrary], ["directory-documents-link", isDocumentCenter],
+    ["directory-library-link", isLibrary], ["directory-documents-link", isDocumentCenter], ["orgs-link", isOrgs],
   ]) {
     if (current) $(link).setAttribute("aria-current", "page");
     else $(link).removeAttribute("aria-current");

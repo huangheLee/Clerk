@@ -112,3 +112,70 @@ class TenancyTest(unittest.TestCase):
                 self.assertEqual(owner["nickname"], "旧昵称")
                 self.assertTrue(tenancy.verify_password(owner["password_hash"], "legacy-pass-9"))
                 self.assertTrue((jobs.DATA / "avatars" / f"{owner['id']}.png").is_file())
+
+
+class OrgManagementTest(unittest.TestCase):
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        data = patch.object(jobs, "DATA", Path(temp.name))
+        data.start()
+        self.addCleanup(data.stop)
+        env = patch.dict("os.environ", {"APP_PASSWORD": ""})
+        env.start()
+        self.addCleanup(env.stop)
+        tenancy.bootstrap()
+        tenancy.initialize_all()
+        self.client = app.app.test_client()
+        self.headers = {"X-ASR-Request": "1"}  # 开放模式下即所有者
+
+    def test_org_lifecycle_and_members(self):
+        created = self.client.post("/api/orgs", json={"name": "新组织"}, headers=self.headers)
+        self.assertEqual(created.status_code, 201)
+        org_id = created.json["id"]
+        renamed = self.client.put(f"/api/orgs/{org_id}", json={"name": "改名组织"}, headers=self.headers)
+        self.assertEqual(renamed.json["name"], "改名组织")
+        added = self.client.post(f"/api/orgs/{org_id}/members", headers=self.headers,
+                                 json={"username": "alice", "password": "pw123456", "role": "member", "nickname": "Alice"})
+        self.assertEqual(added.status_code, 201)
+        uid = added.json["id"]
+        dup = self.client.post(f"/api/orgs/{org_id}/members", headers=self.headers,
+                               json={"username": "alice", "password": "pw123456"})
+        self.assertEqual(dup.status_code, 409)
+        members = self.client.get(f"/api/orgs/{org_id}/members", headers=self.headers).json["members"]
+        self.assertEqual({m["username"] for m in members}, {"asr", "alice"})
+        promoted = self.client.put(f"/api/orgs/{org_id}/members/{uid}", json={"role": "admin"}, headers=self.headers)
+        self.assertEqual(promoted.json["role"], "admin")
+        reset = self.client.post(f"/api/orgs/{org_id}/members/{uid}/password",
+                                 json={"password": "newpw123"}, headers=self.headers)
+        self.assertEqual(reset.status_code, 200)
+        alice = app.app.test_client()
+        self.assertEqual(alice.post("/login", data={"username": "alice", "password": "newpw123", "next": "/"}).status_code, 303)
+        removed = self.client.delete(f"/api/orgs/{org_id}/members/{uid}", headers=self.headers)
+        self.assertEqual(removed.status_code, 200)
+        owner = tenancy.get_user_by_name("asr")
+        self.assertEqual(self.client.delete(f"/api/orgs/{org_id}/members/{owner['id']}", headers=self.headers).status_code, 403)
+
+    def test_member_cannot_manage(self):
+        org_id = self.client.post("/api/orgs", json={"name": "组织"}, headers=self.headers).json["id"]
+        uid = self.client.post(f"/api/orgs/{org_id}/members", headers=self.headers,
+                               json={"username": "bob", "password": "pw123456", "role": "member"}).json["id"]
+        bob = app.app.test_client()
+        bob.post("/login", data={"username": "bob", "password": "pw123456", "next": "/"})
+        self.assertEqual(bob.get(f"/api/orgs/{org_id}/members", headers=self.headers).status_code, 200)
+        self.assertEqual(bob.post(f"/api/orgs/{org_id}/members", headers=self.headers,
+                                  json={"username": "eve", "password": "pw123456"}).status_code, 403)
+        self.assertEqual(bob.put(f"/api/orgs/{org_id}", json={"name": "x"}, headers=self.headers).status_code, 403)
+        self.assertEqual(bob.put(f"/api/orgs/{org_id}/members/{uid}", json={"role": "admin"}, headers=self.headers).status_code, 403)
+
+    def test_switch_org_updates_session(self):
+        org_id = self.client.post("/api/orgs", json={"name": "第二组织"}, headers=self.headers).json["id"]
+        listed = self.client.get("/api/orgs", headers=self.headers).json
+        self.assertEqual(listed["current"], tenancy.DEFAULT_ORG)
+        self.assertEqual({o["org_id"] for o in listed["orgs"]}, {tenancy.DEFAULT_ORG, org_id})
+        switched = self.client.post("/api/session/org", json={"org_id": org_id}, headers=self.headers)
+        self.assertEqual(switched.status_code, 200)
+        self.assertEqual(self.client.get("/api/orgs", headers=self.headers).json["current"], org_id)
+        # 非成员组织拒绝切换。
+        outsider = tenancy.create_org("外部组织", None)
+        self.assertEqual(self.client.post("/api/session/org", json={"org_id": outsider}, headers=self.headers).status_code, 403)

@@ -31,6 +31,7 @@ import jobs
 import object_storage as storage
 import lake_assets
 import media
+import org_routes
 import tenancy
 from media import parse_url
 
@@ -42,6 +43,7 @@ tenancy.bootstrap()
 tenancy.initialize_all()
 app.register_blueprint(document_routes.bp)
 app.register_blueprint(activities.bp)
+app.register_blueprint(org_routes.bp)
 
 DIRECT_READ_PATH = re.compile(
     r"(?:/api/jobs/[a-f0-9]{32}/(?:files/\d+(?:/cover)?|outputs/\d+)"

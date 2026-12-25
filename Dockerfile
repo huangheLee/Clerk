@@ -15,7 +15,7 @@ COPY requirements.txt .
 # 服务器直连 pypi.org 下载缓慢，使用腾讯云内网 PyPI 镜像加速构建（与服务器 /etc/pip.conf 一致）。
 RUN pip install --no-cache-dir -i http://mirrors.tencentyun.com/pypi/simple \
     --trusted-host mirrors.tencentyun.com -r requirements.txt
-COPY object_storage.py migrate_storage.py app.py activities.py asr.py document_routes.py document_versions.py documents.py jobs.py lake_assets.py media.py publishing.py tenancy.py worker.py ./
+COPY object_storage.py migrate_storage.py app.py activities.py asr.py document_routes.py document_versions.py documents.py jobs.py lake_assets.py media.py org_routes.py publishing.py tenancy.py worker.py ./
 COPY static ./static
 
 USER asr

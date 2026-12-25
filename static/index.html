@@ -12,6 +12,7 @@
   <link rel="stylesheet" href="/static/profile.css">
   <script defer src="/static/app.js"></script>
   <script defer src="/static/profile.js"></script>
+  <script defer src="/static/orgs.js"></script>
   <script defer src="/static/paragraphs.js"></script>
   <script defer src="/static/lake-editor.js"></script>
   <script defer src="/static/workflow.js"></script>
@@ -114,6 +115,10 @@
             <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3h8l10 10-8 8L3 11ZM7 7h.01M15 3l7 7M16 21l6-6"/></svg>
             分组管理
           </a>
+          <a id="orgs-link" href="#orgs" class="directory-rules-link">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 21h18M5 21V7l7-4 7 4v14M9 9h.01M9 12h.01M9 15h.01M15 9h.01M15 12h.01M15 15h.01"/></svg>
+            组织管理
+          </a>
           <a id="activities-link" href="#activities" class="directory-rules-link">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 22V3M4 4c5-5 10 5 16 0v12c-6 5-11-5-16 0"/></svg>
             线下活动
@@ -191,6 +196,53 @@
       <section id="activities-panel" aria-label="线下活动" hidden>
         <iframe id="activities-frame" title="线下活动类别与详情" src="/activities?embed=1" loading="lazy"></iframe>
       </section>
+      <section id="orgs" class="library-content" aria-label="组织管理" hidden>
+        <div class="dictionary-toolbar">
+          <div class="dictionary-group-nav orgs-switch-nav">
+            <label class="orgs-switch-label">当前组织<select id="orgs-switch" aria-label="切换组织"></select></label>
+          </div>
+          <div class="dictionary-actions-panel">
+            <button id="orgs-rename" class="button secondary" type="button">重命名</button>
+            <button id="orgs-create" class="button secondary" type="button">新建组织</button>
+            <button id="orgs-add-member" class="button" type="button">添加成员</button>
+          </div>
+        </div>
+        <p id="orgs-message" class="meta" role="status"></p>
+        <div class="table-wrap">
+          <table class="orgs-table">
+            <thead><tr><th>昵称</th><th>账号</th><th>角色</th><th>操作</th></tr></thead>
+            <tbody id="orgs-members"></tbody>
+          </table>
+        </div>
+      </section>
+      <dialog id="orgs-member-dialog" aria-labelledby="orgs-member-title">
+        <form id="orgs-member-form" method="dialog">
+          <h2 id="orgs-member-title">添加成员</h2>
+          <label>账号<input id="orgs-member-username" maxlength="40" required autocomplete="off" placeholder="字母、数字、下划线、点或连字符"></label>
+          <label>昵称<input id="orgs-member-nickname" maxlength="40" autocomplete="off"></label>
+          <label>初始密码<input id="orgs-member-password" type="text" minlength="6" maxlength="128" required autocomplete="off"></label>
+          <label>角色<select id="orgs-member-role"><option value="member">成员</option><option value="admin">管理员</option></select></label>
+          <p id="orgs-member-error" class="meta" role="alert"></p>
+          <div class="orgs-dialog-actions"><button type="button" id="orgs-member-cancel" class="button secondary">取消</button><button type="submit" class="button">创建</button></div>
+        </form>
+      </dialog>
+      <dialog id="orgs-password-dialog" aria-labelledby="orgs-password-title">
+        <form id="orgs-password-form" method="dialog">
+          <h2 id="orgs-password-title">重置密码</h2>
+          <p id="orgs-password-who" class="meta"></p>
+          <label>新密码<input id="orgs-password-value" type="text" minlength="6" maxlength="128" required autocomplete="off"></label>
+          <p id="orgs-password-error" class="meta" role="alert"></p>
+          <div class="orgs-dialog-actions"><button type="button" id="orgs-password-cancel" class="button secondary">取消</button><button type="submit" class="button">重置</button></div>
+        </form>
+      </dialog>
+      <dialog id="orgs-name-dialog" aria-labelledby="orgs-name-title">
+        <form id="orgs-name-form" method="dialog">
+          <h2 id="orgs-name-title">新建组织</h2>
+          <label>组织名称<input id="orgs-name-value" maxlength="60" required autocomplete="off"></label>
+          <p id="orgs-name-error" class="meta" role="alert"></p>
+          <div class="orgs-dialog-actions"><button type="button" id="orgs-name-cancel" class="button secondary">取消</button><button type="submit" class="button">确定</button></div>
+        </form>
+      </dialog>
       <section id="library" class="library-content" aria-label="工作台" hidden>
         <div class="dictionary-toolbar workbench-toolbar">
           <div class="dictionary-group-nav">
