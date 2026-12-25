@@ -165,7 +165,7 @@ def remove_category(key):
 def list_activities(key):
     with closing(jobs.connection()) as db:
         category(db, key)
-        rows = db.execute('SELECT id, title, poster, updated, attendees, venue, date, time, price, payee FROM activities WHERE category_id=? ORDER BY updated DESC', (key,)).fetchall()
+        rows = db.execute('SELECT id, title, poster, updated, attendees, venue, date, time, price, payee FROM activities WHERE category_id=? ORDER BY (date = \'\') ASC, date DESC, updated DESC', (key,)).fetchall()
     return {'items': [{'id': r[0], 'title': r[1], 'poster': r[2], 'updated': r[3],
                        'attendee_count': len(json.loads(r[4])), 'venue': r[5], 'date': r[6], 'time': r[7],
                        'price': r[8], 'payee': r[9]} for r in rows]}

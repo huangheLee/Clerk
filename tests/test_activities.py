@@ -62,6 +62,15 @@ class ActivitiesTest(unittest.TestCase):
         self.assertEqual(self.request('GET', f'/api/activity-assets/{poster}').status_code, 404)
         self.assertEqual(self.request('DELETE', f'/api/activity-categories/{category}').status_code, 200)
 
+    def test_activities_list_sorted_by_date_desc(self):
+        category = self.request('POST', '/api/activity-categories', json={'name': '排序测试'}).json['id']
+        base = {'category_id': category, 'copy': '', 'poster': None, 'photos': [], 'videos': [], 'attendees': []}
+        for title, date in [('早', '2026-01-01'), ('无日期', ''), ('晚', '2026-12-01'), ('中', '2026-06-01')]:
+            self.assertEqual(self.request('POST', '/api/activities', json={**base, 'title': title, 'date': date}).status_code, 201)
+        items = self.request('GET', f'/api/activity-categories/{category}/activities').json['items']
+        # 活动日期倒序，无日期排最后。
+        self.assertEqual([i['title'] for i in items], ['晚', '中', '早', '无日期'])
+
     def test_invalid_media_and_registration_rejected(self):
         category = self.request('POST', '/api/activity-categories', json={'name': '读书会'}).json['id']
         base = {'category_id': category, 'title': '活动', 'copy': '', 'poster': None, 'photos': [], 'videos': [], 'attendees': []}
