@@ -1003,6 +1003,7 @@ a.task-file-name:hover { text-decoration-thickness: 2px; color: var(--green); }
 .orgs-dialog-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 4px; }
 #orgs-member-error, #orgs-password-error, #orgs-name-error { color: var(--error); min-height: 18px; margin: 0; }
 .directory-rules-link {
+  position: relative;
   display: flex;
   align-items: center;
   gap: 8px;
@@ -2558,9 +2559,9 @@ a.task-file-name:hover { text-decoration-thickness: 2px; color: var(--green); }
 #activities-panel { grid-area: 2 / 2 / 3 / -1; min-width: 0; overflow: hidden; }
 #activities-frame { display: block; width: 100%; min-height: calc(100dvh - 64px); border: 0; background: #fff; }
 @media (max-width: 780px) { #activities-panel { grid-area: 2 / 1; } }
-.directory-external-label { position: relative; white-space: nowrap; }
-/* 外链标记固定显示（不再仅悬浮可见）。 */
-.directory-rules-link .directory-external-mark { position: absolute; right: -13px; top: 50%; width: 11px; height: 11px; color: var(--muted); stroke-width: 1.8; opacity: 1; pointer-events: none; transform: translateY(-50%); }
+.directory-external-label { white-space: nowrap; }
+/* 外链箭头固定显示，靠右与加号按钮对齐（锚定整行链接而非文字标签）。 */
+.directory-rules-link .directory-external-mark { position: absolute; right: 9px; top: 50%; width: 11px; height: 11px; color: var(--muted); stroke-width: 1.8; opacity: 1; pointer-events: none; transform: translateY(-50%); }
 /* 整理规则 tab 组：单行等宽，不折行不横向滚动，字号小于分组 tab */
 .dictionary-tabs { flex-wrap: nowrap; width: min(100%, 400px); height: 50px; padding: 4px; }
 .dictionary-tab { flex: 1 1 0; min-width: 0; height: 100%; padding: 0 8px; display: inline-flex; align-items: center; justify-content: center; font-size: 14px; text-align: center; }
