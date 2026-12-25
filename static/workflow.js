@@ -1272,11 +1272,23 @@
       }
     } else if (widget.type === "zone") {
       body = node("div", "workbench-body workbench-zone-body");
+      const childSteps = widget.style === "steps" && widget.children.length > 0;
+      if (childSteps) card.classList.add("workbench-zone-steps");
       const hasContent = widget.style && widget.style !== "grid"
         ? widget.items?.length
         : widget.rows?.some(row => row.some(cell => cell.text || cell.url));
-      if (hasContent) body.append(renderTableContent(widget));
-      body.append(...widget.children.map((child) => workbenchWidgetCard(child, true)));
+      if (hasContent && !childSteps) body.append(renderTableContent(widget));
+      if (childSteps) {
+        const steps = node("ol", "workbench-steps workbench-card-steps");
+        widget.children.forEach((child, index) => {
+          const step = node("li", "workbench-step workbench-step-card");
+          step.append(node("span", "workbench-step-num", String(index + 1)), workbenchWidgetCard(child, true));
+          steps.append(step);
+        });
+        body.append(steps);
+      } else {
+        body.append(...widget.children.map((child) => workbenchWidgetCard(child, true)));
+      }
       if (!widget.children.length && !hasContent) body.append(node("p", "meta workbench-zone-hint", "把卡片拖到这里归组"));
     } else if (widget.type === "text") {
       body = node("div", "workbench-body");
@@ -1385,12 +1397,15 @@
           if (zoneEl && zoneEl !== card) {
             hoverZone = zoneEl.dataset.widget;
             zoneEl.classList.add("drop-target");
-            const childEl = under.closest(".workbench-child");
+            const childEl = under.closest(".workbench-child")
+              || under.closest(".workbench-step-card")?.querySelector(".workbench-child");
             if (childEl && childEl !== card && zoneEl.contains(childEl)) {
               hoverChild = childEl.dataset.widget;
               const rect = childEl.getBoundingClientRect();
-              hoverBefore = moveEvent.clientY < rect.top + rect.height / 2;
-              childEl.classList.add(hoverBefore ? "drop-before" : "drop-after");
+              hoverBefore = zoneEl.classList.contains("workbench-zone-steps")
+                ? moveEvent.clientX < rect.left + rect.width / 2
+                : moveEvent.clientY < rect.top + rect.height / 2;
+              (childEl.closest(".workbench-step-card") || childEl).classList.add(hoverBefore ? "drop-before" : "drop-after");
             }
           }
         }
