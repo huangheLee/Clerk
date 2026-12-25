@@ -1,4 +1,4 @@
-asr.zijing.org.cn {
+admin.zijing.org.cn {
 	encode zstd gzip
 
 	# 手机扫码上传：流式转发请求体，进度实时可见

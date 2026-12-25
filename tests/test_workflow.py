@@ -80,18 +80,18 @@ class WorkflowTest(unittest.TestCase):
             self.assertEqual(response.status_code, 201, response.get_data(as_text=True))
             url = "/api/jobs/" + response.json["id"] + "/files/0"
             self.assertTrue(response.json["upload_token"])
-            preflight = self.client.options(url, headers={"Origin": "https://asr.zijing.org.cn"})
+            preflight = self.client.options(url, headers={"Origin": "https://admin.zijing.org.cn"})
             self.assertEqual(preflight.status_code, 204)
-            self.assertEqual(preflight.headers["Access-Control-Allow-Origin"], "https://asr.zijing.org.cn")
+            self.assertEqual(preflight.headers["Access-Control-Allow-Origin"], "https://admin.zijing.org.cn")
             denied = self.client.put(url, data=b"test", headers={**self.headers, "Upload-Offset": "0"})
             self.assertEqual(denied.status_code, 401)
             accepted = self.client.put(url, data=b"test", headers={
                 **self.headers, "Upload-Offset": "0", "X-Upload-Token": response.json["upload_token"],
-                "Origin": "https://asr.zijing.org.cn",
+                "Origin": "https://admin.zijing.org.cn",
             })
             self.assertEqual(accepted.status_code, 200, accepted.get_data(as_text=True))
             self.assertEqual(accepted.json["offset"], 4)
-            self.assertEqual(accepted.headers["Access-Control-Allow-Origin"], "https://asr.zijing.org.cn")
+            self.assertEqual(accepted.headers["Access-Control-Allow-Origin"], "https://admin.zijing.org.cn")
             visible = self.client.get("/api/jobs/" + response.json["id"], headers={"Authorization": auth})
             self.assertNotIn("upload_token", visible.json)
 
@@ -113,10 +113,10 @@ class WorkflowTest(unittest.TestCase):
             ticket = config["direct_read_ticket"]
             self.assertEqual(self.client.get(path + "?preview=1").status_code, 401)
             preview = self.client.get(path + "?preview=1&ticket=" + ticket, headers={
-                "Origin": "https://asr.zijing.org.cn", "Range": "bytes=1-2"}, base_url="https://82.157.5.60")
+                "Origin": "https://admin.zijing.org.cn", "Range": "bytes=1-2"}, base_url="https://82.157.5.60")
             self.assertEqual(preview.status_code, 206)
             self.assertEqual(preview.data, b"es")
-            self.assertEqual(preview.headers["Access-Control-Allow-Origin"], "https://asr.zijing.org.cn")
+            self.assertEqual(preview.headers["Access-Control-Allow-Origin"], "https://admin.zijing.org.cn")
             self.assertEqual(self.client.get(path + "?ticket=bad").status_code, 401)
             self.assertEqual(self.client.get("/api/config?ticket=" + ticket).status_code, 401)
 

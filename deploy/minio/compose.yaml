@@ -11,7 +11,7 @@ services:
       TZ: Asia/Shanghai
       MINIO_ROOT_USER: ${MINIO_ROOT_USER:?Set MINIO_ROOT_USER}
       MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:?Set MINIO_ROOT_PASSWORD}
-      MINIO_API_CORS_ALLOW_ORIGIN: https://asr.zijing.org.cn
+      MINIO_API_CORS_ALLOW_ORIGIN: https://admin.zijing.org.cn
       MINIO_BROWSER_REDIRECT_URL: https://files.zijing.org.cn/console/
     volumes:
       - /data/app/minio/data:/data

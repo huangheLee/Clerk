@@ -249,16 +249,16 @@ def logout():
 
 @app.after_request
 def headers(response):
-    if (request.headers.get("Origin") == "https://asr.zijing.org.cn"
+    if (request.headers.get("Origin") == "https://admin.zijing.org.cn"
             and re.fullmatch(r"/api/jobs/[a-f0-9]{32}/files/\d+", request.path)):
-        response.headers["Access-Control-Allow-Origin"] = "https://asr.zijing.org.cn"
+        response.headers["Access-Control-Allow-Origin"] = "https://admin.zijing.org.cn"
         response.headers["Access-Control-Allow-Methods"] = "PUT, OPTIONS"
         response.headers["Access-Control-Allow-Headers"] = "Content-Type, Upload-Offset, X-Upload-Token, X-ASR-Request"
         response.headers["Vary"] = "Origin"
     response.headers["X-Content-Type-Options"] = "nosniff"
     if request.method in {"GET", "HEAD"} and DIRECT_READ_PATH.fullmatch(request.path):
-        if request.headers.get("Origin") == "https://asr.zijing.org.cn":
-            response.headers["Access-Control-Allow-Origin"] = "https://asr.zijing.org.cn"
+        if request.headers.get("Origin") == "https://admin.zijing.org.cn":
+            response.headers["Access-Control-Allow-Origin"] = "https://admin.zijing.org.cn"
             response.headers["Vary"] = "Origin"
     response.headers["Referrer-Policy"] = "no-referrer"
     if request.path.startswith(("/m/", "/api/upload-sessions")):

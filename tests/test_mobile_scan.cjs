@@ -5,7 +5,7 @@ const {test} = require('node:test');
 const {execFileSync} = require('node:child_process');
 const jsQR = require('../static/vendor/jsqr.js');
 const source = fs.readFileSync('static/mobile-scan.js', 'utf8');
-const origin = 'https://asr.zijing.org.cn';
+const origin = 'https://admin.zijing.org.cn';
 const path = '/m/' + 'a'.repeat(32);
 const target = origin + '/m/' + 'b'.repeat(32) + '?t=' + 'c'.repeat(32) + '&e=4102444800&s=' + 'd'.repeat(64);
 

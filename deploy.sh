@@ -26,7 +26,10 @@ if [ "$(git rev-parse HEAD)" != "$1" ]; then
     exit 1
 fi
 git log -1 --oneline
-install -m 0644 deploy/nginx/asr.zijing.org.cn.conf /etc/nginx/conf.d/asr.zijing.org.cn.conf
+install -m 0644 deploy/nginx/admin.zijing.org.cn.conf /etc/nginx/conf.d/admin.zijing.org.cn.conf
+# 域名已更换为 admin：移除旧 conf，避免重复的 log_format 导致 nginx -t 失败。
+# 旧域名的 Host 仍由默认 server（admin conf）兜底转发，过渡期不中断。
+rm -f /etc/nginx/conf.d/asr.zijing.org.cn.conf
 install -m 0644 deploy/nginx/upload-ip.conf /etc/nginx/conf.d/upload-ip.conf
 install -d /etc/letsencrypt/renewal-hooks/deploy
 printf '%s\n' '#!/bin/sh' 'systemctl reload nginx' > /etc/letsencrypt/renewal-hooks/deploy/reload-nginx.sh

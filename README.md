@@ -1,6 +1,6 @@
 # 紫荆转录工作台
 
-手机和电脑均可使用，公网入口配置为 `https://asr.zijing.org.cn`。浏览器可将工作台添加到主屏幕或安装为应用，具体入口随浏览器而异。
+手机和电脑均可使用，公网入口配置为 `https://admin.zijing.org.cn`。浏览器可将工作台添加到主屏幕或安装为应用，具体入口随浏览器而异。
 
 ## 本机启动
 
@@ -15,7 +15,7 @@ docker compose up -d --build
 
 ## 公网部署
 
-将 `asr.zijing.org.cn` 的 DNS 记录指向部署服务器，并确保公网可以访问服务器的 TCP 80 和 443 端口。使用 AAAA 记录时，服务器也需要具备相应的 IPv6 连通性。
+将 `admin.zijing.org.cn` 的 DNS 记录指向部署服务器，并确保公网可以访问服务器的 TCP 80 和 443 端口。使用 AAAA 记录时，服务器也需要具备相应的 IPv6 连通性。
 
 在服务器的 `.env` 设置 `TOKEN_PLAN_API_KEY`、`APP_USER` 和 `APP_PASSWORD` 后执行以下命令。Caddy 会为域名签发和续期 HTTPS 证书。网站使用共享的部署账号，访问者可通过任务链接和该账号查看对应任务及结果。
 
