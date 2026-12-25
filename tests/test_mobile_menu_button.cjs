@@ -27,7 +27,7 @@ test('the directory toggle is the animated hamburger placed after the icon nav',
   assert.ok(css.includes('.topbar-quick-link[aria-current="page"]'));
 });
 
-test('mobile drawer head shows the avatar and an X close button, brand row hidden', () => {
+test('mobile drawer head shows the avatar and an X close button, desktop brand actions hidden', () => {
   const head = html.slice(html.indexOf('class="mobile-directory-head"'), html.indexOf('id="document-directory"'));
   assert.ok(!head.includes('选择页面'));
   assert.ok(head.includes('id="directory-avatar-mobile"'));
@@ -38,7 +38,7 @@ test('mobile drawer head shows the avatar and an X close button, brand row hidde
   assert.ok(!close.includes('>关闭</button>'));
   const css = fs.readFileSync('static/style.css', 'utf8');
   const mobile = css.slice(css.lastIndexOf('@media (max-width: 780px)'));
-  assert.ok(mobile.includes('.directory-brand { display: none; }'));
+  assert.ok(mobile.includes('.directory-brand-actions { display: none; }'));
   assert.ok(mobile.includes('margin-inline-end: auto;'));
   // 头像右侧显示昵称。
   assert.ok(head.includes('id="mobile-nickname"'));

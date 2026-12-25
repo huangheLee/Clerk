@@ -27,6 +27,17 @@ def _require(org_id, *roles):
     return role
 
 
+def _can_manage_orgs():
+    return request.org == tenancy.DEFAULT_ORG and (
+        request.user.get("superuser") or request.role == "admin"
+    )
+
+
+def _require_admin_grant(org_id, *roles):
+    if org_id == tenancy.DEFAULT_ORG and "admin" in roles and not request.user.get("superuser"):
+        abort(403, "默认组织的管理员权限由 admin 分配。")
+
+
 def _valid_password(password):
     return isinstance(password, str) and 6 <= len(password) <= 128 and not any(ord(c) < 32 for c in password)
 
@@ -38,11 +49,15 @@ def _valid_name(name, limit=60):
 @bp.get("/api/orgs")
 def list_orgs():
     orgs = tenancy.all_orgs() if request.user.get("superuser") else tenancy.memberships(request.user["id"])
-    return {"orgs": orgs, "current": request.org}
+    return {"orgs": orgs, "current": request.org,
+            "can_manage_orgs": _can_manage_orgs(),
+            "can_assign_default_admin": request.org != tenancy.DEFAULT_ORG or bool(request.user.get("superuser"))}
 
 
 @bp.post("/api/orgs")
 def create_org():
+    if not _can_manage_orgs():
+        abort(403, "请在默认组织中使用组织管理权限。")
     data = request.get_json(silent=True) or {}
     name = data.get("name")
     if not _valid_name(name):
@@ -89,6 +104,7 @@ def add_member(org_id):
         return jsonify(error="密码须为 6–128 个字符，且不能包含控制字符。"), 400
     if role not in ("admin", "member"):
         return jsonify(error="角色无效。"), 400
+    _require_admin_grant(org_id, role)
     if not _valid_name(nickname, 40):
         return jsonify(error="昵称须为 1–40 个字符。"), 400
     if tenancy.get_user_by_name(username):
@@ -108,6 +124,8 @@ def set_role(org_id, user_id):
     target = tenancy.role_in(user_id, org_id)
     if target is None:
         abort(404, "成员不存在。")
+    if role != target:
+        _require_admin_grant(org_id, role, target)
     # 所有者角色只能由所有者授予/撤销；管理员不能改动所有者。
     if (role == "owner" or target == "owner") and actor != "owner":
         abort(403, "只有所有者可以管理所有者角色。")
@@ -124,8 +142,10 @@ def set_role(org_id, user_id):
 @bp.post("/api/orgs/<org_id>/members/<user_id>/password")
 def reset_password(org_id, user_id):
     _require(org_id, "owner", "admin")
-    if tenancy.role_in(user_id, org_id) is None:
+    target = tenancy.role_in(user_id, org_id)
+    if target is None:
         abort(404, "成员不存在。")
+    _require_admin_grant(tenancy.DEFAULT_ORG, tenancy.role_in(user_id, tenancy.DEFAULT_ORG))
     data = request.get_json(silent=True) or {}
     password = data.get("password")
     if not _valid_password(password):
@@ -141,6 +161,7 @@ def remove_member(org_id, user_id):
     target = tenancy.role_in(user_id, org_id)
     if target is None:
         abort(404, "成员不存在。")
+    _require_admin_grant(org_id, target)
     if target == "owner":
         abort(403, "不能移除所有者，请先转移所有权。")
     if actor != "owner" and target == "admin":

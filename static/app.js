@@ -1509,7 +1509,9 @@ function route() {
   const isDocument = /^doc=[a-f0-9]{32}(?:-\d+)?(?:&correct=1)?$/.test(destination);
   const isActivities = destination === "activities";
   const isDocumentCenter = destination === "documents";
-  const isOrgs = destination === "orgs";
+  const isOrgManagement = destination === "orgs" && !$("orgs-link").hidden;
+  const isOrgMembers = destination === "org-members";
+  const isOrgs = isOrgManagement || isOrgMembers;
   const taskSection = history || Boolean(id);
   // 未匹配的地址仍落到工作台首页。
   const isLibrary = !taskSection && !isDictionary && !isDocument && !isActivities && !isDocumentCenter && !isOrgs;
@@ -1526,7 +1528,7 @@ function route() {
   document.body.classList.toggle("document-page", isDocument);
   for (const [link, current] of [
     ["dictionary-link", isDictionary], ["activities-link", isActivities], ["history-link", taskSection],
-    ["directory-library-link", isLibrary], ["directory-documents-link", isDocumentCenter], ["orgs-link", isOrgs],
+    ["directory-library-link", isLibrary], ["directory-documents-link", isDocumentCenter], ["orgs-link", isOrgManagement], ["org-members-link", isOrgMembers],
   ]) {
     if (current) $(link).setAttribute("aria-current", "page");
     else $(link).removeAttribute("aria-current");

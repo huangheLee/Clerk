@@ -925,7 +925,8 @@ a.task-file-name:hover { text-decoration-thickness: 2px; color: var(--green); }
   min-height: 34px;
   padding: 0 8px;
 }
-.directory-brand-name { color: var(--ink); font-size: 15px; font-weight: 700; }
+.directory-brand-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink); font-size: 15px; font-weight: 700; text-decoration: none; }
+.directory-brand-name:hover { color: var(--green-dark); text-decoration: underline; }
 .directory-avatar {
   display: grid;
   place-items: center;
@@ -997,7 +998,7 @@ a.task-file-name:hover { text-decoration-thickness: 2px; color: var(--green); }
 #orgs-member-form, #orgs-password-form, #orgs-name-form { display: grid; gap: 14px; }
 #orgs-member-form h2, #orgs-password-form h2, #orgs-name-form h2 { margin: 0 0 4px; font-size: 18px; }
 #orgs-member-form label, #orgs-password-form label, #orgs-name-form label { display: grid; gap: 6px; font-size: 14px; font-weight: 600; }
-#orgs-member-form input, #orgs-password-form input, #orgs-name-form input, #orgs-member-form select { font: inherit; padding: 9px; border: 1px solid #bdcdc3; border-radius: 8px; }
+#orgs-member-form input, #orgs-password-form input, #orgs-name-form input, #orgs-member-form select { font: inherit; padding: 9px; border: 1px solid #bdcdc3; border-radius: 8px; box-shadow: none; }
 .orgs-dialog-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 4px; }
 #orgs-member-error, #orgs-password-error, #orgs-name-error { color: var(--error); min-height: 18px; margin: 0; }
 .directory-rules-link {
@@ -2724,8 +2725,8 @@ a.workbench-link-card:hover { border-color: var(--green); background: #eef7f2; }
   .mobile-directory-head .directory-avatar img { width: 100%; height: 100%; object-fit: cover; border-radius: 50%; }
   .directory-close-x { display: inline-grid; place-items: center; width: 53px; min-height: 36px; padding: 0; border: 1px solid var(--line); border-radius: 8px; background: #fff; color: var(--muted); cursor: pointer; }
   .directory-close-x:hover { background: var(--pale); color: var(--green-dark); }
-  /* 移动端隐藏品牌行（自媒体工作台），头像已移至抽屉头部。 */
-  .directory-brand { display: none; }
+  /* 移动端头像已移至抽屉头部。 */
+  .directory-brand-actions { display: none; }
   #document-directory { height: auto; min-height: 0; padding-bottom: 24px; }
   #directory-list { max-height: none; overflow: visible; }
   #directory-add-menu { z-index: 25; }

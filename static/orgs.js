@@ -4,7 +4,7 @@
   const section = $("orgs");
   if (!section) return;
   const ROLE_LABEL = {owner: "所有者", admin: "管理员", member: "成员"};
-  let current = null, role = null, orgs = [], members = [];
+  let current = null, role = null, orgs = [], canAssignAdmin = false;
 
   async function orgFetch(path, options = {}) {
     const response = await fetch(path, {...options, headers: {"X-ASR-Request": "1", ...(options.headers || {})}});
@@ -26,7 +26,7 @@
     }));
   }
 
-  function renderMembers() {
+  function renderMembers(members) {
     const rows = members.map(m => {
       const tr = document.createElement("tr");
       const nickname = document.createElement("td"); nickname.textContent = m.nickname;
@@ -37,10 +37,12 @@
       for (const value of ["owner", "admin", "member"]) {
         const option = document.createElement("option");
         option.value = value; option.textContent = ROLE_LABEL[value]; option.selected = m.role === value;
+        option.disabled = (value === "owner" && role !== "owner") || (value === "admin" && !canAssignAdmin);
         select.append(option);
       }
       // 所有者角色仅所有者可改；管理员不能改所有者。
-      select.disabled = !canManage() || (m.role === "owner" && role !== "owner");
+      const protectedAdmin = m.role === "admin" && !canAssignAdmin;
+      select.disabled = !canManage() || protectedAdmin || (m.role === "owner" && role !== "owner");
       select.onchange = async () => {
         try { await orgFetch(`/api/orgs/${current}/members/${m.id}`, {method: "PUT", headers: {"Content-Type": "application/json"}, body: JSON.stringify({role: select.value})}); await load(); }
         catch (error) { message(error.message); select.value = m.role; }
@@ -48,13 +50,13 @@
       roleCell.append(select);
       const actions = document.createElement("td");
       actions.className = "orgs-row-actions";
-      if (canManage()) {
+      if (canManage() && !protectedAdmin) {
         const reset = document.createElement("button");
         reset.type = "button"; reset.className = "button secondary"; reset.textContent = "重置密码";
         reset.onclick = () => openPassword(m);
         actions.append(reset);
       }
-      if (canManage() && m.role !== "owner" && !(m.role === "admin" && role !== "owner")) {
+      if (canManage() && !protectedAdmin && m.role !== "owner" && !(m.role === "admin" && role !== "owner")) {
         const remove = document.createElement("button");
         remove.type = "button"; remove.className = "button secondary danger"; remove.textContent = "移除";
         remove.onclick = async () => {
@@ -70,24 +72,46 @@
     $("orgs-members").replaceChildren(...rows);
   }
 
+  const onOrgPage = () => location.hash === "#orgs" || location.hash === "#org-members";
+
   async function load() {
     try {
       const data = await orgFetch("/api/orgs");
-      orgs = data.orgs; current = data.current;
-      role = orgs.find(o => o.org_id === current)?.role || null;
+      orgs = data.orgs;
+      current = data.current;
+      const organization = orgs.find(o => o.org_id === current);
+      role = organization?.role;
+      canAssignAdmin = data.can_assign_default_admin;
+      const nameLink = $("org-members-link");
+      nameLink.textContent = organization?.name || "";
+      nameLink.title = organization?.name || "";
+      nameLink.hidden = !organization;
+      const managementLink = $("orgs-link");
+      const hideManagement = !data.can_manage_orgs;
+      const visibilityChanged = managementLink.hidden !== hideManagement;
+      managementLink.hidden = hideManagement;
+      if (location.hash === "#orgs" && visibilityChanged) route();
+      if (!onOrgPage() || (location.hash === "#orgs" && managementLink.hidden)) return;
+      section.setAttribute("aria-label", location.hash === "#orgs" ? "组织管理" : "组织成员");
       renderSwitch();
-      const result = await orgFetch(`/api/orgs/${current}/members`);
-      members = result.members;
-      renderMembers();
+      $("orgs-create").hidden = location.hash !== "#orgs";
       $("orgs-rename").hidden = !canManage();
       $("orgs-add-member").hidden = !canManage();
+      $("orgs-member-role").querySelector('[value="admin"]').disabled = !canAssignAdmin;
+      const result = await orgFetch(`/api/orgs/${current}/members`);
+      renderMembers(result.members);
       message("");
     } catch (error) { message(error.message); }
   }
 
+  function reloadMembers() {
+    history.replaceState(null, "", "#org-members");
+    location.reload();
+  }
+
   // 切换组织：重签会话后整页刷新，使所有模块加载该组织数据。
   $("orgs-switch").onchange = async event => {
-    try { await orgFetch("/api/session/org", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({org_id: event.target.value})}); location.reload(); }
+    try { await orgFetch("/api/session/org", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({org_id: event.target.value})}); reloadMembers(); }
     catch (error) { message(error.message); event.target.value = current; }
   };
 
@@ -110,7 +134,7 @@
       if (nameMode === "create") {
         const created = await orgFetch("/api/orgs", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({name})});
         await orgFetch("/api/session/org", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({org_id: created.id})});
-        location.reload();
+        reloadMembers();
       } else {
         await orgFetch(`/api/orgs/${current}`, {method: "PUT", headers: {"Content-Type": "application/json"}, body: JSON.stringify({name})});
         $("orgs-name-dialog").close();
@@ -160,6 +184,9 @@
     } catch (error) { $("orgs-password-error").textContent = error.message; }
   };
 
-  window.addEventListener("hashchange", () => { if (location.hash.slice(1) === "orgs") load(); });
-  if (location.hash.slice(1) === "orgs") load();
+  window.addEventListener("hashchange", () => {
+    $("orgs-create").hidden = location.hash !== "#orgs" || $("orgs-link").hidden;
+    if (onOrgPage()) load();
+  });
+  load();
 })();

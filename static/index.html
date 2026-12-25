@@ -90,7 +90,7 @@
         </div>
         <nav id="document-directory" class="document-directory" aria-labelledby="directory-title">
           <div class="directory-brand">
-            <span class="directory-brand-name">自媒体工作台</span>
+            <a id="org-members-link" class="directory-brand-name" href="#org-members" hidden></a>
             <div class="directory-brand-actions">
               <button id="directory-avatar" class="directory-avatar" type="button" title="用户资料" aria-label="用户资料" aria-haspopup="dialog">
                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm0 2c-4.42 0-8 2.24-8 5v1h16v-1c0-2.76-3.58-5-8-5Z"/></svg>
@@ -115,8 +115,12 @@
             <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3h8l10 10-8 8L3 11ZM7 7h.01M15 3l7 7M16 21l6-6"/></svg>
             分组管理
           </a>
-          <a id="orgs-link" href="#orgs" class="directory-rules-link">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 21h18M5 21V7l7-4 7 4v14M9 9h.01M9 12h.01M9 15h.01M15 9h.01M15 12h.01M15 15h.01"/></svg>
+          <a id="orgs-link" href="#orgs" class="directory-rules-link" hidden>
+            <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="12" cy="7" r="3"/>
+              <path d="M6.5 21v-3a5.5 5.5 0 0 1 11 0v3"/>
+              <path d="M5.5 4.5a2.5 2.5 0 0 0 0 5 M18.5 4.5a2.5 2.5 0 0 1 0 5 M4.5 13A4.5 4.5 0 0 0 1 17.5V20 M19.5 13a4.5 4.5 0 0 1 3.5 4.5V20"/>
+            </svg>
             组织管理
           </a>
           <a id="activities-link" href="#activities" class="directory-rules-link">
@@ -202,9 +206,9 @@
             <label class="orgs-switch-label">当前组织<select id="orgs-switch" aria-label="切换组织"></select></label>
           </div>
           <div class="dictionary-actions-panel">
-            <button id="orgs-rename" class="button secondary" type="button">重命名</button>
-            <button id="orgs-create" class="button secondary" type="button">新建组织</button>
-            <button id="orgs-add-member" class="button" type="button">添加成员</button>
+            <button id="orgs-rename" hidden class="button secondary" type="button">重命名</button>
+            <button id="orgs-create" hidden class="button secondary" type="button">新建组织</button>
+            <button id="orgs-add-member" hidden class="button" type="button">添加成员</button>
           </div>
         </div>
         <p id="orgs-message" class="meta" role="status"></p>

@@ -129,10 +129,13 @@ class OrgManagementTest(unittest.TestCase):
         self.client = app.app.test_client()
         self.headers = {"X-ASR-Request": "1"}  # 开放模式下即所有者
 
+    def create_owned_org(self, name):
+        org_id = tenancy.create_org(name, tenancy.get_user_by_name("asr")["id"])
+        tenancy.initialize_org(org_id)
+        return org_id
+
     def test_org_lifecycle_and_members(self):
-        created = self.client.post("/api/orgs", json={"name": "新组织"}, headers=self.headers)
-        self.assertEqual(created.status_code, 201)
-        org_id = created.json["id"]
+        org_id = self.create_owned_org("新组织")
         renamed = self.client.put(f"/api/orgs/{org_id}", json={"name": "改名组织"}, headers=self.headers)
         self.assertEqual(renamed.json["name"], "改名组织")
         added = self.client.post(f"/api/orgs/{org_id}/members", headers=self.headers,
@@ -157,7 +160,7 @@ class OrgManagementTest(unittest.TestCase):
         self.assertEqual(self.client.delete(f"/api/orgs/{org_id}/members/{owner['id']}", headers=self.headers).status_code, 403)
 
     def test_member_cannot_manage(self):
-        org_id = self.client.post("/api/orgs", json={"name": "组织"}, headers=self.headers).json["id"]
+        org_id = self.create_owned_org("组织")
         uid = self.client.post(f"/api/orgs/{org_id}/members", headers=self.headers,
                                json={"username": "bob", "password": "pw123456", "role": "member"}).json["id"]
         bob = app.app.test_client()
@@ -169,7 +172,7 @@ class OrgManagementTest(unittest.TestCase):
         self.assertEqual(bob.put(f"/api/orgs/{org_id}/members/{uid}", json={"role": "admin"}, headers=self.headers).status_code, 403)
 
     def test_switch_org_updates_session(self):
-        org_id = self.client.post("/api/orgs", json={"name": "第二组织"}, headers=self.headers).json["id"]
+        org_id = self.create_owned_org("第二组织")
         listed = self.client.get("/api/orgs", headers=self.headers).json
         self.assertEqual(listed["current"], tenancy.DEFAULT_ORG)
         self.assertEqual({o["org_id"] for o in listed["orgs"]}, {tenancy.DEFAULT_ORG, org_id})
@@ -231,3 +234,27 @@ class SuperuserTest(unittest.TestCase):
         switched = self.admin.post("/api/session/org", json={"org_id": org_id}, headers=self.headers)
         self.assertEqual(switched.status_code, 200)
         self.assertEqual(self.admin.get("/api/orgs", headers=self.headers).json["current"], org_id)
+
+
+    def test_org_management_requires_admin_grant_and_default_org(self):
+        owner = app.app.test_client()
+        owner.post("/login", data={"username": "asr", "password": "owner-pw-xyz", "next": "/"})
+        self.assertFalse(owner.get("/api/orgs", headers=self.headers).json["can_manage_orgs"])
+        self.assertEqual(owner.post("/api/orgs", json={"name": "组织"}, headers=self.headers).status_code, 403)
+
+        path = f"/api/orgs/{tenancy.DEFAULT_ORG}/members"
+        payload = {"username": "manager", "password": "manager-pw", "role": "admin"}
+        self.assertEqual(owner.post(path, json=payload, headers=self.headers).status_code, 403)
+        added = self.admin.post(path, json=payload, headers=self.headers)
+        self.assertEqual(added.status_code, 201)
+        member_path = f"{path}/{added.json['id']}"
+        self.assertEqual(owner.put(member_path, json={"role": "member"}, headers=self.headers).status_code, 403)
+
+        manager = app.app.test_client()
+        manager.post("/login", data={"username": "manager", "password": "manager-pw", "next": "/"})
+        self.assertTrue(manager.get("/api/orgs", headers=self.headers).json["can_manage_orgs"])
+        created = manager.post("/api/orgs", json={"name": "新组织"}, headers=self.headers)
+        self.assertEqual(created.status_code, 201)
+        self.admin.post("/api/session/org", json={"org_id": created.json["id"]}, headers=self.headers)
+        self.assertFalse(self.admin.get("/api/orgs", headers=self.headers).json["can_manage_orgs"])
+        self.assertEqual(self.admin.post("/api/orgs", json={"name": "组织"}, headers=self.headers).status_code, 403)
