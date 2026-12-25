@@ -6,7 +6,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from unittest.mock import patch
 
-from tests.test_workflow import app, jobs
+from tests.test_workflow import app, jobs, tenancy
 
 
 class MobileUploadTest(unittest.TestCase):
@@ -19,7 +19,8 @@ class MobileUploadTest(unittest.TestCase):
         env = patch.dict('os.environ', {'APP_PASSWORD': '', 'UPLOAD_SIGN_KEY': 'upload-test'})
         env.start()
         self.addCleanup(env.stop)
-        jobs.initialize()
+        tenancy.bootstrap()
+        tenancy.initialize_all()
         self.client = app.app.test_client()
         self.desktop = {'X-ASR-Request': '1'}
         session = self.client.post('/api/upload-sessions', headers=self.desktop).json

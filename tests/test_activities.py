@@ -6,6 +6,7 @@ from unittest.mock import patch
 import app
 import activities
 import jobs
+import tenancy
 
 
 class ActivitiesTest(unittest.TestCase):
@@ -15,14 +16,11 @@ class ActivitiesTest(unittest.TestCase):
         data = patch.object(jobs, 'DATA', Path(temp.name))
         data.start()
         self.addCleanup(data.stop)
-        assets = patch.object(activities, 'ASSET_DIR', Path(temp.name) / 'activity-assets')
-        assets.start()
-        self.addCleanup(assets.stop)
         auth = patch.dict('os.environ', {'APP_PASSWORD': 'secret', 'APP_USER': 'asr'})
         auth.start()
         self.addCleanup(auth.stop)
-        jobs.initialize()
-        activities.initialize()
+        tenancy.bootstrap()
+        tenancy.initialize_all()
         self.client = app.app.test_client()
         self.headers = {'Authorization': 'Basic YXNyOnNlY3JldA==', 'X-ASR-Request': '1'}
 

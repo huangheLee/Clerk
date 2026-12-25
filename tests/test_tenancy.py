@@ -1,0 +1,114 @@
+"""Organization isolation: separate databases, buckets, resource routing, and roles."""
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+from tests.test_workflow import app, jobs, tenancy
+import documents
+import object_storage as storage
+
+
+class TenancyTest(unittest.TestCase):
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        data = patch.object(jobs, "DATA", Path(temp.name))
+        data.start()
+        self.addCleanup(data.stop)
+        env = patch.dict("os.environ", {"APP_PASSWORD": ""})
+        env.start()
+        self.addCleanup(env.stop)
+        tenancy.bootstrap()
+        tenancy.initialize_all()
+
+    def test_bootstrap_creates_default_org_and_owner(self):
+        self.assertIn(tenancy.DEFAULT_ORG, tenancy.org_ids())
+        owner = tenancy.get_user_by_name("asr")
+        self.assertIsNotNone(owner)
+        self.assertEqual(tenancy.role_in(owner["id"], tenancy.DEFAULT_ORG), "owner")
+        # 默认组织沿用历史布局与原始 bucket，存量数据无需迁移。
+        self.assertEqual(tenancy.org_root(tenancy.DEFAULT_ORG), jobs.DATA)
+        self.assertEqual(tenancy.org_bucket(tenancy.DEFAULT_ORG), storage.bucket())
+
+    def test_documents_isolated_between_orgs(self):
+        owner = tenancy.get_user_by_name("asr")
+        org_b = tenancy.create_org("组织B", owner["id"])
+        tenancy.initialize_org(org_b)
+        with tenancy.context(tenancy.DEFAULT_ORG):
+            with jobs.transaction() as db:
+                a = documents.create(db, "甲文档", "正文")
+                a["saved"] = True
+                documents.save(db, a)
+        with tenancy.context(org_b):
+            with jobs.transaction() as db:
+                b = documents.create(db, "乙文档", "正文")
+                b["saved"] = True
+                documents.save(db, b)
+            self.assertEqual([d["title"] for d in documents.list_documents()], ["乙文档"])
+        with tenancy.context(tenancy.DEFAULT_ORG):
+            self.assertEqual([d["title"] for d in documents.list_documents()], ["甲文档"])
+        self.assertNotEqual(tenancy.org_db_path(tenancy.DEFAULT_ORG), tenancy.org_db_path(org_b))
+        self.assertTrue(tenancy.org_db_path(org_b).is_file())
+
+    def test_per_org_bucket_and_resource_routing(self):
+        owner = tenancy.get_user_by_name("asr")
+        org_b = tenancy.create_org("组织B", owner["id"])
+        self.assertNotEqual(tenancy.org_bucket(tenancy.DEFAULT_ORG), tenancy.org_bucket(org_b))
+        with tenancy.context(org_b):
+            self.assertEqual(storage.bucket(), tenancy.org_bucket(org_b))
+            tenancy.register("res-b", "job")
+        with tenancy.context(tenancy.DEFAULT_ORG):
+            self.assertEqual(storage.bucket(), tenancy.org_bucket(tenancy.DEFAULT_ORG))
+            tenancy.register("res-a", "job")
+        self.assertEqual(tenancy.org_of("res-b"), org_b)
+        self.assertEqual(tenancy.org_of("res-a"), tenancy.DEFAULT_ORG)
+        self.assertIsNone(tenancy.org_of("missing"))
+
+    def test_roles_and_membership(self):
+        owner = tenancy.get_user_by_name("asr")
+        org_b = tenancy.create_org("组织B", owner["id"])
+        member = tenancy.create_user("bob", "pw123456", "Bob")
+        tenancy.add_member(member, org_b, "member")
+        self.assertEqual(tenancy.role_in(member, org_b), "member")
+        self.assertIsNone(tenancy.role_in(member, tenancy.DEFAULT_ORG))
+        self.assertEqual([m["org_id"] for m in tenancy.memberships(member)], [org_b])
+        with self.assertRaises(ValueError):
+            tenancy.add_member(member, org_b, "superuser")
+
+    def test_login_lands_in_members_own_org(self):
+        owner = tenancy.get_user_by_name("asr")
+        org_b = tenancy.create_org("组织B", owner["id"])
+        tenancy.initialize_org(org_b)
+        member = tenancy.create_user("bob", "pw123456", "Bob")
+        tenancy.add_member(member, org_b, "member")
+        with tenancy.context(org_b):
+            with jobs.transaction() as db:
+                doc = documents.create(db, "乙文档", "正文")
+                doc["saved"] = True
+                documents.save(db, doc)
+        client = app.app.test_client()
+        login = client.post("/login", data={"username": "bob", "password": "pw123456", "next": "/"})
+        self.assertEqual(login.status_code, 303)
+        listed = client.get("/api/documents", headers={"X-ASR-Request": "1"})
+        self.assertEqual(listed.status_code, 200)
+        self.assertEqual([d["title"] for d in listed.json["documents"]], ["乙文档"])
+        # 默认组织所有者看不到组织B的数据。
+        owner_client = app.app.test_client()
+        owner_client.post("/login", data={"username": "asr", "password": "", "next": "/"})
+        # 开放模式下所有者自动登录；其默认组织无乙文档。
+        owner_listed = owner_client.get("/api/documents", headers={"X-ASR-Request": "1"})
+        self.assertNotIn("乙文档", [d["title"] for d in owner_listed.json["documents"]])
+
+    def test_legacy_profile_migration(self):
+        from PIL import Image
+        with tempfile.TemporaryDirectory() as tmp:
+            with patch.object(jobs, "DATA", Path(tmp)):
+                (jobs.DATA / "profile-password.json").write_text('{"password": "legacy-pass-9"}', encoding="utf-8")
+                (jobs.DATA / "profile.json").write_text('{"nickname": "旧昵称"}', encoding="utf-8")
+                Image.new("RGB", (10, 10)).save(jobs.DATA / "profile-avatar.png")
+                tenancy.bootstrap()
+                owner = tenancy.get_user_by_name("asr")
+                self.assertEqual(owner["nickname"], "旧昵称")
+                self.assertTrue(tenancy.verify_password(owner["password_hash"], "legacy-pass-9"))
+                self.assertTrue((jobs.DATA / "avatars" / f"{owner['id']}.png").is_file())

@@ -19,7 +19,8 @@ def enabled():
 
 
 def bucket():
-    return os.getenv('S3_BUCKET', 'zijing-asr')
+    import tenancy
+    return tenancy.org_bucket(tenancy.active_org() or tenancy.DEFAULT_ORG)
 
 
 @lru_cache(maxsize=2)

@@ -19,7 +19,7 @@ from pathlib import Path
 from urllib.parse import parse_qs, unquote, urlencode, urlsplit
 
 import segno
-from flask import Flask, Response, abort, jsonify, redirect, request, send_file, send_from_directory
+from flask import Flask, Response, abort, g, jsonify, redirect, request, send_file, send_from_directory
 from itsdangerous import BadSignature, URLSafeTimedSerializer
 from PIL import Image, ImageOps, UnidentifiedImageError
 
@@ -31,15 +31,15 @@ import jobs
 import object_storage as storage
 import lake_assets
 import media
+import tenancy
 from media import parse_url
 
 app = Flask(__name__, static_folder="static")
 app.logger.setLevel("INFO")
 app.config["MAX_CONTENT_LENGTH"] = jobs.UPLOAD_CHUNK
 MAX_METADATA = 1024 * 1024
-jobs.initialize()
-documents.initialize()
-activities.initialize()
+tenancy.bootstrap()
+tenancy.initialize_all()
 app.register_blueprint(document_routes.bp)
 app.register_blueprint(activities.bp)
 
@@ -50,9 +50,46 @@ DIRECT_READ_PATH = re.compile(
 )
 
 
+def session_serializer():
+    return URLSafeTimedSerializer(tenancy.session_secret(), salt="zijing-login")
+
+
 def direct_read_ticket():
-    password = app_password()
-    return URLSafeTimedSerializer(password, salt="zijing-direct-read").dumps(os.getenv("APP_USER", "asr")) if password else ""
+    # 票据携带用户与组织，供免登录直读路由定位组织（生成时处于已登录上下文）。
+    user = getattr(request, "user", None)
+    if not user:
+        return ""
+    return URLSafeTimedSerializer(tenancy.session_secret(), salt="zijing-direct-read").dumps(
+        {"u": user["id"], "o": tenancy.current_org()})
+
+
+def issue_session(response, user_id, org_id):
+    token = session_serializer().dumps({"u": user_id, "o": org_id})
+    response.set_cookie("zijing_session", token, max_age=14 * 86400, httponly=True,
+                        secure=request.is_secure or request.headers.get("X-Forwarded-Proto") == "https",
+                        samesite="Lax")
+
+
+def enter_org(org_id):
+    g.org_token = tenancy.set_org(org_id)
+
+
+def adopt(user, org_id=None):
+    role = tenancy.role_in(user["id"], org_id) if org_id else None
+    if role is None:
+        ms = tenancy.memberships(user["id"])
+        if not ms:
+            return
+        org_id, role = ms[0]["org_id"], ms[0]["role"]
+    request.user, request.org, request.role = user, org_id, role
+    enter_org(org_id)
+
+
+@app.teardown_appcontext
+def leave_org(exc):
+    token = g.pop("org_token", None)
+    if token is not None:
+        tenancy.reset_org(token)
 
 
 @app.get('/activities')
@@ -62,56 +99,81 @@ def activities_page():
 
 @app.before_request
 def authenticate():
-    if request.path in {"/login", "/static/login.css", "/static/login.js"}:
+    request.user = request.org = request.role = None
+    path = request.path
+    if path in {"/login", "/static/login.css", "/static/login.js"}:
         return
-    if request.method == "OPTIONS" and re.fullmatch(r"/api/jobs/[a-f0-9]{32}/files/\d+", request.path):
+    if request.method == "OPTIONS" and re.fullmatch(r"/api/jobs/[a-f0-9]{32}/files/\d+", path):
         return "", 204
-    if request.method == "PUT" and re.fullmatch(r"/api/jobs/[a-f0-9]{32}/files/\d+", request.path):
-        job_id = request.path.split("/")[3]
-        job = jobs.get(job_id)
-        supplied = request.headers.get("X-Upload-Token", "")
-        if (job and job["state"] == "draft" and time.time() - job["created"] < 24 * 60 * 60
-                and job.get("upload_token") and supplied
-                and hmac.compare_digest(job["upload_token"], supplied)):
+    # 手机扫码上传 PUT：凭 upload token 定位任务与组织；无有效 token 时回落常规鉴权。
+    if request.method == "PUT" and re.fullmatch(r"/api/jobs/[a-f0-9]{32}/files/\d+", path):
+        job_id = path.split("/")[3]
+        org = tenancy.org_of(job_id)
+        if org:
+            with tenancy.context(org):
+                job = jobs.get(job_id)
+            supplied = request.headers.get("X-Upload-Token", "")
+            if (job and job["state"] == "draft" and time.time() - job["created"] < 24 * 60 * 60
+                    and job.get("upload_token") and supplied
+                    and hmac.compare_digest(job["upload_token"], supplied)):
+                enter_org(org)
+                return
+    # editor 图片公开直读：按资源索引定位组织。
+    if path.startswith("/editor/images/"):
+        org = tenancy.org_of(path.rsplit("/", 1)[-1])
+        if org:
+            enter_org(org)
             return
-    if request.path.startswith("/editor/images/"):
-        return
-    if request.method in {"GET", "HEAD"} and DIRECT_READ_PATH.fullmatch(request.path):
-        password = app_password()
+        abort(404)
+    # 跨源直读票据（任务媒体/活动附件/文档导出）：票据内含组织。
+    if request.method in {"GET", "HEAD"} and DIRECT_READ_PATH.fullmatch(path):
         try:
-            user = URLSafeTimedSerializer(password, salt="zijing-direct-read").loads(
-                request.args.get("ticket", ""), max_age=8 * 3600) if password else None
+            data = URLSafeTimedSerializer(tenancy.session_secret(), salt="zijing-direct-read").loads(
+                request.args.get("ticket", ""), max_age=8 * 3600)
         except BadSignature:
-            user = None
-        if user == os.getenv("APP_USER", "asr"):
+            data = None
+        if data and tenancy.get_user(data.get("u")) and tenancy.get_org(data.get("o")):
+            enter_org(data["o"])
             return
-    if request.endpoint in {"health", "lake_editor", "lake_asset",
-                            "mobile_upload_page", "mobile_upload_item", "mobile_upload_chunk",
-                            "mobile_upload_status", "mobile_upload_cover",
-                            "mobile_scan_photo"} or request.path in {
+    # 手机扫码上传页免登录，按会话 token 定位组织。
+    if path.startswith("/m/"):
+        org = tenancy.org_of(path.split("/")[2])
+        if org:
+            enter_org(org)
+        return
+    if request.endpoint in {"health", "lake_editor", "lake_asset"} or path in {
         "/static/lake-frame.js", "/static/lake-frame.css", "/static/lake-boot.js", "/static/paragraphs.js",
         "/static/app.webmanifest", "/static/icon-192.png", "/static/icon-512.png",
-        # 手机扫码上传页免登录，其样式与脚本一并放行。
         "/static/mobile-upload.css", "/static/mobile-upload.js", "/static/mobile-scan.js",
         "/static/vendor/jsqr.js",
     }:
         return
-    password = app_password()
-    if password:
+    # 已登录会话：解析用户与当前组织（须仍为该组织成员）。
+    try:
+        data = session_serializer().loads(request.cookies.get("zijing_session", ""), max_age=14 * 86400)
+    except BadSignature:
+        data = None
+    user = tenancy.get_user(data["u"]) if data else None
+    if user:
+        adopt(user, data.get("o"))
+    # 兼容 Basic 认证：核对账号密码（引导所有者亦可用环境变量密码）。
+    if request.user is None and request.authorization and request.authorization.type == "basic":
         auth = request.authorization
-        user = os.getenv("APP_USER", "asr").encode()
-        basic_ok = (auth and auth.type == "basic"
-                    and hmac.compare_digest((auth.username or "").encode(), user)
-                    and hmac.compare_digest((auth.password or "").encode(), password.encode()))
-        try:
-            signed_user = URLSafeTimedSerializer(password, salt="zijing-login").loads(
-                request.cookies.get("zijing_session", ""), max_age=14 * 86400)
-        except BadSignature:
-            signed_user = None
-        if not basic_ok and signed_user != os.getenv("APP_USER", "asr"):
-            if request.path.startswith("/api/"):
-                return jsonify(error="请先登录。"), 401
-            return send_from_directory(app.static_folder, "login.html", max_age=0), 401
+        candidate = tenancy.get_user_by_name(auth.username or "")
+        env_password = os.getenv("APP_PASSWORD", "")
+        owner_ok = (candidate and candidate["username"] == os.getenv("APP_USER", "asr") and env_password
+                    and hmac.compare_digest((auth.password or "").encode(), env_password.encode()))
+        if candidate and (tenancy.verify_password(candidate["password_hash"], auth.password or "") or owner_ok):
+            adopt(candidate)
+    # 未设置密码时为开放模式（开发/测试）：以引导所有者身份进入默认组织。
+    if request.user is None and not os.getenv("APP_PASSWORD"):
+        owner = tenancy.get_user_by_name(os.getenv("APP_USER", "asr"))
+        if owner:
+            adopt(owner)
+    if request.user is None:
+        if path.startswith("/api/"):
+            return jsonify(error="请先登录。"), 401
+        return send_from_directory(app.static_folder, "login.html", max_age=0), 401
     if request.method in {"POST", "PUT"} and request.headers.get("X-ASR-Request") != "1":
         abort(403)
 
@@ -120,46 +182,37 @@ def authenticate():
 def login():
     if request.method == "GET":
         return send_from_directory(app.static_folder, "login.html", max_age=0)
-    password = app_password()
     username = request.form.get("username", "")
     supplied = request.form.get("password", "")
-    expected_user = os.getenv("APP_USER", "asr")
     target = request.form.get("next", "/")
     if not target.startswith("/") or target.startswith("//") or "\\" in target:
         target = "/"
-    if not password or not hmac.compare_digest(username.encode(), expected_user.encode()) or not hmac.compare_digest(supplied.encode(), password.encode()):
+    user = tenancy.get_user_by_name(username)
+    ms = tenancy.memberships(user["id"]) if user else []
+    env_password = os.getenv("APP_PASSWORD", "")
+    owner_ok = (user and user["username"] == os.getenv("APP_USER", "asr") and env_password
+                and hmac.compare_digest(supplied.encode(), env_password.encode()))
+    if not user or not ms or not (tenancy.verify_password(user["password_hash"], supplied) or owner_ok):
         return redirect("/login?" + urlencode({"error": "1", "next": target}), code=303)
     response = redirect(target, code=303)
-    token = URLSafeTimedSerializer(password, salt="zijing-login").dumps(username)
-    response.set_cookie("zijing_session", token, max_age=14 * 86400, httponly=True,
-                        secure=request.is_secure or request.headers.get("X-Forwarded-Proto") == "https", samesite="Lax")
+    issue_session(response, user["id"], ms[0]["org_id"])
     return response
 
 
-PROFILE_PATH = jobs.DATA / "profile.json"
-AVATAR_PATH = jobs.DATA / "profile-avatar.png"
-PASSWORD_PATH = jobs.DATA / "profile-password.json"
+def avatar_path(user_id):
+    return jobs.DATA / "avatars" / f"{user_id}.png"
 
 
 def app_password():
-    # 密码可在用户资料中修改：优先读取持久化覆盖值，未设置时回退环境变量。
-    try:
-        stored = json.loads(PASSWORD_PATH.read_text(encoding="utf-8")).get("password")
-        if isinstance(stored, str) and stored:
-            return stored
-    except (FileNotFoundError, ValueError):
-        pass
+    # 历史链接签名回退密钥；多用户密码存于账号表，不再使用全局密码。
     return os.getenv("APP_PASSWORD", "")
 
 
 def profile_data():
-    try:
-        data = json.loads(PROFILE_PATH.read_text(encoding="utf-8"))
-    except (FileNotFoundError, ValueError):
-        data = {}
-    return {"username": os.getenv("APP_USER", "asr"),
-            "nickname": data.get("nickname") or os.getenv("APP_USER", "asr"),
-            "avatar_url": "/api/profile/avatar" if AVATAR_PATH.is_file() else None}
+    user = request.user
+    return {"username": user["username"],
+            "nickname": user["nickname"],
+            "avatar_url": "/api/profile/avatar" if avatar_path(user["id"]).is_file() else None}
 
 
 @app.get("/api/profile")
@@ -174,10 +227,9 @@ def update_profile():
     if not isinstance(nickname, str) or not 1 <= len(nickname.strip()) <= 40 or any(ord(char) < 32 for char in nickname):
         return jsonify(error="昵称须为 1–40 个字符，且不能包含控制字符。"), 400
     nickname = nickname.strip()
-    with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", dir=jobs.DATA, prefix="profile-", delete=False) as file:
-        json.dump({"nickname": nickname}, file, ensure_ascii=False)
-        temporary = file.name
-    os.replace(temporary, PROFILE_PATH)
+    with tenancy.global_transaction() as db:
+        db.execute("UPDATE users SET nickname = ? WHERE id = ?", (nickname, request.user["id"]))
+    request.user["nickname"] = nickname
     return profile_data()
 
 
@@ -187,27 +239,25 @@ def update_password():
     current, new = data.get("current_password"), data.get("new_password")
     if not isinstance(current, str) or not isinstance(new, str):
         return jsonify(error="密码参数无效。"), 400
-    if not hmac.compare_digest(current.encode(), app_password().encode()):
+    if not tenancy.verify_password(request.user["password_hash"], current):
         return jsonify(error="当前密码不正确。"), 403
     if not 6 <= len(new) <= 128 or any(ord(char) < 32 for char in new):
         return jsonify(error="新密码须为 6–128 个字符，且不能包含控制字符。"), 400
-    with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", dir=jobs.DATA, prefix="password-", delete=False) as file:
-        json.dump({"password": new}, file, ensure_ascii=False)
-        temporary = file.name
-    os.replace(temporary, PASSWORD_PATH)
-    # 用新密码重签会话，修改后本机不掉线；其他设备需重新登录。
+    with tenancy.global_transaction() as db:
+        db.execute("UPDATE users SET password_hash = ? WHERE id = ?",
+                   (tenancy.hash_password(new), request.user["id"]))
+    # 重签会话，修改后本机不掉线；其他设备需重新登录。
     response = jsonify(profile_data())
-    token = URLSafeTimedSerializer(new, salt="zijing-login").dumps(os.getenv("APP_USER", "asr"))
-    response.set_cookie("zijing_session", token, max_age=14 * 86400, httponly=True,
-                        secure=request.is_secure or request.headers.get("X-Forwarded-Proto") == "https", samesite="Lax")
+    issue_session(response, request.user["id"], request.org)
     return response
 
 
 @app.get("/api/profile/avatar")
 def get_profile_avatar():
-    if not AVATAR_PATH.is_file():
+    path = avatar_path(request.user["id"])
+    if not path.is_file():
         abort(404)
-    return send_file(AVATAR_PATH, mimetype="image/png", max_age=0)
+    return send_file(path, mimetype="image/png", max_age=0)
 
 
 @app.post("/api/profile/avatar")
@@ -225,10 +275,12 @@ def update_profile_avatar():
             avatar = ImageOps.fit(ImageOps.exif_transpose(source).convert("RGB"), (256, 256))
     except (UnidentifiedImageError, OSError, ValueError, Image.DecompressionBombError):
         return jsonify(error="请选择有效的 PNG、JPEG 或 WebP 图片。"), 400
-    with tempfile.NamedTemporaryFile(dir=jobs.DATA, prefix="avatar-", suffix=".png", delete=False) as file:
+    path = avatar_path(request.user["id"])
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.NamedTemporaryFile(dir=path.parent, prefix="avatar-", suffix=".png", delete=False) as file:
         temporary = file.name
         avatar.save(file, format="PNG")
-    os.replace(temporary, AVATAR_PATH)
+    os.replace(temporary, path)
     return profile_data()
 
 
@@ -236,7 +288,7 @@ def update_profile_avatar():
 def delete_profile_avatar():
     if request.headers.get("X-ASR-Request") != "1":
         abort(403)
-    AVATAR_PATH.unlink(missing_ok=True)
+    avatar_path(request.user["id"]).unlink(missing_ok=True)
     return profile_data()
 
 
@@ -754,6 +806,7 @@ def new_session(db, address):
                (token, now, json.dumps({"items": [], "ip": address, "ticket": ticket,
                                         "touched": now, "beat": now})))
     jobs.session_directory(token).mkdir(parents=True, exist_ok=True)
+    tenancy.register(token, "session")
     return token, ticket
 
 
@@ -1147,6 +1200,10 @@ def mobile_upload_chunk(token, index):
 IMAGE_LIMIT = 20 * 1024 * 1024
 
 
+def editor_image_dir():
+    return tenancy.org_root(tenancy.current_org()) / "editor-images"
+
+
 def sniff_image(payload):
     if payload.startswith(b"\x89PNG\r\n\x1a\n"):
         return "image/png"
@@ -1162,7 +1219,7 @@ def sniff_image(payload):
 @app.post("/api/editor/images")
 def upload_editor_image():
     image_id = uuid.uuid4().hex
-    folder = jobs.DATA / "editor-images"
+    folder = editor_image_dir()
     folder.mkdir(parents=True, exist_ok=True)
     upload = request.files.get("file")
     if upload is not None:
@@ -1197,6 +1254,7 @@ def upload_editor_image():
     with jobs.transaction() as db:
         db.execute("INSERT INTO editor_images VALUES (?, ?, ?, ?)",
                    (image_id, time.time(), mime, len(payload)))
+    tenancy.register(image_id, "editor_image")
     return {"url": f"/editor/images/{image_id}"}, 201
 
 
@@ -1206,7 +1264,7 @@ def editor_image(image_id):
         abort(404)
     with closing(jobs.connection()) as db:
         row = db.execute("SELECT mime FROM editor_images WHERE id = ?", (image_id,)).fetchone()
-    path = jobs.DATA / "editor-images" / image_id
+    path = editor_image_dir() / image_id
     if row is None or not storage.exists(path):
         abort(404)
     return storage.serve(path, mimetype=row[0], max_age=31536000,

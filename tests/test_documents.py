@@ -9,7 +9,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from test_workflow import app, asr, jobs
+from test_workflow import app, asr, jobs, tenancy
 import documents
 import document_routes
 import document_versions
@@ -47,8 +47,8 @@ class DocumentWorkflowTest(unittest.TestCase):
         })
         env.start()
         self.addCleanup(env.stop)
-        jobs.initialize()
-        documents.initialize()
+        tenancy.bootstrap()
+        tenancy.initialize_all()
         self.client = app.app.test_client()
         self.headers = {"X-ASR-Request": "1"}
 

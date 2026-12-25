@@ -7,7 +7,7 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
 
-from test_workflow import app, jobs
+from test_workflow import app, jobs, tenancy
 import activities
 import documents
 import object_storage as storage
@@ -42,7 +42,6 @@ class ObjectStorageTest(unittest.TestCase):
         self.addCleanup(temp.cleanup)
         root = Path(temp.name)
         for context in [patch.object(jobs, 'DATA', root),
-                        patch.object(activities, 'ASSET_DIR', root / 'activity-assets'),
                         patch.dict(os.environ, {'S3_ENDPOINT': 'http://minio:9000', 'APP_PASSWORD': ''})]:
             context.start()
             self.addCleanup(context.stop)
@@ -50,9 +49,8 @@ class ObjectStorageTest(unittest.TestCase):
         context = patch.object(storage, 'client', return_value=self.s3)
         context.start()
         self.addCleanup(context.stop)
-        jobs.initialize()
-        documents.initialize()
-        activities.initialize()
+        tenancy.bootstrap()
+        tenancy.initialize_all()
         self.client = app.app.test_client()
         self.headers = {'X-ASR-Request': '1'}
 

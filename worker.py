@@ -15,6 +15,7 @@ import document_versions
 import jobs
 import object_storage as storage
 import media
+import tenancy
 
 LOGGER = logging.getLogger(__name__)
 
@@ -80,21 +81,24 @@ def recognize_parts(job, parts, cache, label, item=None):
     total = len(parts)
     done = 0
     progress = threading.Lock()
+    org = tenancy.active_org()
 
     def recognize(part):
         nonlocal done
-        checkpoint = checkpoints / f"{part.stem}.txt"
-        if not checkpoint.exists():
-            atomic_text(checkpoint, recognize_part(part))
-        part.unlink()
-        text = checkpoint.read_text(encoding="utf-8")
-        with progress:
-            done += 1
-            if item is not None:
-                item.update(part=done, parts=total)
-            job["message"] = f"正在识别 · {label}（{done}/{total} 段）"
-            jobs.save(job)
-        return text
+        # 子线程不继承 contextvar：显式带入组织上下文，保证落盘/对象存储路由正确。
+        with tenancy.context(org):
+            checkpoint = checkpoints / f"{part.stem}.txt"
+            if not checkpoint.exists():
+                atomic_text(checkpoint, recognize_part(part))
+            part.unlink()
+            text = checkpoint.read_text(encoding="utf-8")
+            with progress:
+                done += 1
+                if item is not None:
+                    item.update(part=done, parts=total)
+                job["message"] = f"正在识别 · {label}（{done}/{total} 段）"
+                jobs.save(job)
+            return text
 
     with ThreadPoolExecutor(max_workers=min(ASR_CONCURRENCY, total)) as pool:
         futures = [pool.submit(recognize, part) for part in parts]
@@ -253,55 +257,70 @@ def process(job):
                 source.unlink(missing_ok=True)
 
 
+def process_next():
+    """Consume one task from the current organization's queues; True if work was done."""
+    doc = documents.claim()
+    if doc is not None:
+        try:
+            documents.process(doc)
+            if doc["last_operation"] == "review":
+                with jobs.transaction() as db:
+                    document_versions.enqueue(db, documents.read(db, doc["id"]))
+        except Exception:
+            LOGGER.exception("Document %s failed", doc["id"])
+            with jobs.transaction() as db:
+                doc.update(state="idle", errors={
+                    "worker": f"后台处理异常。请查看 worker 日志，文档 ID {doc['id']}。",
+                })
+                doc.pop("task", None)
+                doc.pop("progress", None)
+                documents.save(db, doc)
+        return True
+    job = jobs.claim()
+    if job is None:
+        version_task = document_versions.claim()
+        if version_task is None:
+            return False
+        doc, source, completed = version_task
+        try:
+            document_versions.generate(doc, source, completed)
+        except Exception:
+            LOGGER.exception("Document %s versions failed", doc["id"])
+            document_versions.save_result(doc["id"], source, completed,
+                                          {"worker": "后台生成异常，请重试。"})
+        return True
+    try:
+        process(job)
+    except Exception:
+        LOGGER.exception("Job %s failed", job["id"])
+        if job["state"] == "running":
+            job.update(state="failed", message="后台处理异常，请重试。")
+            jobs.save(job)
+    return True
+
+
 def main():
     logging.basicConfig(level=logging.INFO)
-    jobs.initialize()
-    documents.initialize()
+    import tenancy
+    tenancy.bootstrap()
+    tenancy.initialize_all()
     with (jobs.DATA / "worker.lock").open("a") as lock:
         # Only one worker may recover and consume this queue at a time.
         fcntl.flock(lock, fcntl.LOCK_EX)
-        jobs.recover()
-        documents.recover()
-        document_versions.recover()
+        for org in tenancy.org_ids():
+            with tenancy.context(org):
+                jobs.recover()
+                documents.recover()
+                document_versions.recover()
         while True:
-            doc = documents.claim()
-            if doc is not None:
-                try:
-                    documents.process(doc)
-                    if doc["last_operation"] == "review":
-                        with jobs.transaction() as db:
-                            document_versions.enqueue(db, documents.read(db, doc["id"]))
-                except Exception:
-                    LOGGER.exception("Document %s failed", doc["id"])
-                    with jobs.transaction() as db:
-                        doc.update(state="idle", errors={
-                            "worker": f"后台处理异常。请查看 worker 日志，文档 ID {doc['id']}。",
-                        })
-                        doc.pop("task", None)
-                        doc.pop("progress", None)
-                        documents.save(db, doc)
-                continue
-            job = jobs.claim()
-            if job is None:
-                version_task = document_versions.claim()
-                if version_task is None:
-                    time.sleep(1)
-                    continue
-                doc, source, completed = version_task
-                try:
-                    document_versions.generate(doc, source, completed)
-                except Exception:
-                    LOGGER.exception("Document %s versions failed", doc["id"])
-                    document_versions.save_result(doc["id"], source, completed,
-                                                  {"worker": "后台生成异常，请重试。"})
-                continue
-            try:
-                process(job)
-            except Exception:
-                LOGGER.exception("Job %s failed", job["id"])
-                if job["state"] == "running":
-                    job.update(state="failed", message="后台处理异常，请重试。")
-                    jobs.save(job)
+            progressed = False
+            # 逐组织消费各自隔离的队列；组织上下文贯穿连接/文件/对象存储。
+            for org in tenancy.org_ids():
+                with tenancy.context(org):
+                    if process_next():
+                        progressed = True
+            if not progressed:
+                time.sleep(1)
 
 
 if __name__ == "__main__":

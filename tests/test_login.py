@@ -10,9 +10,20 @@ from PIL import Image
 with tempfile.TemporaryDirectory() as initial_dir:
     with patch.dict(os.environ, {"DATA_DIR": initial_dir, "APP_PASSWORD": ""}):
         import app
+        import jobs
+        import tenancy
 
 
 class LoginTest(unittest.TestCase):
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        data = patch.object(jobs, "DATA", Path(temp.name))
+        data.start()
+        self.addCleanup(data.stop)
+        tenancy.bootstrap()
+        tenancy.initialize_all()
+
     def test_form_login_and_protected_api(self):
         with patch.dict(os.environ, {"APP_USER": "asr", "APP_PASSWORD": "test-secret"}):
             client = app.app.test_client()
@@ -36,7 +47,9 @@ class LoginTest(unittest.TestCase):
     def test_profile_avatar_and_logout(self):
         with tempfile.TemporaryDirectory() as directory, patch.dict(os.environ, {"APP_USER": "asr", "APP_PASSWORD": "test-secret"}):
             root = Path(directory)
-            with patch.object(app.jobs, "DATA", root), patch.object(app, "PROFILE_PATH", root / "profile.json"), patch.object(app, "AVATAR_PATH", root / "profile-avatar.png"):
+            with patch.object(app.jobs, "DATA", root):
+                tenancy.bootstrap()
+                tenancy.initialize_all()
                 client = app.app.test_client()
                 self.assertEqual(client.get("/api/profile").status_code, 401)
                 client.post("/login", data={"username": "asr", "password": "test-secret"})

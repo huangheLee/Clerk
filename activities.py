@@ -13,14 +13,18 @@ import jobs
 import object_storage as storage
 
 bp = Blueprint('activities', __name__)
-ASSET_DIR = jobs.DATA / 'activity-assets'
 CHUNK = jobs.UPLOAD_CHUNK
 MAX_VIDEO = jobs.FILE_LIMIT
 MAX_IMAGE = 20 * 1024 * 1024
 
 
+def asset_dir():
+    import tenancy
+    return tenancy.org_root(tenancy.current_org()) / 'activity-assets'
+
+
 def initialize():
-    ASSET_DIR.mkdir(parents=True, exist_ok=True)
+    asset_dir().mkdir(parents=True, exist_ok=True)
     # 活动分组复用任务分组数据，确保文档相关表已就绪。
     documents.initialize()
     with closing(jobs.connection()) as db, db:
@@ -247,7 +251,7 @@ def prune_assets(ids):
                 db.execute('DELETE FROM activity_assets WHERE id=?', (key,))
                 removed.append(key)
     for key in removed:
-        storage.delete(ASSET_DIR / key)
+        storage.delete(asset_dir() / key)
 
 
 def asset_ids(item):
@@ -321,6 +325,8 @@ def create_asset():
     key = uuid.uuid4().hex
     with jobs.transaction() as db:
         db.execute('INSERT INTO activity_assets VALUES (?,?,?,?,0)', (key, kind, name, size))
+    import tenancy
+    tenancy.register(key, 'activity_asset')
     return {'id': key, 'offset': 0}, 201
 
 
@@ -343,7 +349,7 @@ def upload_asset(key):
         body = request.get_data(cache=False)
         if len(body) != length:
             abort(400)
-        path = ASSET_DIR / key
+        path = asset_dir() / key
         with path.open('ab') as handle:
             handle.write(body)
         db.execute('UPDATE activity_assets SET received=? WHERE id=?', (received + length, key))
@@ -358,7 +364,7 @@ def get_asset(key):
         row = db.execute('SELECT kind, size, received, name FROM activity_assets WHERE id=?', (identifier(key),)).fetchone()
     if not row or row[1] != row[2]:
         abort(404)
-    path = ASSET_DIR / key
+    path = asset_dir() / key
     if not storage.exists(path):
         abort(404)
     mime = mimetypes.guess_type(row[3])[0] or 'application/octet-stream'

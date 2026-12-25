@@ -16,7 +16,8 @@ UPLOAD_CHUNK = 16 * 1024 ** 2
 
 
 def connection():
-    return sqlite3.connect(DATA / "jobs.sqlite3", timeout=30)
+    import tenancy
+    return sqlite3.connect(tenancy.org_db_path(tenancy.current_org()), timeout=30)
 
 
 def initialize():
@@ -35,11 +36,13 @@ def initialize():
 
 
 def directory(job_id):
-    return DATA / job_id
+    import tenancy
+    return tenancy.org_root(tenancy.current_org()) / job_id
 
 
 def session_directory(token):
-    return DATA / "upload-sessions" / token
+    import tenancy
+    return tenancy.org_root(tenancy.current_org()) / "upload-sessions" / token
 
 
 def session_source_path(token, index):
@@ -78,6 +81,8 @@ def create(items, groups, options):
     with closing(connection()) as db, db:
         db.execute("INSERT INTO jobs VALUES (?, ?, ?, ?)",
                    (job_id, job["state"], job["created"], json.dumps(job, ensure_ascii=False)))
+    import tenancy
+    tenancy.register(job_id, "job")
     return job
 
 
