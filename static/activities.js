@@ -250,11 +250,15 @@ function renderAssets(kind) {
   const ids = kind === 'poster' ? state.poster ? [state.poster] : [] : state[kind];
   const parent = $(`${kind}-preview`);
   parent.replaceChildren(...ids.map(id => {
-    const row = element('span', undefined, 'asset-row');
-    const link = element('a', id.slice(0, 8)); link.href = assetReadUrl(id); link.target = '_blank';
+    const thumb = element('div', undefined, 'asset-thumb');
+    // 显示实际图片/视频预览，而非仅链接。
+    const media = element(kind === 'videos' ? 'video' : 'img');
+    media.src = assetReadUrl(id);
+    if (kind === 'videos') { media.controls = true; media.preload = 'metadata'; }
+    else { media.alt = ''; media.loading = 'lazy'; }
     const remove = element('button', '移除'); remove.type = 'button';
     remove.onclick = () => { if (kind === 'poster') state.poster = null; else state[kind] = state[kind].filter(value => value !== id); renderAssets(kind); };
-    row.append(link, remove); return row;
+    thumb.append(media, remove); return thumb;
   }));
 }
 function renderForm() {

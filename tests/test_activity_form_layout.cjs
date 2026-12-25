@@ -4,7 +4,7 @@ const fs = require('node:fs');
 const html = fs.readFileSync('static/activities.html', 'utf8');
 const css = fs.readFileSync('static/activities.css', 'utf8');
 
-test('activity form: poster right of fields bottom-aligned, media+save in wrapping row', () => {
+test('activity form: poster right of fields bottom-aligned, media row wraps, save on own row', () => {
   const form = html.slice(html.indexOf('id="activity-form"'), html.indexOf('</form>', html.indexOf('id="activity-form"')));
   // 海报在输入框右侧（form-main 两栏），下边沿对齐。
   assert.ok(form.indexOf('class="form-main"') < form.indexOf('class="form-fields"'));
@@ -14,10 +14,10 @@ test('activity form: poster right of fields bottom-aligned, media+save in wrappi
   // 现场照片更名为照片。
   assert.ok(!form.includes('现场照片'));
   assert.ok(form.includes('<label>照片'));
-  // 照片、视频、保存同一行，可换行。
-  const media = form.slice(form.indexOf('class="form-media-row"'));
+  // 照片、视频同一行可换行；保存按钮单独成行居右。
+  const media = form.slice(form.indexOf('class="form-media-row"'), form.indexOf('class="form-actions"'));
   assert.ok(media.indexOf('id="photos-drop"') < media.indexOf('id="videos-drop"'));
-  assert.ok(media.indexOf('id="videos-drop"') < media.indexOf('id="save-activity"'));
+  assert.ok(!media.includes('id="save-activity"'));
   assert.match(css, /\.form-media-row \{ display: flex; flex-wrap: wrap;/);
-  assert.match(css, /\.form-media-row \.form-actions \{ flex: 0 0 auto; margin: 0 0 0 auto;/);
+  assert.match(css, /#activity-form \.form-actions \{ display: flex; justify-content: flex-end;/);
 });
