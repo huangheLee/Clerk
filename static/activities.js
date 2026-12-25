@@ -257,9 +257,15 @@ function renderAssets(kind) {
     if (kind === 'videos') { media.controls = true; media.preload = 'metadata'; }
     else { media.alt = ''; media.loading = 'lazy'; }
     const remove = element('button', '移除'); remove.type = 'button';
-    remove.onclick = () => { if (kind === 'poster') state.poster = null; else state[kind] = state[kind].filter(value => value !== id); renderAssets(kind); };
+    remove.onclick = event => { event.stopPropagation(); if (kind === 'poster') state.poster = null; else state[kind] = state[kind].filter(value => value !== id); renderAssets(kind); };
     thumb.append(media, remove); return thumb;
   }));
+  // 海报：有图时只显示图片（隐藏拖拽提示、去掉拖拽框底色/边框），避免与拖拽区重叠。
+  if (kind === 'poster') {
+    const drop = $('poster-drop');
+    drop.classList.toggle('has-poster', !!state.poster);
+    drop.querySelector('.asset-drop-hint').hidden = !!state.poster;
+  }
 }
 function renderForm() {
   const item = state.editing;

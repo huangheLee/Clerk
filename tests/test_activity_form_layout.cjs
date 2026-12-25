@@ -10,7 +10,7 @@ test('activity form: poster right of fields bottom-aligned, media row wraps, sav
   assert.ok(form.indexOf('class="form-main"') < form.indexOf('class="form-fields"'));
   assert.ok(form.indexOf('class="poster-field"') > form.indexOf('id="edit-copy"'));
   assert.match(css, /\.form-main \{ display: grid; grid-template-columns: minmax\(0, 1fr\) 300px; gap: 24px; align-items: end; \}/);
-  assert.match(css, /\.poster-field \{ align-self: end;/);
+  assert.match(css, /#activity-form \.poster-field \{ align-self: stretch;/);
   // 现场照片更名为照片。
   assert.ok(!form.includes('现场照片'));
   assert.ok(form.includes('<label>照片'));
