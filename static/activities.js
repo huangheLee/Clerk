@@ -155,7 +155,18 @@ function renderDetail(item) {
     ['收款人', item.payee || '—'],
   ].map(([label, value]) => {
     const group = element('div');
-    group.append(element('dt', label), element('dd', value));
+    const dd = element('dd', value);
+    // 报名人数可点击：以只读方式查看报名清单。
+    if (label === '报名人数') {
+      dd.className = 'meta-count-link';
+      dd.title = '点击查看报名清单';
+      dd.setAttribute('role', 'button');
+      dd.tabIndex = 0;
+      const openRoster = () => { attendeesReadOnly = true; attendeesView = 'roster'; renderAttendees(); $('attendees-dialog').showModal(); };
+      dd.onclick = openRoster;
+      dd.onkeydown = event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); openRoster(); } };
+    }
+    group.append(element('dt', label), dd);
     return group;
   }));
   const ended = item.ended_at != null;
@@ -178,6 +189,7 @@ function renderDetail(item) {
 }
 // 报名清单双视图：报名表总览全部信息；签到表只留名字与签到勾选。
 let attendeesView = 'roster';
+let attendeesReadOnly = false;
 function attendeeFlagCell(person, index, key, label) {
   const cell = element('td');
   const input = element('input'); input.type = 'checkbox'; input.checked = Boolean(person[key]);
@@ -212,25 +224,33 @@ function renderAttendees() {
   const item = state.activity;
   if (!item) return;
   const checkin = attendeesView === 'checkin';
+  const ro = attendeesReadOnly;
   $('attendees-title').textContent = checkin ? '签到表' : '报名清单';
   $('toggle-checkin-view').textContent = checkin ? '报名表' : '签到表';
+  // 只读模式隐藏切换视图与添加报名人。
+  $('toggle-checkin-view').hidden = ro;
+  $('add-attendee-detail').closest('.attendees-actions').hidden = ro;
   document.querySelector('.attendees-table').classList.toggle('checkin', checkin);
   const heads = (checkin ? ['序号', '名字', '签到'] : ['序号', '名字', '职业', '已确认', '已缴费', '已签到', '备注'])
     .map(label => element('th', label, label === '序号' ? 'row-number' : undefined));
-  heads.push(element('th', '操作', 'attendee-action-col'));
+  if (!ro) heads.push(element('th', '操作', 'attendee-action-col'));
   $('attendees-head').replaceChildren(...heads);
+  const flag = (person, key) => element('td', person[key] ? '✓' : '—');
   $('detail-attendees').replaceChildren(...item.attendees.map((person, index) => {
     const row = element('tr');
     row.append(element('td', String(index + 1), 'row-number'), element('td', person.name));
     if (checkin) {
       // 签到列留白：打印后现场手写签到。
       row.append(element('td', undefined, 'checkin-blank'));
+    } else if (ro) {
+      row.append(element('td', person.career), flag(person, 'confirmed'), flag(person, 'paid'),
+        flag(person, 'checked_in'), element('td', person.note));
     } else {
       row.append(element('td', person.career),
         attendeeFlagCell(person, index, 'confirmed', '已确认'), attendeeFlagCell(person, index, 'paid', '已缴费'),
         attendeeFlagCell(person, index, 'checked_in', '已签到'), element('td', person.note));
     }
-    row.append(attendeeActionsCell(person, index));
+    if (!ro) row.append(attendeeActionsCell(person, index));
     return row;
   }));
 }
@@ -373,7 +393,7 @@ $('delete-activity').onclick = async () => {
   if (!confirm(`删除活动“${state.activity.title}”？`)) return;
   try { const category = state.activity.category_id; await api(`/api/activities/${state.activity.id}`, {method: 'DELETE'}); location.hash = `category=${category}`; } catch (error) { notice(error.message); }
 };
-$('show-attendees').onclick = () => { attendeesView = 'roster'; renderAttendees(); $('attendees-dialog').showModal(); };
+$('show-attendees').onclick = () => { attendeesReadOnly = false; attendeesView = 'roster'; renderAttendees(); $('attendees-dialog').showModal(); };
 $('toggle-checkin-view').onclick = () => { attendeesView = attendeesView === 'checkin' ? 'roster' : 'checkin'; renderAttendees(); };
 $('close-attendees').onclick = () => $('attendees-dialog').close();
 $('print-attendees').onclick = () => window.print();

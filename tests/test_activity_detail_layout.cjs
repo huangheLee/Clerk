@@ -28,3 +28,8 @@ test('detail page mirrors edit layout: fields+copy left, poster right, photos|vi
   assert.ok(danger.includes('结束活动'));
   assert.ok(danger.indexOf('id="end-activity"') < danger.indexOf('id="delete-activity"'));
 });
+
+test('detail poster height matches left column via absolute fill', () => {
+  assert.match(css, /#detail-page \.detail-poster-block\{position:relative;/);
+  assert.match(css, /#detail-page \.detail-poster-block \.poster\{position:absolute;inset:0;width:100%;height:100%;/);
+});
