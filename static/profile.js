@@ -54,6 +54,12 @@
   };
   for (const button of avatarButtons) button.onclick = openProfile;
   $("profile-close").onclick = () => dialog.close();
+  dialog.addEventListener("click", (event) => {
+    if (event.target !== dialog) return;
+    const bounds = dialog.getBoundingClientRect();
+    if (event.clientX < bounds.left || event.clientX > bounds.right ||
+        event.clientY < bounds.top || event.clientY > bounds.bottom) dialog.close();
+  });
 
   // 头像右侧手机图标：悬浮或点击弹出当前页二维码（扫码在手机打开同一页面）。
   const qrWrap = document.querySelector(".directory-qr-wrap");
