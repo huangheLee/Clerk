@@ -289,6 +289,9 @@ class DocumentWorkflowTest(unittest.TestCase):
         })
         self.assertEqual(settings["groups"]["课程"],
                          {"words": ["紫荆", "OpenAI"], "rules": {"紫金": "紫荆", "甲": ""}})
+        # 未指定 menus 时默认在所有菜单显示（含分组管理），避免新分组被隐藏。
+        created = next(g for g in settings["task_groups"] if g["name"] == "课程")
+        self.assertEqual(created["menus"], ["workbench", "dictionary", "transcription", "activities", "files"])
         # 超出上限被拒绝，且不影响已有分组。
         previous = settings["task_groups"]
         self.post("/api/task-groups", {"action": "create", "name": "超限", "previous": previous,

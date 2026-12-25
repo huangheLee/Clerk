@@ -556,7 +556,8 @@ def manage_task_groups():
                         abort(400, f"替换规则「{conflict[0]}」的替换前文本包含专有名词「{conflict[1]}」，请修改后再保存。")
                 group.update(name=name, note=note)
                 if action == "create":
-                    group["menus"] = task_group_menus(data.get("menus", ["transcription"]))
+                    # 默认在所有菜单显示（与前端一致），避免新建分组在分组管理/工作台等页面被隐藏。
+                    group["menus"] = task_group_menus(data.get("menus", list(TASK_GROUP_MENUS)))
                 elif "menus" in data:
                     group["menus"] = task_group_menus(data["menus"])
             elif action == "move":
