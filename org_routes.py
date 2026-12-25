@@ -49,10 +49,10 @@ def _valid_name(name, limit=60):
 @bp.get("/api/orgs")
 def list_orgs():
     orgs = tenancy.all_orgs() if request.user.get("superuser") else tenancy.memberships(request.user["id"])
-    user_orgs = tenancy.memberships(request.user["id"])
+    user_orgs = [] if request.user.get("superuser") else tenancy.memberships(request.user["id"])
     display_org = next((org for org in user_orgs if org["org_id"] == request.org), None)
-    if display_org is None and user_orgs:
-        display_org = user_orgs[0]
+    if request.user.get("superuser"):
+        display_org = {"name": "自媒体工作台"}
     return {"orgs": orgs, "current": request.org,
             "display_org": display_org,
             "can_manage_orgs": _can_manage_orgs(),
