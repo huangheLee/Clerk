@@ -1958,6 +1958,83 @@
     // 对齐保留画布边缘留白；仅显式保存时裁剪顶部。
     await saveWorkbench({ trimTop: false });
   };
+  // 调整：规范化间距（上下 1 格 10px、左右 2 格 20px），并把尺寸相近（差 ≤10 格 100px）的
+  // 左右组件对齐高度、上下组件对齐宽度；向小的一方调整会裁切内容时改向大的一方调整。
+  $("workbench-adjust").onclick = async () => {
+    const wrap = $("workbench");
+    if (!workbenchWidgets?.length || !wrap.clientWidth) return;
+    const cards = [...wrap.children];
+    const items = workbenchWidgets.map((widget, index) => ({
+      widget, card: cards[index],
+      x: widget.x ?? cards[index].offsetLeft, y: widget.y ?? cards[index].offsetTop,
+      w: cards[index].offsetWidth, h: cards[index].offsetHeight,
+    })).filter(it => !["text", "spacer"].includes(it.widget.type));
+    if (!items.length) return;
+    const HGAP = 20, VGAP = 10, TOL = 100;
+    const readable = card => {
+      const els = [card, ...card.querySelectorAll(".workbench-head, .workbench-body, .workbench-body *, .workbench-head *")];
+      return els.every(el => (!el.clientWidth || el.scrollWidth <= el.clientWidth + 1)
+        && (!el.clientHeight || el.scrollHeight <= el.clientHeight + 1));
+    };
+    // 试把整组设为某尺寸，检查内容是否仍完整显示（不溢出/裁切），随后还原。
+    const fitsSize = (group, dim, target) => {
+      const saved = group.map(it => it.card.style[dim]);
+      group.forEach(it => { it.card.style[dim] = target + "px"; });
+      const ok = group.every(it => readable(it.card));
+      group.forEach((it, i) => { it.card.style[dim] = saved[i]; });
+      return ok;
+    };
+    // 按某轴的重叠关系聚类成行（纵向重叠）或列（横向重叠）。
+    const cluster = (axis, size) => {
+      const groups = [];
+      for (const it of [...items].sort((a, b) => a[axis] - b[axis])) {
+        const lo = it[axis], hi = it[axis] + it[size];
+        const g = groups.find(gr => gr.lo < hi && lo < gr.hi);
+        if (g) { g.items.push(it); g.lo = Math.min(g.lo, lo); g.hi = Math.max(g.hi, hi); }
+        else groups.push({ items: [it], lo, hi });
+      }
+      return groups.sort((a, b) => a.lo - b.lo);
+    };
+    const rows = cluster("y", "h");
+    const cols = cluster("x", "w");
+    // 行内对齐高度（相近才统一）。
+    for (const row of rows) {
+      const hs = row.items.map(it => it.h);
+      const min = Math.min(...hs), max = Math.max(...hs);
+      if (row.items.length > 1 && max - min <= TOL) {
+        const target = fitsSize(row.items, "height", min) ? min : max;
+        row.items.forEach(it => { it.h = target; });
+      }
+      row.height = Math.max(...row.items.map(it => it.h));
+    }
+    // 列内对齐宽度（相近才统一）。
+    for (const col of cols) {
+      const ws = col.items.map(it => it.w);
+      const min = Math.min(...ws), max = Math.max(...ws);
+      if (col.items.length > 1 && max - min <= TOL) {
+        const target = fitsSize(col.items, "width", min) ? min : max;
+        col.items.forEach(it => { it.w = target; });
+      }
+      col.width = Math.max(...col.items.map(it => it.w));
+    }
+    // 行内从左到右排布（左右间隔 2 格），行与行之间纵向堆叠（上下间隔 1 格）。
+    let cursorY = Math.min(...items.map(it => it.y));
+    for (const row of [...rows].sort((a, b) => a.lo - b.lo)) {
+      const members = [...row.items].sort((a, b) => a.x - b.x);
+      let cursorX = Math.min(...members.map(it => it.x));
+      for (const it of members) {
+        it.x = cursorX; it.y = cursorY;
+        cursorX += it.w + HGAP;
+      }
+      cursorY += row.height + VGAP;
+    }
+    for (const it of items) {
+      Object.assign(it.widget, { x: it.x, y: it.y, w: it.w, h: it.h });
+      Object.assign(it.card.style, { left: it.x + "px", top: it.y + "px", width: it.w + "px", height: it.h + "px" });
+    }
+    sizeWorkbench();
+    await saveWorkbench({ trimTop: false });
+  };
   $("workbench-add-row").onclick = () => {
     const cols = workbenchDraft.rows[0]?.length || 1;
     workbenchDraft.rows.push(Array.from({ length: cols }, () => ({ text: "", url: "" })));
