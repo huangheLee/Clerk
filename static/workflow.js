@@ -1463,6 +1463,8 @@
   // 按坐标与尺寸摆放；无坐标（旧布局/新建）或历史重叠的组件自动找空位，随后持久化。
   function layoutWorkbench() {
     const wrap = $("workbench");
+    // 手机阅读模式按 CSS 纵向显示，测得的卡片尺寸不能用于改写画布坐标。
+    if (!workbenchEditing && window.matchMedia("(max-width: 780px)").matches) return;
     // 页面隐藏时测量全为 0，摆放会失真；等切回工作台再布局。
     if (!wrap.clientWidth) return;
     const cards = [...wrap.children];
@@ -1675,6 +1677,7 @@
   function enterWorkbenchEdit() {
     workbenchEditing = true;
     $("workbench").classList.add("editing");
+    layoutWorkbench();
     $("workbench-edit").textContent = "保存";
   }
   $("workbench-edit").onclick = async () => {

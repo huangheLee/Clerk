@@ -101,7 +101,7 @@ test('editing enables the dotted grid and saving disables it', async () => {
   let saves = 0;
   vm.runInNewContext(workflow.slice(start, end), {
     $: id => id === 'workbench' ? wrap : button,
-    clearWorkbenchSelection() {}, saveWorkbench: async () => {saves++; return true;},
+    clearWorkbenchSelection() {}, layoutWorkbench() {}, saveWorkbench: async () => {saves++; return true;},
   });
   await button.onclick();
   assert.ok(classes.has('editing'));
@@ -113,4 +113,20 @@ test('editing enables the dotted grid and saving disables it', async () => {
   const css = fs.readFileSync('static/style.css', 'utf8');
   assert.doesNotMatch(css.match(/\.workbench\s*\{([^}]*)\}/)[1], /background-image/);
   assert.match(css, /\.workbench\.editing\s*\{[^}]*radial-gradient/);
+});
+
+test('mobile reading leaves saved widget coordinates untouched', () => {
+  const start = workflow.indexOf('  function layoutWorkbench() {');
+  const end = workflow.indexOf('  function renderWorkbench()', start);
+  const widgets = [{x: 120, y: 80, w: 320, h: 160}];
+  let saves = 0;
+  vm.runInNewContext(workflow.slice(start, end) + '\nlayoutWorkbench();', {
+    $: () => ({clientWidth: 360, children: [{offsetWidth: 360, offsetHeight: 250}]}),
+    window: {matchMedia: () => ({matches: true})},
+    workbenchEditing: false,
+    workbenchWidgets: widgets,
+    saveWorkbench: () => { saves++; },
+  });
+  assert.deepEqual(widgets, [{x: 120, y: 80, w: 320, h: 160}]);
+  assert.equal(saves, 0);
 });
