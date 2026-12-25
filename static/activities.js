@@ -97,17 +97,24 @@ function renderCategories() {
 function renderActivities(items) {
   const rows = items.map(item => {
     const row = element('tr');
+    // 整行可点进详情；标题链接自带跳转、图片单元格放大海报，均不经过行点击。
+    row.onclick = event => {
+      if (event.target.closest('a, .poster-cell')) return;
+      location.hash = `activity=${item.id}`;
+    };
     const name = element('td');
     const a = element('a', undefined, 'activity-link'); a.href = `#activity=${item.id}`;
     a.append(element('strong', item.title)); name.append(a);
     const poster = element('td');
     if (item.poster) {
+      poster.className = 'poster-cell';
       const zoom = element('button', undefined, 'poster-zoom');
       zoom.type = 'button';
       zoom.title = '点击放大查看';
       const img = element('img', undefined, 'list-poster'); img.src = assetReadUrl(item.poster); img.alt = ''; img.loading = 'lazy';
       zoom.append(img);
-      zoom.onclick = () => openPoster(item.poster);
+      // 整个单元格（含图片周围留白）点击都放大；键盘回车经按钮冒泡到这里。
+      poster.onclick = event => { event.stopPropagation(); openPoster(item.poster); };
       poster.append(zoom);
     }
     else poster.append(element('span', '—', 'muted'));

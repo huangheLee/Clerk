@@ -101,6 +101,10 @@ body.embedded main{max-width:none;width:min(100%,80rem);margin:0 auto;padding:cl
 .time-range{display:flex;align-items:center;gap:8px;font-weight:400}
 .time-range input{flex:1;min-width:0}
 .poster-zoom{display:block;padding:0;border:0;background:none;cursor:zoom-in;border-radius:6px}
+/* 列表整行可点进详情；图片单元格（含留白）点击放大，保持放大光标。 */
+#activities tr{cursor:pointer}
+#activities tr:hover{background:#f4f7f5}
+.poster-cell{cursor:zoom-in}
 #detail-poster{cursor:zoom-in}
 #poster-viewer{border:0;padding:0;background:transparent;max-width:92vw;max-height:92dvh;overflow:visible}
 #poster-viewer::backdrop{background:rgba(23,41,34,.78)}

@@ -83,3 +83,99 @@ test('detail page poster and gallery images have no background, border, shadow, 
   const css = fs.readFileSync('static/activities.css', 'utf8');
   assert.match(css, /#detail-page \.detail-poster-block \.poster,#detail-page \.detail-galleries \.gallery img\{background:transparent;border:0;box-shadow:none;filter:none\}/);
 });
+
+// 列表页：图片单元格点击放大，其余整行点击进详情。
+function setupRows(items) {
+  const render = source.slice(source.indexOf('function renderActivities('), source.indexOf('function openPoster('));
+  const create = (tag, text, className) => {
+    const node = {tag, textContent: text, className: className || '', children: [], parent: null,
+      append(...kids) {for (const kid of kids) {kid.parent = this; this.children.push(kid);}},
+      closest(selector) {
+        const parts = selector.split(',').map(part => part.trim());
+        for (let current = this; current; current = current.parent) {
+          const hit = parts.some(part => part.startsWith('.')
+            ? current.className.split(/\s+/).includes(part.slice(1))
+            : current.tag === part);
+          if (hit) return current;
+        }
+        return null;
+      }};
+    return node;
+  };
+  const tbody = {rows: [], replaceChildren(...rows) {this.rows = rows;}};
+  const empty = {};
+  const opened = [];
+  const context = vm.createContext({
+    element: create, $: id => id === 'activities' ? tbody : empty,
+    state: {category: {id: 'c1'}}, assetReadUrl: id => `url:${id}`, formatDate: value => value || '—',
+    location: {hash: ''}, openPoster: id => opened.push(id),
+  });
+  vm.runInContext(render, context);
+  context.renderActivities(items);
+  const click = target => {
+    const event = {target, stopped: false, stopPropagation() {this.stopped = true;}};
+    for (let node = target; node; node = node.parent) {
+      if (node.onclick) {node.onclick(event); if (event.stopped) break;}
+    }
+    return event;
+  };
+  return {tbody, context, opened, click};
+}
+
+test('clicking any non-image cell of an activity row opens its detail page', () => {
+  const {tbody, context, click} = setupRows([{id: 'a1', title: '春日读书会', poster: 'p1', date: '2026-03-01'}]);
+  const [row] = tbody.rows;
+  const dateCell = row.children[2];
+  click(dateCell);
+  assert.equal(context.location.hash, 'activity=a1');
+  // 行空白处点击同样进详情。
+  context.location.hash = '';
+  click(row);
+  assert.equal(context.location.hash, 'activity=a1');
+});
+
+test('the title link keeps its own navigation instead of double-firing the row click', () => {
+  const {tbody, context, click} = setupRows([{id: 'a1', title: '春日读书会', poster: 'p1'}]);
+  const [row] = tbody.rows;
+  const link = row.children[0].children[0];
+  assert.equal(link.tag, 'a');
+  assert.equal(link.href, '#activity=a1');
+  click(link.children[0]); // strong 标题
+  assert.equal(context.location.hash, '');
+});
+
+test('the whole image cell zooms the poster and never navigates', () => {
+  const {tbody, context, opened, click} = setupRows([{id: 'a1', title: '春日读书会', poster: 'p1'}]);
+  const [row] = tbody.rows;
+  const posterCell = row.children[1];
+  assert.equal(posterCell.className, 'poster-cell');
+  const img = posterCell.children[0].children[0];
+  assert.equal(img.tag, 'img');
+  // 点图片、点单元格留白都放大，且不冒泡到行。
+  for (const target of [img, posterCell.children[0], posterCell]) {
+    const event = click(target);
+    assert.ok(event.stopped);
+    assert.equal(context.location.hash, '');
+  }
+  assert.deepEqual(opened, ['p1', 'p1', 'p1']);
+  // 放大按钮保留：键盘回车可用。
+  assert.equal(posterCell.children[0].tag, 'button');
+  assert.equal(posterCell.children[0].type, 'button');
+});
+
+test('rows without a poster navigate from the placeholder cell too', () => {
+  const {tbody, context, opened, click} = setupRows([{id: 'a2', title: '无海报活动', poster: null}]);
+  const [row] = tbody.rows;
+  const posterCell = row.children[1];
+  assert.equal(posterCell.className, '');
+  click(posterCell.children[0]); // “—” 占位
+  assert.equal(context.location.hash, 'activity=a2');
+  assert.deepEqual(opened, []);
+});
+
+test('list rows show pointer cursor and image cells keep zoom-in cursor', () => {
+  const css = fs.readFileSync('static/activities.css', 'utf8');
+  assert.match(css, /#activities tr\{cursor:pointer\}/);
+  assert.match(css, /#activities tr:hover\{background:#f4f7f5\}/);
+  assert.match(css, /\.poster-cell\{cursor:zoom-in\}/);
+});
