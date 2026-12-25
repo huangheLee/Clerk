@@ -1095,11 +1095,15 @@ class DocumentWorkflowTest(unittest.TestCase):
             # 图片最小 80%；间隙网格 + 表头加粗填色 + 单元格白底。
             publishing.export("表格", small, "jpg")
             self.assertIn('cellspacing="1"', captured["html"])
+            # frame 补全外框（含右边框），rules=none 关掉内边框，cellpadding=0 避免行高叠加。
+            self.assertIn('frame="border"', captured["html"])
+            self.assertIn('rules="none"', captured["html"])
+            self.assertIn('cellpadding="0"', captured["html"])
             self.assertIn('width="80%"', captured["html"])
             self.assertIn("<b>姓名</b>", captured["html"])
             self.assertIn('bgcolor="#f4f5f5"', captured["html"])
             self.assertIn(">张三</td>", captured["html"])
-            self.assertIn("td, th { padding: 4px 8px; line-height: 1.74; }", captured["html"])
+            self.assertIn("td, th { padding: 2px 8px; line-height: 1.2; }", captured["html"])
             # PDF/Word 最小 70%。
             publishing.export("表格", small, "pdf")
             self.assertIn('width="70%"', captured["html"])

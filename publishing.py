@@ -105,6 +105,9 @@ class _TableGrid(HTMLParser):
 TABLE_GRID_COLOR = "#999999"
 TABLE_CELL_BG = "#ffffff"
 TABLE_HEAD_BG = "#f4f5f5"
+# cellspacing 间隙不渲染右外缝：用 frame="border" 补全外框（rules="none" 关掉内边框，
+# 内线仍由间隙绘制），外框色取与间隙渲染后一致的浅灰。
+TABLE_FRAME_COLOR = "#e0e0e0"
 
 # 表格宽度档位（占正文宽度百分比）：页面/Word/PDF 最小 70%，图片最小 80%；
 # 内容自然宽度超过当前档时逐级扩到 100%。列宽默认按内容，人工调过列宽则按比例。
@@ -142,7 +145,8 @@ def _grid_to_html(grid, image=False):
         total = sum(col_px) or 1
         percents = [max(1, round(value * 100 / total)) for value in col_px]
     tier = _table_width_tier(sum(col_px) + width + 1, image)
-    parts = [f'<table bgcolor="{TABLE_GRID_COLOR}" border="0" cellspacing="1" cellpadding="6" width="{tier}%">']
+    parts = [f'<table bgcolor="{TABLE_GRID_COLOR}" border="1" frame="border" rules="none" '
+             f'bordercolor="{TABLE_FRAME_COLOR}" cellspacing="1" cellpadding="0" width="{tier}%">']
     for r, row in enumerate(rows):
         cells = []
         for c, text in enumerate(row):
@@ -356,9 +360,9 @@ def export(title, body, fmt):
             '<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">'
             '<style>body { font-family: "Noto Sans CJK SC", sans-serif; font-size: 11pt; }'
             'h1, h2, h3, p, li { font-family: "Noto Sans CJK SC", sans-serif; }'
-            # 单元格边距与行高对齐语雀（.ne-td-content margin 4px 8px、line-height 1.74）；
-            # LibreOffice 认 CSS padding/line-height，文字默认顶端对齐。
-            'td, th { padding: 4px 8px; line-height: 1.74; }'
+            # 行高按文字：收紧行距与单元格留白（cellpadding 已置 0，避免与 CSS padding 叠加）。
+            # LibreOffice 认 CSS padding/line-height，文字默认顶端对齐，多行单元格按内容撑高。
+            'td, th { padding: 2px 8px; line-height: 1.2; }'
             '</style></head><body>'
             f'<h1>{escape(title)}</h1>{html}</body></html>', encoding="utf-8",
         )
