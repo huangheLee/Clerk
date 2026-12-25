@@ -282,3 +282,21 @@ class SuperuserTest(unittest.TestCase):
         self.assertEqual(self.admin.post("/api/session/org", json={"org_id": created.json["id"]},
                                          headers=self.headers).status_code, 403)
         self.assertTrue(self.admin.get("/api/orgs", headers=self.headers).json["can_manage_orgs"])
+
+    def test_superuser_hidden_from_non_privileged_org_members(self):
+        created = self.admin.post("/api/orgs", json={"name": "普通组织"}, headers=self.headers)
+        org_id = created.json["id"]
+        members = self.admin.get(f"/api/orgs/{org_id}/members", headers=self.headers).json["members"]
+        self.assertNotIn("admin", [m["username"] for m in members])
+        privileged = self.admin.get(f"/api/orgs/{tenancy.ADMIN_ORG}/members", headers=self.headers).json["members"]
+        self.assertIn("admin", [m["username"] for m in privileged])
+
+    def test_username_unique_across_orgs(self):
+        org_a = self.admin.post("/api/orgs", json={"name": "组织A"}, headers=self.headers).json["id"]
+        org_b = self.admin.post("/api/orgs", json={"name": "组织B"}, headers=self.headers).json["id"]
+        added = self.admin.post(f"/api/orgs/{org_a}/members", headers=self.headers,
+                                json={"username": "alice", "password": "pw123456", "role": "member"})
+        self.assertEqual(added.status_code, 201)
+        dup = self.admin.post(f"/api/orgs/{org_b}/members", headers=self.headers,
+                              json={"username": "alice", "password": "pw123456", "role": "member"})
+        self.assertEqual(dup.status_code, 409)

@@ -87,11 +87,14 @@ def rename_org(org_id):
 @bp.get("/api/orgs/<org_id>/members")
 def list_members(org_id):
     _require(org_id)
+    # 特权组织（admin-workspace）外不显示超级管理员账号。
+    hide_superuser = int(org_id != tenancy.ADMIN_ORG)
     with closing(tenancy.global_db()) as db:
         rows = db.execute("""SELECT u.id, u.username, u.nickname, m.role FROM memberships m
                              JOIN users u ON u.id = m.user_id WHERE m.org_id = ?
+                             AND (? = 0 OR u.superuser = 0)
                              ORDER BY CASE m.role WHEN 'owner' THEN 0 WHEN 'admin' THEN 1 ELSE 2 END, u.username""",
-                          (org_id,)).fetchall()
+                          (org_id, hide_superuser)).fetchall()
     return {"members": [{"id": r[0], "username": r[1], "nickname": r[2], "role": r[3]} for r in rows]}
 
 
