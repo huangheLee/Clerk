@@ -198,13 +198,15 @@ def login():
         target = "/"
     user = tenancy.get_user_by_name(username)
     ms = tenancy.memberships(user["id"]) if user else []
+    superuser = bool(user and user.get("superuser"))
     env_password = os.getenv("APP_PASSWORD", "")
     owner_ok = (user and user["username"] == os.getenv("APP_USER", "asr") and env_password
                 and hmac.compare_digest(supplied.encode(), env_password.encode()))
-    if not user or not ms or not (tenancy.verify_password(user["password_hash"], supplied) or owner_ok):
+    # 超级管理员无需组织成员身份即可登录（默认进入默认组织）。
+    if not user or not (ms or superuser) or not (tenancy.verify_password(user["password_hash"], supplied) or owner_ok):
         return redirect("/login?" + urlencode({"error": "1", "next": target}), code=303)
     response = redirect(target, code=303)
-    issue_session(response, user["id"], ms[0]["org_id"])
+    issue_session(response, user["id"], ms[0]["org_id"] if ms else tenancy.DEFAULT_ORG)
     return response
 
 

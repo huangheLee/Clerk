@@ -188,7 +188,8 @@ class SuperuserTest(unittest.TestCase):
         data = patch.object(jobs, "DATA", Path(temp.name))
         data.start()
         self.addCleanup(data.stop)
-        env = patch.dict("os.environ", {"APP_PASSWORD": "", "ADMIN_PASSWORD": "admin-test-pw"})
+        # 非空 APP_PASSWORD 关闭开放模式，确保以 admin 会话而非自动所有者身份测试。
+        env = patch.dict("os.environ", {"APP_PASSWORD": "owner-pw-xyz", "ADMIN_PASSWORD": "admin-test-pw"})
         env.start()
         self.addCleanup(env.stop)
         tenancy.bootstrap()
@@ -197,6 +198,7 @@ class SuperuserTest(unittest.TestCase):
         self.admin = app.app.test_client()
         login = self.admin.post("/login", data={"username": "admin", "password": "admin-test-pw", "next": "/"})
         self.assertEqual(login.status_code, 303)
+        self.assertNotIn("error", login.headers["Location"])  # 登录成功而非错误重定向
 
     def test_admin_provisioned_as_superuser_idempotently(self):
         admin = tenancy.get_user_by_name("admin")
@@ -206,9 +208,15 @@ class SuperuserTest(unittest.TestCase):
         tenancy.bootstrap()  # 再次引导不重复创建。
         self.assertIsNotNone(tenancy.get_user_by_name("admin"))
 
+    def test_admin_login_wrong_password_rejected(self):
+        client = app.app.test_client()
+        bad = client.post("/login", data={"username": "admin", "password": "wrong", "next": "/"})
+        self.assertIn("error=1", bad.headers["Location"])
+
     def test_admin_manages_org_without_membership(self):
-        owner_client = app.app.test_client()  # 开放模式即默认组织所有者
-        org_id = owner_client.post("/api/orgs", json={"name": "某组织"}, headers=self.headers).json["id"]
+        owner = tenancy.get_user_by_name("asr")
+        org_id = tenancy.create_org("某组织", owner["id"])
+        tenancy.initialize_org(org_id)
         self.assertIsNone(tenancy.role_in(tenancy.get_user_by_name("admin")["id"], org_id))
         renamed = self.admin.put(f"/api/orgs/{org_id}", json={"name": "改名组织"}, headers=self.headers)
         self.assertEqual(renamed.status_code, 200)
