@@ -40,30 +40,36 @@
       <a id="edit-back" href="#" class="back">← 返回</a>
     </div>
     <form id="activity-form">
-      <label>标题<input id="edit-name" maxlength="200" required></label>
-      <label>活动场地<input id="edit-venue" maxlength="200" placeholder="例如：紫荆书院一楼报告厅"></label>
-      <div class="form-row">
-        <label>活动日期<span class="date-with-btn"><input id="edit-date" type="date" min="1000-01-01" max="9999-12-31"><button id="next-saturday" type="button" class="button secondary">下一个周六</button></span></label>
-        <label>活动时间<span class="time-range"><input id="edit-time-start" type="time" aria-label="开始时间"><span aria-hidden="true">–</span><input id="edit-time-end" type="time" aria-label="结束时间"></span></label>
+      <div class="form-main">
+        <div class="form-fields">
+          <label>标题<input id="edit-name" maxlength="200" required></label>
+          <label>活动场地<input id="edit-venue" maxlength="200" placeholder="例如：紫荆书院一楼报告厅"></label>
+          <div class="form-row">
+            <label>活动日期<span class="date-with-btn"><input id="edit-date" type="date" min="1000-01-01" max="9999-12-31"><button id="next-saturday" type="button" class="button secondary">下一个周六</button></span></label>
+            <label>活动时间<span class="time-range"><input id="edit-time-start" type="time" aria-label="开始时间"><span aria-hidden="true">–</span><input id="edit-time-end" type="time" aria-label="结束时间"></span></label>
+          </div>
+          <div class="form-row">
+            <label>报名费（元）<input id="edit-price" type="number" min="0" max="1000000" step="0.01" placeholder="留空表示未设置"></label>
+            <label>收款人<input id="edit-payee" maxlength="100" placeholder="例如：张老师"></label>
+          </div>
+          <label>招募文案<textarea id="edit-copy" rows="7" maxlength="20000"></textarea></label>
+        </div>
+        <label class="poster-field">海报
+          <div class="asset-drop" id="poster-drop" data-kind="poster"><input id="poster-file" type="file" accept="image/*" hidden><span class="asset-drop-hint">拖拽图片到此处，或点击选择</span></div>
+          <span id="poster-preview"></span>
+        </label>
       </div>
-      <div class="form-row">
-        <label>报名费（元）<input id="edit-price" type="number" min="0" max="1000000" step="0.01" placeholder="留空表示未设置"></label>
-        <label>收款人<input id="edit-payee" maxlength="100" placeholder="例如：张老师"></label>
+      <div class="form-media-row">
+        <label>照片
+          <div class="asset-drop" id="photos-drop" data-kind="photos"><input id="photos-file" type="file" accept="image/*" multiple hidden><span class="asset-drop-hint">拖拽图片到此处，或点击选择（可多选）</span></div>
+          <span id="photos-preview"></span>
+        </label>
+        <label>视频
+          <div class="asset-drop" id="videos-drop" data-kind="videos"><input id="videos-file" type="file" accept="video/*" multiple hidden><span class="asset-drop-hint">拖拽视频到此处，或点击选择（可多选）</span></div>
+          <span id="videos-preview"></span>
+        </label>
+        <div class="form-actions"><button id="save-activity" type="submit">保存活动</button></div>
       </div>
-      <label>招募文案<textarea id="edit-copy" rows="7" maxlength="20000"></textarea></label>
-      <label>海报
-        <div class="asset-drop" id="poster-drop" data-kind="poster"><input id="poster-file" type="file" accept="image/*" hidden><span class="asset-drop-hint">拖拽图片到此处，或点击选择</span></div>
-        <span id="poster-preview"></span>
-      </label>
-      <label>现场照片
-        <div class="asset-drop" id="photos-drop" data-kind="photos"><input id="photos-file" type="file" accept="image/*" multiple hidden><span class="asset-drop-hint">拖拽图片到此处，或点击选择（可多选）</span></div>
-        <span id="photos-preview"></span>
-      </label>
-      <label>视频
-        <div class="asset-drop" id="videos-drop" data-kind="videos"><input id="videos-file" type="file" accept="video/*" multiple hidden><span class="asset-drop-hint">拖拽视频到此处，或点击选择（可多选）</span></div>
-        <span id="videos-preview"></span>
-      </label>
-      <div class="form-actions"><button id="save-activity" type="submit">保存活动</button></div>
     </form>
   </section>
 </main>

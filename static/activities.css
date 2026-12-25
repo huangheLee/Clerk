@@ -181,9 +181,21 @@ body.embedded main{max-width:none;width:min(100%,80rem);margin:0 auto;padding:cl
 .edit-category-name { justify-self: center; color: #53675f; font-size: 15px; font-weight: 600; }
 .edit-head .back { justify-self: end; margin: 0; display: inline-flex; align-items: center; gap: 4px; padding: 8px 16px; border: 1px solid #bdcdc3; border-radius: 8px; background: #fff; color: #14624f; font-weight: 600; }
 .edit-head .back:hover { background: #eaf3ed; border-color: #14624f; }
-/* 表单输入组件优化：统一圆角边框、悬浮/聚焦反馈、文件选择按钮化、下拉自定义箭头。 */
-#activity-form { display: grid; gap: 20px; max-width: 820px; }
-#activity-form > label, #activity-form .form-row > label { display: grid; gap: 8px; font-weight: 600; font-size: 14px; color: #172922; }
+/* 表单输入组件优化：统一圆角边框、悬浮/聚焦反馈、拖拽上传、下拉自定义箭头。 */
+#activity-form { display: grid; gap: 24px; max-width: 1080px; }
+#activity-form label { display: grid; gap: 8px; font-weight: 600; font-size: 14px; color: #172922; }
+/* 海报置于输入框右侧，下边沿与招募文案下边沿对齐。 */
+.form-main { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 24px; align-items: end; }
+.form-fields { display: grid; gap: 20px; min-width: 0; }
+.poster-field { align-self: end; min-width: 0; }
+/* 照片、视频、保存活动同一行，内容过多放不下时自动换行。 */
+.form-media-row { display: flex; flex-wrap: wrap; gap: 20px; align-items: flex-start; }
+.form-media-row > label { flex: 1 1 280px; min-width: 240px; }
+.form-media-row .form-actions { flex: 0 0 auto; margin: 0 0 0 auto; align-self: flex-end; }
+@media (max-width: 780px) {
+  .form-main { grid-template-columns: 1fr; }
+  .poster-field { align-self: stretch; }
+}
 #activity-form input:not([type=file]), #activity-form select, #activity-form textarea {
   font: inherit; font-size: 15px; font-weight: 400; color: #172922; width: 100%;
   border: 1px solid #bdcdc3; border-radius: 10px; padding: 11px 13px; background: #fff;
