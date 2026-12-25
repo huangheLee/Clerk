@@ -90,10 +90,21 @@
         <nav id="document-directory" class="document-directory" aria-labelledby="directory-title">
           <div class="directory-brand">
             <span class="directory-brand-name">自媒体工作台</span>
-            <button id="directory-avatar" class="directory-avatar" type="button" title="用户资料" aria-label="用户资料" aria-haspopup="dialog">
-              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm0 2c-4.42 0-8 2.24-8 5v1h16v-1c0-2.76-3.58-5-8-5Z"/></svg>
-              <img id="directory-avatar-image" alt="" hidden>
-            </button>
+            <div class="directory-brand-actions">
+              <button id="directory-avatar" class="directory-avatar" type="button" title="用户资料" aria-label="用户资料" aria-haspopup="dialog">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm0 2c-4.42 0-8 2.24-8 5v1h16v-1c0-2.76-3.58-5-8-5Z"/></svg>
+                <img id="directory-avatar-image" alt="" hidden>
+              </button>
+              <div class="directory-qr-wrap">
+                <button id="directory-qr" class="directory-qr-button" type="button" title="手机扫码打开当前页" aria-label="手机扫码打开当前页" aria-haspopup="true" aria-expanded="false">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6" y="2" width="12" height="20" rx="2" ry="2"/><line x1="12" y1="18" x2="12.01" y2="18"/></svg>
+                </button>
+                <div id="directory-qr-popover" class="directory-qr-popover" role="tooltip" hidden>
+                  <img id="directory-qr-image" alt="当前页二维码" width="156" height="156">
+                  <span class="directory-qr-hint">手机扫码打开当前页</span>
+                </div>
+              </div>
+            </div>
           </div>
           <a id="directory-library-link" href="#library" class="directory-rules-link">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 11L12 3L22 11M5 9V21H19V9"/><path d="M10 16H14"/></svg>

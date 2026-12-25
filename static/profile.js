@@ -55,6 +55,27 @@
   for (const button of avatarButtons) button.onclick = openProfile;
   $("profile-close").onclick = () => dialog.close();
 
+  // 头像右侧手机图标：悬浮或点击弹出当前页二维码（扫码在手机打开同一页面）。
+  const qrWrap = document.querySelector(".directory-qr-wrap");
+  const qrButton = $("directory-qr");
+  const qrPopover = $("directory-qr-popover");
+  const qrImage = $("directory-qr-image");
+  const showQr = () => {
+    qrImage.src = `/api/qr.svg?url=${encodeURIComponent(location.href)}`;
+    qrPopover.hidden = false;
+    qrButton.setAttribute("aria-expanded", "true");
+  };
+  const hideQr = () => {
+    qrPopover.hidden = true;
+    qrButton.setAttribute("aria-expanded", "false");
+  };
+  if (qrWrap && qrButton && qrPopover && qrImage) {
+    qrWrap.onmouseenter = showQr;
+    qrWrap.onmouseleave = hideQr;
+    qrButton.onclick = () => { qrPopover.hidden ? showQr() : hideQr(); };
+    document.addEventListener("keydown", (event) => { if (event.key === "Escape") hideQr(); });
+  }
+
   // 修改密码：独立提交，成功后清空输入；服务端重签会话，本机不掉线。
   $("profile-password-save").onclick = async () => {
     const current = $("profile-password-current").value;

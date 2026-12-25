@@ -913,6 +913,19 @@ def upload_session_qr(token):
     return Response(buffer.getvalue(), mimetype="image/svg+xml")
 
 
+@app.get("/api/qr.svg")
+def page_qr():
+    url = request.args.get("url", "")
+    parsed = urlsplit(url)
+    # 仅为本站地址生成二维码，避免被当作任意链接的二维码生成器。
+    if parsed.scheme not in {"http", "https"} or parsed.netloc != request.host or len(url) > 2048:
+        abort(400, "二维码地址无效。")
+    buffer = io.BytesIO()
+    segno.make(url, error="M").save(buffer, kind="svg", scale=6, border=2,
+                                    dark="#172922", light="#ffffff")
+    return Response(buffer.getvalue(), mimetype="image/svg+xml")
+
+
 @app.get("/m/<token>")
 def mobile_upload_page(token):
     if not re.fullmatch(r"[a-f0-9]{32}", token):

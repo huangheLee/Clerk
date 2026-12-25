@@ -63,6 +63,21 @@ class LoginTest(unittest.TestCase):
                 self.assertEqual(logged_out.headers["Location"], "/login")
                 self.assertEqual(client.get("/api/profile").status_code, 401)
 
+    def test_page_qr_is_same_origin_only(self):
+        import urllib.parse
+        with patch.dict(os.environ, {"APP_USER": "asr", "APP_PASSWORD": "test-secret"}):
+            client = app.app.test_client()
+            client.post("/login", data={"username": "asr", "password": "test-secret"})
+            quote = lambda url: "/api/qr.svg?url=" + urllib.parse.quote(url, safe="")
+            ok = client.get(quote("http://localhost/#library"))
+            self.assertEqual(ok.status_code, 200)
+            self.assertEqual(ok.mimetype, "image/svg+xml")
+            self.assertIn(b"<svg", ok.data)
+            # 跨域地址拒绝，避免被当作任意链接二维码生成器。
+            self.assertEqual(client.get(quote("https://evil.example/x")).status_code, 400)
+            self.assertEqual(client.get(quote("ftp://localhost/x")).status_code, 400)
+            self.assertEqual(client.get("/api/qr.svg").status_code, 400)
+
 
 if __name__ == "__main__":
     unittest.main()

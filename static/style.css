@@ -941,6 +941,41 @@ a.task-file-name:hover { text-decoration-thickness: 2px; color: var(--green); }
 .directory-avatar svg { width: 18px; height: 18px; fill: currentColor; }
 .directory-avatar:hover { background: #d7eee3; }
 .directory-avatar:focus-visible { outline: 2px solid var(--green); outline-offset: 2px; }
+/* 头像右侧：手机图标，悬浮/点击弹出当前页二维码。 */
+.directory-brand-actions { display: flex; align-items: center; gap: 6px; flex: none; }
+.directory-qr-wrap { position: relative; display: flex; }
+.directory-qr-button {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  flex: none;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+}
+.directory-qr-button svg { width: 18px; height: 18px; }
+.directory-qr-button:hover, .directory-qr-button[aria-expanded="true"] { background: var(--pale); color: var(--green-dark); }
+.directory-qr-button:focus-visible { outline: 2px solid var(--green); outline-offset: 2px; }
+.directory-qr-popover {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  z-index: 30;
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: #fff;
+  box-shadow: 0 8px 24px rgba(23, 41, 34, .18);
+}
+.directory-qr-popover img { display: block; width: 156px; height: 156px; }
+.directory-qr-hint { color: var(--muted); font-size: 12px; white-space: nowrap; }
 .directory-rules-link {
   display: flex;
   align-items: center;
