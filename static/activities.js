@@ -146,7 +146,6 @@ function formatPrice(value) {
 }
 function renderDetail(item) {
   $('detail-title').textContent = item.title;
-  $('detail-back').href = `#category=${item.category_id}`;
   $('detail-meta').replaceChildren(...[
     ['活动日期', formatDate(item.date)],
     ['活动时间', item.time || '—'],
@@ -336,6 +335,7 @@ $('activity-form').onsubmit = async event => {
 };
 $('new-activity').onclick = () => { location.hash = 'new'; };
 $('edit-activity').onclick = () => { location.hash = `edit=${state.activity.id}`; };
+$('detail-back').onclick = () => { location.hash = `category=${state.activity.category_id}`; };
 $('end-activity').onclick = async () => {
   if (!confirm(`确认结束活动“${state.activity.title}”？结束后活动信息将不可编辑。`)) return;
   try { state.activity = await api(`/api/activities/${state.activity.id}/end`, {method: 'POST'}); renderDetail(state.activity); }

@@ -73,6 +73,8 @@ body.embedded main{max-width:none;width:min(100%,80rem);margin:0 auto;padding:cl
 #detail-page .detail-copy-block .copy{line-height:1.9;font-size:14px;color:#2c3f37}
 #detail-page .detail-poster-block .poster{background:#f4f7f5;border-radius:8px;max-height:380px}
 #detail-page .gallery img,#detail-page .gallery video{width:min(100%,280px);height:180px;object-fit:cover;border-radius:8px;background:#eef2f0}
+/* 删除活动移至页面最底部：与正文用分隔线隔开，右对齐与顶部操作按钮呼应。 */
+.detail-danger-zone{display:flex;justify-content:flex-end;margin-top:28px;padding-top:18px;border-top:1px solid #e9eeeb}
 .detail-meta{padding:16px 20px;gap:16px}
 .detail-meta dd{font-size:15px}
 /* 报名表把备注紧邻操作列，签到表的名字和手写签到区域均分可用宽度。 */

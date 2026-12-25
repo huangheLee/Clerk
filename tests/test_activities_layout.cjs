@@ -179,3 +179,45 @@ test('list rows show pointer cursor and image cells keep zoom-in cursor', () => 
   assert.match(css, /#activities tr:hover\{background:#f4f7f5\}/);
   assert.match(css, /\.poster-cell\{cursor:zoom-in\}/);
 });
+
+// 详情页：返回按钮移到原删除活动位置（顶部操作组末尾），删除活动移到页面最底部。
+test('detail page swaps back into the heading and moves delete to the page bottom', () => {
+  const html = fs.readFileSync('static/activities.html', 'utf8');
+  const detail = html.slice(html.indexOf('<section id="detail-page"'), html.indexOf('<section id="edit-page"'));
+  // 顶部不再有独立的返回链接。
+  assert.ok(!html.includes('<a id="detail-back"'));
+  // 返回按钮位于操作组末尾（原删除活动位置）。
+  const heading = detail.slice(detail.indexOf('<div class="heading">'), detail.indexOf('</div></div>'));
+  assert.ok(heading.includes('<button id="edit-activity" type="button">编辑</button><button id="detail-back" type="button">← 返回</button>'));
+  assert.ok(!heading.includes('delete-activity'));
+  // 删除活动独占页面最底部，且全页只出现一次。
+  assert.equal(html.split('id="delete-activity"').length, 2);
+  const danger = '<div class="detail-danger-zone"><button id="delete-activity" type="button" class="danger">删除活动</button></div>';
+  assert.ok(detail.includes(danger));
+  assert.ok(detail.indexOf('detail-galleries') < detail.indexOf('detail-danger-zone'));
+  assert.ok(detail.trimEnd().endsWith(danger + '\n  </section>'));
+  const css = fs.readFileSync('static/activities.css', 'utf8');
+  assert.match(css, /\.detail-danger-zone\{display:flex;justify-content:flex-end;margin-top:28px;padding-top:18px;border-top:1px solid #e9eeeb\}/);
+});
+
+test('detail back button returns to the activity category and delete still confirms', async () => {
+  const handlers = source.slice(source.indexOf("$('new-activity').onclick"), source.indexOf("$('show-attendees').onclick"));
+  assert.ok(!source.includes("$('detail-back').href"));
+  const buttons = {};
+  const calls = [];
+  const context = vm.createContext({
+    $: id => buttons[id] ||= {},
+    state: {activity: {id: 'a1', category_id: 'c1', title: '春日读书会'}},
+    location: {hash: ''},
+    confirm: () => true,
+    api: async (path, options) => {calls.push([path, options?.method]); return {};},
+    notice() {}, renderDetail() {},
+  });
+  vm.runInContext(handlers, context);
+  buttons['detail-back'].onclick();
+  assert.equal(context.location.hash, 'category=c1');
+  context.location.hash = '';
+  await buttons['delete-activity'].onclick();
+  assert.deepEqual(calls, [['/api/activities/a1', 'DELETE']]);
+  assert.equal(context.location.hash, 'category=c1');
+});
