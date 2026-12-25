@@ -81,7 +81,7 @@ body.embedded main{max-width:none;width:min(100%,80rem);margin:0 auto;padding:cl
 .meta-count-link:hover{color:#0e4a3c}
 .meta-count-link:focus-visible{outline:2px solid #14624f;outline-offset:2px;border-radius:4px}
 /* 详情页参照编辑页：上方左（6 字段两行各三 + 文案）右（封面图），下方照片|视频。 */
-.detail-main{display:grid;grid-template-columns:minmax(0,1.07fr) minmax(0,1fr);gap:24px;align-items:stretch}
+.detail-main{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:24px;align-items:stretch}
 .detail-left{display:grid;gap:20px;min-width:0;align-content:start}
 #detail-page .detail-meta{grid-template-columns:repeat(3,minmax(0,1fr));margin:0}
 /* 海报高度与左栏一致（绝对填充，不撑高行），与左栏共享 100% 宽度。 */

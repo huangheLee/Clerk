@@ -14,7 +14,7 @@ test('detail page mirrors edit layout: fields+copy left, poster right, photos|vi
   assert.ok(detail.indexOf('detail-poster-block') > detail.indexOf('id="detail-copy"'));
   // 6 字段每行 3 个（两行）。
   assert.match(css, /#detail-page \.detail-meta\{grid-template-columns:repeat\(3,minmax\(0,1fr\)\)/);
-  assert.match(css, /\.detail-main\{display:grid;grid-template-columns:minmax\(0,1\.07fr\) minmax\(0,1fr\)/);
+  assert.match(css, /\.detail-main\{display:grid;grid-template-columns:minmax\(0,1\.25fr\) minmax\(0,1fr\)/);
   // 下方照片|视频左右。
   const galleries = detail.slice(detail.indexOf('class="detail-galleries"'));
   assert.ok(galleries.indexOf('id="detail-photos"') < galleries.indexOf('id="detail-videos"'));
