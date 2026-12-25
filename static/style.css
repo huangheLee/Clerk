@@ -927,7 +927,7 @@ a.task-file-name:hover { text-decoration-thickness: 2px; color: var(--green); }
 }
 .directory-brand-name { color: var(--ink); font-size: 15px; font-weight: 700; }
 .org-name-button { cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 160px; }
-.org-name-button:hover { color: var(--green-dark); text-decoration: underline; }
+.org-name-button:hover { color: var(--green-dark); text-decoration: none; }
 .org-name-button:focus-visible { outline: 2px solid var(--green); outline-offset: 2px; border-radius: 4px; }
 #org-info-dialog { width: min(560px, calc(100% - 28px)); }
 .directory-avatar {
@@ -967,7 +967,7 @@ a.task-file-name:hover { text-decoration-thickness: 2px; color: var(--green); }
 .directory-qr-popover {
   position: absolute;
   top: calc(100% + 8px);
-  right: 0;
+  left: 0;
   z-index: 30;
   display: grid;
   justify-items: center;
