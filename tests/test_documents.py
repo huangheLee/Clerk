@@ -1096,6 +1096,29 @@ class DocumentWorkflowTest(unittest.TestCase):
         self.assertIn('<table border="1" cellspacing="0" cellpadding="6" width="100%">', captured["html"])
         self.assertIn("<th>姓名</th>", captured["html"])
 
+    def test_lake_html_tables_render_as_tables_not_escaped_markup(self):
+        import publishing
+        # Lake 编辑器把表格存成 ne-table 原始 HTML（单元格内嵌 p/span）。
+        body = ('前文\n\n<table id="UquEu" class="ne-table" style="width: 750px"><tbody>'
+                '<tr style="height: 33px"><td width="250"><p class="ne-p"><span class="ne-text">层次</span></p></td>'
+                '<td width="250"><p class="ne-p"><span class="ne-text">核心关键词</span></p></td></tr>'
+                '<tr><td><p><span>第一层</span></p></td><td><p><span>超脱者</span></p></td></tr>'
+                '</tbody></table>\n\n后文')
+        html = publishing.render_markup(body)
+        self.assertIn("<th>层次</th>", html)
+        self.assertIn("<td>超脱者</td>", html)
+        self.assertNotIn("ne-table", html)
+        self.assertNotIn("&lt;table", html)
+        self.assertIn("<p>前文</p>", html)
+        self.assertIn("<p>后文</p>", html)
+        # 单元格内的竖线转义，不破坏表格结构（首行作为表头）。
+        grid = publishing.render_markup('<table><tr><td>a|b</td><td>c</td></tr></table>')
+        self.assertIn("<th>a|b</th>", grid)
+        # 代码块里的表格 HTML 保持原样。
+        fenced = publishing.render_markup('```\n<table><tr><td>x</td></tr></table>\n```')
+        self.assertIn("&lt;table&gt;", fenced)
+        self.assertNotIn("<th>", fenced)
+
     def test_translation_requires_its_own_key_but_raw_transcripts_do_not(self):
         with jobs.transaction() as db:
             doc = documents.create(db, "会议", "正文")

@@ -48,14 +48,81 @@ class PlainText(HTMLParser):
         self.parts.append(data)
 
 
-def markdown_parser():
-    return MarkdownIt("commonmark", {"html": False, "breaks": True}).enable(
+def markdown_parser(html=False):
+    return MarkdownIt("commonmark", {"html": html, "breaks": True}).enable(
         ["table", "strikethrough"]
     )
 
 
+class _TableGrid(HTMLParser):
+    """提取 HTML 表格的行列文本；单元格内的块级标签按空格折叠。"""
+
+    def __init__(self):
+        super().__init__(convert_charrefs=True)
+        self.rows = []
+        self._row = None
+        self._cell = None
+
+    def handle_starttag(self, tag, attrs):
+        if tag == "tr":
+            self._row = []
+        elif tag in {"td", "th"} and self._row is not None:
+            self._cell = []
+        elif tag in {"p", "br", "div", "li"} and self._cell is not None:
+            self._cell.append(" ")
+
+    def handle_endtag(self, tag):
+        if tag in {"td", "th"} and self._cell is not None:
+            self._row.append(" ".join("".join(self._cell).split()))
+            self._cell = None
+        elif tag == "tr" and self._row is not None:
+            if self._row:
+                self.rows.append(self._row)
+            self._row = None
+
+    def handle_data(self, data):
+        if self._cell is not None:
+            self._cell.append(data)
+
+
+def _grid_to_markdown(rows):
+    width = max(len(row) for row in rows)
+    rows = [row + [""] * (width - len(row)) for row in rows]
+
+    def line(cells):
+        return "| " + " | ".join(cell.replace("\\", "\\\\").replace("|", "\\|") for cell in cells) + " |"
+
+    head, *body = rows
+    return ("\n\n" + line(head) + "\n| " + " | ".join(["---"] * width) + " |\n"
+            + "\n".join(line(row) for row in body) + "\n\n")
+
+
+_TABLE_BLOCK = re.compile(r"\s*<table\b.*?</table>\s*", re.S | re.I)
+
+
+def html_tables_to_markdown(body):
+    """Lake 编辑器把表格存成原始 HTML，而 MarkdownIt 关闭了 html 会原样输出。
+    借助解析器定位独立的 HTML 表格块（代码块不受影响），先转成 Markdown 表格。
+    定位需开启 html（关闭时解析器不识别 HTML 块）；渲染仍走关闭 html 的解析器。"""
+    edits = []
+    for token in markdown_parser(html=True).parse(body):
+        if token.type != "html_block" or not _TABLE_BLOCK.fullmatch(token.content):
+            continue
+        grid = _TableGrid()
+        grid.feed(token.content)
+        grid.close()
+        if grid.rows:
+            edits.append((token.map, _grid_to_markdown(grid.rows)))
+    if not edits:
+        return body
+    lines = body.split("\n")
+    for (start, end), text in reversed(edits):
+        lines[start:end] = text.split("\n")
+    return "\n".join(lines)
+
+
 def render_markup(body):
-    return markdown_parser().render(body)
+    return markdown_parser().render(html_tables_to_markdown(body))
 
 
 def short_prose(line):
