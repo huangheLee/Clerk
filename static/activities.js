@@ -117,7 +117,7 @@ function renderActivities(items) {
       poster.onclick = event => { event.stopPropagation(); openPoster(item.poster); };
       poster.append(zoom);
     }
-    else poster.append(element('span', '—', 'muted'));
+    else { poster.className = 'poster-empty'; poster.append(element('span', '—', 'muted')); }
     const date = element('td', formatDate(item.date));
     const clock = element('td', item.time || '—');
     const venue = element('td', item.venue || '—');

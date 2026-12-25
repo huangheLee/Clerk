@@ -103,6 +103,8 @@ body.embedded main{max-width:none;width:min(100%,80rem);margin:0 auto;padding:cl
 .time-range{display:flex;align-items:center;gap:8px;font-weight:400}
 .time-range input{flex:1;min-width:0}
 .poster-zoom{display:block;padding:0;border:0;background:none;cursor:zoom-in;border-radius:6px}
+/* 无海报时「—」占位居中。 */
+.activities-table td.poster-empty{text-align:center;vertical-align:middle}
 /* 列表整行可点进详情；图片单元格（含留白）点击放大，保持放大光标。 */
 #activities tr{cursor:pointer}
 #activities tr:hover{background:#f4f7f5}
@@ -160,6 +162,7 @@ body.embedded main{max-width:none;width:min(100%,80rem);margin:0 auto;padding:cl
   #categories-page .activities-table td:first-child { grid-area: title; align-self: center; font-size: 16px; }
   #categories-page .activities-table td:nth-child(2) { grid-area: poster; align-self: stretch; }
   #categories-page .activities-table td:nth-child(2) .list-poster { width: 72px; height: 100%; min-height: 0; object-fit: cover; }
+  #categories-page .activities-table td.poster-empty { display: grid; place-items: center; }
   #categories-page .activities-table td:nth-child(n + 3) { display: grid; grid-template-columns: 68px minmax(0, 1fr); gap: 8px; font-size: 13px; }
   #categories-page .activities-table td:nth-child(n + 3)::before { color: #53675f; }
   #categories-page .activities-table td:nth-child(3) { grid-area: date; }

@@ -167,7 +167,7 @@ test('rows without a poster navigate from the placeholder cell too', () => {
   const {tbody, context, opened, click} = setupRows([{id: 'a2', title: '无海报活动', poster: null}]);
   const [row] = tbody.rows;
   const posterCell = row.children[1];
-  assert.equal(posterCell.className, '');
+  assert.equal(posterCell.className, 'poster-empty');
   click(posterCell.children[0]); // “—” 占位
   assert.equal(context.location.hash, 'activity=a2');
   assert.deepEqual(opened, []);
