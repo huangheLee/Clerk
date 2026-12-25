@@ -1093,8 +1093,10 @@ class DocumentWorkflowTest(unittest.TestCase):
 
         with patch.object(publishing, "convert_office", side_effect=fake_convert):
             publishing.export("表格", "| 姓名 | 职业 |\n| --- | --- |\n| 张三 | 工程师 |", "jpg")
-        self.assertIn('<table border="1" cellspacing="0" cellpadding="6" width="100%">', captured["html"])
+        self.assertIn('<table border="1" bordercolor="#d9d9d9" cellspacing="0" cellpadding="6" width="100%">', captured["html"])
         self.assertIn("<th>姓名</th>", captured["html"])
+        # 单元格边距/行高对齐语雀。
+        self.assertIn("td, th { padding: 4px 8px; line-height: 1.74; }", captured["html"])
 
     def test_lake_html_tables_render_as_tables_not_escaped_markup(self):
         import publishing

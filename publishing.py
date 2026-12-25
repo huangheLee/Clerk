@@ -307,8 +307,8 @@ def export(title, body, fmt):
         parser = PlainText()
         parser.feed(html)
         return io.BytesIO(("".join(parser.parts).strip() + "\n").encode("utf-8"))
-    # LibreOffice 的 HTML 导入忽略 CSS 表格边框与宽度：用属性补出网格、单元格留白和通栏宽度。
-    html = html.replace("<table>", '<table border="1" cellspacing="0" cellpadding="6" width="100%">')
+    # LibreOffice 的 HTML 导入忽略 CSS 表格边框与宽度：用属性补出网格、浅灰边框和通栏宽度。
+    html = html.replace("<table>", '<table border="1" bordercolor="#d9d9d9" cellspacing="0" cellpadding="6" width="100%">')
     with TemporaryDirectory(prefix="asr-export-") as temporary:
         root = Path(temporary)
         source = root / "document.html"
@@ -316,6 +316,9 @@ def export(title, body, fmt):
             '<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">'
             '<style>body { font-family: "Noto Sans CJK SC", sans-serif; font-size: 11pt; }'
             'h1, h2, h3, p, li { font-family: "Noto Sans CJK SC", sans-serif; }'
+            # 单元格边距与行高对齐语雀（.ne-td-content margin 4px 8px、line-height 1.74）；
+            # LibreOffice 认 CSS padding/line-height，文字默认顶端对齐。
+            'td, th { padding: 4px 8px; line-height: 1.74; }'
             '</style></head><body>'
             f'<h1>{escape(title)}</h1>{html}</body></html>', encoding="utf-8",
         )
