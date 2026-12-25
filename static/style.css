@@ -2686,8 +2686,9 @@ a.task-file-name:hover { text-decoration-thickness: 2px; color: var(--green); }
 .workbench-step { display: flex; align-items: center; gap: 8px; padding: 8px 12px; background: #f4f8f6; border: 1px solid var(--line); border-radius: 10px; position: relative; }
 .workbench-step:not(:last-child)::after { content: "→"; position: absolute; right: -23px; top: 50%; transform: translateY(-50%); color: var(--muted); font-size: 15px; }
 .workbench-step-num { flex: none; width: 22px; height: 22px; display: grid; place-items: center; border-radius: 50%; background: var(--green); color: #fff; font-size: 12px; font-weight: 700; }
-.workbench-step-card { min-width: 180px; flex: 1 1 180px; align-items: flex-start; }
-.workbench-step-card > .workbench-child { flex: 1; min-width: 0; }
+/* 横向步骤：卡片本身即步骤项（无外层包裹），序号在卡片标题左侧，箭头在卡片之间。 */
+.workbench-card-steps > .workbench-step-card { position: relative; min-width: 180px; flex: 1 1 180px; overflow: visible; }
+.workbench-card-steps > .workbench-step-card:not(:last-child)::after { content: "→"; position: absolute; right: -23px; top: 50%; transform: translateY(-50%); color: var(--muted); font-size: 15px; }
 .workbench-step-card.drop-before { box-shadow: inset 3px 0 var(--green); }
 .workbench-step-card.drop-after { box-shadow: inset -3px 0 var(--green); }
 .workbench-step-text { font-size: 13px; }

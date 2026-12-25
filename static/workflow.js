@@ -1212,11 +1212,12 @@
     return table;
   }
 
-  function workbenchWidgetCard(widget, inZone = false) {
+  function workbenchWidgetCard(widget, inZone = false, stepNumber = null) {
     const isText = widget.type === "text";
     const isSpacer = widget.type === "spacer";
     const card = node("section", "workbench-widget" + (widget.type === "zone" ? " workbench-zone" : "")
-      + (inZone ? " workbench-child" : "") + (isText ? " workbench-text-widget" : "") + (isSpacer ? " workbench-spacer" : "") + (widget.color ? ` wb-c-${widget.color}` : ""));
+      + (inZone ? " workbench-child" : "") + (isText ? " workbench-text-widget" : "") + (isSpacer ? " workbench-spacer" : "")
+      + (stepNumber != null ? " workbench-step-card" : "") + (widget.color ? ` wb-c-${widget.color}` : ""));
     card.dataset.widget = widget.id;
     // 文本/占位条：无头部；悬浮显边框，拖动移动（文本单击编辑）。
     const head = (isText || isSpacer) ? null : node("div", "workbench-head");
@@ -1230,8 +1231,11 @@
       };
       card.append(remove);
     }
+    if (stepNumber != null && !head) card.prepend(node("span", "workbench-step-num", String(stepNumber)));
     if (head) {
       head.title = inZone ? "进入编辑模式后拖动：区块内排序或移出" : "进入编辑模式后拖动组件";
+      // 横向步骤：圆圈序号直接放在卡片标题左侧，不再外包一层。
+      if (stepNumber != null) head.append(node("span", "workbench-step-num", String(stepNumber)));
       if (!(widget.type !== "recent" && widget.title_hidden)) {
         const h2 = node("h2", "", widget.type === "recent" ? "最近编辑" : widget.title);
         h2.style.flex = "1";
@@ -1279,12 +1283,9 @@
         : widget.rows?.some(row => row.some(cell => cell.text || cell.url));
       if (hasContent && !childSteps) body.append(renderTableContent(widget));
       if (childSteps) {
-        const steps = node("ol", "workbench-steps workbench-card-steps");
-        widget.children.forEach((child, index) => {
-          const step = node("li", "workbench-step workbench-step-card");
-          step.append(node("span", "workbench-step-num", String(index + 1)), workbenchWidgetCard(child, true));
-          steps.append(step);
-        });
+        // 横向步骤：卡片直接横向排列，序号在卡片标题左侧，无额外外层包裹。
+        const steps = node("div", "workbench-steps workbench-card-steps");
+        widget.children.forEach((child, index) => steps.append(workbenchWidgetCard(child, true, index + 1)));
         body.append(steps);
       } else {
         body.append(...widget.children.map((child) => workbenchWidgetCard(child, true)));
