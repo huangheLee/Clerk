@@ -14,6 +14,6 @@ test('activity form: save right-aligned, default time, next-Saturday button', ()
   assert.ok(html.includes('id="next-saturday"'));
   assert.match(html, /class="date-with-btn"/);
   assert.match(js, /\$\('next-saturday'\)\.onclick/);
-  assert.match(js, /let add = \(6 - base\.getDay\(\) \+ 7\) % 7;/);
+  assert.match(js, /let add = \(targetDay - base\.getDay\(\) \+ 7\) % 7;/);
   assert.match(js, /if \(add === 0\) add = 7;/);
 });
