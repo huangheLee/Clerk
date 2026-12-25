@@ -196,6 +196,8 @@ def export(title, body, fmt):
         parser = PlainText()
         parser.feed(html)
         return io.BytesIO(("".join(parser.parts).strip() + "\n").encode("utf-8"))
+    # LibreOffice 的 HTML 导入忽略 CSS 表格边框与宽度：用属性补出网格、单元格留白和通栏宽度。
+    html = html.replace("<table>", '<table border="1" cellspacing="0" cellpadding="6" width="100%">')
     with TemporaryDirectory(prefix="asr-export-") as temporary:
         root = Path(temporary)
         source = root / "document.html"

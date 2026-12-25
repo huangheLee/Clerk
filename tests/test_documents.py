@@ -1079,6 +1079,23 @@ class DocumentWorkflowTest(unittest.TestCase):
             self.assertIn(".jpg", response.headers["Content-Disposition"])
             response.close()
 
+    def test_export_html_gives_tables_libreoffice_visible_borders(self):
+        import pymupdf
+        import publishing
+        # LibreOffice HTML 导入不认 CSS 表格边框/宽度，导出 HTML 必须带属性。
+        captured = {}
+
+        def fake_convert(source, filter_name, output):
+            captured["html"] = source.read_text(encoding="utf-8")
+            pdf = pymupdf.open()
+            pdf.new_page(width=300, height=200)
+            return pdf.tobytes()
+
+        with patch.object(publishing, "convert_office", side_effect=fake_convert):
+            publishing.export("表格", "| 姓名 | 职业 |\n| --- | --- |\n| 张三 | 工程师 |", "jpg")
+        self.assertIn('<table border="1" cellspacing="0" cellpadding="6" width="100%">', captured["html"])
+        self.assertIn("<th>姓名</th>", captured["html"])
+
     def test_translation_requires_its_own_key_but_raw_transcripts_do_not(self):
         with jobs.transaction() as db:
             doc = documents.create(db, "会议", "正文")
