@@ -2583,8 +2583,6 @@ a.task-file-name:hover { text-decoration-thickness: 2px; color: var(--green); }
   #workflow-prompts-form .workflow-prompt-editor, #workflow-templates-form .workflow-prompt-editor { grid-column: 1; }
 }
 
-/* tab 功能说明行 */
-.dictionary-tab-desc { grid-column: 2; grid-row: 2; margin: 0; font-size: 13px; text-align: right; }
 /* 分组配置 tab */
 .group-config-form { display: grid; gap: 10px; width: min(100%, 560px); margin-inline: auto; padding: 18px 20px; background: #fff; border: 1px solid var(--line); border-radius: 12px; }
 .group-config-form input[type="text"], .group-config-form textarea { width: 100%; }
@@ -2803,9 +2801,8 @@ a.workbench-link-card:hover { border-color: var(--green); background: #eef7f2; }
   /* 音频转录：新建加号与分组同行靠右，分组多时标签在自身容器内滚动。 */
   #history .dictionary-toolbar .dictionary-group-nav { flex: 1 1 auto; width: auto; }
   #history-new-task { flex: 0 0 auto; }
-  /* 分组管理页：tab 组在操作按钮组上方，描述紧跟 tab 组。 */
+  /* 分组管理页：tab 组在操作按钮组上方。 */
   .dictionary-toolbar .dictionary-tabs { flex: 1 1 100%; order: 2; width: 100%; min-width: 0; }
-  .dictionary-toolbar .dictionary-tab-desc { order: 2; }
   .dictionary-toolbar .dictionary-actions-panel,
   .workbench-toolbar .workbench-actions,
   .file-center-toolbar .file-center-filters {

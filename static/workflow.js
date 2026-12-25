@@ -3436,6 +3436,8 @@
     manageGroup = selectedGroup;
     renderManageLists(selectedGroup);
     refreshWordsDialog();
+    // 默认选中基础信息时，分组数据加载后填充配置表单。
+    if ($("config-tab").getAttribute("aria-selected") === "true") renderGroupConfig();
   }
 
   function applyDictionaryGroup() {
@@ -3804,7 +3806,6 @@
   };
 
   function selectDictionaryTab(name) {
-    $("dictionary-tab-desc").textContent = dictionaryTabDescriptions[name] || "";
     for (const [key, tab] of Object.entries(dictionaryTabs)) {
       const selected = key === name;
       tab.setAttribute("aria-selected", String(selected));
@@ -3827,6 +3828,7 @@
   }
 
   for (const [name, tab] of Object.entries(dictionaryTabs)) {
+    tab.title = dictionaryTabDescriptions[name] || "";
     tab.onclick = () => selectDictionaryTab(name);
     tab.onkeydown = event => {
       if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
@@ -5392,7 +5394,7 @@
 
   async function dictionary(generation, manageId = "") {
     window.scrollTo(0, 0);
-    selectDictionaryTab("groups");
+    selectDictionaryTab("config");
     if (!taskGroups.length) taskGroups = workbenchGroups.length ? workbenchGroups : fileCenterGroups;
     if (taskGroups.length) {
       dictionaryGroupName = taskGroups.find(group => group.id === window.getSharedGroupId())?.name || taskGroups[0].name;
