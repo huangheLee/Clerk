@@ -28,8 +28,8 @@ def _require(org_id, *roles):
 
 
 def _can_manage_orgs():
-    return request.org == tenancy.DEFAULT_ORG and (
-        request.user.get("superuser") or request.role == "admin"
+    return (request.user.get("superuser") and request.org == tenancy.ADMIN_ORG) or (
+        request.org == tenancy.DEFAULT_ORG and request.role == "admin"
     )
 
 

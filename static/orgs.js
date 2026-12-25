@@ -124,7 +124,7 @@
 
   // 切换组织：重签会话后整页刷新，使所有模块加载该组织数据。
   $("orgs-switch").onchange = async event => {
-    try { await orgFetch("/api/session/org", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({org_id: event.target.value})}); reloadMembers(); }
+    try { await orgFetch("/api/session/org", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({org_id: event.target.value})}); location.reload(); }
     catch (error) { message(error.message); event.target.value = current; }
   };
 
@@ -147,7 +147,7 @@
       if (nameMode === "create") {
         const created = await orgFetch("/api/orgs", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({name})});
         await orgFetch("/api/session/org", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({org_id: created.id})});
-        reloadMembers();
+        location.reload();
       } else {
         await orgFetch(`/api/orgs/${current}`, {method: "PUT", headers: {"Content-Type": "application/json"}, body: JSON.stringify({name})});
         $("orgs-name-dialog").close();

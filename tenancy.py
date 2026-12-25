@@ -26,6 +26,7 @@ from werkzeug.security import check_password_hash, generate_password_hash
 import jobs
 
 DEFAULT_ORG = "default"
+ADMIN_ORG = "admin-workspace"
 ROLES = ("owner", "admin", "member")
 _current_org = ContextVar("zijing_org", default=None)
 
@@ -289,6 +290,12 @@ def bootstrap():
                 shutil.copyfile(legacy_avatar, target)
             initialize_org(DEFAULT_ORG)
     ensure_superuser()
+    admin = get_user_by_name("admin")
+    if admin and admin["superuser"] and not get_org(ADMIN_ORG):
+        try:
+            create_org("自媒体工作台", admin["id"], org_id=ADMIN_ORG)
+        except sqlite3.IntegrityError:
+            pass
 
 
 def initialize_org(org_id):

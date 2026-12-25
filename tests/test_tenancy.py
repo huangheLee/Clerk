@@ -211,6 +211,23 @@ class SuperuserTest(unittest.TestCase):
         tenancy.bootstrap()  # 再次引导不重复创建。
         self.assertIsNotNone(tenancy.get_user_by_name("admin"))
 
+    def test_admin_workspace_is_isolated_from_default_org(self):
+        admin_id = tenancy.get_user_by_name("admin")["id"]
+        self.assertEqual(tenancy.role_in(admin_id, tenancy.ADMIN_ORG), "owner")
+        self.assertNotEqual(tenancy.org_db_path(tenancy.ADMIN_ORG),
+                            tenancy.org_db_path(tenancy.DEFAULT_ORG))
+        with tenancy.context(tenancy.DEFAULT_ORG):
+            with jobs.transaction() as db:
+                doc = documents.create(db, "紫荆创友文档", "正文")
+                doc["saved"] = True
+                documents.save(db, doc)
+        self.assertEqual(self.admin.get("/api/orgs", headers=self.headers).json["current"],
+                         tenancy.ADMIN_ORG)
+        self.assertEqual(self.admin.get("/api/documents", headers=self.headers).json["documents"], [])
+        self.assertTrue(self.admin.get("/api/orgs", headers=self.headers).json["can_manage_orgs"])
+        tenancy.bootstrap()
+        self.assertEqual(tenancy.org_ids().count(tenancy.ADMIN_ORG), 1)
+
     def test_admin_login_wrong_password_rejected(self):
         client = app.app.test_client()
         bad = client.post("/login", data={"username": "admin", "password": "wrong", "next": "/"})

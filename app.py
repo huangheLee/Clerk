@@ -79,8 +79,8 @@ def enter_org(org_id):
 def adopt(user, org_id=None):
     # 超级管理员可进入任意组织，行使所有者权限。
     if user.get("superuser"):
-        if not org_id or not tenancy.get_org(org_id):
-            org_id = tenancy.DEFAULT_ORG
+        if not org_id or org_id == tenancy.DEFAULT_ORG or not tenancy.get_org(org_id):
+            org_id = tenancy.ADMIN_ORG
         request.user, request.org, request.role = user, org_id, "owner"
         enter_org(org_id)
         return
@@ -202,11 +202,11 @@ def login():
     env_password = os.getenv("APP_PASSWORD", "")
     owner_ok = (user and user["username"] == os.getenv("APP_USER", "asr") and env_password
                 and hmac.compare_digest(supplied.encode(), env_password.encode()))
-    # 超级管理员无需组织成员身份即可登录（默认进入默认组织）。
+    # 超级管理员默认进入独立的管理组织。
     if not user or not (ms or superuser) or not (tenancy.verify_password(user["password_hash"], supplied) or owner_ok):
         return redirect("/login?" + urlencode({"error": "1", "next": target}), code=303)
     response = redirect(target, code=303)
-    issue_session(response, user["id"], ms[0]["org_id"] if ms else tenancy.DEFAULT_ORG)
+    issue_session(response, user["id"], tenancy.ADMIN_ORG if superuser else ms[0]["org_id"])
     return response
 
 
