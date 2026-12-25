@@ -72,7 +72,7 @@
     $("orgs-members").replaceChildren(...rows);
   }
 
-  const onOrgPage = () => location.hash === "#orgs" || location.hash === "#org-members";
+  const onOrgPage = () => location.hash === "#orgs";
 
   async function load() {
     try {
@@ -80,19 +80,20 @@
       orgs = data.orgs;
       current = data.current;
       const organization = orgs.find(o => o.org_id === current);
+      const displayOrganization = data.display_org;
       role = organization?.role;
       canAssignAdmin = data.can_assign_default_admin;
       const nameLink = $("org-members-link");
-      nameLink.textContent = organization?.name || "";
-      nameLink.title = organization?.name || "";
-      nameLink.hidden = !organization;
+      nameLink.textContent = displayOrganization?.name || "";
+      nameLink.title = displayOrganization?.name || "";
+      nameLink.hidden = !displayOrganization;
       const managementLink = $("orgs-link");
       const hideManagement = !data.can_manage_orgs;
       const visibilityChanged = managementLink.hidden !== hideManagement;
       managementLink.hidden = hideManagement;
       if (location.hash === "#orgs" && visibilityChanged) route();
-      if (!onOrgPage() || (location.hash === "#orgs" && managementLink.hidden)) return;
-      section.setAttribute("aria-label", location.hash === "#orgs" ? "组织管理" : "组织成员");
+      if (!onOrgPage() || managementLink.hidden) return;
+      section.setAttribute("aria-label", "组织管理");
       renderSwitch();
       $("orgs-create").hidden = location.hash !== "#orgs";
       $("orgs-rename").hidden = !canManage();
@@ -100,14 +101,26 @@
       $("orgs-member-role").querySelector('[value="admin"]').disabled = !canAssignAdmin;
       const result = await orgFetch(`/api/orgs/${current}/members`);
       renderMembers(result.members);
+      if ($("org-info-dialog").open) renderOrgInfo(result.members);
       message("");
     } catch (error) { message(error.message); }
   }
 
-  function reloadMembers() {
-    history.replaceState(null, "", "#org-members");
-    location.reload();
+  function renderOrgInfo(members) {
+    const organization = orgs.find(org => org.org_id === current);
+    $("org-info-title").textContent = organization?.name || "组织信息";
+    $("org-info-members").replaceChildren(...members.map(member => {
+      const row = document.createElement("tr");
+      for (const value of [member.nickname, member.username, ROLE_LABEL[member.role]]) {
+        const cell = document.createElement("td");
+        cell.textContent = value;
+        row.append(cell);
+      }
+      return row;
+    }));
   }
+
+  $("org-info-close").onclick = () => $("org-info-dialog").close();
 
   // 切换组织：重签会话后整页刷新，使所有模块加载该组织数据。
   $("orgs-switch").onchange = async event => {

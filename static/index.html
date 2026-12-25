@@ -90,7 +90,7 @@
         </div>
         <nav id="document-directory" class="document-directory" aria-labelledby="directory-title">
           <div class="directory-brand">
-            <a id="org-members-link" class="directory-brand-name" href="#org-members" hidden></a>
+            <span id="org-members-link" class="directory-brand-name" hidden></span>
             <div class="directory-brand-actions">
               <button id="directory-avatar" class="directory-avatar" type="button" title="用户资料" aria-label="用户资料" aria-haspopup="dialog">
                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm0 2c-4.42 0-8 2.24-8 5v1h16v-1c0-2.76-3.58-5-8-5Z"/></svg>
@@ -219,6 +219,19 @@
           </table>
         </div>
       </section>
+      <dialog id="org-info-dialog" aria-labelledby="org-info-title">
+        <div class="org-info-content">
+          <h2 id="org-info-title"></h2>
+          <p id="org-info-message" class="meta" role="status"></p>
+          <div class="table-wrap">
+            <table class="orgs-table">
+              <thead><tr><th>昵称</th><th>账号</th><th>角色</th></tr></thead>
+              <tbody id="org-info-members"></tbody>
+            </table>
+          </div>
+          <div class="orgs-dialog-actions"><button id="org-info-close" class="button secondary" type="button">关闭</button></div>
+        </div>
+      </dialog>
       <dialog id="orgs-member-dialog" aria-labelledby="orgs-member-title">
         <form id="orgs-member-form" method="dialog">
           <h2 id="orgs-member-title">添加成员</h2>
