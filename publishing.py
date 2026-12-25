@@ -106,11 +106,31 @@ TABLE_GRID_COLOR = "#999999"
 TABLE_CELL_BG = "#ffffff"
 TABLE_HEAD_BG = "#f4f5f5"
 
+# 表格宽度档位（占正文宽度百分比）：页面/Word/PDF 最小 70%，图片最小 80%；
+# 内容自然宽度超过当前档时逐级扩到 100%。列宽默认按内容，人工调过列宽则按比例。
+TABLE_WIDTH_TIERS = (70, 80, 90, 100)
+TABLE_IMAGE_WIDTH_TIERS = (80, 90, 100)
+# A4 去掉默认页边距后的正文宽度（CSS px，96dpi）；11pt ≈ 14.67px，单元格左右留白各 8px。
+PAGE_TEXT_PX = 640
+_FONT_PX = 14.67
+_CELL_PAD_PX = 16
 
-def _grid_to_html(grid):
+
+def _text_px(text):
+    # 粗估显示宽度：CJK/全角按整字宽，拉丁/数字按半字宽。
+    return sum(_FONT_PX if ord(ch) > 0x2E7F else _FONT_PX * 0.55 for ch in text)
+
+
+def _table_width_tier(natural_px, image):
+    tiers = TABLE_IMAGE_WIDTH_TIERS if image else TABLE_WIDTH_TIERS
+    return next((t for t in tiers if t >= natural_px / PAGE_TEXT_PX * 100), tiers[-1])
+
+
+def _grid_to_html(grid, image=False):
     width = max(len(row) for row in grid.rows)
     rows = [row + [""] * (width - len(row)) for row in grid.rows]
-    # 保留原文档列宽比例（如 250/250/250 → 等宽三列）。
+    col_px = [max((_text_px(row[c]) for row in rows), default=0) + _CELL_PAD_PX for c in range(width)]
+    # 人工调整过列宽（带 width 属性）→ 按原比例；否则按内容比例。
     percents = None
     for widths in grid.widths:
         nums = [int(value) for value in widths if value and value.isdigit()]
@@ -118,14 +138,16 @@ def _grid_to_html(grid):
             total = sum(nums)
             percents = [max(1, round(value * 100 / total)) for value in nums]
             break
-    parts = [f'<table bgcolor="{TABLE_GRID_COLOR}" border="0" cellspacing="1" cellpadding="6" width="100%">']
+    if percents is None:
+        total = sum(col_px) or 1
+        percents = [max(1, round(value * 100 / total)) for value in col_px]
+    tier = _table_width_tier(sum(col_px) + width + 1, image)
+    parts = [f'<table bgcolor="{TABLE_GRID_COLOR}" border="0" cellspacing="1" cellpadding="6" width="{tier}%">']
     for r, row in enumerate(rows):
         cells = []
         for c, text in enumerate(row):
             head = (r == 0 and grid.row_head) or (c == 0 and grid.col_head)
-            attrs = f' bgcolor="{TABLE_HEAD_BG if head else TABLE_CELL_BG}"'
-            if percents:
-                attrs += f' width="{percents[c]}%"'
+            attrs = f' bgcolor="{TABLE_HEAD_BG if head else TABLE_CELL_BG}" width="{percents[c]}%"'
             content = escape(text)
             if head:
                 content = f"<b>{content}</b>"
@@ -135,11 +157,26 @@ def _grid_to_html(grid):
     return "\n".join(parts)
 
 
+def _style_markdown_tables(html, image):
+    """把 Markdown 渲染出的裸表格也套上宽度档位/内容列宽/网格样式（表头行按 markdown 语义）。"""
+    def replace(match):
+        block = match.group(0)
+        grid = _TableGrid()
+        grid.feed(block)
+        grid.close()
+        if not grid.rows:
+            return block
+        grid.row_head = "<thead>" in block
+        return _grid_to_html(grid, image)
+
+    return re.sub(r"<table>.*?</table>", replace, html, flags=re.S)
+
+
 _TABLE_BLOCK = re.compile(r"\s*<table\b.*?</table>\s*", re.S | re.I)
 _TABLE_PLACEHOLDER = "ZIJING-TABLE-PLACEHOLDER-"
 
 
-def extract_html_tables(body):
+def extract_html_tables(body, image=False):
     """Lake 编辑器把表格存成原始 HTML，而 MarkdownIt 关闭了 html 会原样输出。
     借助解析器定位独立的 HTML 表格块（代码块不受影响），换成占位符，
     并生成带语雀样式属性的干净 HTML 表格，渲染后回填。
@@ -154,7 +191,7 @@ def extract_html_tables(body):
         grid.close()
         if grid.rows:
             edits.append((token.map, f"\n\n{_TABLE_PLACEHOLDER}{len(tables)}\n\n"))
-            tables.append(_grid_to_html(grid))
+            tables.append(_grid_to_html(grid, image))
     if not edits:
         return body, tables
     lines = body.split("\n")
@@ -163,8 +200,8 @@ def extract_html_tables(body):
     return "\n".join(lines), tables
 
 
-def render_markup(body):
-    normalized, tables = extract_html_tables(body)
+def render_markup(body, image=False):
+    normalized, tables = extract_html_tables(body, image)
     html = markdown_parser().render(normalized)
     for index, table in enumerate(tables):
         html = html.replace(f"<p>{_TABLE_PLACEHOLDER}{index}</p>", table, 1)
@@ -304,17 +341,14 @@ def pdf_to_jpg(pdf_bytes):
 def export(title, body, fmt):
     if fmt == "md":
         return io.BytesIO(body.encode("utf-8"))
-    html = render_markup(body)
+    image = fmt == "jpg"
+    html = render_markup(body, image)
+    # Markdown 原生表格也套上宽度档位/内容列宽/网格样式（图片最小 80%，其余 70%）。
+    html = _style_markdown_tables(html, image)
     if fmt == "txt":
         parser = PlainText()
         parser.feed(html)
         return io.BytesIO(("".join(parser.parts).strip() + "\n").encode("utf-8"))
-    # LibreOffice 忽略 CSS 表格边框/宽度，且 border="1" 内横线极淡：用 cellspacing 间隙 +
-    # 表格底色画均匀网格（同 _grid_to_html），单元格填白底，宽度通栏。
-    html = html.replace(
-        "<table>",
-        f'<table bgcolor="{TABLE_GRID_COLOR}" border="0" cellspacing="1" cellpadding="6" width="100%">')
-    html = html.replace("<th>", f'<th bgcolor="{TABLE_HEAD_BG}">').replace("<td>", f'<td bgcolor="{TABLE_CELL_BG}">')
     with TemporaryDirectory(prefix="asr-export-") as temporary:
         root = Path(temporary)
         source = root / "document.html"

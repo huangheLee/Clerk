@@ -1079,10 +1079,9 @@ class DocumentWorkflowTest(unittest.TestCase):
             self.assertIn(".jpg", response.headers["Content-Disposition"])
             response.close()
 
-    def test_export_html_gives_tables_libreoffice_visible_borders(self):
+    def test_export_tables_use_grid_and_content_width_tiers(self):
         import pymupdf
         import publishing
-        # LibreOffice HTML 导入不认 CSS 表格边框/宽度，导出 HTML 必须带属性。
         captured = {}
 
         def fake_convert(source, filter_name, output):
@@ -1091,14 +1090,34 @@ class DocumentWorkflowTest(unittest.TestCase):
             pdf.new_page(width=300, height=200)
             return pdf.tobytes()
 
+        small = "| 姓名 | 职业 |\n| --- | --- |\n| 张三 | 工程师 |"
         with patch.object(publishing, "convert_office", side_effect=fake_convert):
-            publishing.export("表格", "| 姓名 | 职业 |\n| --- | --- |\n| 张三 | 工程师 |", "jpg")
-        # 间隙网格法：表格底色露出成均匀网格，单元格填白底（表头浅灰）。
-        self.assertIn('<table bgcolor="#999999" border="0" cellspacing="1" cellpadding="6" width="100%">', captured["html"])
-        self.assertIn('<th bgcolor="#f4f5f5">姓名</th>', captured["html"])
-        self.assertIn('<td bgcolor="#ffffff">张三</td>', captured["html"])
-        # 单元格边距/行高对齐语雀。
-        self.assertIn("td, th { padding: 4px 8px; line-height: 1.74; }", captured["html"])
+            # 图片最小 80%；间隙网格 + 表头加粗填色 + 单元格白底。
+            publishing.export("表格", small, "jpg")
+            self.assertIn('cellspacing="1"', captured["html"])
+            self.assertIn('width="80%"', captured["html"])
+            self.assertIn("<b>姓名</b>", captured["html"])
+            self.assertIn('bgcolor="#f4f5f5"', captured["html"])
+            self.assertIn(">张三</td>", captured["html"])
+            self.assertIn("td, th { padding: 4px 8px; line-height: 1.74; }", captured["html"])
+            # PDF/Word 最小 70%。
+            publishing.export("表格", small, "pdf")
+            self.assertIn('width="70%"', captured["html"])
+            # 内容很宽时逐级扩到 100%。
+            wide = "| 列 |\n| --- |\n| " + "很长的一段中文内容" * 12 + " |"
+            publishing.export("表格", wide, "jpg")
+            self.assertIn('width="100%"', captured["html"])
+
+    def test_table_width_tiers(self):
+        import publishing
+        # 页面/Word/PDF 档位 70→80→90→100；图片 80→90→100；不低于各自最小值。
+        self.assertEqual(publishing._table_width_tier(100, False), 70)
+        self.assertEqual(publishing._table_width_tier(100, True), 80)
+        self.assertEqual(publishing._table_width_tier(500, False), 80)   # ~78%
+        self.assertEqual(publishing._table_width_tier(500, True), 80)
+        self.assertEqual(publishing._table_width_tier(560, False), 90)   # ~87.5%
+        self.assertEqual(publishing._table_width_tier(600, False), 100)  # ~94%
+        self.assertEqual(publishing._table_width_tier(900, True), 100)   # 超宽封顶
 
     def test_lake_html_tables_render_as_tables_not_escaped_markup(self):
         import publishing
