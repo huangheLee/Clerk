@@ -267,7 +267,8 @@ function renderForm() {
   $('edit-name').value = item?.title || '';
   $('edit-venue').value = item?.venue || '';
   $('edit-date').value = item?.date || '';
-  const [timeStart = '', timeEnd = ''] = (item?.time || '').split('-');
+  // 新建活动默认时间 14:00-18:00；编辑时沿用活动时间。
+  const [timeStart = '', timeEnd = ''] = (item?.time || (item ? '' : '14:00-18:00')).split('-');
   $('edit-time-start').value = timeStart;
   $('edit-time-end').value = timeEnd;
   $('edit-price').value = item?.price ?? '';
@@ -320,6 +321,15 @@ $('edit-date').addEventListener('input', () => {
   const match = $('edit-date').value.match(/^(\d+)-(\d{2})-(\d{2})$/);
   if (match && match[1].length > 4) $('edit-date').value = `${match[1].slice(0, 4)}-${match[2]}-${match[3]}`;
 });
+// 「下一个周六」：以当前日期（空则今天）为基准取下一个周六，重复点击每次向后推移一周。
+$('next-saturday').onclick = () => {
+  const parse = value => { const [y, m, d] = value.split('-').map(Number); return new Date(y, m - 1, d); };
+  const base = $('edit-date').value ? parse($('edit-date').value) : new Date();
+  let add = (6 - base.getDay() + 7) % 7;
+  if (add === 0) add = 7;
+  base.setDate(base.getDate() + add);
+  $('edit-date').value = `${base.getFullYear()}-${String(base.getMonth() + 1).padStart(2, '0')}-${String(base.getDate()).padStart(2, '0')}`;
+};
 $('activity-form').onsubmit = async event => {
   event.preventDefault();
   const submit = $('save-activity'); submit.disabled = true;
