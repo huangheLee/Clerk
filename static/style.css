@@ -977,6 +977,11 @@ a.task-file-name:hover { text-decoration-thickness: 2px; color: var(--green); }
 .directory-qr-popover img { display: block; width: 156px; height: 156px; }
 .directory-qr-hint { color: var(--muted); font-size: 12px; white-space: nowrap; }
 /* 组织管理页 */
+/* actions-panel 默认 display:none（仅特定页显示），组织页需显式开启。 */
+#orgs .dictionary-actions-panel { display: flex; }
+#orgs .dictionary-toolbar { grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: 56px; }
+#orgs .dictionary-toolbar .dictionary-group-nav { grid-column: 1; grid-row: 1; }
+#orgs .dictionary-toolbar .dictionary-actions-panel { grid-column: 2; grid-row: 1; }
 .orgs-switch-nav { display: flex; align-items: center; }
 .orgs-switch-label { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 14px; font-weight: 600; }
 .orgs-switch-label select { font: inherit; padding: 7px 10px; border: 1px solid var(--line); border-radius: 8px; background: #fff; color: var(--ink); max-width: 220px; }
