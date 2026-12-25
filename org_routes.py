@@ -180,6 +180,8 @@ def remove_member(org_id, user_id):
 def switch_org():
     data = request.get_json(silent=True) or {}
     org_id = data.get("org_id")
+    if request.user.get("superuser") and org_id != tenancy.ADMIN_ORG:
+        abort(403, "超级管理员的工作台固定在特权组织。")
     allowed = tenancy.get_org(org_id) if request.user.get("superuser") else tenancy.role_in(request.user["id"], org_id)
     if not allowed:
         abort(403, "你不是该组织成员。")

@@ -225,6 +225,12 @@ class SuperuserTest(unittest.TestCase):
                          tenancy.ADMIN_ORG)
         self.assertEqual(self.admin.get("/api/documents", headers=self.headers).json["documents"], [])
         self.assertTrue(self.admin.get("/api/orgs", headers=self.headers).json["can_manage_orgs"])
+        old_session = app.session_serializer().dumps({"u": admin_id, "o": tenancy.DEFAULT_ORG})
+        self.admin.set_cookie("zijing_session", old_session)
+        self.assertEqual(self.admin.get("/api/orgs", headers=self.headers).json["current"],
+                         tenancy.ADMIN_ORG)
+        self.assertEqual(self.admin.get("/api/task-groups", headers=self.headers).json["task_groups"][0]["name"],
+                         "默认")
         tenancy.bootstrap()
         self.assertEqual(tenancy.org_ids().count(tenancy.ADMIN_ORG), 1)
 
@@ -249,8 +255,9 @@ class SuperuserTest(unittest.TestCase):
         listed = self.admin.get("/api/orgs", headers=self.headers).json["orgs"]
         self.assertIn(org_id, [o["org_id"] for o in listed])
         switched = self.admin.post("/api/session/org", json={"org_id": org_id}, headers=self.headers)
-        self.assertEqual(switched.status_code, 200)
-        self.assertEqual(self.admin.get("/api/orgs", headers=self.headers).json["current"], org_id)
+        self.assertEqual(switched.status_code, 403)
+        self.assertEqual(self.admin.get("/api/orgs", headers=self.headers).json["current"],
+                         tenancy.ADMIN_ORG)
 
 
     def test_org_management_requires_admin_grant_and_default_org(self):
@@ -272,6 +279,6 @@ class SuperuserTest(unittest.TestCase):
         self.assertTrue(manager.get("/api/orgs", headers=self.headers).json["can_manage_orgs"])
         created = manager.post("/api/orgs", json={"name": "新组织"}, headers=self.headers)
         self.assertEqual(created.status_code, 201)
-        self.admin.post("/api/session/org", json={"org_id": created.json["id"]}, headers=self.headers)
-        self.assertFalse(self.admin.get("/api/orgs", headers=self.headers).json["can_manage_orgs"])
-        self.assertEqual(self.admin.post("/api/orgs", json={"name": "组织"}, headers=self.headers).status_code, 403)
+        self.assertEqual(self.admin.post("/api/session/org", json={"org_id": created.json["id"]},
+                                         headers=self.headers).status_code, 403)
+        self.assertTrue(self.admin.get("/api/orgs", headers=self.headers).json["can_manage_orgs"])

@@ -4,7 +4,7 @@
   const section = $("orgs");
   if (!section) return;
   const ROLE_LABEL = {owner: "所有者", admin: "管理员", member: "成员"};
-  let current = null, role = null, orgs = [], canAssignAdmin = false;
+  let current = null, role = null, orgs = [], canAssignAdmin = false, managementOrg = null;
 
   async function orgFetch(path, options = {}) {
     const response = await fetch(path, {...options, headers: {"X-ASR-Request": "1", ...(options.headers || {})}});
@@ -78,7 +78,7 @@
     try {
       const data = await orgFetch("/api/orgs");
       orgs = data.orgs;
-      current = data.current;
+      current = managementOrg || data.current;
       const organization = orgs.find(o => o.org_id === current);
       const displayOrganization = data.display_org;
       role = organization?.role;
@@ -89,6 +89,7 @@
       nameLink.hidden = !displayOrganization;
       const managementLink = $("orgs-link");
       const hideManagement = !data.can_manage_orgs;
+      $("orgs-switch").dataset.superuser = String(data.display_org?.name === "自媒体工作台");
       const visibilityChanged = managementLink.hidden !== hideManagement;
       managementLink.hidden = hideManagement;
       if (location.hash === "#orgs" && visibilityChanged) route();
@@ -124,7 +125,15 @@
 
   // 切换组织：重签会话后整页刷新，使所有模块加载该组织数据。
   $("orgs-switch").onchange = async event => {
-    try { await orgFetch("/api/session/org", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({org_id: event.target.value})}); location.reload(); }
+    try {
+      if (event.target.dataset.superuser === "true") {
+        managementOrg = event.target.value;
+        await load();
+      } else {
+        await orgFetch("/api/session/org", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({org_id: event.target.value})});
+        location.reload();
+      }
+    }
     catch (error) { message(error.message); event.target.value = current; }
   };
 
@@ -146,8 +155,14 @@
     try {
       if (nameMode === "create") {
         const created = await orgFetch("/api/orgs", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({name})});
-        await orgFetch("/api/session/org", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({org_id: created.id})});
-        location.reload();
+        if ($("orgs-switch").dataset.superuser === "true") {
+          managementOrg = created.id;
+          $("orgs-name-dialog").close();
+          await load();
+        } else {
+          await orgFetch("/api/session/org", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({org_id: created.id})});
+          location.reload();
+        }
       } else {
         await orgFetch(`/api/orgs/${current}`, {method: "PUT", headers: {"Content-Type": "application/json"}, body: JSON.stringify({name})});
         $("orgs-name-dialog").close();

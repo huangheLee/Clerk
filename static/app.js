@@ -136,6 +136,8 @@ async function ensureTaskGroups() {
       let legacy;
       try { legacy = JSON.parse(localStorage.getItem(historyGroupsKey)); } catch { return; }
       if (!Array.isArray(legacy?.names) || !legacy.members) return;
+      const organization = await api("/api/orgs");
+      if (organization.current === "admin-workspace") return;
       await api("/api/task-groups", {
         method: "POST", headers: {"Content-Type": "application/json"},
         body: JSON.stringify({action: "import", names: legacy.names, members: legacy.members}),
