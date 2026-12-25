@@ -1042,7 +1042,7 @@ class DocumentWorkflowTest(unittest.TestCase):
         import shutil
         import pymupdf
         import publishing
-        from PIL import Image
+        from PIL import Image, ImageChops
         # 直接验证 PDF->JPG 光栅化与多页纵向拼接（不依赖 LibreOffice）。
         pdf = pymupdf.open()
         for index in range(2):
@@ -1052,7 +1052,18 @@ class DocumentWorkflowTest(unittest.TestCase):
         self.assertEqual(jpg[:3], b"\xff\xd8\xff")
         image = Image.open(io.BytesIO(jpg))
         self.assertEqual(image.format, "JPEG")
-        self.assertEqual(image.size, (600, 800))  # 2x 缩放后两页纵向拼接
+        self.assertEqual(image.width, 600)  # 2x 缩放，宽度不变
+        self.assertLess(image.height, 800)  # 首尾页边距/留白已裁剪
+        # 内容上下各留不超过 32px 呼吸空间，两页文字完整保留。
+        bbox = ImageChops.difference(image.convert("RGB"), Image.new("RGB", image.size, "white")).getbbox()
+        self.assertLessEqual(bbox[1], publishing.EXPORT_IMAGE_PADDING)
+        self.assertGreaterEqual(bbox[3], image.height - publishing.EXPORT_IMAGE_PADDING)
+        self.assertGreater(bbox[3] - bbox[1], 400)
+        # 全空白页不裁剪、不报错。
+        empty = pymupdf.open()
+        empty.new_page(width=300, height=200)
+        blank = Image.open(io.BytesIO(publishing.pdf_to_jpg(empty.tobytes())))
+        self.assertEqual(blank.size, (600, 400))
         # 完整导出路由（HTML->PDF->JPG，需要 LibreOffice）。
         if not (shutil.which("soffice") or shutil.which("libreoffice")):
             self.skipTest("LibreOffice 不可用，跳过完整 JPG 导出。")

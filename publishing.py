@@ -145,8 +145,25 @@ def import_body(filename, data):
             raise ServiceError("无法识别文件编码，请另存为 UTF-8 后上传。") from None
 
 
+# 导出长图上下各保留的呼吸空间（2x 光栅化像素）。
+EXPORT_IMAGE_PADDING = 32
+
+
+def trim_vertical_whitespace(image):
+    """裁掉图片首尾的纯白行（页边距与末页留白），左右宽度不变。"""
+    from PIL import Image, ImageChops
+
+    background = Image.new(image.mode, image.size, "white")
+    bbox = ImageChops.difference(image, background).getbbox()
+    if not bbox:
+        return image
+    top = max(0, bbox[1] - EXPORT_IMAGE_PADDING)
+    bottom = min(image.height, bbox[3] + EXPORT_IMAGE_PADDING)
+    return image.crop((0, top, image.width, bottom))
+
+
 def pdf_to_jpg(pdf_bytes):
-    """Rasterize a PDF and stitch its pages vertically into a single JPEG."""
+    """Rasterize a PDF, stitch its pages vertically, and trim top/bottom whitespace."""
     import pymupdf
     from PIL import Image
 
@@ -165,6 +182,7 @@ def pdf_to_jpg(pdf_bytes):
     for page in pages:
         canvas.paste(page, ((width - page.width) // 2, offset))
         offset += page.height
+    canvas = trim_vertical_whitespace(canvas)
     output = io.BytesIO()
     canvas.save(output, format="JPEG", quality=90)
     return output.getvalue()
