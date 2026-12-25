@@ -2431,6 +2431,14 @@
   }
   const activitiesFrame = $("activities-frame");
   if (activitiesFrame) bindFrameMenuDismiss(activitiesFrame);
+  // 点击「线下活动」菜单回到列表页：iframe 可能停在详情/编辑页，重置其内部 hash 到列表。
+  $("activities-link")?.addEventListener("click", () => {
+    try {
+      const win = activitiesFrame?.contentWindow;
+      const hash = win?.location.hash.slice(1) || "";
+      if (hash && !hash.startsWith("category=")) win.location.hash = "";
+    } catch { /* 跨域时忽略 */ }
+  });
   // 焦点移入任意 iframe（含沙箱编辑器）时父窗口 blur，兜底关闭悬浮菜单。
   window.addEventListener("blur", () => closeMenus());
 
