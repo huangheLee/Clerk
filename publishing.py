@@ -55,29 +55,42 @@ def markdown_parser(html=False):
 
 
 class _TableGrid(HTMLParser):
-    """提取 HTML 表格的行列文本；单元格内的块级标签按空格折叠。"""
+    """提取 HTML 表格的行列文本与列宽；单元格内的块级标签按空格折叠。"""
 
     def __init__(self):
         super().__init__(convert_charrefs=True)
         self.rows = []
+        self.widths = []
+        self.row_head = False
+        self.col_head = False
         self._row = None
+        self._widths = None
         self._cell = None
+        self._width = None
 
     def handle_starttag(self, tag, attrs):
-        if tag == "tr":
+        if tag == "table":
+            attrs = dict(attrs)
+            self.row_head = attrs.get("ne-table-row-head") == "true"
+            self.col_head = attrs.get("ne-table-col-head") == "true"
+        elif tag == "tr":
             self._row = []
+            self._widths = []
         elif tag in {"td", "th"} and self._row is not None:
             self._cell = []
+            self._width = dict(attrs).get("width")
         elif tag in {"p", "br", "div", "li"} and self._cell is not None:
             self._cell.append(" ")
 
     def handle_endtag(self, tag):
         if tag in {"td", "th"} and self._cell is not None:
             self._row.append(" ".join("".join(self._cell).split()))
+            self._widths.append(self._width)
             self._cell = None
         elif tag == "tr" and self._row is not None:
             if self._row:
                 self.rows.append(self._row)
+                self.widths.append(self._widths)
             self._row = None
 
     def handle_data(self, data):
@@ -85,25 +98,51 @@ class _TableGrid(HTMLParser):
             self._cell.append(data)
 
 
-def _grid_to_markdown(rows):
-    width = max(len(row) for row in rows)
-    rows = [row + [""] * (width - len(row)) for row in rows]
+# 语雀表格默认样式：浅灰细边框、顶端对齐；首行/首列仅在 ne-table-*-head 标记时才加粗填色。
+TABLE_BORDER_COLOR = "#d9d9d9"
+TABLE_HEAD_BG = "#f4f5f5"
 
-    def line(cells):
-        return "| " + " | ".join(cell.replace("\\", "\\\\").replace("|", "\\|") for cell in cells) + " |"
 
-    head, *body = rows
-    return ("\n\n" + line(head) + "\n| " + " | ".join(["---"] * width) + " |\n"
-            + "\n".join(line(row) for row in body) + "\n\n")
+def _grid_to_html(grid):
+    width = max(len(row) for row in grid.rows)
+    rows = [row + [""] * (width - len(row)) for row in grid.rows]
+    # 保留原文档列宽比例（如 250/250/250 → 等宽三列）。
+    percents = None
+    for widths in grid.widths:
+        nums = [int(value) for value in widths if value and value.isdigit()]
+        if len(nums) == width and sum(nums) > 0:
+            total = sum(nums)
+            percents = [max(1, round(value * 100 / total)) for value in nums]
+            break
+    parts = [f'<table border="1" bordercolor="{TABLE_BORDER_COLOR}" cellspacing="0" cellpadding="6" width="100%">']
+    for r, row in enumerate(rows):
+        cells = []
+        for c, text in enumerate(row):
+            head = (r == 0 and grid.row_head) or (c == 0 and grid.col_head)
+            attrs = ' valign="top"'
+            if percents:
+                attrs += f' width="{percents[c]}%"'
+            if head:
+                attrs += f' bgcolor="{TABLE_HEAD_BG}"'
+            content = escape(text)
+            if head:
+                content = f"<b>{content}</b>"
+            cells.append(f"<td{attrs}>{content}</td>")
+        parts.append("<tr>" + "".join(cells) + "</tr>")
+    parts.append("</table>")
+    return "\n".join(parts)
 
 
 _TABLE_BLOCK = re.compile(r"\s*<table\b.*?</table>\s*", re.S | re.I)
+_TABLE_PLACEHOLDER = "ZIJING-TABLE-PLACEHOLDER-"
 
 
-def html_tables_to_markdown(body):
+def extract_html_tables(body):
     """Lake 编辑器把表格存成原始 HTML，而 MarkdownIt 关闭了 html 会原样输出。
-    借助解析器定位独立的 HTML 表格块（代码块不受影响），先转成 Markdown 表格。
+    借助解析器定位独立的 HTML 表格块（代码块不受影响），换成占位符，
+    并生成带语雀样式属性的干净 HTML 表格，渲染后回填。
     定位需开启 html（关闭时解析器不识别 HTML 块）；渲染仍走关闭 html 的解析器。"""
+    tables = []
     edits = []
     for token in markdown_parser(html=True).parse(body):
         if token.type != "html_block" or not _TABLE_BLOCK.fullmatch(token.content):
@@ -112,17 +151,22 @@ def html_tables_to_markdown(body):
         grid.feed(token.content)
         grid.close()
         if grid.rows:
-            edits.append((token.map, _grid_to_markdown(grid.rows)))
+            edits.append((token.map, f"\n\n{_TABLE_PLACEHOLDER}{len(tables)}\n\n"))
+            tables.append(_grid_to_html(grid))
     if not edits:
-        return body
+        return body, tables
     lines = body.split("\n")
     for (start, end), text in reversed(edits):
         lines[start:end] = text.split("\n")
-    return "\n".join(lines)
+    return "\n".join(lines), tables
 
 
 def render_markup(body):
-    return markdown_parser().render(html_tables_to_markdown(body))
+    normalized, tables = extract_html_tables(body)
+    html = markdown_parser().render(normalized)
+    for index, table in enumerate(tables):
+        html = html.replace(f"<p>{_TABLE_PLACEHOLDER}{index}</p>", table, 1)
+    return html
 
 
 def short_prose(line):

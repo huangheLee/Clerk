@@ -1105,15 +1105,27 @@ class DocumentWorkflowTest(unittest.TestCase):
                 '<tr><td><p><span>第一层</span></p></td><td><p><span>超脱者</span></p></td></tr>'
                 '</tbody></table>\n\n后文')
         html = publishing.render_markup(body)
-        self.assertIn("<th>层次</th>", html)
-        self.assertIn("<td>超脱者</td>", html)
+        # 原文档未标记表头：首行普通字重，不强制加粗；保留列宽比例与浅灰边框。
+        self.assertIn(">层次</td>", html)
+        self.assertIn(">超脱者</td>", html)
+        self.assertNotIn("<th>", html)
+        self.assertNotIn("<b>", html)
+        self.assertIn('width="50%"', html)
+        self.assertIn('bordercolor="#d9d9d9"', html)
         self.assertNotIn("ne-table", html)
         self.assertNotIn("&lt;table", html)
         self.assertIn("<p>前文</p>", html)
         self.assertIn("<p>后文</p>", html)
-        # 单元格内的竖线转义，不破坏表格结构（首行作为表头）。
+        # 标记了行表头的表格：首行加粗填色。
+        headed = publishing.render_markup(
+            '<table ne-table-row-head="true"><tr><td>概念</td><td>内涵</td></tr>'
+            '<tr><td>灵魂</td><td>真正的自己</td></tr></table>')
+        self.assertIn('<b>概念</b>', headed)
+        self.assertIn('bgcolor="#f4f5f5"', headed)
+        self.assertNotIn("<b>灵魂</b>", headed)
+        # 单元格文本按 HTML 转义，竖线等字符原样保留。
         grid = publishing.render_markup('<table><tr><td>a|b</td><td>c</td></tr></table>')
-        self.assertIn("<th>a|b</th>", grid)
+        self.assertIn(">a|b</td>", grid)
         # 代码块里的表格 HTML 保持原样。
         fenced = publishing.render_markup('```\n<table><tr><td>x</td></tr></table>\n```')
         self.assertIn("&lt;table&gt;", fenced)
