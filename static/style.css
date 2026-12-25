@@ -2594,7 +2594,9 @@ a.task-file-name:hover { text-decoration-thickness: 2px; color: var(--green); }
 .config-actions { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-top: 6px; }
 
 /* 工作台与分组管理共用页面宽度、留白和分组工具栏。 */
-#library { position: relative; width: min(100%, 80rem); padding: clamp(20px, 3vw, 36px) clamp(16px, 3vw, 40px) 48px; }
+/* 工作台可拖动区域不设宽度上限，画布占满整页宽度；工具栏保留左右留白。 */
+#library { position: relative; width: 100%; padding: clamp(20px, 3vw, 36px) 0 48px; }
+.workbench-toolbar { padding-inline: clamp(16px, 3vw, 40px); }
 .workbench-toolbar .workbench-actions { display: flex; }
 .workbench-toolbar .dictionary-group-nav { justify-self: stretch; }
 .workbench-toolbar .workbench-actions { grid-column: 2 / 4; }
