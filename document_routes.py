@@ -219,7 +219,7 @@ def workbench_content(widget, entry, required):
     entry["title_align"] = title_align
     entry["title_hidden"] = widget.get("title_hidden", False) is True
     style = widget.get("style", "grid")
-    if style not in ("grid", "steps", "timeline", "links"):
+    if style not in ("grid", "steps", "row", "timeline", "links"):
         abort(400, "卡片样式无效。")
     entry["style"] = style
     if style == "grid":

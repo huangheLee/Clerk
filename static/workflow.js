@@ -1277,16 +1277,23 @@
     } else if (widget.type === "zone") {
       body = node("div", "workbench-body workbench-zone-body");
       const childSteps = widget.style === "steps" && widget.children.length > 0;
+      const childRow = widget.style === "row" && widget.children.length > 0;
       if (childSteps) card.classList.add("workbench-zone-steps");
+      if (childRow) card.classList.add("workbench-zone-row");
       const hasContent = widget.style && widget.style !== "grid"
         ? widget.items?.length
         : widget.rows?.some(row => row.some(cell => cell.text || cell.url));
-      if (hasContent && !childSteps) body.append(renderTableContent(widget));
+      if (hasContent && !childSteps && !childRow) body.append(renderTableContent(widget));
       if (childSteps) {
         // 横向步骤：卡片直接横向排列，序号在卡片标题左侧，无额外外层包裹。
         const steps = node("div", "workbench-steps workbench-card-steps");
         widget.children.forEach((child, index) => steps.append(workbenchWidgetCard(child, true, index + 1)));
         body.append(steps);
+      } else if (childRow) {
+        // 横向排布：卡片横向排列，无序号，各卡片宽度自适应内容（不统一宽度）。
+        const row = node("div", "workbench-card-row");
+        widget.children.forEach((child) => row.append(workbenchWidgetCard(child, true)));
+        body.append(row);
       } else {
         body.append(...widget.children.map((child) => workbenchWidgetCard(child, true)));
       }
@@ -1403,7 +1410,7 @@
             if (childEl && childEl !== card && zoneEl.contains(childEl)) {
               hoverChild = childEl.dataset.widget;
               const rect = childEl.getBoundingClientRect();
-              hoverBefore = zoneEl.classList.contains("workbench-zone-steps")
+              hoverBefore = (zoneEl.classList.contains("workbench-zone-steps") || zoneEl.classList.contains("workbench-zone-row"))
                 ? moveEvent.clientX < rect.left + rect.width / 2
                 : moveEvent.clientY < rect.top + rect.height / 2;
               (childEl.closest(".workbench-step-card") || childEl).classList.add(hoverBefore ? "drop-before" : "drop-after");
@@ -1613,6 +1620,8 @@
     $("workbench-add-item").hidden = isGrid;
     $("workbench-editor-hint").textContent = isGrid ? "单元格可填名称与超链接（http(s) 或 # 页内地址）"
       : workbenchDraft.style === "links" ? "每项可填图标（emoji）、文本与链接"
+      : workbenchDraft.style === "row" ? "卡片横向排布，无序号，各卡片宽度自适应内容"
+      : workbenchDraft.style === "steps" ? "卡片横向排列，序号显示在卡片标题左侧"
       : "每项填文本与可选链接，按顺序呈现";
     if (!isGrid) { renderWorkbenchItems(); return; }
     const wrap = $("workbench-cells");
