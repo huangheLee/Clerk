@@ -78,7 +78,7 @@ body.embedded main{max-width:none;width:min(100%,80rem);margin:0 auto;padding:cl
 .detail-meta{padding:16px 20px;gap:16px}
 .detail-meta dd{font-size:15px}
 /* 详情页参照编辑页：上方左（6 字段两行各三 + 文案）右（封面图），下方照片|视频。 */
-.detail-main{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);gap:24px;align-items:stretch}
+.detail-main{display:grid;grid-template-columns:minmax(0,1.07fr) minmax(0,1fr);gap:24px;align-items:stretch}
 .detail-left{display:grid;gap:20px;min-width:0;align-content:start}
 #detail-page .detail-meta{grid-template-columns:repeat(3,minmax(0,1fr));margin:0}
 #detail-page .detail-poster-block{display:flex;flex-direction:column;padding:0;background:none;border:0}
