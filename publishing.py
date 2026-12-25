@@ -98,8 +98,12 @@ class _TableGrid(HTMLParser):
             self._cell.append(data)
 
 
-# 语雀表格默认样式：浅灰细边框、顶端对齐；首行/首列仅在 ne-table-*-head 标记时才加粗填色。
-TABLE_BORDER_COLOR = "#d9d9d9"
+# 语雀表格默认样式：浅灰均匀网格、顶端对齐；首行/首列仅在 ne-table-*-head 标记时才加粗填色。
+# LibreOffice 把 border="1" 的内横线渲染成极淡的发丝线（bordercolor 也管不到），横竖不一致。
+# 改用 cellspacing 间隙露出表格底色画网格：横竖均匀。底色取 #999999 补偿亚像素混合，
+# 渲染后约 #e0e0e0，贴近语雀边框 #d9d9d9 的观感。
+TABLE_GRID_COLOR = "#999999"
+TABLE_CELL_BG = "#ffffff"
 TABLE_HEAD_BG = "#f4f5f5"
 
 
@@ -114,16 +118,14 @@ def _grid_to_html(grid):
             total = sum(nums)
             percents = [max(1, round(value * 100 / total)) for value in nums]
             break
-    parts = [f'<table border="1" bordercolor="{TABLE_BORDER_COLOR}" cellspacing="0" cellpadding="6" width="100%">']
+    parts = [f'<table bgcolor="{TABLE_GRID_COLOR}" border="0" cellspacing="1" cellpadding="6" width="100%">']
     for r, row in enumerate(rows):
         cells = []
         for c, text in enumerate(row):
             head = (r == 0 and grid.row_head) or (c == 0 and grid.col_head)
-            attrs = ' valign="top"'
+            attrs = f' bgcolor="{TABLE_HEAD_BG if head else TABLE_CELL_BG}"'
             if percents:
                 attrs += f' width="{percents[c]}%"'
-            if head:
-                attrs += f' bgcolor="{TABLE_HEAD_BG}"'
             content = escape(text)
             if head:
                 content = f"<b>{content}</b>"
@@ -307,8 +309,12 @@ def export(title, body, fmt):
         parser = PlainText()
         parser.feed(html)
         return io.BytesIO(("".join(parser.parts).strip() + "\n").encode("utf-8"))
-    # LibreOffice 的 HTML 导入忽略 CSS 表格边框与宽度：用属性补出网格、浅灰边框和通栏宽度。
-    html = html.replace("<table>", '<table border="1" bordercolor="#d9d9d9" cellspacing="0" cellpadding="6" width="100%">')
+    # LibreOffice 忽略 CSS 表格边框/宽度，且 border="1" 内横线极淡：用 cellspacing 间隙 +
+    # 表格底色画均匀网格（同 _grid_to_html），单元格填白底，宽度通栏。
+    html = html.replace(
+        "<table>",
+        f'<table bgcolor="{TABLE_GRID_COLOR}" border="0" cellspacing="1" cellpadding="6" width="100%">')
+    html = html.replace("<th>", f'<th bgcolor="{TABLE_HEAD_BG}">').replace("<td>", f'<td bgcolor="{TABLE_CELL_BG}">')
     with TemporaryDirectory(prefix="asr-export-") as temporary:
         root = Path(temporary)
         source = root / "document.html"
