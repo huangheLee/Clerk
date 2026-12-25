@@ -1220,6 +1220,16 @@
     card.dataset.widget = widget.id;
     // 文本/占位条：无头部；悬浮显边框，拖动移动（文本单击编辑）。
     const head = (isText || isSpacer) ? null : node("div", "workbench-head");
+    if (isText || isSpacer) {
+      const remove = node("button", "text-button workbench-plain-delete", "删除");
+      remove.type = "button";
+      remove.onclick = () => {
+        workbenchDeleting = widget.id;
+        $("workbench-delete-message").textContent = isText ? "删除文本组件？" : "删除占位组件？";
+        workbenchDeleteDialog.showModal();
+      };
+      card.append(remove);
+    }
     if (head) {
       head.title = inZone ? "按住拖动：区块内排序、拖入其他区块或拖出到画布" : "按住拖动，位置按 10px 网格吸附；拖入区块可归组";
       if (!(widget.type !== "recent" && widget.title_hidden)) {
@@ -1297,6 +1307,7 @@
     const onTap = isText ? () => openWorkbenchTextEditor(widget) : null;
     dragHandle.onpointerdown = (event) => {
       if (event.button !== 0 || event.target.closest("button, a, input, select")) return;
+      if (!workbenchEditing && window.matchMedia("(max-width: 780px)").matches) return;
       if (workbenchEditing && !inZone) {
         if (event.shiftKey) { event.preventDefault(); toggleWorkbenchSelect(widget.id); return; }
         if (workbenchSelection.size > 1 && workbenchSelection.has(widget.id)) {
@@ -1350,7 +1361,7 @@
       }, 30);
       dragHandle.setPointerCapture(event.pointerId);
       const move = (moveEvent) => {
-        if (!workbenchEditing) return;
+        if (!workbenchEditing && window.matchMedia("(max-width: 780px)").matches) return;
         const dx = moveEvent.clientX - startX, dy = moveEvent.clientY - startY;
         lastPageX = moveEvent.pageX; lastPageY = moveEvent.pageY; lastClientY = moveEvent.clientY;
         if (!moved && Math.abs(dx) < 3 && Math.abs(dy) < 3) return;
@@ -1429,10 +1440,11 @@
           const x = Math.max(0, Math.round((upEvent.clientX - rect.left + wrap.scrollLeft - grabX) / 10) * 10);
           const y = Math.max(0, Math.round((upEvent.clientY - rect.top - grabY) / 10) * 10);
           // 拖出区块落到重叠处 → 回弹（留在区块）。
-          if (!workbenchFits({ x, y, w, h }, workbenchRects(null))) { renderWorkbench(); return; }
+          const others = workbenchRects(null);
+          const spot = workbenchFits({ x, y, w, h }, others) ? { x, y } : findFreeSpot(w, h, others);
           const movedWidget = removeWorkbenchWidget(widget.id);
-          movedWidget.x = x;
-          movedWidget.y = y;
+          movedWidget.x = spot.x;
+          movedWidget.y = spot.y;
           workbenchWidgets.push(movedWidget);
           saveWorkbench();
           return;
