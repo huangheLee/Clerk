@@ -276,6 +276,28 @@ class WorkflowTest(unittest.TestCase):
         self.assertEqual(self.client.post("/api/jobs/from-media",
             json={"sources": []}, headers=self.headers).status_code, 400)
 
+    def test_rename_job_file_and_output(self):
+        payload = self.wav.read_bytes()
+        url = self.prepare({"items": [{"kind": "file", "name": "源.wav", "size": len(payload)}]})
+        job_id = url.rsplit("/", 1)[-1]
+        self.assertEqual(self.put(url + "/files/0", 0, payload).status_code, 200)
+        rename = f"/api/jobs/{job_id}/rename"
+        # 媒体重命名保留原扩展名。
+        response = self.client.put(rename, json={"kind": "file", "index": 0, "name": "新名字"}, headers=self.headers)
+        self.assertEqual(response.status_code, 200, response.get_data(as_text=True))
+        self.assertEqual(response.json["name"], "新名字.wav")
+        self.assertEqual(jobs.get(job_id)["items"][0]["name"], "新名字.wav")
+        # 转录文本重命名补 .txt 后缀。
+        response = self.client.put(rename, json={"kind": "output", "index": 0, "name": "新文本"}, headers=self.headers)
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json["name"], "新文本.txt")
+        # 非法参数。
+        self.assertEqual(self.client.put(rename, json={"kind": "file", "index": 0, "name": "  "}, headers=self.headers).status_code, 400)
+        self.assertEqual(self.client.put(rename, json={"kind": "file", "index": 9, "name": "x"}, headers=self.headers).status_code, 400)
+        # 处理中禁止重命名。
+        self.assertEqual(self.client.post(url + "/start", headers=self.headers).status_code, 202)
+        self.assertEqual(self.client.put(rename, json={"kind": "file", "index": 0, "name": "x"}, headers=self.headers).status_code, 409)
+
     def test_ten_sources_five_combined_and_duplicate_names(self):
         items = [{"kind": "file", "name": "会议.wav", "size": 100} for _ in range(10)]
         _, groups, options = app.build_plan({

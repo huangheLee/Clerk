@@ -1001,14 +1001,14 @@ a.task-file-name:hover { text-decoration-thickness: 2px; color: var(--green); }
 .orgs-row-actions { white-space: nowrap; }
 .orgs-row-actions button { margin-right: 6px; padding: 5px 10px; font-size: 13px; }
 #orgs-message { min-height: 20px; margin: 10px 0; color: var(--green-dark); }
-#orgs-member-dialog, #orgs-password-dialog, #orgs-name-dialog, #org-info-dialog { width: min(420px, calc(100% - 28px)); border: 1px solid var(--line); border-radius: 14px; padding: 22px; background: #fff; color: var(--ink); }
-#orgs-member-dialog::backdrop, #orgs-password-dialog::backdrop, #orgs-name-dialog::backdrop, #org-info-dialog::backdrop { background: #17292288; }
-#orgs-member-form, #orgs-password-form, #orgs-name-form, .org-info-content { display: grid; gap: 14px; }
-#orgs-member-form h2, #orgs-password-form h2, #orgs-name-form h2, .org-info-content h2 { margin: 0 0 4px; font-size: 18px; }
-#orgs-member-form label, #orgs-password-form label, #orgs-name-form label { display: grid; gap: 6px; font-size: 14px; font-weight: 600; }
-#orgs-member-form input, #orgs-password-form input, #orgs-name-form input, #orgs-member-form select { font: inherit; padding: 9px; border: 1px solid #bdcdc3; border-radius: 8px; box-shadow: none; }
+#orgs-member-dialog, #orgs-password-dialog, #orgs-name-dialog, #org-info-dialog, #file-rename-dialog { width: min(420px, calc(100% - 28px)); border: 1px solid var(--line); border-radius: 14px; padding: 22px; background: #fff; color: var(--ink); }
+#orgs-member-dialog::backdrop, #orgs-password-dialog::backdrop, #orgs-name-dialog::backdrop, #org-info-dialog::backdrop, #file-rename-dialog::backdrop { background: #17292288; }
+#orgs-member-form, #orgs-password-form, #orgs-name-form, .org-info-content, #file-rename-form { display: grid; gap: 14px; }
+#orgs-member-form h2, #orgs-password-form h2, #orgs-name-form h2, .org-info-content h2, #file-rename-form h2 { margin: 0 0 4px; font-size: 18px; }
+#orgs-member-form label, #orgs-password-form label, #orgs-name-form label, #file-rename-form label { display: grid; gap: 6px; font-size: 14px; font-weight: 600; }
+#orgs-member-form input, #orgs-password-form input, #orgs-name-form input, #orgs-member-form select, #file-rename-form input { font: inherit; padding: 9px; border: 1px solid #bdcdc3; border-radius: 8px; box-shadow: none; }
 .orgs-dialog-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 4px; }
-#orgs-member-error, #orgs-password-error, #orgs-name-error { color: var(--error); min-height: 18px; margin: 0; }
+#orgs-member-error, #orgs-password-error, #orgs-name-error, #file-rename-error { color: var(--error); min-height: 18px; margin: 0; }
 .directory-rules-link {
   position: relative;
   display: flex;
@@ -2632,8 +2632,8 @@ a.task-file-name:hover { text-decoration-thickness: 2px; color: var(--green); }
 .file-center-toolbar .dictionary-group-nav,
 .workbench-toolbar .dictionary-group-nav { grid-column: 1; grid-row: 1; justify-self: stretch; }
 .workbench-toolbar .workbench-actions { grid-column: 2; grid-row: 1; }
-/* 下载按钮是 li 的直接子项（不在 .history-row 内），须自行禁止收缩换行，避免文本竖排。 */
-.file-center-download { flex: 0 0 auto; white-space: nowrap; }
+/* 下载/重命名按钮是 li 的直接子项（不在 .history-row 内），须自行禁止收缩换行，避免文本竖排。 */
+.file-center-download, .file-center-rename { flex: 0 0 auto; white-space: nowrap; }
 .file-center-toolbar .file-center-filters { display: flex; grid-column: 2; grid-row: 1; justify-self: end; width: max-content; }
 .file-filter { min-height: 32px; padding: 5px 12px; font-size: 13px; }
 .file-filter[aria-pressed="true"] { background: var(--pale); border-color: var(--green); color: var(--green-dark); font-weight: 650; }

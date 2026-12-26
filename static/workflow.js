@@ -5703,8 +5703,50 @@
     download.download = file.name;
     download.title = `下载 ${file.name}`;
     item.append(link, download);
+    if (["audio", "video", "text"].includes(file.type)) {
+      const rename = node("button", "button secondary file-center-rename", "重命名");
+      rename.type = "button";
+      rename.title = `重命名 ${file.name}`;
+      rename.onclick = () => openFileRename(file);
+      item.append(rename);
+    }
     return item;
   }
+
+  // 文件中心重命名：音视频改源文件名，转录文本改输出名；提交后刷新列表。
+  const fileRenameDialog = $("file-rename-dialog");
+  let renamingFile = null;
+  function openFileRename(file) {
+    const index = Number(file.url.match(/\/(?:files|outputs)\/(\d+)$/)?.[1]);
+    if (!Number.isInteger(index)) return;
+    renamingFile = { job_id: file.job_id, kind: file.type === "text" ? "output" : "file", index };
+    $("file-rename-title").textContent = `重命名「${file.name}」`;
+    const input = $("file-rename-value");
+    // 文本输出默认去掉 .txt 后缀便于编辑；媒体保留完整文件名。
+    input.value = file.type === "text" ? file.name.replace(/\.txt$/i, "") : file.name;
+    $("file-rename-error").textContent = "";
+    fileRenameDialog.showModal();
+    input.select();
+  }
+  $("file-rename-cancel").onclick = () => fileRenameDialog.close();
+  $("file-rename-form").onsubmit = async (event) => {
+    event.preventDefault();
+    if (!renamingFile) return;
+    const name = $("file-rename-value").value.trim();
+    if (!name) return $("file-rename-error").textContent = "请输入文件名。";
+    const submit = $("file-rename-submit");
+    submit.disabled = $("file-rename-cancel").disabled = true;
+    try {
+      await api(`/api/jobs/${renamingFile.job_id}/rename`,
+        json("PUT", { kind: renamingFile.kind, index: renamingFile.index, name }));
+      fileRenameDialog.close();
+      loadFileCenter();
+    } catch (error) {
+      $("file-rename-error").textContent = error.message;
+    } finally {
+      submit.disabled = $("file-rename-cancel").disabled = false;
+    }
+  };
 
   // 预览弹窗删除文件后刷新文件中心列表。
   window.refreshFileCenter = () => loadFileCenter();

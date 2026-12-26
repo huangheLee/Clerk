@@ -1003,6 +1003,14 @@
         <div id="task-preview-body" class="task-preview-body"></div>
       </div>
     </dialog>
+    <dialog id="file-rename-dialog" aria-labelledby="file-rename-title">
+      <form id="file-rename-form" method="dialog">
+        <h2 id="file-rename-title">重命名</h2>
+        <label>文件名<input id="file-rename-value" maxlength="160" required autocomplete="off"></label>
+        <p id="file-rename-error" class="meta" role="alert"></p>
+        <div class="orgs-dialog-actions"><button type="button" id="file-rename-cancel" class="button secondary">取消</button><button type="submit" id="file-rename-submit" class="button">保存</button></div>
+      </form>
+    </dialog>
 
     <dialog id="quick-task-dialog" aria-labelledby="quick-task-title">
       <form id="quick-task-form" class="form-stack">

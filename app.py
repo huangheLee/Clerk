@@ -1372,6 +1372,43 @@ def create_job_from_media():
     return public_job(jobs.get(job["id"])), 201
 
 
+@app.put("/api/jobs/<job_id>/rename")
+def rename_job_file(job_id):
+    # 文件中心重命名：改源文件名（kind=file）或转录文本名（kind=output）。
+    data = request.get_json(silent=True) or {}
+    kind, index, name = data.get("kind"), data.get("index"), data.get("name")
+    if kind not in ("file", "output") or type(index) is not int or not isinstance(name, str) or not name.strip():
+        abort(400, "重命名参数无效。")
+    with jobs.transaction() as db:
+        job = job_or_404(jobs.load(job_id, db))
+        if job["state"] in {"queued", "running"}:
+            abort(409, "任务正在处理中，完成后才能重命名。")
+        if kind == "file":
+            if not 0 <= index < len(job["items"]) or "copy_of" in job["items"][index]:
+                abort(400, "文件不存在。")
+            item = job["items"][index]
+            cleaned = filename(name, item["name"])
+            suffix = Path(item["name"]).suffix
+            if suffix and not Path(cleaned).suffix:
+                cleaned = filename(cleaned + suffix, item["name"])
+            item["name"] = cleaned
+            result = cleaned
+        else:
+            if not 0 <= index < len(job["groups"]):
+                abort(400, "文件不存在。")
+            group = job["groups"][index]
+            base = filename(name, Path(group["name"]).stem, output=True)
+            taken = {other["name"].casefold() for i, other in enumerate(job["groups"]) if i != index}
+            candidate, count = base + ".txt", 2
+            while candidate.casefold() in taken:
+                candidate = f"{base} ({count}).txt"
+                count += 1
+            group["name"] = candidate
+            result = candidate
+        jobs.save(job, db)
+    return {"name": result}
+
+
 @app.post("/api/jobs/<job_id>/start")
 def start(job_id):
     if storage.enabled():

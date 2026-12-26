@@ -94,8 +94,11 @@ test('file rows preview by clicking the row itself, keep a horizontal download l
   assert.equal(audio.children[1].href, '/api/jobs/j/files/0');
   assert.equal(audio.children[1].download, '录音.mp3');
   assert.equal(audio.children[1].textContent, '下载');
+  // 音视频/文本行附带重命名按钮。
+  assert.equal(audio.children[2].textContent, '重命名');
   const text = rows.find(row => row.children?.[0]?.href === '/api/jobs/j/outputs/0?preview=1');
   assert.equal(text.children[0].children[0].attrs['data-type'], 'text');
+  assert.equal(text.children[2].textContent, '重命名');
   const image = rows.find(row => row.children?.[0]?.href === '/editor/images/img');
   assert.equal(image.children[0].children.length, 2);
   assert.equal(image.children[0].children[0].attrs['data-type'], 'image');
@@ -111,7 +114,7 @@ test('file rows preview by clicking the row itself, keep a horizontal download l
   assert.equal(doc.doc.kind, '文档');
   assert.equal(doc.firstElementChild.children[0].attrs['data-type'], 'document');
   const css = fs.readFileSync('static/style.css', 'utf8');
-  assert.match(css, /\.file-center-download \{ flex: 0 0 auto; white-space: nowrap; \}/);
+  assert.match(css, /\.file-center-download, \.file-center-rename \{ flex: 0 0 auto; white-space: nowrap; \}/);
 });
 
 test('MOV click opens the media preview player instead of navigating to the download URL', async () => {
