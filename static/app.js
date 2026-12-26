@@ -1340,17 +1340,79 @@ function setPreviewDelete(job, name, deletable) {
   $("task-preview-delete").hidden = !deletable;
 }
 
+// 自定义音频播放器：录音 WebM 等容器头部不含时长，原生控件会显示 0:00/0:00。
+// 用 ffprobe 探测到的时长作总时长， currentTime 驱动进度，保证时长与进度条正确。
+function createAudioPlayer(src, knownDuration) {
+  const wrap = node("div", "audio-player");
+  const audio = document.createElement("audio");
+  audio.preload = "metadata";
+  audio.src = src;
+  const playIcon = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>';
+  const pauseIcon = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6 5h4v14H6zM14 5h4v14h-4z"/></svg>';
+  const play = node("button", "audio-play");
+  play.type = "button";
+  play.innerHTML = playIcon;
+  play.setAttribute("aria-label", "播放");
+  const current = node("span", "audio-time", "0:00");
+  const seek = node("input", "audio-seek");
+  seek.type = "range";
+  seek.min = "0";
+  seek.step = "0.1";
+  seek.value = "0";
+  seek.setAttribute("aria-label", "播放进度");
+  const total = node("span", "audio-time", "0:00");
+  let duration = 0;
+  let seeking = false;
+  const applyDuration = (value) => {
+    if (!(value > 0) || !isFinite(value)) return;
+    duration = value;
+    seek.max = String(duration);
+    total.textContent = formatDuration(duration);
+  };
+  applyDuration(knownDuration);
+  audio.addEventListener("loadedmetadata", () => applyDuration(audio.duration));
+  audio.addEventListener("durationchange", () => applyDuration(audio.duration));
+  audio.addEventListener("timeupdate", () => {
+    current.textContent = formatDuration(audio.currentTime);
+    if (!seeking) seek.value = String(duration ? Math.min(audio.currentTime, duration) : audio.currentTime);
+  });
+  const setPlaying = (playing) => {
+    play.innerHTML = playing ? pauseIcon : playIcon;
+    play.setAttribute("aria-label", playing ? "暂停" : "播放");
+  };
+  audio.addEventListener("play", () => setPlaying(true));
+  audio.addEventListener("pause", () => setPlaying(false));
+  audio.addEventListener("ended", () => setPlaying(false));
+  play.onclick = () => { if (audio.paused) audio.play().catch(() => {}); else audio.pause(); };
+  seek.addEventListener("input", () => {
+    seeking = true;
+    current.textContent = formatDuration(Number(seek.value));
+  });
+  seek.addEventListener("change", () => {
+    audio.currentTime = Number(seek.value);
+    seeking = false;
+  });
+  wrap.append(audio, play, current, seek, total);
+  return wrap;
+}
+
 async function openMediaPreview(job, index, name, deletable = false) {
   $("task-preview-title").textContent = name;
   setPreviewDelete(job, name, deletable);
   const probe = await taskMediaMeta(job, index);
-  // 音频用 audio 播放器，避免 video 元素的黑框；探测失败时按扩展名兜底。
+  // 音频用自定义播放器（探测时长兜底），视频用原生控件；探测失败时按扩展名兜底。
   const isVideo = probe ? probe.video : !AUDIO_EXT.test(name);
-  const player = document.createElement(isVideo ? "video" : "audio");
-  player.controls = true;
-  player.preload = "metadata";
-  if (isVideo) player.playsInline = true;
-  player.src = window.directMediaUrl(`/api/jobs/${job.id}/files/${index}?preview=1`);
+  const src = window.directMediaUrl(`/api/jobs/${job.id}/files/${index}?preview=1`);
+  let player;
+  if (isVideo) {
+    player = document.createElement("video");
+    player.controls = true;
+    player.preload = "metadata";
+    player.playsInline = true;
+    player.src = src;
+  } else {
+    player = createAudioPlayer(src, probe?.duration || 0);
+  }
   $("task-preview-body").replaceChildren(player);
   taskPreviewDialog.showModal();
   // 焦点落在弹窗本身，避免自动聚焦删除按钮出现选中描边。

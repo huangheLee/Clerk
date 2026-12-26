@@ -223,6 +223,13 @@ button.task-file-name:disabled { color: var(--muted); text-decoration: none; cur
 .task-preview-actions { display: flex; align-items: center; gap: 8px; }
 .task-preview-body video { width: 100%; max-height: 70dvh; border-radius: 10px; background: #000; }
 .task-preview-body audio { width: 100%; }
+.audio-player { display: flex; align-items: center; gap: 12px; padding: 14px 16px; border: 1px solid var(--line); border-radius: 12px; background: var(--pale, #f6faf7); }
+.audio-player audio { display: none; }
+.audio-play { flex: 0 0 auto; width: 40px; height: 40px; display: inline-flex; align-items: center; justify-content: center; border: 0; border-radius: 50%; background: var(--green); color: #fff; cursor: pointer; }
+.audio-play:hover { background: var(--green-dark); }
+.audio-play svg { width: 22px; height: 22px; }
+.audio-seek { flex: 1 1 auto; min-width: 0; accent-color: var(--green); cursor: pointer; }
+.audio-time { flex: 0 0 auto; font-size: 13px; color: var(--green-dark); font-variant-numeric: tabular-nums; }
 .task-preview-body img { display: block; max-width: 100%; max-height: 70dvh; margin-inline: auto; object-fit: contain; border-radius: 10px; }
 .task-preview-text { margin: 0; padding: 12px 14px; max-height: 65dvh; overflow: auto;
   border: 1px solid var(--line); border-radius: 10px; background: #f7f9f8;
