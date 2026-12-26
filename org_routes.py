@@ -69,6 +69,10 @@ def create_org():
         return jsonify(error="组织名称须为 1–60 个字符。"), 400
     org_id = tenancy.create_org(name.strip(), request.user["id"])
     tenancy.initialize_org(org_id)
+    # 启用对象存储时确认共用私有桶已建立，避免首次上传才暴露 NoSuchBucket。
+    import object_storage as storage
+    with tenancy.context(org_id):
+        storage.ensure_bucket()
     return {"id": org_id, "name": name.strip(), "role": "owner"}, 201
 
 

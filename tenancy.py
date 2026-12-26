@@ -1,12 +1,14 @@
 """Multi-organization identity, data-isolation context, and per-org storage routing.
 
-Isolation model: each organization owns a separate SQLite database, data directories,
-and MinIO bucket. The bootstrap ("default") organization keeps the legacy layout
-(DATA/jobs.sqlite3, DATA/<job>, the original S3 bucket) so existing data needs no
-migration; organizations created later live under DATA/orgs/<id>/ with their own bucket.
+Isolation model: each organization owns a separate SQLite database and data directory.
+The bootstrap ("default") organization keeps the legacy layout (DATA/jobs.sqlite3,
+DATA/<job>) so existing data needs no migration; organizations created later live under
+DATA/orgs/<id>/. All organizations share one private MinIO bucket (the deployed app
+account is authorized for that bucket only); object keys carry the orgs/<id>/ prefix for
+non-default organizations, so their objects never collide.
 
 A context variable carries the active organization for the current request/task; every
-database connection, file path, and bucket resolves through it, so business queries stay
+database connection and file path resolves through it, so business queries stay
 unchanged while data is isolated. A global identity database holds organizations, users,
 memberships, and a resource->org index used to route unauthenticated public reads.
 """
@@ -70,9 +72,10 @@ def org_db_path(org_id):
 
 
 def org_bucket(org_id):
-    if org_id == DEFAULT_ORG:
-        return os.getenv("S3_BUCKET", "zijing-asr")
-    return f"zijing-org-{org_id}"
+    # 所有组织共用一个私有桶：部署的应用账号策略仅授权该桶（deploy/minio/app-policy.json），
+    # 无法为每个组织单独建桶/授权。组织隔离由对象键前缀保证——默认组织沿用历史布局，
+    # 其余组织的键均带 orgs/<id>/ 前缀（见 org_root），互不冲突。
+    return os.getenv("S3_BUCKET", "zijing-asr")
 
 
 # --- global identity database ---------------------------------------------

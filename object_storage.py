@@ -23,6 +23,27 @@ def bucket():
     return tenancy.org_bucket(tenancy.active_org() or tenancy.DEFAULT_ORG)
 
 
+_buckets_ready = set()
+
+
+def ensure_bucket():
+    # 组织创建只登记桶名，真正的 MinIO 桶在首次写入时按需建立；
+    # 已存在的桶（含历史组织）幂等跳过，进程内缓存避免每次写入都探测。
+    if not enabled():
+        return
+    name = bucket()
+    if name in _buckets_ready:
+        return
+    if not client().bucket_exists(name):
+        from minio.error import S3Error
+        try:
+            client().make_bucket(name)
+        except S3Error as exc:
+            if exc.code not in ('BucketAlreadyOwnedByYou', 'BucketAlreadyExists'):
+                raise
+    _buckets_ready.add(name)
+
+
 @lru_cache(maxsize=2)
 def client(public=False):
     from minio import Minio
@@ -82,6 +103,7 @@ def put(path, verify=False, evict=False):
     path = Path(path)
     if not enabled() or not path.is_file():
         return
+    ensure_bucket()
     before = path.stat()
     digest = digest_file(path)
     object_key = key(path)

@@ -25,13 +25,16 @@ class FakeS3:
     def __init__(self):
         self.objects = {}
         self.corrupt = False
+        self.missing = set()
+        self.created = []
     def fput_object(self, bucket, key, path, **kwargs): self.objects[key] = Path(path).read_bytes()
     def stat_object(self, bucket, key): return SimpleNamespace(size=len(self.objects[key]))
     def get_object(self, bucket, key):
         data = self.objects[key]
         return FakeResponse(b'!' * len(data) if self.corrupt else data)
     def fget_object(self, bucket, key, path): Path(path).write_bytes(self.objects[key])
-    def bucket_exists(self, bucket): return True
+    def bucket_exists(self, bucket): return bucket not in self.missing
+    def make_bucket(self, bucket): self.missing.discard(bucket); self.created.append(bucket)
     def remove_object(self, bucket, key): del self.objects[key]
     def presigned_get_object(self, bucket, key, **kwargs): return 'https://files.zijing.org.cn/private-signed-object'
 
@@ -65,6 +68,28 @@ class ObjectStorageTest(unittest.TestCase):
         storage.delete(path)
         self.assertFalse(storage.exists(path))
         self.assertNotIn('activity-assets/one', self.s3.objects)
+
+    def test_new_organization_writes_to_shared_bucket_with_org_prefix(self):
+        # 回归：新组织曾按 zijing-org-<id> 单独建桶，但部署的应用账号策略只授权共用桶，
+        # 首次写入报 NoSuchBucket。现所有组织共用一个桶，键带 orgs/<id>/ 前缀隔离；
+        # 桶缺失时 put() 按需建立并成功落盘。
+        storage._buckets_ready.clear()
+        self.addCleanup(storage._buckets_ready.clear)
+        org_id = tenancy.create_org('测试组织', None, org_id='bucket-test-org')
+        tenancy.initialize_org(org_id)
+        with tenancy.context(org_id):
+            name = storage.bucket()
+            self.assertEqual(name, os.getenv('S3_BUCKET', 'zijing-asr'))
+            self.s3.missing.add(name)
+            path = jobs.source_path('job-in-org', 0)
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(b'payload')
+            storage.put(path, verify=True, evict=True)
+            self.assertIn(name, self.s3.created)
+            self.assertNotIn(name, self.s3.missing)
+            self.assertIn('orgs/bucket-test-org/job-in-org/source-0', self.s3.objects)
+            self.assertFalse(path.exists())
+            self.assertEqual(storage.materialize(path).read_bytes(), b'payload')
 
     def test_failed_content_verification_preserves_original_and_does_not_publish_index(self):
         path = jobs.DATA / 'activity-assets' / 'one'

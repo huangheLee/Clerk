@@ -1,4 +1,4 @@
-"""Organization isolation: separate databases, buckets, resource routing, and roles."""
+"""Organization isolation: separate databases, shared bucket, resource routing, and roles."""
 import tempfile
 import unittest
 from pathlib import Path
@@ -51,16 +51,23 @@ class TenancyTest(unittest.TestCase):
         self.assertNotEqual(tenancy.org_db_path(tenancy.DEFAULT_ORG), tenancy.org_db_path(org_b))
         self.assertTrue(tenancy.org_db_path(org_b).is_file())
 
-    def test_per_org_bucket_and_resource_routing(self):
+    def test_shared_bucket_key_prefix_and_resource_routing(self):
         owner = tenancy.get_user_by_name("asr")
         org_b = tenancy.create_org("组织B", owner["id"])
-        self.assertNotEqual(tenancy.org_bucket(tenancy.DEFAULT_ORG), tenancy.org_bucket(org_b))
+        tenancy.initialize_org(org_b)
+        # 所有组织共用一个私有桶（应用账号策略只授权该桶）；隔离由对象键前缀保证。
+        self.assertEqual(tenancy.org_bucket(tenancy.DEFAULT_ORG), tenancy.org_bucket(org_b))
         with tenancy.context(org_b):
             self.assertEqual(storage.bucket(), tenancy.org_bucket(org_b))
+            key_b = storage.key(jobs.source_path("job-b", 0))
             tenancy.register("res-b", "job")
         with tenancy.context(tenancy.DEFAULT_ORG):
             self.assertEqual(storage.bucket(), tenancy.org_bucket(tenancy.DEFAULT_ORG))
+            key_a = storage.key(jobs.source_path("job-a", 0))
             tenancy.register("res-a", "job")
+        self.assertTrue(key_b.startswith(f"orgs/{org_b}/"))
+        self.assertFalse(key_a.startswith("orgs/"))
+        self.assertNotEqual(key_a, key_b)
         self.assertEqual(tenancy.org_of("res-b"), org_b)
         self.assertEqual(tenancy.org_of("res-a"), tenancy.DEFAULT_ORG)
         self.assertIsNone(tenancy.org_of("missing"))
