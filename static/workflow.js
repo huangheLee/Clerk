@@ -3394,8 +3394,20 @@
   async function loadDocument(id, generation, autoReview = false) {
     if (generation !== navigation) return;
     try {
-      const result = await api(`/api/documents/${id}`);
+      // 处理中只轮询轻量状态（不含正文/编辑器 HTML），避免每 2 秒重传整篇文档。
+      const polling = current?.id === id && ["queued", "running"].includes(current.state);
+      let result = await api(`/api/documents/${id}${polling ? "?status=1" : ""}`);
       if (generation !== navigation) return;
+      if (polling) {
+        if (["queued", "running"].includes(result.state)) {
+          // 正文在处理中不变：沿用已加载内容，仅合并状态字段。
+          result = { ...current, ...result, body: current.body, editor_html: current.editor_html, lake: current.lake };
+        } else {
+          // 处理结束：拉取完整文档以刷新正文与纠错结果。
+          result = await api(`/api/documents/${id}`);
+          if (generation !== navigation) return;
+        }
+      }
       const previous = current?.state;
       const splitView = ["split", "structure"].includes(current?.task?.operation) && current.task.view;
       if (splitView && result.state === "idle" && splitView !== result.source_view) versionEntries.delete(splitView);

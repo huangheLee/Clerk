@@ -99,10 +99,15 @@ def preserve_word_pairs(previous, words):
     return pairs
 
 
-def editor_document(doc):
+def editor_document(doc, status_only=False):
     visible = {key: value for key, value in doc.items() if key != "yuque"}
     visible["source_view"] = documents.source_view(doc)
-    visible["editor_html"] = publishing.render_markup(document_versions.source_body(doc))
+    if status_only:
+        # 处理中的状态轮询：正文不变，省去整篇正文与编辑器 HTML 的重复渲染和传输。
+        for key in ("body", "editor_html", "lake"):
+            visible.pop(key, None)
+    else:
+        visible["editor_html"] = publishing.render_markup(document_versions.source_body(doc))
     with closing(jobs.connection()) as db:
         visible["group_id"] = documents.decision_group(db, doc, documents.preferences(db))["id"]
     return visible
@@ -1139,7 +1144,7 @@ def manage_document(doc_id):
 
 @bp.get("/documents/<doc_id>")
 def get_document(doc_id):
-    return editor_document(required_doc(documents.get(doc_id)))
+    return editor_document(required_doc(documents.get(doc_id)), status_only=bool(request.args.get("status")))
 
 
 @bp.get("/documents/<doc_id>/history")

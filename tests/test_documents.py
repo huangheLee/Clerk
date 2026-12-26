@@ -36,6 +36,22 @@ class DocumentWorkflowTest(unittest.TestCase):
         self.assertIn('src="https://example.com/photo.png"', self.client.get(url).json["editor_html"])
         self.assertIn('![课程配图]', self.client.get(url + "/export/md").get_data(as_text=True))
 
+    def test_status_poll_omits_body_and_editor_html(self):
+        with jobs.transaction() as db:
+            doc = documents.create(db, "状态文档", "一段较长的正文内容")
+        url = "/api/documents/" + doc["id"]
+        full = self.client.get(url).json
+        self.assertEqual(full["body"], "一段较长的正文内容")
+        self.assertIn("editor_html", full)
+        status = self.client.get(url + "?status=1").json
+        # 轻量状态轮询省去正文与编辑器 HTML，但保留状态字段。
+        for key in ("body", "editor_html", "lake"):
+            self.assertNotIn(key, status)
+        self.assertEqual(status["id"], doc["id"])
+        self.assertEqual(status["title"], "状态文档")
+        self.assertIn("state", status)
+        self.assertIn("review", status)
+
     def setUp(self):
         directory = tempfile.TemporaryDirectory()
         self.addCleanup(directory.cleanup)
