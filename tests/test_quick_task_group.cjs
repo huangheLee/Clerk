@@ -11,6 +11,7 @@ function setup(shared, taskGroups = groups) {
   const context = vm.createContext({
     $: id => elements[id] ||= {value: '', textContent: '', disabled: false},
     quickItems: [], quickDraft: null, quickDraftKey: '', quickUploads: new Map(), quickLinkCount: 0,
+    quickLibraryFiles: [], quickLibrarySelected: new Set(),
     quickAborted: false, quickBusy: false, quickGroupId: '', quickGroupsReady: false,
     cleanupQuickScan() {}, quickModeInputs: [{checked: false}], updateQuickMode() {},
     message() {}, quickLocked() {}, quickDialog: {showModal() {}},

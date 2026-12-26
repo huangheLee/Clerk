@@ -1078,6 +1078,13 @@
             <p class="meta">使用电脑麦克风录音，停止后自动加入上传列表；切换标签或关闭弹窗会丢弃未停止的录制。</p>
           </div>
         </div>
+        <div id="quick-library-pane" class="quick-source-pane" hidden>
+          <div class="quick-pane-box quick-library-box">
+            <p class="meta">从当前分组的文件中心选择音视频，可多选，选择后直接开始转录。</p>
+            <p id="quick-library-message" class="meta" hidden></p>
+            <ul id="quick-library-list" class="sources-list quick-library-list"></ul>
+          </div>
+        </div>
         <p id="quick-status" class="meta" role="status" hidden></p>
         <p id="quick-error" class="error" role="alert" hidden></p>
         <div class="quick-footer">
@@ -1088,6 +1095,7 @@
             <label><input type="radio" name="quick-source-mode" value="link"> 外部链接</label>
             <label><input type="radio" name="quick-source-mode" value="capture"> 拍摄</label>
             <label><input type="radio" name="quick-source-mode" value="record"> 录音</label>
+            <label><input type="radio" name="quick-source-mode" value="library"> 选择音视频</label>
           </fieldset>
           <div class="document-actions directory-dialog-actions">
             <button type="submit" id="quick-submit" class="button primary-small">开始转录</button>

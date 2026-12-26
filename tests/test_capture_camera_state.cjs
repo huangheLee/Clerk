@@ -142,7 +142,7 @@ const modeSrc = app.slice(app.indexOf('function updateQuickMode()'), app.indexOf
 test('the file list follows the active source tab so recorded files stay visible', () => {
   const panes = {};
   const list = {id: 'quick-list'};
-  for (const id of ['quick-upload-pane', 'quick-link-pane', 'quick-scan-pane', 'quick-capture-pane', 'quick-record-pane']) {
+  for (const id of ['quick-upload-pane', 'quick-link-pane', 'quick-scan-pane', 'quick-capture-pane', 'quick-record-pane', 'quick-library-pane']) {
     panes[id] = {hidden: false, children: [], append(child) {this.children.push(child);}};
   }
   panes['quick-upload-pane'].children.push(list);

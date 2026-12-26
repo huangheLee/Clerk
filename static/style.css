@@ -1336,6 +1336,16 @@ a.task-file-name:hover { text-decoration-thickness: 2px; color: var(--green); }
 .quick-pane-box .meta { margin: 0; }
 .quick-pane-box .field-label { margin-bottom: 0; }
 #quick-task-dialog .quick-link-box textarea { flex: 1 1 auto; min-height: 0; resize: none; }
+/* 选择音视频：文件中心列表顶部对齐、填满剩余高度并可滚动，行内复选框多选。 */
+.quick-library-box { justify-content: flex-start; }
+.quick-library-list { flex: 1 1 auto; min-height: 0; overflow-y: auto; margin: 0; }
+.quick-library-row { display: flex; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--line); }
+.quick-library-row:last-child { border-bottom: 0; }
+.quick-library-label { display: flex; align-items: center; gap: 10px; min-width: 0; flex: 1; cursor: pointer; }
+.quick-library-label input { flex: 0 0 auto; width: 17px; height: 17px; margin: 0; accent-color: var(--green); }
+.quick-library-text { min-width: 0; }
+.quick-library-text strong { display: block; overflow-wrap: anywhere; font-size: 14px; }
+.quick-library-text .meta { font-size: 12px; }
 /* cover 裁切铺满消除黑边；拍摄/录音按钮与提示居中，PC 与移动端一致。 */
 .quick-capture-box .capture-preview { flex: 1 1 auto; min-height: 0; max-height: none; width: 100%; object-fit: cover; }
 .quick-capture-box .capture-controls, .quick-record-box .capture-controls { justify-content: center; }

@@ -249,6 +249,33 @@ class WorkflowTest(unittest.TestCase):
         self.assertEqual(self.client.get(url, headers=self.headers).json["items"][0]["uploaded"], size)
         self.assertEqual(self.client.post(url + "/start", headers=self.headers).status_code, 202)
 
+    def test_create_job_from_existing_media_copies_source_and_starts(self):
+        payload = self.wav.read_bytes()
+        url = self.prepare({"items": [{"kind": "file", "name": "源.wav", "size": len(payload)}]})
+        job_id = url.rsplit("/", 1)[-1]
+        self.assertEqual(self.put(url + "/files/0", 0, payload).status_code, 200)
+        response = self.client.post("/api/jobs/from-media",
+                                    json={"sources": [{"job_id": job_id, "index": 0}]}, headers=self.headers)
+        self.assertEqual(response.status_code, 201, response.get_data(as_text=True))
+        new_id = response.json["id"]
+        self.assertNotEqual(new_id, job_id)
+        self.assertEqual(jobs.source_path(new_id, 0).read_bytes(), payload)
+        self.assertEqual(response.json["items"][0]["uploaded"], len(payload))
+        self.assertEqual(self.client.post(f"/api/jobs/{new_id}/start", headers=self.headers).status_code, 202)
+
+    def test_create_job_from_media_rejects_incomplete_or_invalid_sources(self):
+        payload = self.wav.read_bytes()
+        url = self.prepare({"items": [{"kind": "file", "name": "源.wav", "size": len(payload)}]})
+        job_id = url.rsplit("/", 1)[-1]
+        # 源文件未上传完成。
+        self.assertEqual(self.client.post("/api/jobs/from-media",
+            json={"sources": [{"job_id": job_id, "index": 0}]}, headers=self.headers).status_code, 409)
+        # 越界索引与空选择。
+        self.assertEqual(self.client.post("/api/jobs/from-media",
+            json={"sources": [{"job_id": job_id, "index": 5}]}, headers=self.headers).status_code, 400)
+        self.assertEqual(self.client.post("/api/jobs/from-media",
+            json={"sources": []}, headers=self.headers).status_code, 400)
+
     def test_ten_sources_five_combined_and_duplicate_names(self):
         items = [{"kind": "file", "name": "会议.wav", "size": 100} for _ in range(10)]
         _, groups, options = app.build_plan({

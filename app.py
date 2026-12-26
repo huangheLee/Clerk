@@ -1317,6 +1317,61 @@ def commit_upload_session(token):
     return public_job(job), 201
 
 
+@app.post("/api/jobs/from-media")
+def create_job_from_media():
+    # 从文件中心已有的音视频直接建转录任务：复制其源文件到新任务，无需重新上传。
+    if not asr.api_key():
+        abort(503, "服务端尚未配置百炼 API Key。")
+    data = request.get_json(silent=True) or {}
+    sources = data.get("sources")
+    if not isinstance(sources, list) or not 1 <= len(sources) <= jobs.FILE_COUNT:
+        abort(400, f"每批请选择 1 至 {jobs.FILE_COUNT} 个音视频。")
+    resolved = []
+    total = 0
+    for source in sources:
+        if not isinstance(source, dict):
+            abort(400, "音视频来源无效。")
+        job_id, index = source.get("job_id"), source.get("index")
+        if not isinstance(job_id, str) or not re.fullmatch(r"[a-f0-9]{32}", job_id) or type(index) is not int:
+            abort(400, "音视频来源无效。")
+        origin = job_or_404(jobs.get(job_id))
+        if not 0 <= index < len(origin["items"]) or "copy_of" in origin["items"][index]:
+            abort(400, "音视频来源无效。")
+        path = downloadable_source(origin, index)
+        if path is None:
+            abort(409, "所选文件尚未上传完成。")
+        size = storage.stat(path).st_size
+        resolved.append((job_id, index, origin["items"][index]["name"], size))
+        total += size
+    if total > jobs.JOB_LIMIT:
+        abort(413, "所选音视频总大小超过本批限制。")
+    definition = {
+        "items": [{"kind": "file", "name": name, "size": size, "start": 0, "end": None}
+                  for _, _, name, size in resolved],
+        "groups": [{"indices": [index], "name": "", "merge_media": False}
+                   for index in range(len(resolved))],
+        "mode": data.get("mode", "raw"), "language": data.get("language", ""),
+    }
+    items, groups, options = build_plan(definition)
+    if options["mode"] != "raw" or options["language"]:
+        try:
+            asr.text_settings()
+        except asr.ServiceError as exc:
+            abort(503, str(exc))
+    job = jobs.create(items, groups, options)
+    # jobs.create 自带事务；复制与对象存储校验放在事务外，避免长时间持写锁。
+    for index, (job_id, source_index, _, size) in enumerate(resolved):
+        source = storage.materialize(jobs.source_path(job_id, source_index))
+        shutil.copyfile(source, jobs.source_path(job["id"], index))
+        storage.put(jobs.source_path(job["id"], index), verify=True, evict=True)
+    with jobs.transaction() as db:
+        fresh = jobs.load(job["id"], db)
+        for index, (_, _, _, size) in enumerate(resolved):
+            fresh["items"][index]["ranges"] = [[0, size]]
+        jobs.save(fresh, db)
+    return public_job(jobs.get(job["id"])), 201
+
+
 @app.post("/api/jobs/<job_id>/start")
 def start(job_id):
     if storage.enabled():

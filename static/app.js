@@ -281,6 +281,10 @@ const QUICK_UPLOAD_CHUNK = 4 * 1024 ** 2;
 let quickUploadSlots = 0;
 const quickUploadWaiters = [];
 let quickLinkCount = 0;
+// 「选择音视频」：从当前分组文件中心挑选已有音视频，提交时服务端复制源文件直接转录。
+let quickLibraryFiles = [];
+let quickLibrarySelected = new Set();
+let quickLibraryLoad = 0;
 // 分组固定为当前选中分组（弹窗内不可改）；加载完成前禁止提交。
 let quickGroupId = "";
 let quickGroupsReady = false;
@@ -464,6 +468,7 @@ function mediaReady() {
   const mode = quickMode();
   if (mode === "scan") return quickScanItems.length > 0 && quickScanItems.every((item) => item.done);
   if (mode === "link") return quickLinkCount > 0;
+  if (mode === "library") return quickLibrarySelected.size > 0;
   // 拍摄/录音停止后文件进入上传列表：与本地上传共用就绪判断，标签保持不变。
   if (!fileModes.includes(mode)) return false;
   return quickItems.length > 0 && quickItems.every((_, i) => quickUploads.get(i)?.status === "done");
@@ -489,6 +494,7 @@ function updateQuickMode() {
   $("quick-scan-pane").hidden = mode !== "scan";
   $("quick-capture-pane").hidden = mode !== "capture";
   $("quick-record-pane").hidden = mode !== "record";
+  $("quick-library-pane").hidden = mode !== "library";
   // 文件列表跟随当前来源标签：拍摄/录音停止后文件就地可见。
   if (fileModes.includes(mode)) $(`quick-${mode}-pane`).append($("quick-list"));
   // 离开拍摄/录音标签即释放设备并丢弃未停止的录制。
@@ -498,6 +504,7 @@ function updateQuickMode() {
   message("quick-error");
   if (mode === "scan") startQuickScan();
   else stopQuickScan();
+  if (mode === "library") loadQuickLibrary();
   syncModeLock();
 }
 for (const input of quickModeInputs) input.onchange = updateQuickMode;
@@ -506,6 +513,70 @@ quickDialog.addEventListener("close", () => {
   recordCtl.release();
   cleanupQuickScan();
 });
+
+// 「选择音视频」：列出当前分组文件中心里的音频/视频，多选后提交即转录。
+async function loadQuickLibrary() {
+  const load = ++quickLibraryLoad;
+  const list = $("quick-library-list");
+  const note = $("quick-library-message");
+  if (!quickGroupId) {
+    quickLibraryFiles = [];
+    quickLibrarySelected.clear();
+    list.replaceChildren();
+    note.hidden = false;
+    note.textContent = quickGroupsReady ? "还没有任务分组，请先在「分组管理」中新建分组。" : "任务分组加载中，请稍候。";
+    syncSubmitState();
+    return;
+  }
+  note.hidden = false;
+  note.textContent = "正在加载文件中心…";
+  list.replaceChildren();
+  try {
+    const data = await api("/api/files?group=" + encodeURIComponent(quickGroupId));
+    if (load !== quickLibraryLoad) return;
+    quickLibraryFiles = data.files.filter((file) => file.type === "audio" || file.type === "video");
+    // 仅保留仍存在于列表中的选中项。
+    const ids = new Set(quickLibraryFiles.map((file) => file.id));
+    for (const id of [...quickLibrarySelected]) if (!ids.has(id)) quickLibrarySelected.delete(id);
+    renderQuickLibrary();
+  } catch (error) {
+    if (load !== quickLibraryLoad) return;
+    quickLibraryFiles = [];
+    quickLibrarySelected.clear();
+    list.replaceChildren();
+    note.hidden = false;
+    note.textContent = "文件中心读取失败：" + error.message;
+    syncSubmitState();
+  }
+}
+
+function renderQuickLibrary() {
+  const list = $("quick-library-list");
+  const note = $("quick-library-message");
+  note.hidden = quickLibraryFiles.length > 0;
+  if (!quickLibraryFiles.length) note.textContent = "当前分组的文件中心暂无音视频。";
+  list.replaceChildren(...quickLibraryFiles.map((file) => {
+    const item = node("li", "quick-library-row");
+    const label = node("label", "quick-library-label");
+    const checkbox = node("input");
+    checkbox.type = "checkbox";
+    checkbox.checked = quickLibrarySelected.has(file.id);
+    checkbox.disabled = quickBusy;
+    checkbox.onchange = () => {
+      if (checkbox.checked) quickLibrarySelected.add(file.id);
+      else quickLibrarySelected.delete(file.id);
+      syncSubmitState();
+    };
+    const text = node("span", "quick-library-text");
+    const kind = file.type === "video" ? "视频" : "音频";
+    const size = file.size ? displaySize(file.size) + " · " : "";
+    text.append(node("strong", "", file.name), node("span", "meta", kind + " · " + size));
+    label.append(checkbox, text);
+    item.append(label);
+    return item;
+  }));
+  syncSubmitState();
+}
 
 // 拍摄/录音：电脑摄像头/麦克风 + MediaRecorder，停止后作为文件进入上传列表。
 function captureMime(kind) {
@@ -888,6 +959,7 @@ function quickLocked(locked) {
   quickBusy = locked;
   for (const id of ["quick-file", "quick-urls", "quick-cancel"]) $(id).disabled = locked;
   for (const input of quickModeInputs) input.disabled = locked;
+  for (const input of $("quick-library-list").querySelectorAll("input")) input.disabled = locked;
   $("quick-submit").textContent = locked ? "正在提交…" : "开始转录";
   renderQuickList();
   syncModeLock();
@@ -962,6 +1034,8 @@ async function openQuickTask() {
   quickDraftKey = "";
   quickUploads = new Map();
   quickLinkCount = 0;
+  quickLibraryFiles = [];
+  quickLibrarySelected.clear();
   quickAborted = false;
   cleanupQuickScan();
   quickModeInputs[0].checked = true;
@@ -996,6 +1070,7 @@ async function submitQuick(event) {
   if (!mediaReady()) {
     message("quick-error", quickMode() === "scan" ? "请先用手机扫码上传音视频。"
       : quickMode() === "link" ? "请输入有效的下载直链。"
+      : quickMode() === "library" ? "请先在文件中心选择音视频。"
       : (quickMode() === "capture" || quickMode() === "record") && !quickItems.length ? "请先停止录制，文件会自动加入上传列表。"
       : "请等待音视频上传完成后再开始转录。");
     return;
@@ -1023,6 +1098,14 @@ async function submitQuick(event) {
         method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(definition),
       });
       draftId = draft.id;
+    } else if (quickMode() === "library") {
+      const sources = quickLibraryFiles
+        .filter((file) => quickLibrarySelected.has(file.id))
+        .map((file) => ({ job_id: file.job_id, index: Number(file.url.match(/\/files\/(\d+)$/)[1]) }));
+      const created = await api("/api/jobs/from-media", {
+        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ sources }),
+      });
+      draftId = created.id;
     }
     if (!draftId) throw new Error("任务创建失败，请重试。");
     await assignTask(draftId, quickGroupId);
