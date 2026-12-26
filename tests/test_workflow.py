@@ -214,6 +214,41 @@ class WorkflowTest(unittest.TestCase):
         self.assertEqual(jobs.source_path(job_id, 0).read_bytes(), payload)
         self.assertEqual(self.client.get(url, headers=self.headers).json["items"][0]["uploaded"], len(payload))
 
+    def test_slow_chunk_still_writes_when_sparse_file_already_reaches_size(self):
+        # 回归：分片快照在读 body 前加载（可能尚无区间），乱序分片先把稀疏文件撑到
+        # 申报大小；慢分片若凭文件大小兜底误判“已传完”会跳过写入，留下永久空洞，
+        # 客户端全收到 200 但 /start 一直 409。此处让 offset 0 的 body 读取发生在
+        # 其余分片（含末片）落盘之后，复现该时序。
+        import flask
+        chunk = 512
+        payload = bytes(range(256)) * 25 + bytes(44)  # 12 整片 + 300 字节末片
+        size = 12 * chunk + 300
+        self.assertEqual(len(payload), size)
+        url = self.prepare({"items": [{"kind": "file", "name": "slow.m4a", "size": size}]})
+        others = [i * chunk for i in range(1, 13)]
+        original = flask.Request.get_data
+        triggered = []
+
+        def slow_get_data(request, *args, **kwargs):
+            if request.headers.get("Upload-Offset") == "0" and not triggered:
+                triggered.append(True)
+                for offset in others:
+                    with app.app.test_client() as client:
+                        response = client.put(url + "/files/0", data=payload[offset:offset + chunk],
+                                              headers={**self.headers, "Upload-Offset": str(offset)})
+                        self.assertEqual(response.status_code, 200, response.get_data(as_text=True))
+            return original(request, *args, **kwargs)
+
+        with patch.object(flask.Request, "get_data", slow_get_data):
+            response = self.client.put(url + "/files/0", data=payload[:chunk],
+                                       headers={**self.headers, "Upload-Offset": "0"})
+        self.assertEqual(response.status_code, 200, response.get_data(as_text=True))
+        self.assertTrue(triggered)
+        job_id = url.rsplit("/", 1)[-1]
+        self.assertEqual(jobs.source_path(job_id, 0).read_bytes(), payload)
+        self.assertEqual(self.client.get(url, headers=self.headers).json["items"][0]["uploaded"], size)
+        self.assertEqual(self.client.post(url + "/start", headers=self.headers).status_code, 202)
+
     def test_ten_sources_five_combined_and_duplicate_names(self):
         items = [{"kind": "file", "name": "会议.wav", "size": 100} for _ in range(10)]
         _, groups, options = app.build_plan({

@@ -707,8 +707,12 @@ def upload(job_id, index):
     start = int(offset)
     if start + length > item["size"]:
         abort(413, "上传大小超过申报大小。")
-    current = uploaded(job_id, index, job)
-    if current == item["size"]:
+    # 提前返回只认快照里已收齐的区间：区间单调增长，结论不会过期。
+    # 不能用 uploaded() 的文件大小兜底——快照在读 body 前加载，可能尚无区间，
+    # 而乱序分片已把稀疏文件撑到申报大小；慢分片会误判“已传完”跳过写入，
+    # 留下永久空洞，导致 /start 一直 409。无区间/未收齐时落入下方写事务重新判定。
+    ranges = item.get("ranges")
+    if ranges is not None and sum(end - begin for begin, end in ranges) == item["size"]:
         return {"offset": min(start + length, item["size"])}
     path = jobs.source_path(job_id, index)
     completed = False
