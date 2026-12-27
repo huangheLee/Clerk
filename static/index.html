@@ -647,12 +647,12 @@
           <button id="sidebar-close" class="button secondary" type="button" aria-label="关闭右侧边栏">关闭</button>
         </div>
         <section id="reading-controls" class="reading-controls workflow-panel" aria-labelledby="reading-title" hidden>
-          <div class="panel-heading"><h2 id="reading-title">领读音频</h2></div>
-          <div id="reading-toolbar" class="reading-toolbar">
-            <label class="button secondary reading-upload-label">添加音频<input id="reading-upload" type="file" accept="audio/*,.qta" hidden></label>
-            <button id="reading-library" class="button secondary" type="button">从文件中心选择</button>
-            <button id="reading-retry" class="button secondary" type="button" hidden>重试关联</button>
+          <div class="panel-heading reading-heading">
+            <h2 id="reading-title">领读音频</h2>
+            <button id="reading-add" class="button secondary" type="button" aria-haspopup="dialog" hidden>添加</button>
           </div>
+          <input id="reading-upload" type="file" accept="audio/*,.qta" hidden>
+          <button id="reading-retry" class="button secondary" type="button" hidden>重试关联</button>
           <div id="reading-card" class="reading-card" hidden>
             <div id="reading-file-row" class="reading-file-row">
               <p id="reading-name" class="meta"></p>
@@ -797,6 +797,14 @@
       </div>
     </section>
 
+    <dialog id="reading-source-dialog" aria-labelledby="reading-source-title">
+      <h2 id="reading-source-title">添加领读音频</h2>
+      <div class="reading-source-actions">
+        <button id="reading-upload-choice" class="button secondary" type="button">上传音频</button>
+        <button id="reading-library" class="button secondary" type="button">从文件中心选择</button>
+      </div>
+      <form method="dialog"><button class="button secondary" type="submit">取消</button></form>
+    </dialog>
     <dialog id="reading-library-dialog" aria-labelledby="reading-library-title">
       <h2 id="reading-library-title">选择领读音频</h2>
       <p id="reading-library-status" role="status"></p>

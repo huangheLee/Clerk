@@ -126,7 +126,7 @@
     $("reading-name").textContent = track?.name || "";
     $("reading-remove").hidden = !track;
     $("reading-card").hidden = !track;
-    $("reading-toolbar").hidden = Boolean(track);
+    $("reading-add").hidden = Boolean(track);
     $("reading-retry").hidden = track?.state !== "failed";
     $("reading-player-row").hidden = !track;
     readingPlayer.hidden = !track;
@@ -259,8 +259,15 @@
     });
   };
 
+  const sourceDialog = $("reading-source-dialog");
+  $("reading-add").onclick = () => sourceDialog.showModal();
+  $("reading-upload-choice").onclick = () => {
+    sourceDialog.close();
+    $("reading-upload").click();
+  };
   const readingDialog = $("reading-library-dialog");
   $("reading-library").onclick = async () => {
+    sourceDialog.close();
     if (!current) return;
     $("reading-library-list").replaceChildren();
     $("reading-library-status").textContent = "正在读取文件中心…";
