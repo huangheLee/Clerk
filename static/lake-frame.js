@@ -127,13 +127,10 @@ function lakePerf(stage, details = {}) {
     }, true);
 
     // 只为本次粘贴新插入的表格计算列宽与整体宽度，既有表格保持原样。
-    function fitPastedTable(table) {
-      const engine = root.querySelector(".ne-engine") || root;
-      const available = engine.clientWidth;
-      if (!available || !table.isConnected) return;
+    function textColumnShares(table, measureWidth) {
       const cells = Array.from(table.rows, row => Array.from(row.cells));
       const columnCount = Math.max(0, ...cells.map(row => row.length));
-      if (!columnCount) return;
+      if (!columnCount) return [];
       const canvas = document.createElement("canvas");
       const context = canvas.getContext("2d");
       const font = getComputedStyle(table);
@@ -143,12 +140,9 @@ function lakePerf(stage, details = {}) {
         const style = getComputedStyle(cell);
         if (context) context.font = style.font;
         const textWidth = context ? context.measureText(cell.innerText || cell.textContent || "").width : cell.scrollWidth;
-        widths[index] = Math.max(widths[index], Math.min(available, textWidth + 24));
+        widths[index] = Math.max(widths[index], Math.min(measureWidth, textWidth + 24));
       });
       const total = widths.reduce((sum, width) => sum + width, 0);
-      const naturalWidth = total + Math.max(0, columnCount - 1);
-      const percent = naturalWidth <= available * 0.8 ? 80
-        : naturalWidth <= available * 0.9 ? 90 : 100;
       // 单列最多占表格 80%；超出的份额按其他列的文本宽度比例分摊。
       const shares = widths.map(width => width / total);
       let free = shares.map((_, index) => index);
@@ -165,17 +159,56 @@ function lakePerf(stage, details = {}) {
       }
       const weight = free.reduce((sum, index) => sum + widths[index], 0);
       for (const index of free) shares[index] = weight ? widths[index] / weight * remaining : 0;
+      return {shares, naturalWidth: total + Math.max(0, columnCount - 1)};
+    }
+
+    function applyColumnShares(table, shares, tableWidth) {
       const firstRow = table.rows[0];
       for (const cell of table.querySelectorAll("td,th")) cell.removeAttribute("width");
       if (firstRow) Array.from(firstRow.cells).forEach((cell, index) => {
-        const columnWidth = Math.round(available * percent / 100 * (shares[index] || 0));
+        const columnWidth = Math.round(tableWidth * (shares[index] || 0));
         cell.setAttribute("width", String(columnWidth));
         cell.style.width = `${columnWidth}px`;
       });
+    }
+
+    function fitPastedTable(table) {
+      const engine = root.querySelector(".ne-engine") || root;
+      const available = engine.clientWidth;
+      if (!available || !table.isConnected) return;
+      const measured = textColumnShares(table, available);
+      if (!measured?.shares.length) return;
+      const percent = measured.naturalWidth <= available * 0.8 ? 80
+        : measured.naturalWidth <= available * 0.9 ? 90 : 100;
+      const tableWidth = Math.round(available * percent / 100);
+      applyColumnShares(table, measured.shares, tableWidth);
       table.style.width = `${Math.round(available * percent / 100)}px`;
       table.style.minWidth = "0";
       table.style.removeProperty("table-layout");
     }
+
+    let resizeTableTimer = null;
+    let tableWidthAtPointerDown = null;
+    function rememberTableWidth(event) {
+      const table = event.composedPath().find(node => node instanceof HTMLTableElement);
+      tableWidthAtPointerDown = table ? {table, width: table.clientWidth} : null;
+    }
+    function recalculateDraggedTable(event) {
+      const active = tableWidthAtPointerDown;
+      tableWidthAtPointerDown = null;
+      if (!active || !active.table.isConnected || Math.abs(active.table.clientWidth - active.width) < 2) return;
+      const table = active.table;
+      clearTimeout(resizeTableTimer);
+      resizeTableTimer = setTimeout(() => {
+        const tableWidth = table.clientWidth;
+        const measured = textColumnShares(table, tableWidth);
+        if (tableWidth > 0 && measured?.shares.length) applyColumnShares(table, measured.shares, tableWidth);
+      }, 80);
+    }
+    root.addEventListener("pointerdown", rememberTableWidth, true);
+    root.addEventListener("pointerup", recalculateDraggedTable, true);
+    root.addEventListener("mousedown", rememberTableWidth, true);
+    root.addEventListener("mouseup", recalculateDraggedTable, true);
 
     let pastedTables = null;
     let pasteObserver = null;
