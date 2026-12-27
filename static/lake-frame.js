@@ -130,7 +130,7 @@ function lakePerf(stage, details = {}) {
     function textColumnShares(table, measureWidth) {
       const cells = Array.from(table.rows, row => Array.from(row.cells));
       const columnCount = Math.max(0, ...cells.map(row => row.length));
-      if (!columnCount) return [];
+      if (!columnCount) return null;
       const canvas = document.createElement("canvas");
       const context = canvas.getContext("2d");
       const font = getComputedStyle(table);
@@ -162,17 +162,25 @@ function lakePerf(stage, details = {}) {
       return {shares, naturalWidth: total + Math.max(0, columnCount - 1)};
     }
 
-    const normalizedTableSizes = new Map();
     function applyColumnShares(table, shares, tableWidth) {
       const firstRow = table.rows[0];
-      for (const cell of table.querySelectorAll("td,th")) cell.removeAttribute("width");
-      if (firstRow) Array.from(firstRow.cells).forEach((cell, index) => {
-        const columnWidth = Math.round(tableWidth * (shares[index] || 0));
-        cell.setAttribute("width", String(columnWidth));
-        cell.style.width = `${columnWidth}px`;
+      if (!table.id || !firstRow || typeof editor.execCommand !== "function") return;
+      const current = Array.from(firstRow.cells, cell => Math.round(cell.getBoundingClientRect().width));
+      if (current.length !== shares.length || table.querySelector("[colspan]:not([colspan='1']), [rowspan]:not([rowspan='1'])")) return;
+      // Lake 按整数像素保存列宽。分配余数时仍须满足单列上限。
+      const cap = shares.length === 1 ? tableWidth : Math.floor(tableWidth * 0.8);
+      const desired = shares.map(share => Math.max(1, Math.floor(tableWidth * share)));
+      let rest = tableWidth - desired.reduce((sum, width) => sum + width, 0);
+      if (rest < 0) return;
+      for (let i = 0; i < desired.length && rest; i++) {
+        const extra = Math.min(rest, cap - desired[i]);
+        desired[i] += extra;
+        rest -= extra;
+      }
+      desired.forEach((width, index) => {
+        editor.execCommand("tableColumnWidth", table.id, index, width, current);
+        current[index] = width;
       });
-      if (table.id) normalizedTableSizes.set(table.id, {width: tableWidth,
-        cells: Array.from(firstRow?.cells || [], cell => cell.getAttribute("width"))});
     }
 
     function fitPastedTable(table) {
@@ -185,79 +193,59 @@ function lakePerf(stage, details = {}) {
         : measured.naturalWidth <= available * 0.9 ? 90 : 100;
       const tableWidth = Math.round(available * percent / 100);
       applyColumnShares(table, measured.shares, tableWidth);
-      table.style.width = `${Math.round(available * percent / 100)}px`;
-      table.style.minWidth = "0";
-      table.style.removeProperty("table-layout");
     }
 
-    let resizeTableTimer = null;
-    let tableWidthAtPointerDown = null;
-    function rememberTableWidth(event) {
-      const table = event.composedPath().find(node => node instanceof HTMLTableElement);
-      tableWidthAtPointerDown = table ? {table, width: table.clientWidth} : null;
+    // Lake 的拖动手柄可能在 table 外，等鼠标释放后再读取最终宽度。
+    const tables = () => root.querySelectorAll(".ne-engine table");
+    let dragWidths;
+    let dragFrame;
+    function finishDrag() {
+      cancelAnimationFrame(dragFrame);
+      dragFrame = null;
+      if (!dragWidths) return;
+      const before = dragWidths;
+      dragWidths = null;
+      for (const table of tables()) {
+        const width = table.offsetWidth;
+        if (!width || !before.has(table.id) || width === before.get(table.id)) continue;
+        const measured = textColumnShares(table, width);
+        if (measured) applyColumnShares(table, measured.shares, width);
+      }
     }
-    function recalculateDraggedTable(event) {
-      const active = tableWidthAtPointerDown;
-      tableWidthAtPointerDown = null;
-      if (!active || !active.table.isConnected || Math.abs(active.table.clientWidth - active.width) < 2) return;
-      const table = active.table;
-      clearTimeout(resizeTableTimer);
-      resizeTableTimer = setTimeout(() => {
-        const tableWidth = table.clientWidth;
-        const measured = textColumnShares(table, tableWidth);
-        if (tableWidth > 0 && measured?.shares.length) applyColumnShares(table, measured.shares, tableWidth);
-      }, 80);
-    }
-    root.addEventListener("pointerdown", rememberTableWidth, true);
-    root.addEventListener("pointerup", recalculateDraggedTable, true);
-    root.addEventListener("mousedown", rememberTableWidth, true);
-    root.addEventListener("mouseup", recalculateDraggedTable, true);
+    root.addEventListener("pointerdown", () => {
+      if (dragFrame) finishDrag();
+      dragWidths = new Map(Array.from(tables(), table => [table.id, table.offsetWidth]));
+    }, true);
+    window.addEventListener("pointerup", () => {
+      if (dragWidths) dragFrame = requestAnimationFrame(finishDrag);
+    }, true);
+    window.addEventListener("pointercancel", () => { dragWidths = null; }, true);
 
-    let pastedTables = null;
-    let pasteObserver = null;
-    let pasteTimer = null;
+    let finishPaste;
     root.addEventListener("paste", () => {
-      const engine = root.querySelector(".ne-engine") || root;
-      const signature = table => `${table.innerText}|${table.rows.length}|${table.querySelectorAll("td,th").length}`;
-      pastedTables = new Map(Array.from(engine.querySelectorAll("table"), table => [table, signature(table)]));
-      pasteObserver?.disconnect();
-      clearTimeout(pasteTimer);
-      pasteObserver = new MutationObserver(() => {
-        clearTimeout(pasteTimer);
-        pasteTimer = setTimeout(() => {
-          pasteObserver.disconnect();
-          for (const table of engine.querySelectorAll("table")) {
-            if (!pastedTables.has(table) || pastedTables.get(table) !== signature(table)) fitPastedTable(table);
-          }
-          pastedTables = null;
-        }, 180);
+      finishPaste?.();
+      const before = new Set(Array.from(tables(), table => table.id));
+      let timer;
+      const observer = new MutationObserver(() => {
+        clearTimeout(timer);
+        timer = setTimeout(finishPaste, 180);
       });
-      pasteObserver.observe(engine, {childList: true, subtree: true, characterData: true});
-      // Some browsers do not emit a useful mutation for a failed/plain-text paste.
-      pasteTimer = setTimeout(() => {
-        pasteObserver?.disconnect();
-        pastedTables = null;
-      }, 1800);
+      finishPaste = () => {
+        observer.disconnect();
+        clearTimeout(timer);
+        finishPaste = null;
+        for (const table of tables()) {
+          if (!before.has(table.id)) fitPastedTable(table);
+        }
+      };
+      observer.observe(root, {childList: true, subtree: true});
+      timer = setTimeout(finishPaste, 1800);
     }, true);
 
     async function getLake() {
       const result = await editor.getDocument("text/lake");
       if (typeof result !== "string") throw new Error("Lake serialization failed");
-      if (!normalizedTableSizes.size) return result;
-      const parsed = new DOMParser().parseFromString(result, "text/html");
-      for (const [id, size] of normalizedTableSizes) {
-        const table = Array.from(parsed.querySelectorAll("table")).find(item => item.id === id);
-        if (!table) continue;
-        table.style.width = `${size.width}px`;
-        const row = table.rows[0];
-        if (!row) continue;
-        for (const cell of table.querySelectorAll("td,th")) cell.removeAttribute("width");
-        Array.from(row.cells).forEach((cell, index) => {
-          const width = size.cells[index];
-          if (width) cell.setAttribute("width", width);
-        });
-      }
-      return parsed.body.innerHTML;
+      return result;
     }
 
     let baseline = "";
@@ -344,10 +332,11 @@ function lakePerf(stage, details = {}) {
       try {
         if (data.type === "load") {
           loading = loading.catch(() => {}).then(async () => {
+            finishPaste?.();
+            dragWidths = null;
             const loadStartedAt = performance.now();
             directOrigin = data.directOrigin || "";
             directTicket = data.directTicket || "";
-            normalizedTableSizes.clear();
             originalMarkup = data.lake || data.html || "<p></p>";
             bilingual = data.bilingual;
             lakePerf("document-load-start", { markupChars: originalMarkup.length, bilingual });
@@ -424,6 +413,8 @@ function lakePerf(stage, details = {}) {
         } else if (data.type === "read") {
           await loading;
           if (revision !== data.revision) return;
+          finishPaste?.();
+          if (dragFrame) finishDrag();
           const lake = await getLake();
           if (lake === baseline) {
             send("snapshot", { id: data.id, revision, changed: false, title: titleInput.value });
