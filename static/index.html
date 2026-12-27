@@ -611,25 +611,6 @@
         </div>
         <div id="version-panel" class="document-writing-area" role="tabpanel" aria-labelledby="version-zh">
           <div id="source-writing-area">
-            <section id="reading-controls" class="reading-controls" aria-label="领读音频" hidden>
-              <div class="reading-toolbar">
-                <strong>领读音频</strong><span id="reading-name" class="meta"></span>
-                <label class="button secondary reading-upload-label">添加音频<input id="reading-upload" type="file" accept="audio/*,.qta" hidden></label>
-                <button id="reading-library" class="button secondary" type="button">从文件中心选择</button>
-                <button id="reading-retry" class="button secondary" type="button" hidden>重试关联</button>
-                <button id="reading-remove" class="button secondary" type="button" hidden>移除</button>
-              </div>
-              <audio id="reading-player" controls preload="metadata" hidden></audio>
-              <p id="reading-status" class="meta" role="status"></p>
-              <div id="reading-review" hidden>
-                <button id="reading-review-toggle" class="button secondary" type="button">校对关联</button>
-                <div id="reading-review-fields" hidden>
-                  <label>朗读句子 <select id="reading-segment"></select></label>
-                  <label>文档句子 <select id="reading-unit"></select></label>
-                  <button id="reading-link-save" class="button secondary" type="button">保存对应关系</button>
-                </div>
-              </div>
-            </section>
             <article id="doc-reader" aria-label="正文" hidden></article>
             <div id="doc-loading-preview" hidden></div>
             <div id="doc-editor" class="doc-editor" aria-label="正文富文本编辑器"></div>
@@ -665,6 +646,26 @@
           <strong>文档操作</strong>
           <button id="sidebar-close" class="button secondary" type="button" aria-label="关闭右侧边栏">关闭</button>
         </div>
+        <section id="reading-controls" class="reading-controls workflow-panel" aria-labelledby="reading-title" hidden>
+          <div class="panel-heading"><h2 id="reading-title">领读音频</h2></div>
+          <p id="reading-name" class="meta"></p>
+          <div class="reading-toolbar">
+            <label class="button secondary reading-upload-label">添加音频<input id="reading-upload" type="file" accept="audio/*,.qta" hidden></label>
+            <button id="reading-library" class="button secondary" type="button">从文件中心选择</button>
+            <button id="reading-retry" class="button secondary" type="button" hidden>重试关联</button>
+            <button id="reading-remove" class="button secondary" type="button" hidden>移除</button>
+          </div>
+          <audio id="reading-player" controls preload="metadata" hidden></audio>
+          <p id="reading-status" class="meta" role="status"></p>
+          <div id="reading-review" hidden>
+            <button id="reading-review-toggle" class="button secondary" type="button">校对关联</button>
+            <div id="reading-review-fields" hidden>
+              <label>朗读句子 <select id="reading-segment"></select></label>
+              <label>文档句子 <select id="reading-unit"></select></label>
+              <button id="reading-link-save" class="button secondary" type="button">保存对应关系</button>
+            </div>
+          </div>
+        </section>
         <section id="organize-section" class="workflow-panel" aria-labelledby="organize-title">
           <div class="panel-heading organize-heading">
             <h2 id="organize-title">整理</h2>
