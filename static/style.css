@@ -2545,9 +2545,11 @@ a.task-file-name:hover { text-decoration-thickness: 2px; color: var(--green); }
 #reading-source-dialog { width: min(30rem, calc(100% - 24px)); padding: 22px 24px; border-radius: 16px; }
 .reading-source-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .reading-source-head h2 { margin: 0; font-size: 18px; }
-.reading-source-actions { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr)); gap: 10px; margin-top: 16px; }
-.reading-source-actions .button { flex-direction: column; gap: 8px; padding: 16px 10px; border-radius: 12px; }
-.reading-source-actions svg { width: 22px; height: 22px; color: var(--green); }
+.reading-source-tabs { display: flex; gap: 12px; margin: 14px 0; border-bottom: 1px solid var(--line); }
+.reading-source-tabs button { padding: 8px 4px; background: transparent; color: var(--muted); border: 0; border-bottom: 2px solid transparent; font: inherit; cursor: pointer; }
+.reading-source-tabs [aria-selected="true"] { color: var(--green-dark); border-bottom-color: var(--green); font-weight: 650; }
+#reading-upload-choice { width: 100%; min-height: 72px; border-style: dashed; }
+
 .reading-player-row { min-width: 0; }
 #reading-player[hidden] { display: none; }
 .reading-player-row { display: grid; grid-template-columns: 34px minmax(0, 1fr); align-items: center; column-gap: 10px; min-width: 0; }

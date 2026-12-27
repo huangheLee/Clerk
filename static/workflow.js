@@ -260,20 +260,45 @@
   };
 
   const sourceDialog = $("reading-source-dialog");
-  $("reading-add").onclick = () => sourceDialog.showModal();
+  const sourceTabs = Array.from(sourceDialog.querySelectorAll('[role="tab"]'));
+  let libraryRequest = 0;
+  function selectSource(tab) {
+    ++libraryRequest;
+    for (const item of sourceTabs) {
+      const selected = item === tab;
+      item.setAttribute("aria-selected", String(selected));
+      item.tabIndex = selected ? 0 : -1;
+      $(item.getAttribute("aria-controls")).hidden = !selected;
+    }
+    if (tab.id === "reading-library-tab") loadLibrary(libraryRequest);
+  }
+  sourceTabs.forEach((tab, index) => {
+    tab.onclick = () => selectSource(tab);
+    tab.onkeydown = event => {
+      const next = {ArrowLeft: 1 - index, ArrowRight: 1 - index, Home: 0, End: 1}[event.key];
+      if (next === undefined) return;
+      event.preventDefault();
+      selectSource(sourceTabs[next]);
+      sourceTabs[next].focus();
+    };
+  });
+  $("reading-add").onclick = () => {
+    selectSource(sourceTabs[0]);
+    sourceDialog.showModal();
+    sourceTabs[0].focus();
+  };
   $("reading-upload-choice").onclick = () => {
     sourceDialog.close();
     $("reading-upload").click();
   };
-  const readingDialog = $("reading-library-dialog");
-  $("reading-library").onclick = async () => {
-    sourceDialog.close();
+  async function loadLibrary(request) {
     if (!current) return;
     $("reading-library-list").replaceChildren();
     $("reading-library-status").textContent = "正在读取文件中心…";
-    readingDialog.showModal();
+
     try {
       const response = await api("/api/files?group=" + encodeURIComponent(current.group_id || ""));
+      if (request !== libraryRequest || !sourceDialog.open) return;
       const files = response.files.filter(file => file.type === "audio" && file.job_id);
       $("reading-library-status").textContent = files.length ? "" : "当前分组没有音频文件。";
       $("reading-library-list").replaceChildren(...files.map(file => {
@@ -283,15 +308,14 @@
           const index = Number(file.url.match(/\/files\/(\d+)$/)?.[1]);
           if (!Number.isInteger(index)) throw new Error("文件来源无效。");
           await attachReading(file.job_id, index, generation);
-          readingDialog.close();
+          sourceDialog.close();
         });
         return button;
       }));
     } catch (error) {
-      $("reading-library-status").textContent = error.message;
+      if (request === libraryRequest) $("reading-library-status").textContent = error.message;
     }
-  };
-  $("reading-library-close").onclick = () => readingDialog.close();
+  }
   $("reading-remove").onclick = () => action(async (generation) => {
     await api(`${endpoint()}/reading-audio`, json("DELETE", {version: current.version}));
     if (generation !== navigation) return;
