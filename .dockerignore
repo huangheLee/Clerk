@@ -3,6 +3,7 @@
 !app.py
 !activities.py
 !asr.py
+!reading_audio.py
 !jobs.py
 !media.py
 !worker.py
