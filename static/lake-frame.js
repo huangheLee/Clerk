@@ -154,9 +154,25 @@ function lakePerf(stage, details = {}) {
         colgroup = document.createElement("colgroup");
         table.prepend(colgroup);
       }
-      colgroup.replaceChildren(...widths.map(width => {
+      // 单列最多占表格 80%；超出的份额按其他列的文本宽度比例分摊。
+      const shares = widths.map(width => width / total);
+      let free = shares.map((_, index) => index);
+      let remaining = 1;
+      while (free.length) {
+        const weight = free.reduce((sum, index) => sum + widths[index], 0);
+        const tooWide = free.filter(index => widths[index] / weight * remaining > 0.8);
+        if (!tooWide.length) break;
+        for (const index of tooWide) {
+          shares[index] = 0.8;
+          remaining -= 0.8;
+        }
+        free = free.filter(index => !tooWide.includes(index));
+      }
+      const weight = free.reduce((sum, index) => sum + widths[index], 0);
+      for (const index of free) shares[index] = weight ? widths[index] / weight * remaining : 0;
+      colgroup.replaceChildren(...shares.map(share => {
         const col = document.createElement("col");
-        col.style.width = `${width / total * 100}%`;
+        col.style.width = `${share * 100}%`;
         return col;
       }));
       table.style.width = `${percent}%`;
