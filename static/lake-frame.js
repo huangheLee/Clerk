@@ -166,6 +166,7 @@ function lakePerf(stage, details = {}) {
       const weight = free.reduce((sum, index) => sum + widths[index], 0);
       for (const index of free) shares[index] = weight ? widths[index] / weight * remaining : 0;
       const firstRow = table.rows[0];
+      for (const cell of table.querySelectorAll("td,th")) cell.removeAttribute("width");
       if (firstRow) Array.from(firstRow.cells).forEach((cell, index) => {
         cell.style.width = `${(shares[index] || 0) * 100}%`;
       });
@@ -174,14 +175,31 @@ function lakePerf(stage, details = {}) {
       table.style.removeProperty("table-layout");
     }
 
+    let pastedTables = null;
+    let pasteObserver = null;
+    let pasteTimer = null;
     root.addEventListener("paste", () => {
       const engine = root.querySelector(".ne-engine") || root;
-      const before = new Set(engine.querySelectorAll("table"));
-      requestAnimationFrame(() => requestAnimationFrame(() => {
-        for (const table of engine.querySelectorAll("table")) {
-          if (!before.has(table)) fitPastedTable(table);
-        }
-      }));
+      const signature = table => `${table.innerText}|${table.rows.length}|${table.querySelectorAll("td,th").length}`;
+      pastedTables = new Map(Array.from(engine.querySelectorAll("table"), table => [table, signature(table)]));
+      pasteObserver?.disconnect();
+      clearTimeout(pasteTimer);
+      pasteObserver = new MutationObserver(() => {
+        clearTimeout(pasteTimer);
+        pasteTimer = setTimeout(() => {
+          pasteObserver.disconnect();
+          for (const table of engine.querySelectorAll("table")) {
+            if (!pastedTables.has(table) || pastedTables.get(table) !== signature(table)) fitPastedTable(table);
+          }
+          pastedTables = null;
+        }, 180);
+      });
+      pasteObserver.observe(engine, {childList: true, subtree: true, characterData: true});
+      // Some browsers do not emit a useful mutation for a failed/plain-text paste.
+      pasteTimer = setTimeout(() => {
+        pasteObserver?.disconnect();
+        pastedTables = null;
+      }, 1800);
     }, true);
 
     async function getLake() {
