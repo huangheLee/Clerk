@@ -168,10 +168,12 @@ function lakePerf(stage, details = {}) {
       const firstRow = table.rows[0];
       for (const cell of table.querySelectorAll("td,th")) cell.removeAttribute("width");
       if (firstRow) Array.from(firstRow.cells).forEach((cell, index) => {
-        cell.style.width = `${(shares[index] || 0) * 100}%`;
+        const columnWidth = Math.round(available * percent / 100 * (shares[index] || 0));
+        cell.setAttribute("width", String(columnWidth));
+        cell.style.width = `${columnWidth}px`;
       });
-      table.style.width = `${percent}%`;
-      table.style.minWidth = `${percent}%`;
+      table.style.width = `${Math.round(available * percent / 100)}px`;
+      table.style.minWidth = "0";
       table.style.removeProperty("table-layout");
     }
 
