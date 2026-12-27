@@ -149,11 +149,6 @@ function lakePerf(stage, details = {}) {
       const naturalWidth = total + Math.max(0, columnCount - 1);
       const percent = naturalWidth <= available * 0.8 ? 80
         : naturalWidth <= available * 0.9 ? 90 : 100;
-      let colgroup = table.querySelector(":scope > colgroup");
-      if (!colgroup) {
-        colgroup = document.createElement("colgroup");
-        table.prepend(colgroup);
-      }
       // 单列最多占表格 80%；超出的份额按其他列的文本宽度比例分摊。
       const shares = widths.map(width => width / total);
       let free = shares.map((_, index) => index);
@@ -170,14 +165,13 @@ function lakePerf(stage, details = {}) {
       }
       const weight = free.reduce((sum, index) => sum + widths[index], 0);
       for (const index of free) shares[index] = weight ? widths[index] / weight * remaining : 0;
-      colgroup.replaceChildren(...shares.map(share => {
-        const col = document.createElement("col");
-        col.style.width = `${share * 100}%`;
-        return col;
-      }));
+      const firstRow = table.rows[0];
+      if (firstRow) Array.from(firstRow.cells).forEach((cell, index) => {
+        cell.style.width = `${(shares[index] || 0) * 100}%`;
+      });
       table.style.width = `${percent}%`;
       table.style.minWidth = `${percent}%`;
-      table.style.tableLayout = "fixed";
+      table.style.removeProperty("table-layout");
     }
 
     root.addEventListener("paste", () => {
