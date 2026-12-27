@@ -653,10 +653,15 @@
             <label class="button secondary reading-upload-label">添加音频<input id="reading-upload" type="file" accept="audio/*,.qta" hidden></label>
             <button id="reading-library" class="button secondary" type="button">从文件中心选择</button>
             <button id="reading-retry" class="button secondary" type="button" hidden>重试关联</button>
+          </div>
+          <div id="reading-player-row" class="reading-player-row" hidden>
+            <audio id="reading-player" controls preload="metadata" hidden></audio>
             <button id="reading-remove" class="button secondary" type="button" hidden>移除</button>
           </div>
-          <audio id="reading-player" controls preload="metadata" hidden></audio>
           <p id="reading-status" class="meta" role="status"></p>
+          <div id="reading-progress" class="reading-progress" role="progressbar" aria-label="领读关联进度" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" hidden>
+            <div id="reading-progress-fill" class="reading-progress-fill"></div>
+          </div>
           <div id="reading-review" hidden>
             <button id="reading-review-toggle" class="button secondary" type="button">校对关联</button>
             <div id="reading-review-fields" hidden>

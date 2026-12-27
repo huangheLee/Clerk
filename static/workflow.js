@@ -107,6 +107,7 @@
     $("reading-name").textContent = track?.name || "";
     $("reading-remove").hidden = !track;
     $("reading-retry").hidden = track?.state !== "failed";
+    $("reading-player-row").hidden = !track;
     readingPlayer.hidden = !track;
     if (track && readingPlayer.dataset.generation !== track.generation) {
       readingPlayer.pause();
@@ -127,6 +128,15 @@
     $("reading-status").textContent = track?.state === "ready" && linked !== undefined
       ? `已匹配 ${linked}/${track.segments.length} 句；未匹配或不准确的句子可手工校对。`
       : track ? stateText[track.state] || "" : "可添加朗读音频，播放时高亮对应正文。";
+    const progress = $("reading-progress");
+    const total = Number(track?.progress?.total);
+    const done = Number(track?.progress?.done);
+    progress.hidden = track?.state !== "running" || !Number.isFinite(total) || total <= 0;
+    if (!progress.hidden) {
+      const percent = Number.isFinite(done) ? Math.round(Math.min(100, Math.max(0, done / total * 100))) : 0;
+      progress.setAttribute("aria-valuenow", String(percent));
+      $("reading-progress-fill").style.width = `${percent}%`;
+    }
     $("reading-review").hidden = !track?.alignment || track.state !== "ready";
     const showReader = !current.editing && track?.state === "ready" && track.alignment;
     const reader = $("doc-reader");
