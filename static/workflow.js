@@ -29,6 +29,25 @@
   let readingRendered = "";
   let readingMarked = -1;
   const readingPlayer = $("reading-player");
+  const readingSeek = $("reading-seek");
+  const readingPlay = $("reading-play");
+  let readingSeeking = false;
+
+  function syncReadingPlayer() {
+    const duration = Number.isFinite(readingPlayer.duration) ? readingPlayer.duration : 0;
+    const current = Number.isFinite(readingPlayer.currentTime) ? readingPlayer.currentTime : 0;
+    if (!readingSeeking) readingSeek.value = String(Math.min(current, duration || current));
+    if (duration > 0) readingSeek.max = String(duration);
+    $("reading-current-time").textContent = formatDuration(current);
+    $("reading-total-time").textContent = formatDuration(duration);
+    const playing = !readingPlayer.paused && !readingPlayer.ended;
+    const label = playing ? "暂停" : "播放";
+    readingPlay.setAttribute("aria-label", label);
+    readingPlay.title = label;
+    readingPlay.innerHTML = playing
+      ? '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6 5h4v14H6zM14 5h4v14h-4z"/></svg>'
+      : '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>';
+  }
 
   function readingSegmentAt(time) {
     const segments = readingTrack?.segments || [];
@@ -120,6 +139,11 @@
       readingPlayer.pause();
       readingPlayer.removeAttribute("src");
       delete readingPlayer.dataset.generation;
+      readingPlayer.load();
+      readingSeeking = false;
+      readingSeek.value = "0";
+      readingSeek.max = "0";
+      syncReadingPlayer();
     }
     const stateText = {queued: "正在排队生成领读关联…", running: "正在识别与匹配朗读句子…",
       failed: track?.error || "领读关联失败。", ready: "音频与文档已关联。"};
@@ -178,9 +202,26 @@
     }
   }
 
-  readingPlayer.addEventListener("timeupdate", markReading);
+  readingPlayer.addEventListener("timeupdate", () => { syncReadingPlayer(); markReading(); });
+  readingPlayer.addEventListener("loadedmetadata", syncReadingPlayer);
+  readingPlayer.addEventListener("durationchange", syncReadingPlayer);
+  readingPlayer.addEventListener("play", syncReadingPlayer);
+  readingPlayer.addEventListener("pause", syncReadingPlayer);
+  readingPlayer.addEventListener("ended", syncReadingPlayer);
   readingPlayer.addEventListener("seeked", () => { readingMarked = -1; markReading(); });
   readingPlayer.addEventListener("ended", () => { readingMarked = -1; clearReadingMarks(); });
+  readingPlay.onclick = () => {
+    if (readingPlayer.paused) readingPlayer.play().catch(() => {});
+    else readingPlayer.pause();
+  };
+  readingSeek.addEventListener("input", () => {
+    readingSeeking = true;
+    $("reading-current-time").textContent = formatDuration(Number(readingSeek.value));
+  });
+  readingSeek.addEventListener("change", () => {
+    readingPlayer.currentTime = Number(readingSeek.value);
+    readingSeeking = false;
+  });
 
   async function attachReading(jobId, index, generation) {
     await saveChanges(false, generation);

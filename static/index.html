@@ -659,7 +659,13 @@
               <button id="reading-remove" class="button secondary" type="button" hidden>移除</button>
             </div>
             <div id="reading-player-row" class="reading-player-row">
-              <audio id="reading-player" controls preload="metadata" hidden></audio>
+              <audio id="reading-player" preload="metadata" hidden></audio>
+              <button id="reading-play" class="reading-play" type="button" aria-label="播放" title="播放">
+                <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>
+              </button>
+              <span id="reading-current-time" class="reading-time">0:00</span>
+              <input id="reading-seek" class="reading-seek" type="range" min="0" max="0" step="0.1" value="0" aria-label="播放进度">
+              <span id="reading-total-time" class="reading-time">0:00</span>
             </div>
           </div>
           <p id="reading-status" class="meta" role="status"></p>
