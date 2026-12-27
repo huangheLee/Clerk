@@ -14,8 +14,9 @@ x-asr-common: &asr-common
     S3_ACCESS_KEY: ${S3_ACCESS_KEY:-}
     S3_SECRET_KEY: ${S3_SECRET_KEY:-}
     S3_BUCKET: ${S3_BUCKET:-zijing-asr}
-    TOKEN_PLAN_API_KEY: ${TOKEN_PLAN_API_KEY:-}
-    ANTHROPIC_AUTH_TOKEN: ${ANTHROPIC_AUTH_TOKEN:-}
+    # 暂停 Token Plan，阻止 web 和 worker 使用主密钥或备用密钥。
+    TOKEN_PLAN_API_KEY: ""
+    ANTHROPIC_AUTH_TOKEN: ""
     TEXT_API_KEY: ${TEXT_API_KEY:-}
     TEXT_API_URL: ${TEXT_API_URL:-}
     TEXT_MODEL: ${TEXT_MODEL:-qwen3.6-plus}
