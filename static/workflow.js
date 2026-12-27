@@ -106,6 +106,8 @@
     const track = readingTrack;
     $("reading-name").textContent = track?.name || "";
     $("reading-remove").hidden = !track;
+    $("reading-file-row").hidden = !track;
+    $("reading-toolbar").hidden = Boolean(track);
     $("reading-retry").hidden = track?.state !== "failed";
     $("reading-player-row").hidden = !track;
     readingPlayer.hidden = !track;

@@ -648,15 +648,17 @@
         </div>
         <section id="reading-controls" class="reading-controls workflow-panel" aria-labelledby="reading-title" hidden>
           <div class="panel-heading"><h2 id="reading-title">领读音频</h2></div>
-          <p id="reading-name" class="meta"></p>
-          <div class="reading-toolbar">
+          <div id="reading-toolbar" class="reading-toolbar">
             <label class="button secondary reading-upload-label">添加音频<input id="reading-upload" type="file" accept="audio/*,.qta" hidden></label>
             <button id="reading-library" class="button secondary" type="button">从文件中心选择</button>
             <button id="reading-retry" class="button secondary" type="button" hidden>重试关联</button>
           </div>
+          <div id="reading-file-row" class="reading-file-row" hidden>
+            <p id="reading-name" class="meta"></p>
+            <button id="reading-remove" class="button secondary" type="button" hidden>移除</button>
+          </div>
           <div id="reading-player-row" class="reading-player-row" hidden>
             <audio id="reading-player" controls preload="metadata" hidden></audio>
-            <button id="reading-remove" class="button secondary" type="button" hidden>移除</button>
           </div>
           <p id="reading-status" class="meta" role="status"></p>
           <div id="reading-progress" class="reading-progress" role="progressbar" aria-label="领读关联进度" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" hidden>
