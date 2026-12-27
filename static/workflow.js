@@ -223,99 +223,22 @@
     readingSeeking = false;
   });
 
-  async function attachReading(jobId, index, generation) {
-    await saveChanges(false, generation);
-    if (generation !== navigation || !current) throw new Error("已离开当前文档。");
-    const result = await api(`${endpoint()}/reading-audio`, json("POST", {
-      job_id: jobId, index, version: current.version,
-    }));
-    if (generation !== navigation) return;
-    readingTrack = result.track;
-    renderReading();
-    loadReadingTrack();
-  }
-
-  $("reading-upload").onchange = async (event) => {
-    const file = event.target.files?.[0];
-    event.target.value = "";
-    if (!file || !current) return;
-    action(async (generation) => {
-      let draftId = null;
-      try {
-        $("reading-status").textContent = "正在上传领读音频…";
-        const definition = {items: [{kind: "file", name: file.name, size: file.size, start: 0, end: null}],
-          groups: [{indices: [0], name: "", merge_media: false}]};
-        const draft = await api("/api/jobs", json("POST", definition));
-        draftId = draft.id;
-        const chunk = state.limits.upload_chunk;
-        for (let offset = 0; offset < file.size; offset += chunk) {
-          await uploadPiece(`/api/jobs/${draftId}/files/0`, file, offset, offset, file.size, "reading-status", chunk);
-          $("reading-status").textContent = `正在上传领读音频… ${Math.min(100, Math.round((offset + chunk) / file.size * 100))}%`;
-        }
-        await attachReading(draftId, 0, generation);
-      } finally {
-        if (draftId) api(`/api/jobs/${draftId}`, {method: "DELETE"}).catch(() => {});
+  $("reading-add").onclick = () => {
+    const generation = navigation;
+    openReadingPicker(current.group_id, async source => {
+      if (generation !== navigation || !current) throw new Error("已离开当前文档。");
+      await saveChanges(false, generation);
+      if (generation !== navigation) throw new Error("已离开当前文档。");
+      const result = await api(`${endpoint()}/reading-audio`, json("POST", {
+        ...source, version: current.version,
+      }));
+      if (generation === navigation) {
+        readingTrack = result.track;
+        renderReading();
+        loadReadingTrack();
       }
     });
   };
-
-  const sourceDialog = $("reading-source-dialog");
-  const sourceTabs = Array.from(sourceDialog.querySelectorAll('[role="tab"]'));
-  let libraryRequest = 0;
-  function selectSource(tab) {
-    ++libraryRequest;
-    for (const item of sourceTabs) {
-      const selected = item === tab;
-      item.setAttribute("aria-selected", String(selected));
-      item.tabIndex = selected ? 0 : -1;
-      $(item.getAttribute("aria-controls")).hidden = !selected;
-    }
-    if (tab.id === "reading-library-tab") loadLibrary(libraryRequest);
-  }
-  sourceTabs.forEach((tab, index) => {
-    tab.onclick = () => selectSource(tab);
-    tab.onkeydown = event => {
-      const next = {ArrowLeft: 1 - index, ArrowRight: 1 - index, Home: 0, End: 1}[event.key];
-      if (next === undefined) return;
-      event.preventDefault();
-      selectSource(sourceTabs[next]);
-      sourceTabs[next].focus();
-    };
-  });
-  $("reading-add").onclick = () => {
-    selectSource(sourceTabs[0]);
-    sourceDialog.showModal();
-    sourceTabs[0].focus();
-  };
-  $("reading-upload-choice").onclick = () => {
-    sourceDialog.close();
-    $("reading-upload").click();
-  };
-  async function loadLibrary(request) {
-    if (!current) return;
-    $("reading-library-list").replaceChildren();
-    $("reading-library-status").textContent = "正在读取文件中心…";
-
-    try {
-      const response = await api("/api/files?group=" + encodeURIComponent(current.group_id || ""));
-      if (request !== libraryRequest || !sourceDialog.open) return;
-      const files = response.files.filter(file => file.type === "audio" && file.job_id);
-      $("reading-library-status").textContent = files.length ? "" : "当前分组没有音频文件。";
-      $("reading-library-list").replaceChildren(...files.map(file => {
-        const button = node("button", "button secondary", file.name);
-        button.type = "button";
-        button.onclick = () => action(async (generation) => {
-          const index = Number(file.url.match(/\/files\/(\d+)$/)?.[1]);
-          if (!Number.isInteger(index)) throw new Error("文件来源无效。");
-          await attachReading(file.job_id, index, generation);
-          sourceDialog.close();
-        });
-        return button;
-      }));
-    } catch (error) {
-      if (request === libraryRequest) $("reading-library-status").textContent = error.message;
-    }
-  }
   $("reading-remove").onclick = () => action(async (generation) => {
     await api(`${endpoint()}/reading-audio`, json("DELETE", {version: current.version}));
     if (generation !== navigation) return;

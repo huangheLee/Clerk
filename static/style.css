@@ -1187,7 +1187,7 @@ a.task-file-name:hover { text-decoration-thickness: 2px; color: var(--green); }
 }
 .directory-branch[aria-expanded="true"] .directory-branch-icon { transform: rotate(0deg); }
 
-#extract-dialog, #directory-dialog, #document-action-dialog, #document-move-dialog, #quick-task-dialog, #reading-source-dialog, #compare-extract-dialog, #group-transfer-dialog, #document-history-dialog, #task-preview-dialog {
+#extract-dialog, #directory-dialog, #document-action-dialog, #document-move-dialog, #quick-task-dialog, #compare-extract-dialog, #group-transfer-dialog, #document-history-dialog, #task-preview-dialog {
   width: min(38rem, calc(100% - 24px));
   max-height: calc(100dvh - 24px);
   padding: clamp(14px, 4vw, 24px);
@@ -1197,7 +1197,7 @@ a.task-file-name:hover { text-decoration-thickness: 2px; color: var(--green); }
   color: var(--ink);
 }
 #document-move-dialog { max-width: 26rem; }
-#extract-dialog::backdrop, #directory-dialog::backdrop, #document-action-dialog::backdrop, #document-move-dialog::backdrop, #quick-task-dialog::backdrop, #reading-source-dialog::backdrop, #compare-extract-dialog::backdrop, #group-transfer-dialog::backdrop, #document-history-dialog::backdrop, #task-preview-dialog::backdrop { background: #14292266; }
+#extract-dialog::backdrop, #directory-dialog::backdrop, #document-action-dialog::backdrop, #document-move-dialog::backdrop, #quick-task-dialog::backdrop, #compare-extract-dialog::backdrop, #group-transfer-dialog::backdrop, #document-history-dialog::backdrop, #task-preview-dialog::backdrop { background: #14292266; }
 #document-history-dialog { width: min(64rem, calc(100% - 24px)); }
 #template-editor-dialog { width: min(1100px, calc(100vw - 24px)); height: min(900px, calc(100dvh - 24px)); max-width: none; padding: 18px; overflow: hidden; }
 #template-editor-dialog::backdrop { background: #14292288; }
@@ -2542,13 +2542,6 @@ a.task-file-name:hover { text-decoration-thickness: 2px; color: var(--green); }
 .reading-file-row #reading-remove { flex: none; min-height: 26px; padding: 3px 8px; border-radius: 7px; font-size: 11px; white-space: nowrap; }
 .reading-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 #reading-add { min-height: 28px; padding: 3px 10px; font-size: 12px; }
-#reading-source-dialog { width: min(30rem, calc(100% - 24px)); padding: 22px 24px; border-radius: 16px; }
-.reading-source-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-.reading-source-head h2 { margin: 0; font-size: 18px; }
-.reading-source-tabs { display: flex; gap: 12px; margin: 14px 0; border-bottom: 1px solid var(--line); }
-.reading-source-tabs button { padding: 8px 4px; background: transparent; color: var(--muted); border: 0; border-bottom: 2px solid transparent; font: inherit; cursor: pointer; }
-.reading-source-tabs [aria-selected="true"] { color: var(--green-dark); border-bottom-color: var(--green); font-weight: 650; }
-#reading-upload-choice { width: 100%; min-height: 72px; border-style: dashed; }
 
 .reading-player-row { min-width: 0; }
 #reading-player[hidden] { display: none; }
@@ -2569,8 +2562,6 @@ a.task-file-name:hover { text-decoration-thickness: 2px; color: var(--green); }
 #reading-review-fields label { display: grid; gap: 4px; min-width: 0; flex: 1 1 180px; }
 #reading-review-fields select { width: 100%; min-width: 0; padding: 7px; }
 #doc-reader .reading-highlight { background: #fff1a8; border-radius: 3px; box-shadow: 0 0 0 2px #fff1a8; }
-.reading-library-list { display: grid; gap: 8px; max-height: 50vh; overflow: auto; }
-.reading-library-list button { text-align: left; }
 
 #doc-reader {
   width: min(var(--writing-width), calc(100% - 2 * var(--writing-gutter)));

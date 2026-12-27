@@ -651,7 +651,6 @@
             <h2 id="reading-title">领读音频</h2>
             <button id="reading-add" class="button secondary" type="button" aria-haspopup="dialog" hidden>添加</button>
           </div>
-          <input id="reading-upload" type="file" accept="audio/*,.qta" hidden>
           <button id="reading-retry" class="button secondary" type="button" hidden>重试关联</button>
           <div id="reading-card" class="reading-card" hidden>
             <div id="reading-file-row" class="reading-file-row">
@@ -797,23 +796,6 @@
       </div>
     </section>
 
-    <dialog id="reading-source-dialog" aria-labelledby="reading-source-title">
-      <div class="reading-source-head">
-        <h2 id="reading-source-title">添加领读音频</h2>
-        <form method="dialog"><button class="quick-cancel-x" aria-label="关闭" title="关闭"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></form>
-      </div>
-      <div class="reading-source-tabs" role="tablist" aria-label="音频来源">
-        <button id="reading-upload-tab" role="tab" aria-selected="true" aria-controls="reading-upload-panel" type="button">上传音频</button>
-        <button id="reading-library-tab" role="tab" aria-selected="false" aria-controls="reading-library-panel" tabindex="-1" type="button">从文件中心选择</button>
-      </div>
-      <div id="reading-upload-panel" role="tabpanel" aria-labelledby="reading-upload-tab">
-        <button id="reading-upload-choice" class="button secondary" type="button">选择本地音频</button>
-      </div>
-      <div id="reading-library-panel" role="tabpanel" aria-labelledby="reading-library-tab" hidden>
-        <p id="reading-library-status" role="status"></p>
-        <div id="reading-library-list" class="reading-library-list"></div>
-      </div>
-    </dialog>
     <dialog id="document-history-dialog" aria-labelledby="document-history-title">
       <div class="document-history-head">
         <div>

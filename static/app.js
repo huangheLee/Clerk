@@ -509,6 +509,7 @@ function updateQuickMode() {
 }
 for (const input of quickModeInputs) input.onchange = updateQuickMode;
 quickDialog.addEventListener("close", () => {
+  readingPicker = null;
   captureCtl.release();
   recordCtl.release();
   cleanupQuickScan();
@@ -855,7 +856,7 @@ async function ensureDraftAndUpload() {
         items: quickItems.map((item) => ({ kind: "file", name: item.name, size: item.file.size, start: 0, end: null })),
         groups: quickItems.map((_, index) => ({ indices: [index], name: "", merge_media: false })),
       };
-      const draft = await api("/api/jobs", {
+      const draft = await api(readingPicker ? "/api/reading-uploads" : "/api/jobs", {
         method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(definition),
       });
       quickDraft = draft.id;
@@ -960,7 +961,7 @@ function quickLocked(locked) {
   for (const id of ["quick-file", "quick-urls", "quick-cancel"]) $(id).disabled = locked;
   for (const input of quickModeInputs) input.disabled = locked;
   for (const input of $("quick-library-list").querySelectorAll("input")) input.disabled = locked;
-  $("quick-submit").textContent = locked ? "正在提交…" : "开始转录";
+  $("quick-submit").textContent = locked ? "正在提交…" : readingPicker ? "添加领读音频" : "开始转录";
   renderQuickList();
   syncModeLock();
 }
@@ -1028,7 +1029,18 @@ function addQuickFiles(files) {
   ensureDraftAndUpload();
 }
 
+let readingPicker = null;
+function openReadingPicker(group, attach) {
+  readingPicker = {group, attach};
+  return openQuickTask();
+}
+
 async function openQuickTask() {
+  const picker = typeof readingPicker === "undefined" ? null : readingPicker;
+  $("quick-task-title").textContent = picker ? "添加领读音频" : "新建转录任务";
+  $("quick-file").multiple = !picker;
+  $("quick-dropzone").querySelector?.(".meta")?.replaceChildren(picker ? "请选择一个音频或视频文件" : "可多选 MP3、WAV、M4A、QTA、MP4、MOV 等");
+  $("quick-library-pane").querySelector?.(".meta")?.replaceChildren(picker ? "从当前分组选择一个音视频文件。" : "从当前分组的文件中心选择音视频，可多选，选择后直接开始转录。");
   quickItems = [];
   quickDraft = null;
   quickDraftKey = "";
@@ -1053,7 +1065,7 @@ async function openQuickTask() {
     await ensureTaskGroups();
     const data = await api("/api/task-groups");
     // 分组固定为当前选中分组；未选中时取第一个分组，弹窗内不提供切换。
-    const shared = window.getSharedGroupId();
+    const shared = picker?.group || window.getSharedGroupId();
     const group = data.task_groups.find(item => item.id === shared) || data.task_groups[0];
     quickGroupId = group?.id || "";
     $("quick-group-name").textContent = group?.name || "";
@@ -1084,6 +1096,27 @@ async function submitQuick(event) {
   message("quick-error");
   quickLocked(true);
   try {
+    if (readingPicker) {
+      const mode = quickMode();
+      const count = mode === "scan" ? quickScanItems.length : mode === "link" ? quickLinkCount
+        : mode === "library" ? quickLibrarySelected.size : quickItems.length;
+      if (count !== 1) throw new Error("每篇文档只能添加一个领读音频，请选择一个来源。");
+      let source;
+      let draft;
+      if (mode === "library") {
+        const file = quickLibraryFiles.find(item => quickLibrarySelected.has(item.id));
+        source = {job_id: file.job_id, index: Number(file.url.match(/\/files\/(\d+)$/)[1])};
+      } else if (mode === "link") {
+        source = {url: parseMediaLinks($("quick-urls").value.trim(), 0)[0].url};
+      } else {
+        draft = mode === "scan" ? (await api(`/api/upload-sessions/${quickScanToken}/reading-upload`, {method: "POST"})).id : quickDraft;
+        source = {job_id: draft, index: 0};
+      }
+      await readingPicker.attach(source);
+      quickDialog.close();
+      if (draft) await api(`/api/jobs/${draft}`, {method: "DELETE"}).catch(() => {});
+      return;
+    }
     let draftId = quickDraft;
     if (quickMode() === "scan") {
       const committed = await api(`/api/upload-sessions/${quickScanToken}/commit`, { method: "POST" });

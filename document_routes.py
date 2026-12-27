@@ -1153,7 +1153,7 @@ def get_document(doc_id):
     return editor_document(required_doc(documents.get(doc_id)), status_only=bool(request.args.get("status")))
 
 
-READING_AUDIO_SUFFIXES = MEDIA_SUFFIXES | {".qta", ".opus"}
+READING_AUDIO_SUFFIXES = MEDIA_SUFFIXES | {".qta", ".opus", ".wmv", ".aif", ".weba"}
 
 
 @bp.route("/documents/<doc_id>/reading-audio", methods=["GET", "POST", "DELETE"])
@@ -1177,6 +1177,16 @@ def document_reading_audio(doc_id):
         return {"deleted": True}
     data = payload()
     editable(doc, data)
+    if "url" in data:
+        url = text_value(data["url"], 8192).strip()
+        try:
+            name = Path(media.parse_url(url).path).name or "领读音频"
+            with TemporaryDirectory() as directory:
+                source = Path(directory) / "media"
+                media.download(url, source, jobs.FILE_LIMIT)
+                return store_reading_source(doc_id, data, source, name, view, linked=True)
+        except asr.ServiceError as exc:
+            abort(400, str(exc))
     job_id, index = data.get("job_id"), data.get("index")
     if not isinstance(job_id, str) or not re.fullmatch(r"[a-f0-9]{32}", job_id) or type(index) is not int:
         abort(400, "音频来源无效。")
@@ -1189,12 +1199,24 @@ def document_reading_audio(doc_id):
     name = job["items"][index]["name"]
     if Path(name).suffix.lower() not in READING_AUDIO_SUFFIXES:
         abort(400, "请选择音频文件。")
-    source = storage.materialize(path)
+    return store_reading_source(doc_id, data, storage.materialize(path), name, view)
+
+
+def store_reading_source(doc_id, data, source, name, view, linked=False):
+    # MediaRecorder 生成的 WebM 可能没有时长元数据；提取音轨后再测时长。
+    convert = linked or Path(name).suffix.lower() in {".webm", ".weba"}
     try:
-        duration, video = media.probe(source)
+        if not convert:
+            duration, convert = media.probe(source)
+        if convert:
+            with TemporaryDirectory() as directory:
+                audio = Path(directory) / "audio.m4a"
+                media.run_ffmpeg(["-protocol_whitelist", "file,pipe", "-i", str(source), "-map", "0:a:0",
+                                  "-vn", "-c:a", "aac", str(audio)], "无法提取音轨，请选择带声音的音视频。")
+                return store_reading_source(doc_id, data, audio, Path(name).stem + ".m4a", view)
     except asr.ServiceError as exc:
         abort(400, str(exc))
-    if video or duration <= 0 or duration > 12 * 3600:
+    if not 0 < duration <= 12 * 3600:
         abort(400, "请选择不超过 12 小时的有效音频。")
     asset = uuid.uuid4().hex + Path(name).suffix.lower()
     dest_dir = reading_audio.folder(doc_id)

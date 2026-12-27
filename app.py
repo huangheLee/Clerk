@@ -566,12 +566,13 @@ def public_job(job):
             "merge_order": merged.get("merge_order") if merged else None}
 
 
+@app.post("/api/reading-uploads", defaults={"reading_upload": True})
 @app.post("/api/jobs")
-def create_job():
+def create_job(reading_upload=False):
     if not request.content_length or request.content_length > MAX_METADATA:
         abort(413, "任务配置过大。")
     items, groups, options = build_plan(request.get_json(silent=True))
-    if not asr.api_key():
+    if not reading_upload and not asr.api_key():
         abort(503, "服务端尚未配置百炼 API Key。")
     if options["mode"] != "raw" or options["language"]:
         try:
@@ -1286,9 +1287,10 @@ def editor_image(image_id):
                          download_name=f"{image_id}{mimetypes.guess_extension(row[0]) or '.png'}")
 
 
+@app.post("/api/upload-sessions/<token>/reading-upload", defaults={"reading_upload": True})
 @app.post("/api/upload-sessions/<token>/commit")
-def commit_upload_session(token):
-    if not asr.api_key():
+def commit_upload_session(token, reading_upload=False):
+    if not reading_upload and not asr.api_key():
         abort(503, "服务端尚未配置百炼 API Key。")
     with jobs.transaction() as db:
         session = session_or_404(db, token)
