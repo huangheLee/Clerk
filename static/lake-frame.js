@@ -162,6 +162,7 @@ function lakePerf(stage, details = {}) {
       return {shares, naturalWidth: total + Math.max(0, columnCount - 1)};
     }
 
+    const normalizedTableSizes = new Map();
     function applyColumnShares(table, shares, tableWidth) {
       const firstRow = table.rows[0];
       for (const cell of table.querySelectorAll("td,th")) cell.removeAttribute("width");
@@ -170,6 +171,8 @@ function lakePerf(stage, details = {}) {
         cell.setAttribute("width", String(columnWidth));
         cell.style.width = `${columnWidth}px`;
       });
+      if (table.id) normalizedTableSizes.set(table.id, {width: tableWidth,
+        cells: Array.from(firstRow?.cells || [], cell => cell.getAttribute("width"))});
     }
 
     function fitPastedTable(table) {
@@ -240,7 +243,21 @@ function lakePerf(stage, details = {}) {
     async function getLake() {
       const result = await editor.getDocument("text/lake");
       if (typeof result !== "string") throw new Error("Lake serialization failed");
-      return result;
+      if (!normalizedTableSizes.size) return result;
+      const parsed = new DOMParser().parseFromString(result, "text/html");
+      for (const [id, size] of normalizedTableSizes) {
+        const table = Array.from(parsed.querySelectorAll("table")).find(item => item.id === id);
+        if (!table) continue;
+        table.style.width = `${size.width}px`;
+        const row = table.rows[0];
+        if (!row) continue;
+        for (const cell of table.querySelectorAll("td,th")) cell.removeAttribute("width");
+        Array.from(row.cells).forEach((cell, index) => {
+          const width = size.cells[index];
+          if (width) cell.setAttribute("width", width);
+        });
+      }
+      return parsed.body.innerHTML;
     }
 
     let baseline = "";
@@ -330,6 +347,7 @@ function lakePerf(stage, details = {}) {
             const loadStartedAt = performance.now();
             directOrigin = data.directOrigin || "";
             directTicket = data.directTicket || "";
+            normalizedTableSizes.clear();
             originalMarkup = data.lake || data.html || "<p></p>";
             bilingual = data.bilingual;
             lakePerf("document-load-start", { markupChars: originalMarkup.length, bilingual });
