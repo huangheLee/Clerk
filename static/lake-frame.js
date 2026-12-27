@@ -126,6 +126,54 @@ function lakePerf(stage, details = {}) {
       if (event.target.closest?.("a[href]")) event.preventDefault();
     }, true);
 
+    // 只为本次粘贴新插入的表格计算列宽与整体宽度，既有表格保持原样。
+    function fitPastedTable(table) {
+      const engine = root.querySelector(".ne-engine") || root;
+      const available = engine.clientWidth;
+      if (!available || !table.isConnected) return;
+      const cells = Array.from(table.rows, row => Array.from(row.cells));
+      const columnCount = Math.max(0, ...cells.map(row => row.length));
+      if (!columnCount) return;
+      const canvas = document.createElement("canvas");
+      const context = canvas.getContext("2d");
+      const font = getComputedStyle(table);
+      if (context) context.font = font.font;
+      const widths = Array(columnCount).fill(48);
+      for (const row of cells) row.forEach((cell, index) => {
+        const style = getComputedStyle(cell);
+        if (context) context.font = style.font;
+        const textWidth = context ? context.measureText(cell.innerText || cell.textContent || "").width : cell.scrollWidth;
+        widths[index] = Math.max(widths[index], Math.min(available, textWidth + 24));
+      });
+      const total = widths.reduce((sum, width) => sum + width, 0);
+      const naturalWidth = total + Math.max(0, columnCount - 1);
+      const percent = naturalWidth <= available * 0.8 ? 80
+        : naturalWidth <= available * 0.9 ? 90 : 100;
+      let colgroup = table.querySelector(":scope > colgroup");
+      if (!colgroup) {
+        colgroup = document.createElement("colgroup");
+        table.prepend(colgroup);
+      }
+      colgroup.replaceChildren(...widths.map(width => {
+        const col = document.createElement("col");
+        col.style.width = `${width / total * 100}%`;
+        return col;
+      }));
+      table.style.width = `${percent}%`;
+      table.style.minWidth = `${percent}%`;
+      table.style.tableLayout = "fixed";
+    }
+
+    root.addEventListener("paste", () => {
+      const engine = root.querySelector(".ne-engine") || root;
+      const before = new Set(engine.querySelectorAll("table"));
+      requestAnimationFrame(() => requestAnimationFrame(() => {
+        for (const table of engine.querySelectorAll("table")) {
+          if (!before.has(table)) fitPastedTable(table);
+        }
+      }));
+    }, true);
+
     async function getLake() {
       const result = await editor.getDocument("text/lake");
       if (typeof result !== "string") throw new Error("Lake serialization failed");
