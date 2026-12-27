@@ -12,6 +12,7 @@ from tempfile import TemporaryDirectory
 import asr
 import documents
 import document_versions
+import reading_audio
 import jobs
 import object_storage as storage
 import media
@@ -55,12 +56,7 @@ _recognize_last = 0.0
 
 
 def recognize_part(part):
-    global _recognize_last
-    with _recognize_gate:
-        delay = _recognize_last + RECOGNIZE_INTERVAL - time.monotonic()
-        if delay > 0:
-            time.sleep(delay)
-        _recognize_last = time.monotonic()
+    reserve_recognition()
     try:
         text = asr.recognize_file(part)
     except asr.ProviderError as exc:
@@ -69,6 +65,15 @@ def recognize_part(part):
         LOGGER.info("Primary ASR rejected segment %s; trying the fallback model", part.name)
         text = asr.recognize_file_fallback(part)
     return text if has_usable_text(text) else ""
+
+
+def reserve_recognition():
+    global _recognize_last
+    with _recognize_gate:
+        delay = _recognize_last + RECOGNIZE_INTERVAL - time.monotonic()
+        if delay > 0:
+            time.sleep(delay)
+        _recognize_last = time.monotonic()
 
 
 def has_usable_text(text):
@@ -280,7 +285,16 @@ def process_next():
     if job is None:
         version_task = document_versions.claim()
         if version_task is None:
-            return False
+            reading_task = reading_audio.claim()
+            if reading_task is None:
+                return False
+            doc_id, track = reading_task
+            try:
+                reading_audio.process(doc_id, track)
+            except Exception:
+                LOGGER.exception("Document %s reading alignment failed", doc_id)
+                reading_audio.fail(doc_id, track["generation"], "领读关联失败，请重试。")
+            return True
         doc, source, completed = version_task
         try:
             document_versions.generate(doc, source, completed)
@@ -312,6 +326,7 @@ def main():
                 jobs.recover()
                 documents.recover()
                 document_versions.recover()
+                reading_audio.recover()
         while True:
             progressed = False
             # 逐组织消费各自隔离的队列；组织上下文贯穿连接/文件/对象存储。

@@ -437,6 +437,12 @@ function createLakeEditor(copyText) {
     message("editor-status");
   }
 
+  function showEditor() {
+    if (!source) return;
+    $("doc-editor").hidden = phase === "fallback";
+    $("doc-body").hidden = phase !== "fallback";
+  }
+
   function sendTitle() {
     send("title", { value: $("doc-title").value, readOnly: locked || !loaded });
   }
@@ -564,7 +570,7 @@ function createLakeEditor(copyText) {
     loadLakeAssets().catch(() => {});
   }
 
-  return { set, clear, read, lock, warm, syncTitle: sendTitle, setStyle, jumpToHeading, jumpToText, scheduleOutlineRefresh, canRead: () => Boolean(source && (phase === "fallback" || loaded)) };
+  return { set, clear, read, lock, warm, showEditor, syncTitle: sendTitle, setStyle, jumpToHeading, jumpToText, scheduleOutlineRefresh, canRead: () => Boolean(source && (phase === "fallback" || loaded)) };
 }
 
 // A shared, independent Lake frame for read-only workflow prompt and template previews.

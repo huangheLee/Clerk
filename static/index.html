@@ -611,6 +611,25 @@
         </div>
         <div id="version-panel" class="document-writing-area" role="tabpanel" aria-labelledby="version-zh">
           <div id="source-writing-area">
+            <section id="reading-controls" class="reading-controls" aria-label="领读音频" hidden>
+              <div class="reading-toolbar">
+                <strong>领读音频</strong><span id="reading-name" class="meta"></span>
+                <label class="button secondary reading-upload-label">添加音频<input id="reading-upload" type="file" accept="audio/*,.qta" hidden></label>
+                <button id="reading-library" class="button secondary" type="button">从文件中心选择</button>
+                <button id="reading-retry" class="button secondary" type="button" hidden>重试关联</button>
+                <button id="reading-remove" class="button secondary" type="button" hidden>移除</button>
+              </div>
+              <audio id="reading-player" controls preload="metadata" hidden></audio>
+              <p id="reading-status" class="meta" role="status"></p>
+              <div id="reading-review" hidden>
+                <button id="reading-review-toggle" class="button secondary" type="button">校对关联</button>
+                <div id="reading-review-fields" hidden>
+                  <label>朗读句子 <select id="reading-segment"></select></label>
+                  <label>文档句子 <select id="reading-unit"></select></label>
+                  <button id="reading-link-save" class="button secondary" type="button">保存对应关系</button>
+                </div>
+              </div>
+            </section>
             <article id="doc-reader" aria-label="正文" hidden></article>
             <div id="doc-loading-preview" hidden></div>
             <div id="doc-editor" class="doc-editor" aria-label="正文富文本编辑器"></div>
@@ -758,6 +777,12 @@
       </div>
     </section>
 
+    <dialog id="reading-library-dialog" aria-labelledby="reading-library-title">
+      <h2 id="reading-library-title">选择领读音频</h2>
+      <p id="reading-library-status" role="status"></p>
+      <div id="reading-library-list" class="reading-library-list"></div>
+      <button id="reading-library-close" class="button secondary" type="button">关闭</button>
+    </dialog>
     <dialog id="document-history-dialog" aria-labelledby="document-history-title">
       <div class="document-history-head">
         <div>
@@ -823,8 +848,8 @@
           <legend class="sr-only">选择文档来源</legend>
           <div>
             <label for="extract-files" class="field-label">本地文档</label>
-            <input type="file" id="extract-files" multiple accept=".doc,.docx,.md,.markdown,.txt">
-            <p class="meta">可多选 Word、Markdown 或 TXT，每份不超过 8 MB。本地文件不会加入文档库。</p>
+            <input type="file" id="extract-files" multiple accept=".doc,.docx,.html,.htm,.md,.markdown,.txt">
+            <p class="meta">可多选 Word、HTML、Markdown 或 TXT，每份不超过 8 MB。本地文件不会加入文档库。</p>
           </div>
           <div>
             <label for="extract-search" class="field-label">文档库</label>
@@ -850,10 +875,10 @@
             <label id="directory-dropzone" class="dropzone" for="directory-file">
               <span class="upload-symbol" aria-hidden="true"><i></i></span>
               <strong id="directory-file-name">拖拽文件到这里，或点击选择</strong>
-              <span class="meta">Word、Markdown、TXT</span>
-              <input id="directory-file" type="file" accept=".doc,.docx,.md,.markdown,.txt" aria-describedby="directory-file-info" disabled>
+              <span class="meta">Word、HTML、Markdown、TXT</span>
+              <input id="directory-file" type="file" accept=".doc,.docx,.html,.htm,.md,.markdown,.txt" aria-describedby="directory-file-info" disabled>
             </label>
-            <p id="directory-file-info" class="meta">最大 8 MB。Word 提取文字和段落，Markdown 保留原始标记。</p>
+            <p id="directory-file-info" class="meta">最大 8 MB。Word 和 HTML 提取可读内容，Markdown 保留原始标记。</p>
           </div>
           <label id="directory-title-label" for="directory-new-title">文档标题</label>
           <input id="directory-new-title" type="text" placeholder="输入标题" maxlength="160" required autofocus>

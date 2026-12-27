@@ -2530,6 +2530,21 @@ a.task-file-name:hover { text-decoration-thickness: 2px; color: var(--green); }
   pointer-events: none;
 }
 #source-writing-area { position: relative; }
+.reading-controls { width: min(var(--writing-width), calc(100% - 2 * var(--writing-gutter))); margin: 12px auto 0; padding: 12px; border: 1px solid var(--line); border-radius: 10px; box-sizing: border-box; }
+.reading-toolbar { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.reading-toolbar strong { margin-right: 4px; }
+.reading-toolbar .meta { flex: 1; min-width: 100px; overflow-wrap: anywhere; }
+.reading-upload-label { cursor: pointer; }
+#reading-player { display: block; width: 100%; margin-top: 8px; }
+#reading-player[hidden], #reading-review-fields[hidden], .reading-controls[hidden] { display: none; }
+#reading-status { margin: 8px 0 0; }
+#reading-review { margin-top: 8px; }
+#reading-review-fields { display: flex; flex-wrap: wrap; align-items: end; gap: 8px; margin-top: 8px; }
+#reading-review-fields label { display: grid; gap: 4px; min-width: 0; flex: 1 1 180px; }
+#reading-review-fields select { width: 100%; min-width: 0; padding: 7px; }
+#doc-reader .reading-highlight { background: #fff1a8; border-radius: 3px; box-shadow: 0 0 0 2px #fff1a8; }
+.reading-library-list { display: grid; gap: 8px; max-height: 50vh; overflow: auto; }
+.reading-library-list button { text-align: left; }
 
 #doc-reader {
   width: min(var(--writing-width), calc(100% - 2 * var(--writing-gutter)));

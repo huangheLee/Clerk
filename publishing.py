@@ -48,6 +48,45 @@ class PlainText(HTMLParser):
         self.parts.append(data)
 
 
+class ImportedHTML(HTMLParser):
+    """Extract readable HTML into Markdown without retaining active markup."""
+    def __init__(self):
+        super().__init__(convert_charrefs=True)
+        self.parts = []
+        self.skip = 0
+
+    def handle_starttag(self, tag, attrs):
+        if tag in {"script", "style", "noscript", "iframe", "svg", "template"}:
+            self.skip += 1
+        elif not self.skip:
+            if tag in {"p", "div", "section", "article", "tr", "li", "h1", "h2", "h3", "h4", "h5", "h6"}:
+                self.parts.append("\n\n")
+            elif tag in {"br", "td", "th"}:
+                self.parts.append("  ")
+            elif tag in {"em", "i"}:
+                self.parts.append("*")
+            elif tag in {"strong", "b"}:
+                self.parts.append("**")
+
+    def handle_endtag(self, tag):
+        if tag in {"script", "style", "noscript", "iframe", "svg", "template"} and self.skip:
+            self.skip -= 1
+        elif not self.skip and tag in {"p", "div", "tr", "li", "h1", "h2", "h3", "h4", "h5", "h6"}:
+            self.parts.append("\n\n")
+        elif not self.skip and tag in {"em", "i"}:
+            self.parts.append("*")
+        elif not self.skip and tag in {"strong", "b"}:
+            self.parts.append("**")
+
+    def handle_data(self, data):
+        if not self.skip:
+            self.parts.append(data)
+
+    def body(self):
+        blocks = [" ".join(part.split()) for part in re.split(r"\n+", "".join(self.parts))]
+        return "\n\n".join(part for part in blocks if part)
+
+
 def markdown_parser(html=False):
     return MarkdownIt("commonmark", {"html": html, "breaks": True}).enable(
         ["table", "strikethrough"]
@@ -287,16 +326,21 @@ def import_body(filename, data):
             source = Path(temporary) / ("document" + suffix)
             source.write_bytes(data)
             data = convert_office(source, "txt:Text (encoded):UTF8", source.with_suffix(".txt"))
-    elif suffix not in {".txt", ".md", ".markdown"}:
-        raise ServiceError("请选择 Word、Markdown 或 TXT 文件。")
+    elif suffix not in {".txt", ".md", ".markdown", ".html", ".htm"}:
+        raise ServiceError("请选择 Word、HTML、Markdown 或 TXT 文件。")
     encoding = "utf-16" if data.startswith((b"\xff\xfe", b"\xfe\xff")) else "utf-8-sig"
     try:
-        return data.decode(encoding)
+        result = data.decode(encoding)
     except UnicodeDecodeError:
         try:
-            return data.decode("gb18030")
+            result = data.decode("gb18030")
         except UnicodeDecodeError:
             raise ServiceError("无法识别文件编码，请另存为 UTF-8 后上传。") from None
+    if suffix in {".html", ".htm"}:
+        parser = ImportedHTML()
+        parser.feed(result)
+        return parser.body()
+    return result
 
 
 # 导出长图上下各保留的呼吸空间（2x 光栅化像素）。

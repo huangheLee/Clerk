@@ -149,6 +149,65 @@ def recognize_file(path):
     return recognize(f"data:audio/mpeg;base64,{data}", "mp3")
 
 
+def recognize_timed_file(path):
+    """Return finalized ASR sentences and word times for a short MP3 segment."""
+    key = api_key()
+    if not key:
+        raise ServiceError("服务端尚未配置百炼 API Key。")
+    encoded = base64.b64encode(path.read_bytes()).decode("ascii")
+    payload = {"model": os.getenv("ASR_MODEL", "qwen-audio-3.0-asr-flash"),
+               "input": {"messages": [{"role": "user", "content": [{"type": "input_audio",
+                          "input_audio": {"data": f"data:audio/mpeg;base64,{encoded}"}}]}]},
+               "parameters": {"format": "mp3"}}
+    request = Request(ASR_URL, json.dumps(payload).encode(), {
+        "Authorization": f"Bearer {key}", "Content-Type": "application/json", "X-DashScope-SSE": "enable",
+    })
+    for attempt in range(3):
+        try:
+            with urlopen(request, timeout=300) as response:
+                content_type = response.headers.get("Content-Type", "")
+                streamed = "text/event-stream" in content_type
+                if streamed:
+                    events = []
+                    for raw in response:
+                        line = raw.decode("utf-8", "replace").strip()
+                        if line.startswith("data:"):
+                            value = line[5:].strip()
+                            if value == "[DONE]":
+                                continue
+                            data = json.loads(value)
+                            if "code" in data or "error" in data:
+                                raise provider_error(None, data, secret=key)
+                            events.append(data)
+                else:
+                    events = [json.load(response)]
+            sentences = {}
+            full_text = ""
+            for event in events:
+                output = event.get("output") or {}
+                full_text = output.get("text") or full_text
+                sentence = output.get("sentence") or {}
+                if sentence.get("sentence_end") is True or (
+                    not streamed and sentence.get("end_time") is not None):
+                    sentences[sentence.get("sentence_id", len(sentences))] = sentence
+            result = sorted(sentences.values(), key=lambda item: item.get("begin_time", 0))
+            if result:
+                return result
+            if full_text:
+                return [{"text": full_text, "begin_time": 0, "end_time": None, "words": []}]
+            raise ServiceError("百炼未返回可用的领读时间轴。")
+        except HTTPError as exc:
+            try:
+                if (exc.code != 429 and exc.code < 500) or attempt == 2:
+                    raise provider_error(exc.code, read_error(exc), secret=key) from None
+            finally:
+                exc.close()
+        except (HTTPException, URLError, TimeoutError, OSError, ValueError):
+            if attempt == 2:
+                raise ServiceError("无法获取领读时间轴，请稍后重试。") from None
+        time.sleep(2 ** attempt)
+
+
 def recognize_file_fallback(path):
     """Use the pay-as-you-go Qwen ASR model when the Token Plan ASR rejects a segment."""
     url, key, _ = text_settings()

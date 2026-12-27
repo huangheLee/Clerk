@@ -23,6 +23,263 @@
   const endpoint = () => `/api/documents/${current.id}`;
   const editor = createLakeEditor(copyText);
   const workflowReadonlyPreview = createLakeReadonlyPreview();
+  let readingTrack = null;
+  let readingRequest = 0;
+  let readingTimer = null;
+  let readingRendered = "";
+  let readingMarked = -1;
+  const readingPlayer = $("reading-player");
+
+  function readingSegmentAt(time) {
+    const segments = readingTrack?.segments || [];
+    let left = 0, right = segments.length - 1;
+    while (left <= right) {
+      const middle = (left + right) >> 1;
+      if (time < segments[middle].start) right = middle - 1;
+      else if (time >= segments[middle].end) left = middle + 1;
+      else return middle;
+    }
+    return -1;
+  }
+
+  function clearReadingMarks() {
+    for (const mark of $("doc-reader").querySelectorAll(".reading-highlight")) {
+      mark.replaceWith(...mark.childNodes);
+    }
+    $("doc-reader").normalize();
+  }
+
+  function markReading() {
+    const alignment = readingTrack?.alignment;
+    const index = readingSegmentAt(readingPlayer.currentTime);
+    if (index === readingMarked) return;
+    readingMarked = index;
+    clearReadingMarks();
+    if (index < 0 || !alignment || $("doc-reader").hidden) return;
+    const selectedUnits = [alignment.links?.[index], alignment.dual_links?.[index]]
+      .filter(value => Number.isInteger(value));
+    const reader = $("doc-reader");
+    const textNodes = [];
+    const walker = document.createTreeWalker(reader, NodeFilter.SHOW_TEXT);
+    let item, flat = "";
+    while ((item = walker.nextNode())) {
+      textNodes.push({node: item, start: flat.length, end: flat.length + item.data.length});
+      flat += item.data;
+    }
+    let compact = "", positions = [];
+    for (let at = 0; at < flat.length; at++) {
+      const char = /\s/.test(flat[at]) ? " " : flat[at];
+      if (char === " " && compact.endsWith(" ")) continue;
+      compact += char;
+      positions.push(at);
+    }
+    let cursor = 0;
+    const ranges = [];
+    for (const [unitIndex, unit] of (alignment.units || []).entries()) {
+      const quote = unit.text.replace(/\s+/g, " ").trim();
+      let at = compact.indexOf(quote, cursor);
+      if (at < 0) at = compact.indexOf(quote);
+      if (at < 0) continue;
+      cursor = at + quote.length;
+      if (selectedUnits.includes(unitIndex)) ranges.push([positions[at], positions[at + quote.length - 1] + 1]);
+    }
+    for (const [start, end] of ranges.reverse()) {
+      for (const entry of [...textNodes].reverse()) {
+        const from = Math.max(start, entry.start), to = Math.min(end, entry.end);
+        if (from >= to) continue;
+        const range = document.createRange();
+        range.setStart(entry.node, from - entry.start);
+        range.setEnd(entry.node, to - entry.start);
+        const mark = document.createElement("span");
+        mark.className = "reading-highlight";
+        range.surroundContents(mark);
+      }
+    }
+    reader.querySelector(".reading-highlight")?.scrollIntoView({block: "nearest"});
+  }
+
+  function renderReading() {
+    const base = record();
+    const controls = $("reading-controls");
+    controls.hidden = !current || !base;
+    if (!current || !base) return;
+    const track = readingTrack;
+    $("reading-name").textContent = track?.name || "";
+    $("reading-remove").hidden = !track;
+    $("reading-retry").hidden = track?.state !== "failed";
+    readingPlayer.hidden = !track;
+    if (track && readingPlayer.dataset.generation !== track.generation) {
+      readingPlayer.pause();
+      readingPlayer.src = window.directMediaUrl(track.file);
+      readingPlayer.dataset.generation = track.generation;
+    }
+    if (!track) {
+      readingPlayer.pause();
+      readingPlayer.removeAttribute("src");
+      delete readingPlayer.dataset.generation;
+    }
+    const stateText = {queued: "正在排队生成领读关联…", running: "正在识别与匹配朗读句子…",
+      failed: track?.error || "领读关联失败。", ready: "音频与文档已关联。"};
+    if (track?.state === "running" && track.progress?.total)
+      stateText.running = `正在识别与匹配朗读句子… ${track.progress.done}/${track.progress.total} 段`;
+    const linked = track?.alignment?.links?.filter((value, index) => Number.isInteger(value) ||
+      Number.isInteger(track.alignment.dual_links?.[index])).length;
+    $("reading-status").textContent = track?.state === "ready" && linked !== undefined
+      ? `已匹配 ${linked}/${track.segments.length} 句；未匹配或不准确的句子可手工校对。`
+      : track ? stateText[track.state] || "" : "可添加朗读音频，播放时高亮对应正文。";
+    $("reading-review").hidden = !track?.alignment || track.state !== "ready";
+    const showReader = !current.editing && track?.state === "ready" && track.alignment;
+    const reader = $("doc-reader");
+    reader.hidden = !showReader;
+    if (showReader) {
+      const key = `${current.id}:${selected}:${base.revision ?? base.version}:${track.generation}:${track.alignment.fingerprint}`;
+      if (readingRendered !== key) {
+        reader.innerHTML = base.editor_html || base.html || "";
+        readingRendered = key;
+        readingMarked = -1;
+      }
+      $("doc-editor").hidden = true;
+      $("doc-body").hidden = true;
+      markReading();
+    } else {
+      const wasReading = Boolean(readingRendered);
+      readingRendered = "";
+      readingMarked = -1;
+      clearReadingMarks();
+      if (wasReading) editor.showEditor();
+    }
+  }
+
+  async function loadReadingTrack() {
+    clearTimeout(readingTimer);
+    if (!current) return;
+    const request = ++readingRequest;
+    const id = current.id, view = selected;
+    try {
+      const result = await api(`/api/documents/${id}/reading-audio?view=${encodeURIComponent(view)}`);
+      if (request !== readingRequest || current?.id !== id || selected !== view) return;
+      readingTrack = result.track;
+      renderReading();
+      if (["queued", "running"].includes(readingTrack?.state)) readingTimer = setTimeout(loadReadingTrack, 2000);
+    } catch (error) {
+      if (request === readingRequest) $("reading-status").textContent = error.message;
+    }
+  }
+
+  readingPlayer.addEventListener("timeupdate", markReading);
+  readingPlayer.addEventListener("seeked", () => { readingMarked = -1; markReading(); });
+  readingPlayer.addEventListener("ended", () => { readingMarked = -1; clearReadingMarks(); });
+
+  async function attachReading(jobId, index, generation) {
+    await saveChanges(false, generation);
+    if (generation !== navigation || !current) throw new Error("已离开当前文档。");
+    const result = await api(`${endpoint()}/reading-audio`, json("POST", {
+      job_id: jobId, index, version: current.version,
+    }));
+    if (generation !== navigation) return;
+    readingTrack = result.track;
+    renderReading();
+    loadReadingTrack();
+  }
+
+  $("reading-upload").onchange = async (event) => {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (!file || !current) return;
+    action(async (generation) => {
+      let draftId = null;
+      try {
+        $("reading-status").textContent = "正在上传领读音频…";
+        const definition = {items: [{kind: "file", name: file.name, size: file.size, start: 0, end: null}],
+          groups: [{indices: [0], name: "", merge_media: false}]};
+        const draft = await api("/api/jobs", json("POST", definition));
+        draftId = draft.id;
+        const chunk = state.limits.upload_chunk;
+        for (let offset = 0; offset < file.size; offset += chunk) {
+          await uploadPiece(`/api/jobs/${draftId}/files/0`, file, offset, offset, file.size, "reading-status", chunk);
+          $("reading-status").textContent = `正在上传领读音频… ${Math.min(100, Math.round((offset + chunk) / file.size * 100))}%`;
+        }
+        await attachReading(draftId, 0, generation);
+      } finally {
+        if (draftId) api(`/api/jobs/${draftId}`, {method: "DELETE"}).catch(() => {});
+      }
+    });
+  };
+
+  const readingDialog = $("reading-library-dialog");
+  $("reading-library").onclick = async () => {
+    if (!current) return;
+    $("reading-library-list").replaceChildren();
+    $("reading-library-status").textContent = "正在读取文件中心…";
+    readingDialog.showModal();
+    try {
+      const response = await api("/api/files?group=" + encodeURIComponent(current.group_id || ""));
+      const files = response.files.filter(file => file.type === "audio" && file.job_id);
+      $("reading-library-status").textContent = files.length ? "" : "当前分组没有音频文件。";
+      $("reading-library-list").replaceChildren(...files.map(file => {
+        const button = node("button", "button secondary", file.name);
+        button.type = "button";
+        button.onclick = () => action(async (generation) => {
+          const index = Number(file.url.match(/\/files\/(\d+)$/)?.[1]);
+          if (!Number.isInteger(index)) throw new Error("文件来源无效。");
+          await attachReading(file.job_id, index, generation);
+          readingDialog.close();
+        });
+        return button;
+      }));
+    } catch (error) {
+      $("reading-library-status").textContent = error.message;
+    }
+  };
+  $("reading-library-close").onclick = () => readingDialog.close();
+  $("reading-remove").onclick = () => action(async (generation) => {
+    await api(`${endpoint()}/reading-audio`, json("DELETE", {version: current.version}));
+    if (generation !== navigation) return;
+    readingTrack = null;
+    renderReading();
+  });
+  $("reading-retry").onclick = () => action(async (generation) => {
+    const result = await api(`${endpoint()}/reading-audio/retry`, {method: "POST"});
+    if (generation !== navigation) return;
+    readingTrack = result.track;
+    renderReading();
+    loadReadingTrack();
+  });
+
+  function populateReadingReview() {
+    const alignment = readingTrack?.alignment;
+    if (!alignment) return;
+    const segment = $("reading-segment");
+    segment.replaceChildren(...readingTrack.segments.map((item, index) =>
+      new Option(`${Math.floor(item.start / 60)}:${String(Math.floor(item.start % 60)).padStart(2, "0")} ${item.text.slice(0, 75)}`,
+        String(index))));
+    const unit = $("reading-unit");
+    unit.replaceChildren(...alignment.units.map((item, index) => new Option(item.text.slice(0, 100), String(index))));
+    const index = Math.max(0, readingSegmentAt(readingPlayer.currentTime));
+    segment.value = String(index);
+    unit.value = String(alignment.links[index] ?? 0);
+  }
+  $("reading-review-toggle").onclick = () => {
+    const fields = $("reading-review-fields");
+    fields.hidden = !fields.hidden;
+    if (!fields.hidden) populateReadingReview();
+  };
+  $("reading-segment").onchange = () => {
+    const index = Number($("reading-segment").value);
+    const segment = readingTrack?.segments?.[index];
+    if (segment) readingPlayer.currentTime = segment.start;
+    $("reading-unit").value = String(readingTrack?.alignment?.links?.[index] ?? 0);
+  };
+  $("reading-link-save").onclick = () => action(async (generation) => {
+    const result = await api(`${endpoint()}/reading-audio/link`, json("PUT", {
+      view: selected, segment: Number($("reading-segment").value), unit: Number($("reading-unit").value),
+    }));
+    if (generation !== navigation) return;
+    readingTrack.alignment = result.alignment;
+    readingMarked = -1;
+    markReading();
+    $("reading-status").textContent = "对应关系已保存。";
+  });
   const mobileDocumentLayout = window.matchMedia("(max-width: 780px)");
   function placeDocumentTopMain() {
     const main = $("document-top-main");
@@ -139,8 +396,6 @@
       $("doc-title").value = current.title;
     }
     editor.syncTitle();
-    renderOutline(values?.body || "", values?.editor_html || values?.html || "");
-    editor.scheduleOutlineRefresh();
     editorKey = key;
     $("document").classList.toggle("waiting-version", !base);
     $("source-writing-area").hidden = !base;
@@ -171,6 +426,9 @@
     };
     message("version-message", base || !current ? "" : error || statuses[versionStatus?.state] || "正在读取文稿…");
     $("retry-versions").hidden = Boolean(base) || !["failed", "unavailable"].includes(versionStatus?.state);
+    renderReading();
+    renderOutline(values?.body || "", values?.editor_html || values?.html || "");
+    editor.scheduleOutlineRefresh();
     showControls();
   }
 
@@ -197,6 +455,7 @@
       rememberVersion(view, result);
       versionStatus = result;
       renderVersion();
+      if (result.body !== undefined) loadReadingTrack();
       if (["queued", "running"].includes(result.state)) versionTimer = setTimeout(refreshVersions, 2000);
     } catch (error) {
       if (requestId !== versionRequest) return;
@@ -254,6 +513,7 @@
       window.scrollTo(0, 0);
       renderVersion();
       refreshVersions();
+      loadReadingTrack();
     } catch (error) {
       if (generation === navigation) message("document-message", error.message);
     } finally {
@@ -3170,6 +3430,7 @@
     updateDirectory(current);
     renderVersion();
     renderGroupPicker();
+    if (opened || sourceChanged) loadReadingTrack();
   }
 
   function exportName(view, format, title = record().title) {
@@ -5788,6 +6049,10 @@
     showDirectory(false);
     busy = false;
     clearTimeout(versionTimer);
+    clearTimeout(readingTimer);
+    readingRequest++;
+    readingPlayer.pause();
+    readingTrack = null;
     versionRequest++;
     versionStatus = null;
     if (id !== previous?.id) {

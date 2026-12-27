@@ -48,7 +48,7 @@ app.register_blueprint(org_routes.bp)
 DIRECT_READ_PATH = re.compile(
     r"(?:/api/jobs/[a-f0-9]{32}/(?:files/\d+(?:/cover)?|outputs/\d+)"
     r"|/api/activity-assets/[a-f0-9]{32}|/editor/images/[a-f0-9]{32}"
-    r"|/api/documents/[a-f0-9]{32}/export/(?:txt|md|docx|pdf|jpg))"
+    r"|/api/documents/[a-f0-9]{32}/(?:export/(?:txt|md|docx|pdf|jpg)|reading-audio/file))"
 )
 
 

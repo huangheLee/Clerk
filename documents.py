@@ -110,6 +110,8 @@ def initialize():
             id TEXT PRIMARY KEY, doc_id TEXT NOT NULL, created REAL NOT NULL,
             version INTEGER NOT NULL, data TEXT NOT NULL)""")
         db.execute("CREATE INDEX IF NOT EXISTS document_revision_history_doc ON document_revision_history(doc_id, created DESC)")
+        db.execute("""CREATE TABLE IF NOT EXISTS document_reading (
+            doc_id TEXT PRIMARY KEY, data TEXT NOT NULL)""")
         db.execute("""CREATE TABLE IF NOT EXISTS legacy_task_groups (
             name TEXT PRIMARY KEY, group_id TEXT NOT NULL)""")
         db.execute("""CREATE TABLE IF NOT EXISTS task_group_members (
@@ -411,6 +413,7 @@ def delete_document(db, doc_id):
     db.execute("DELETE FROM document_version_edits WHERE id = ?", (doc_id,))
     db.execute("DELETE FROM document_versions WHERE id = ?", (doc_id,))
     db.execute("DELETE FROM document_revision_history WHERE doc_id = ?", (doc_id,))
+    db.execute("DELETE FROM document_reading WHERE doc_id = ?", (doc_id,))
     db.execute("DELETE FROM documents WHERE id = ?", (doc_id,))
 
 

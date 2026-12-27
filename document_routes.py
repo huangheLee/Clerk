@@ -3,6 +3,7 @@ import http.client
 import json
 import mimetypes
 import re
+import shutil
 import uuid
 from email.message import Message
 from contextlib import closing
@@ -20,6 +21,7 @@ import jobs
 import object_storage as storage
 import media
 import publishing
+import reading_audio
 
 bp = Blueprint("documents", __name__, url_prefix="/api")
 TEXT_LIMIT = 8 * 1024 * 1024
@@ -1139,12 +1141,133 @@ def manage_document(doc_id):
                     if child["id"] == doc_id:
                         child["title"] = doc["title"]
             documents.save(db, origin)
-        return {"documents": documents.list_documents(db), "version": doc["version"]}
+        result = {"documents": documents.list_documents(db), "version": doc["version"]}
+    if deleting:
+        storage.delete_tree(reading_audio.folder(doc_id))
+        shutil.rmtree(reading_audio.folder(doc_id), ignore_errors=True)
+    return result
 
 
 @bp.get("/documents/<doc_id>")
 def get_document(doc_id):
     return editor_document(required_doc(documents.get(doc_id)), status_only=bool(request.args.get("status")))
+
+
+READING_AUDIO_SUFFIXES = MEDIA_SUFFIXES | {".qta", ".opus"}
+
+
+@bp.route("/documents/<doc_id>/reading-audio", methods=["GET", "POST", "DELETE"])
+def document_reading_audio(doc_id):
+    import app as web
+    doc = required_doc(documents.get(doc_id))
+    view = request.args.get("view") or documents.source_view(doc)
+    if view not in {*document_versions.LABELS, "original"}:
+        abort(400, "未知的文稿版本。")
+    if request.method == "GET":
+        with jobs.transaction() as db:
+            return {"track": reading_audio.status(db, doc, view)}
+    if request.method == "DELETE":
+        with jobs.transaction() as db:
+            editable(doc, payload())
+            if not reading_audio.read(db, doc_id):
+                abort(404, "领读音频不存在。")
+            db.execute("DELETE FROM document_reading WHERE doc_id = ?", (doc_id,))
+        storage.delete_tree(reading_audio.folder(doc_id))
+        shutil.rmtree(reading_audio.folder(doc_id), ignore_errors=True)
+        return {"deleted": True}
+    data = payload()
+    editable(doc, data)
+    job_id, index = data.get("job_id"), data.get("index")
+    if not isinstance(job_id, str) or not re.fullmatch(r"[a-f0-9]{32}", job_id) or type(index) is not int:
+        abort(400, "音频来源无效。")
+    job = jobs.get(job_id)
+    if not job or not 0 <= index < len(job["items"]):
+        abort(404, "音频来源不存在。")
+    path = web.downloadable_source(job, index)
+    if path is None:
+        abort(409, "音频尚未上传完成。")
+    name = job["items"][index]["name"]
+    if Path(name).suffix.lower() not in READING_AUDIO_SUFFIXES:
+        abort(400, "请选择音频文件。")
+    source = storage.materialize(path)
+    try:
+        duration, video = media.probe(source)
+    except asr.ServiceError as exc:
+        abort(400, str(exc))
+    if video or duration <= 0 or duration > 12 * 3600:
+        abort(400, "请选择不超过 12 小时的有效音频。")
+    asset = uuid.uuid4().hex + Path(name).suffix.lower()
+    dest_dir = reading_audio.folder(doc_id)
+    dest_dir.mkdir(parents=True, exist_ok=True)
+    dest = dest_dir / asset
+    shutil.copyfile(source, dest)
+    try:
+        storage.put(dest, verify=True, evict=True)
+        with jobs.transaction() as db:
+            current = required_doc(documents.read(db, doc_id))
+            editable(current, data)
+            old, track = reading_audio.reserve(db, doc_id, name, asset, duration)
+            result = reading_audio.status(db, current, view)
+    except Exception:
+        storage.delete(dest)
+        dest.unlink(missing_ok=True)
+        raise
+    if old:
+        try:
+            storage.delete(dest_dir / old["asset"])
+            (dest_dir / old["asset"]).unlink(missing_ok=True)
+        except OSError:
+            pass
+    return {"track": result}, 201
+
+
+@bp.get("/documents/<doc_id>/reading-audio/file")
+def document_reading_file(doc_id):
+    with closing(jobs.connection()) as db:
+        required_doc(documents.read(db, doc_id))
+        data = reading_audio.read(db, doc_id)
+    if not data:
+        abort(404, "领读音频不存在。")
+    path = reading_audio.folder(doc_id) / data["asset"]
+    if not storage.exists(path):
+        abort(404, "领读音频文件不存在。")
+    return storage.serve(path, as_attachment=False, download_name=data["name"],
+                         mimetype=mimetypes.guess_type(data["name"])[0] or "audio/mpeg", max_age=0)
+
+
+@bp.post("/documents/<doc_id>/reading-audio/retry")
+def retry_document_reading(doc_id):
+    doc = required_doc(documents.get(doc_id))
+    with jobs.transaction() as db:
+        data = reading_audio.read(db, doc_id)
+        if not data:
+            abort(404, "领读音频不存在。")
+        data.update(state="queued", error="")
+        reading_audio.save(db, doc_id, data)
+        result = reading_audio.status(db, doc, request.args.get("view") or documents.source_view(doc))
+    return {"track": result}
+
+
+@bp.put("/documents/<doc_id>/reading-audio/link")
+def edit_document_reading_link(doc_id):
+    required_doc(documents.get(doc_id))
+    data = payload()
+    view = data.get("view")
+    segment, unit = data.get("segment"), data.get("unit")
+    if view not in {*document_versions.LABELS, "original"} or type(segment) is not int or type(unit) is not int:
+        abort(400, "领读关联无效。")
+    with jobs.transaction() as db:
+        track = reading_audio.read(db, doc_id)
+        alignment = track.get("views", {}).get(view) if track else None
+        if not alignment or not 0 <= segment < len(track["segments"]) or not 0 <= unit < len(alignment["units"]):
+            abort(409, "领读关联尚未生成。")
+        quote = alignment["units"][unit]["text"]
+        dual = "dual_links" in alignment and re.search(r"[\u3400-\u9fff]", quote)
+        key = f"zh:{segment}" if dual else str(segment)
+        (alignment["dual_links"] if dual else alignment["links"])[segment] = unit
+        alignment.setdefault("manual", {})[key] = {"unit": unit, "quote": quote}
+        reading_audio.save(db, doc_id, track)
+        return {"alignment": alignment}
 
 
 @bp.get("/documents/<doc_id>/history")
