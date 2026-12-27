@@ -798,12 +798,14 @@
     </section>
 
     <dialog id="reading-source-dialog" aria-labelledby="reading-source-title">
-      <h2 id="reading-source-title">添加领读音频</h2>
-      <div class="reading-source-actions">
-        <button id="reading-upload-choice" class="button secondary" type="button">上传音频</button>
-        <button id="reading-library" class="button secondary" type="button">从文件中心选择</button>
+      <div class="reading-source-head">
+        <h2 id="reading-source-title">添加领读音频</h2>
+        <form method="dialog"><button class="quick-cancel-x" aria-label="关闭" title="关闭"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></form>
       </div>
-      <form method="dialog"><button class="button secondary" type="submit">取消</button></form>
+      <div class="reading-source-actions">
+        <button id="reading-upload-choice" class="button secondary" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V3m-5 5 5-5 5 5M4 16v4h16v-4"/></svg>上传音频</button>
+        <button id="reading-library" class="button secondary" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h6l2 3h10v11H3z"/></svg>从文件中心选择</button>
+      </div>
     </dialog>
     <dialog id="reading-library-dialog" aria-labelledby="reading-library-title">
       <h2 id="reading-library-title">选择领读音频</h2>
