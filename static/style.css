@@ -3003,3 +3003,30 @@ dialog.annotated-reader { position:fixed; inset:0; width:100vw; height:100dvh; m
 [data-reader-mark=under],[data-reader-mark=comment] { text-decoration:underline }
 [data-reader-mark=strike] { text-decoration:line-through }
 [data-reader-mark=wave] { text-decoration:wavy underline #bc4151 }
+
+.annotated-reader nav { width:fit-content; margin:10px 14px 0 auto; padding:5px; top:8px; border:1px solid #dde5df; border-radius:14px; box-shadow:0 4px 18px #18352a12 }
+.annotated-reader nav button { width:36px; height:36px; padding:6px; border:0; border-radius:9px; vertical-align:middle }
+.annotated-reader nav button:hover { background:#edf3ef }
+.annotated-reader nav button[aria-pressed=true] { color:#175d43; background:#e1f1e8; box-shadow:inset 0 0 0 1px #8cb39e }
+.annotated-reader button:focus-visible { outline:2px solid #316c55; outline-offset:2px }
+.reader-palette,.reader-mark-menu,.reader-composer { padding:12px; background:white; border:1px solid #d7e1da; border-radius:14px; box-shadow:0 8px 28px #1a382122 }
+.reader-palette { position:absolute; right:0; top:100%; white-space:nowrap }
+.reader-palette button[aria-pressed=true]::after { content:"✓" }
+.reader-composer,.reader-mark-menu { position:fixed; z-index:5 }
+.reader-mark-menu button { display:block }
+.reader-composer { right:2vw; width:min(300px,92vw); display:grid; gap:9px }
+.reader-composer blockquote { margin:0; padding-left:8px; border-left:3px solid #9db9ac; color:#58685f; max-height:3em; overflow:auto; overflow-wrap:anywhere }
+.reader-composer textarea { min-height:74px; resize:vertical; padding:8px; border:1px solid #b7c9bc; border-radius:8px; font:inherit }
+.reader-composer footer { display:flex; gap:8px; justify-content:flex-end }
+.reader-composer footer button:last-child { background:#245844; color:white }
+.reader-composer button:disabled { opacity:.5 }
+.annotated-reader details { border-left:3px solid #aec6b8; border-radius:8px }
+@media(max-width:780px) {
+  .reader-composer { top:auto!important; bottom:0; left:0; right:0; width:auto; padding:16px 16px max(16px,env(safe-area-inset-bottom)); border-radius:18px 18px 0 0 }
+  .annotated-reader main { grid-template-columns:minmax(0,1fr) 42px }
+  .annotated-reader details:not([open]) summary { font-size:0 }
+  .annotated-reader details:not([open]) summary::after { content:"💬"; font-size:16px }
+  .annotated-reader details[open] { position:relative; z-index:1; width:min(65vw,240px); float:right; clear:both }
+}
+.annotated-reader nav > button:focus-visible::after { content:attr(aria-label); position:absolute; top:100%; right:0; margin-top:4px; padding:4px 8px; border-radius:6px; background:#263a30; color:white; white-space:nowrap; font-size:12px; pointer-events:none }
+.annotated-reader [data-reader-mark=under],.annotated-reader [data-reader-mark=strike],.annotated-reader [data-reader-mark=wave] { text-decoration-thickness:2px; text-decoration-skip-ink:none }

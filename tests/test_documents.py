@@ -31,6 +31,10 @@ class DocumentWorkflowTest(unittest.TestCase):
         shared = second.get(path + "zh", auth=auth).json["items"][0]
         self.assertEqual(shared["note"], "核对")
         self.assertFalse(shared["mine"])
+        mark = {"kind": "wave", "quote": "文字", "color": "sky"}
+        self.post(path + "zh", mark, status=201)
+        self.assertIn("sky", [row.get("color") for row in second.get(path + "zh", auth=auth).json["items"]])
+        self.post(path + "zh", dict(mark, color="invalid"), status=400)
         self.assertEqual(second.delete(path + "zh", auth=auth, json={"id": item["id"]}).status_code, 404)
         with patch.dict("os.environ", {"APP_PASSWORD": "required"}):
             self.assertEqual(second.get(path + "zh").status_code, 401)

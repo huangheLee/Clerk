@@ -17,20 +17,50 @@ function openAnnotatedReader(url, values, html, items) {
     const b = document.createElement("button");
     b.type = "button";
     b.textContent = label;
+    b.title = label;
+    b.setAttribute("aria-label", label);
     b.onclick = action;
     parent.append(b);
     return b;
   }
-  button(nav, "退出阅读", () => dialog.close());
+  const colors = {rose:["珊瑚红","#f3c9c9","#bd4852"],gold:["暖黄","#fef3cd","#ac7417"],leaf:["草绿","#cefacd","#338252"],sky:["浅蓝","#cde9fa","#377eab"]};
+  let color = "gold";
+  button(nav, "退出阅读", () => dialog.close()).textContent = "↩";
+  const palette = document.createElement("div");
+  palette.className = "reader-palette";
+  palette.hidden = true;
+  const icons = {highlight:"M4 14l9-10 5 5-10 10-4-1z M4 19l-2 2h6",under:"M5 16l5-12 5 12 M7 12h6 M3 20h15",strike:"M5 17l5-13 5 13 M2 11h17",wave:"M5 15l5-12 5 12 M2 20q2-4 4-1t4 0 4 0 4 0",comment:"M3 3h15v12H9l-6 4z M6 7h9 M6 11h6"};
+  function icon(b, kind) {
+    b.innerHTML = '<svg width="20" height="20" viewBox="0 0 22 22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="'+icons[kind]+'"/></svg>';
+  }
   const names = {highlight:"底色高亮", under:"下划线", strike:"删除线", wave:"波浪线"};
   for (const [kind, label] of Object.entries(names)) {
     const b = button(nav, label, () => {
       active = active === kind ? "" : kind;
       for (const tool of nav.querySelectorAll("[data-kind]")) tool.setAttribute("aria-pressed", tool.dataset.kind === active);
     });
+    icon(b,kind);
     b.dataset.kind = kind;
     b.setAttribute("aria-pressed", false);
   }
+  const picker = button(nav,"选择标记颜色",() => { palette.hidden = !palette.hidden; picker.setAttribute("aria-expanded", !palette.hidden); });
+  picker.className = "reader-picker";
+  nav.append(palette);
+  function choose(key) {
+    color = key;
+    picker.style.color = colors[key][2];
+    picker.textContent = "●";
+    for (const b of palette.children) b.setAttribute("aria-pressed", b.dataset.color === key);
+    palette.hidden = true;
+    picker.setAttribute("aria-expanded", false);
+  }
+  for (const [key,[name,fill]] of Object.entries(colors)) {
+    const b = button(palette,name,() => { choose(key); picker.focus(); });
+    b.dataset.color = key;
+    b.style.backgroundColor = fill;
+    b.textContent = "";
+  }
+  choose(color);
   async function write(method, data) {
     return api(url, {method, headers:{"Content-Type":"application/json"}, body:JSON.stringify(data)});
   }
@@ -45,16 +75,55 @@ function openAnnotatedReader(url, values, html, items) {
       retry.onclick = () => save(data);
     }
   }
+  let composer;
+  function closeComposer() {
+    composer?.remove();
+    composer = null;
+    article.focus();
+  }
   const comment = button(nav, "添加评论", () => {
-    const note = prompt("对选中文字添加评论");
-    if (note?.trim() && anchor) save({...anchor, kind:"comment", note});
+    if (composer) { composer.querySelector("textarea").focus(); return; }
+    const target = {...anchor};
+    composer = document.createElement("section");
+    composer.className = "reader-composer";
+    composer.innerHTML = '<strong>添加评论</strong><blockquote></blockquote><textarea aria-label="评论内容" maxlength="4000" placeholder="写下你的评论…"></textarea><small role="status"></small><footer></footer>';
+    composer.querySelector("blockquote").textContent = target.quote;
+    dialog.append(composer);
+    composer.style.top = Math.max(64, Math.min(parseFloat(comment.style.top), innerHeight-260))+"px";
+    comment.hidden = true;
+    const input = composer.querySelector("textarea");
+    const footer = composer.querySelector("footer");
+    const cancel = button(footer,"取消",closeComposer);
+    const publish = button(footer,"发布",async () => {
+      publish.disabled = cancel.disabled = input.readOnly = true;
+      try {
+        items.push(await write("POST",{...target,kind:"comment",note:input.value.trim()}));
+        closeComposer();
+        draw();
+      } catch(e) {
+        composer.querySelector("small").textContent = e.message;
+        publish.disabled = cancel.disabled = input.readOnly = false;
+      }
+    });
+    publish.disabled = true;
+    input.oninput = () => { publish.disabled = !input.value.trim(); };
+    input.onkeydown = e => {
+      if (!e.isComposing && e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); publish.click(); }
+    };
+    input.focus();
   });
+  icon(comment,"comment");
+  article.tabIndex = -1;
+  dialog.oncancel = e => {
+    if (composer) { e.preventDefault(); if (!composer.querySelector("textarea").readOnly) closeComposer(); }
+    else if (!palette.hidden) { e.preventDefault(); choose(color); picker.focus(); }
+  };
   comment.hidden = true;
   const retry = button(nav, "重试保存", () => {});
   retry.hidden = true;
   function selection() {
     const sel = window.getSelection();
-    if (!sel.rangeCount || sel.isCollapsed) return;
+    if (composer || !sel.rangeCount || sel.isCollapsed) { comment.hidden = true; return; }
     const range = sel.getRangeAt(0);
     if (!article.contains(range.commonAncestorContainer)) return;
     const prefix = range.cloneRange();
@@ -69,10 +138,30 @@ function openAnnotatedReader(url, values, html, items) {
     comment.style.left = Math.max(4, Math.min(innerWidth - 100, rect.right)) + "px";
     comment.style.top = Math.min(innerHeight - 40, rect.bottom + 4) + "px";
     comment.hidden = false;
-    if (active) save({...anchor, kind:active});
+    if (active) save({...anchor, kind:active,color});
   }
   article.onpointerup = () => setTimeout(selection, 0);
   article.onkeyup = e => { if (e.key === "Shift") selection(); };
+  let menu;
+  dialog.addEventListener("pointerdown", e => { if (!menu?.contains(e.target)) menu?.remove(); });
+  article.onclick = e => {
+    if (!getSelection().isCollapsed || composer) return;
+    const marks = [];
+    for (let el = e.target; el && el !== article; el = el.parentElement) {
+      const item = items.find(i => i.id === el.dataset.readerId);
+      if (item?.mine && names[item.kind]) marks.push(item);
+    }
+    if (!marks.length) return;
+    menu = document.createElement("div");
+    menu.className = "reader-mark-menu";
+    dialog.append(menu);
+    menu.style.left = Math.min(e.clientX,innerWidth-180)+"px";
+    menu.style.top = Math.min(e.clientY,innerHeight-45*marks.length)+"px";
+    for (const item of marks) button(menu,"移除"+(colors[item.color]?.[0] || "")+names[item.kind],async () => {
+      try { await write("DELETE",{id:item.id}); items.splice(items.indexOf(item),1); menu.remove(); draw(); }
+      catch(error) { menu.append(document.createTextNode(error.message)); }
+    });
+  };
   function draw() {
     rail.replaceChildren();
     for (const mark of article.querySelectorAll("[data-reader-mark]")) mark.replaceWith(...mark.childNodes);
@@ -106,11 +195,16 @@ function openAnnotatedReader(url, values, html, items) {
           range.setEnd(n,end);
           const span = document.createElement("span");
           span.dataset.readerMark = item.kind;
+          span.dataset.readerId = item.id;
+          if (colors[item.color]) {
+            if (item.kind === "highlight") span.style.backgroundColor = colors[item.color][1];
+            else span.style.textDecorationColor = colors[item.color][2];
+          }
           range.surroundContents(span);
           first ||= span;
         }
       }
-      if (!item.mine && item.kind !== "comment") continue;
+      if (item.kind !== "comment") continue;
       const card = document.createElement("details");
       card.open = item.kind === "comment" && innerWidth > 780;
       const summary = document.createElement("summary");

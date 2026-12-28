@@ -1644,6 +1644,10 @@ def annotations(doc_id, view):
         start = body.get("start")
         if type(start) is int and 0 <= start <= TEXT_LIMIT:
             item["start"] = start
+        if "color" in body:
+            if body["color"] not in ("rose", "gold", "leaf", "sky"):
+                abort(400)
+            item["color"] = body["color"]
         item.update(kind=kind, author=user.get("nickname") or user["username"])
         key = uuid.uuid4().hex
         db.execute("INSERT INTO annotations VALUES (?,?,?,?,?)", (doc_id, view, key, owner, json.dumps(item)))
