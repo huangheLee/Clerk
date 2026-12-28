@@ -1552,6 +1552,7 @@ a.task-file-name:hover { text-decoration-thickness: 2px; color: var(--green); }
 }
 .icon-button { width: 36px; height: 36px; display: inline-grid; place-items: center; border: 0; border-radius: 6px; background: transparent; color: #505953; }
 .icon-button svg { width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+#share-document svg { width: 24px; height: 24px; stroke-width: 1.8; }
 .icon-button svg.lark-icon { fill: currentColor; stroke: none; }
 .icon-button svg.rightboard-icon { width: 20px; height: 20px; }
 .icon-button:hover { background: var(--pale); }

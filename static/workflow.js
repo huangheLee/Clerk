@@ -3030,7 +3030,7 @@
     const editing = current?.editing === true;
     $("document").classList.toggle("editing-document", editing);
     $("top-group-switcher").hidden = !editing || !current?.group_id;
-    $("edit-document").textContent = editing ? "更新" : "编辑";
+    $("edit-document").textContent = editing ? "更新" : "编辑模式";
     $("document-editor").classList.toggle("reading", !editing);
     // 右侧栏默认关闭，仅手动展开后保持打开。
     const collapsed = localStorage.getItem("zijing-sidebar-collapsed") !== "false";
@@ -3382,11 +3382,13 @@
     if (!current) return;
     const url = new URL(location.href);
     url.hash = "doc=" + current.id;
-    if (navigator.share) await navigator.share({ title: current.title, url: url.href });
-    else {
-      await navigator.clipboard.writeText(url.href);
-      message("document-message", "分享链接已复制");
+    if (mobileDocumentLayout.matches && navigator.share) {
+      try { await navigator.share({ title: current.title, url: url.href }); }
+      catch (error) { if (error.name !== "AbortError") message("document-message", "分享失败，请重试"); }
+      return;
     }
+    if (await copyText(url.href)) showCopyToast("分享链接已复制");
+    else message("document-message", "复制失败，请检查浏览器剪贴板权限");
   };
 
   function setCurrent(doc) {
