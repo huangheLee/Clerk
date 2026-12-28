@@ -56,6 +56,20 @@ def session_serializer():
     return URLSafeTimedSerializer(tenancy.session_secret(), salt="zijing-login")
 
 
+def source_grant(token):
+    return jobs.DATA / "source-grants" / hashlib.sha256(token.encode()).hexdigest()
+
+
+def issue_source_share(job_id, index):
+    """Server-only. Remove the grant file to revoke the link."""
+    token = uuid.uuid4().hex
+    grant = source_grant(token)
+    grant.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+    path = f"/api/jobs/{job_id}/files/{index}"
+    grant.write_text(json.dumps([tenancy.current_org(), path]))
+    return f"{path}?share={token}"
+
+
 def direct_read_ticket():
     # 票据携带用户与组织，供免登录直读路由定位组织（生成时处于已登录上下文）。
     user = getattr(request, "user", None)
@@ -133,6 +147,15 @@ def authenticate():
             enter_org(org)
             return
         abort(404)
+    if request.endpoint == "download_source" and request.method in {"GET", "HEAD"} and "share" in request.args:
+        try:
+            org, target = json.loads(source_grant(request.args["share"]).read_text())
+        except (FileNotFoundError, ValueError):
+            abort(404)
+        if target != path or not tenancy.get_org(org):
+            abort(404)
+        enter_org(org)
+        return
     # 跨源直读票据（任务媒体/活动附件/文档导出）：票据内含组织。
     if request.method in {"GET", "HEAD"} and DIRECT_READ_PATH.fullmatch(path):
         try:

@@ -121,6 +121,14 @@ class WorkflowTest(unittest.TestCase):
             self.assertEqual(self.client.get(path + "?ticket=bad").status_code, 401)
             self.assertEqual(self.client.get("/api/config?ticket=" + ticket).status_code, 401)
 
+            link = app.issue_source_share(created.json["id"], 0)
+            with self.client.get(link) as response:
+                self.assertEqual(response.data, b"test")
+            self.assertEqual(self.client.get(link.replace("/files/0", "/files/1")).status_code, 404)
+            self.assertEqual(self.client.get(link + "x").status_code, 404)
+            app.source_grant(link.split("=")[1]).unlink()
+            self.assertEqual(self.client.get(link).status_code, 404)
+
     def test_partial_merge_with_video_chunking_translation_and_download(self):
         audio, video = self.wav.read_bytes(), self.video.read_bytes()
         url = self.prepare({
