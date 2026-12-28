@@ -87,18 +87,34 @@ function openAnnotatedReader(url, values, html, items) {
       add.push({start:left,quote:text.slice(left,right),before:text.slice(Math.max(0,left-48),left),
         after:text.slice(right,right+48),kind:source.kind,color:source.color});
     }
-    let cursor = start;
-    for (const hit of hits) {
-      append(cursor,hit.left,target);
-      cursor = Math.max(cursor,hit.right);
-    }
-    append(cursor,end,target);
-    if (!add.length) {
-      for (const {item,left,right} of hits.filter(hit => hit.item.mine)) {
-        remove.push(item.id);
-        append(left,start,item);
-        append(end,right,item);
+    // Exclude other readers' marks before deciding whether to recolor or erase.
+    function gaps(left, right, covered) {
+      const ranges = [];
+      let cursor = left;
+      for (const hit of covered) {
+        if (hit.right <= cursor) continue;
+        if (hit.left >= right) break;
+        if (cursor < hit.left) ranges.push([cursor,hit.left]);
+        cursor = Math.max(cursor,hit.right);
       }
+      if (cursor < right) ranges.push([cursor,right]);
+      return ranges;
+    }
+    const editable = gaps(start,end,hits.filter(hit => !hit.item.mine))
+      .filter(([left,right]) => /[\p{L}\p{N}]/u.test(text.slice(left,right)));
+    if (!editable.length) return {remove,add};
+    const owned = hits.filter(hit => hit.item.mine);
+    const matching = owned.filter(({item}) =>
+      (item.color || (item.kind === "highlight" ? "gold" : "")) === target.color);
+    const erase = editable.every(([left,right]) =>
+      gaps(left,right,matching).every(([a,b]) => !/[\p{L}\p{N}]/u.test(text.slice(a,b))));
+    for (const {item,left,right} of owned) {
+      remove.push(item.id);
+      append(left,start,item);
+      append(end,right,item);
+    }
+    if (!erase) {
+      for (const [left,right] of editable) append(left,right,target);
     }
     return {remove,add};
   }
