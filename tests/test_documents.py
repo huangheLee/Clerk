@@ -17,6 +17,26 @@ import lake_assets
 
 
 class DocumentWorkflowTest(unittest.TestCase):
+    def test_shared_annotations_are_scoped_to_view(self):
+        with jobs.transaction() as db:
+            doc = documents.create(db, "批注", "一段文字")
+        path = "/api/documents/" + doc["id"] + "/annotations/"
+        item = self.post(path + "zh", {"kind": "comment", "quote": "文字", "note": "核对"}, status=201)
+        self.assertEqual(self.client.get(path + "zh").json["items"], [item])
+        self.assertEqual(self.client.get(path + "en").json["items"], [])
+        member = tenancy.create_user("reader", "pw123456", "Reader")
+        tenancy.add_member(member, tenancy.current_org(), "member")
+        second = app.app.test_client()
+        auth = ("reader", "pw123456")
+        shared = second.get(path + "zh", auth=auth).json["items"][0]
+        self.assertEqual(shared["note"], "核对")
+        self.assertFalse(shared["mine"])
+        self.assertEqual(second.delete(path + "zh", auth=auth, json={"id": item["id"]}).status_code, 404)
+        with patch.dict("os.environ", {"APP_PASSWORD": "required"}):
+            self.assertEqual(second.get(path + "zh").status_code, 401)
+        self.assertEqual(self.client.delete(path + "zh", json={"id": item["id"]},
+                                            headers=self.headers).status_code, 200)
+
     def test_markdown_images_render_for_editor_and_keep_safe_urls(self):
         import publishing
         source = '正文\n\n![课程配图](https://example.com/photo.png "图片标题")\n'

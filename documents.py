@@ -94,6 +94,9 @@ LANGUAGES = {
 
 def initialize():
     with closing(jobs.connection()) as db, db:
+        db.execute("""CREATE TABLE IF NOT EXISTS annotations (
+            doc TEXT, view TEXT, id TEXT PRIMARY KEY, owner TEXT, data TEXT NOT NULL)""")
+        db.execute("CREATE INDEX IF NOT EXISTS annotations_doc ON annotations(doc,view)")
         db.execute("""CREATE TABLE IF NOT EXISTS documents (
             id TEXT PRIMARY KEY, state TEXT NOT NULL, updated REAL NOT NULL, data TEXT NOT NULL
         )""")
@@ -414,6 +417,7 @@ def delete_document(db, doc_id):
     db.execute("DELETE FROM document_versions WHERE id = ?", (doc_id,))
     db.execute("DELETE FROM document_revision_history WHERE doc_id = ?", (doc_id,))
     db.execute("DELETE FROM document_reading WHERE doc_id = ?", (doc_id,))
+    db.execute("DELETE FROM annotations WHERE doc = ?", (doc_id,))
     db.execute("DELETE FROM documents WHERE id = ?", (doc_id,))
 
 

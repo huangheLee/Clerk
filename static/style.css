@@ -2989,3 +2989,17 @@ a.workbench-link-card:hover { border-color: var(--green); background: #eef7f2; }
   .dictionary-group-tab { max-width: 140px; }
   .quick-footer .compare-source-modes { max-width: 100%; }
 }
+
+dialog.annotated-reader { position:fixed; inset:0; width:100vw; height:100dvh; max-width:none; max-height:none; margin:0; border:0; padding:0; background:#fff; color:#232925; overflow:auto }
+.annotated-reader nav { position:sticky; top:0; z-index:2; display:flex; flex-wrap:wrap; justify-content:flex-end; gap:4px; padding:10px; background:white }
+.annotated-reader button { border:1px solid #ccd6ce; border-radius:6px; background:white; color:inherit; padding:5px 9px }
+.annotated-reader button[aria-pressed=true] { background:#245844; color:white }
+.annotated-reader main { display:grid; grid-template-columns:minmax(0,72ch) minmax(95px,15rem); column-gap:3vw; max-width:1100px; margin:auto; padding:2vw }
+.annotated-reader h1 { grid-column:1/-1 }
+.annotated-reader article { white-space:pre-wrap; overflow-wrap:anywhere; line-height:1.85 }
+.annotated-reader article img { max-width:100% }
+.annotated-reader details { background:#f3f6f3; padding:6px; font-size:.85rem; overflow-wrap:anywhere }
+[data-reader-mark=highlight] { background:#ffe786 }
+[data-reader-mark=under],[data-reader-mark=comment] { text-decoration:underline }
+[data-reader-mark=strike] { text-decoration:line-through }
+[data-reader-mark=wave] { text-decoration:wavy underline #bc4151 }

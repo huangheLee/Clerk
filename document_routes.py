@@ -1601,3 +1601,50 @@ def export_document(doc_id, fmt):
     return send_file(binary, as_attachment=True, download_name=f"{title}.{fmt}",
                      mimetype=publishing.EXPORTS[fmt], max_age=0)
 
+
+@bp.post("/documents/<doc_id>/reading-preview")
+def reading_preview(doc_id):
+    required_doc(documents.get(doc_id))
+    body = payload().get("body")
+    if not isinstance(body, str) or len(body.encode()) > TEXT_LIMIT:
+        abort(400)
+    return {"html": publishing.render_markup(body)}
+
+
+@bp.route("/documents/<doc_id>/annotations/<view>", methods=["GET", "POST", "DELETE"])
+def annotations(doc_id, view):
+    required_doc(documents.get(doc_id))
+    if view not in {*document_versions.LABELS, "original"}:
+        abort(400)
+    user = request.user
+    if not user:
+        abort(401)
+    owner = str(user["id"])
+    with closing(jobs.connection()) as db, db:
+        if request.method == "GET":
+            rows = db.execute("SELECT id,owner,data FROM annotations WHERE doc=? AND view=?", (doc_id, view))
+            return {"items": [dict(json.loads(data), id=key, mine=uid == owner) for key, uid, data in rows]}
+        body = payload()
+        if request.method == "DELETE":
+            if not db.execute("DELETE FROM annotations WHERE doc=? AND view=? AND id=? AND owner=?",
+                              (doc_id, view, body.get("id"), owner)).rowcount:
+                abort(404)
+            return {"ok": True}
+        item = {}
+        for field, limit in (("quote", 64000), ("before", 64), ("after", 64), ("note", 4000)):
+            value = body.get(field, "")
+            if not isinstance(value, str) or len(value) > limit:
+                abort(400)
+            item[field] = value
+        kind = body.get("kind")
+        if kind not in ("highlight", "under", "strike", "wave", "comment") or not item["quote"]:
+            abort(400)
+        if kind == "comment" and not item["note"].strip():
+            abort(400)
+        start = body.get("start")
+        if type(start) is int and 0 <= start <= TEXT_LIMIT:
+            item["start"] = start
+        item.update(kind=kind, author=user.get("nickname") or user["username"])
+        key = uuid.uuid4().hex
+        db.execute("INSERT INTO annotations VALUES (?,?,?,?,?)", (doc_id, view, key, owner, json.dumps(item)))
+        return dict(item, id=key, mine=True), 201

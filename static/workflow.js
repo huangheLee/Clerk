@@ -335,6 +335,20 @@
     $("outline-list").replaceChildren(...items);
   }
 
+  $("open-reader").onclick = async () => {
+    if (!record()) return;
+    const url = endpoint() + "/annotations/" + selected;
+    const base = record();
+    try {
+      const values = await fields();
+      const html = (values.body === base.body && (base.editor_html || base.html)) ||
+        (await api(url.split("/annotations/")[0] + "/reading-preview", json("POST", {body: values.body}))).html;
+      const items = await api(url);
+      if (url !== endpoint() + "/annotations/" + selected) return;
+      openAnnotatedReader(url, values, html, items.items);
+    } catch (error) { alert(error.message); }
+  };
+
   function copyReaderSelection() {
     const selection = window.getSelection();
     const reader = $("doc-reader");
