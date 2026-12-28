@@ -36,6 +36,14 @@ class DocumentWorkflowTest(unittest.TestCase):
         self.assertIn("sky", [row.get("color") for row in second.get(path + "zh", auth=auth).json["items"]])
         self.post(path + "zh", dict(mark, color="invalid"), status=400)
         self.assertEqual(second.delete(path + "zh", auth=auth, json={"id": item["id"]}).status_code, 404)
+        toggle = {"action": "toggle", "kind": "wave", "expected": [], "add": [], "remove": []}
+        conflict = self.post(path + "zh", toggle)
+        self.assertTrue(conflict["conflict"])
+        key = conflict["items"][0]["id"]
+        toggle.update(expected=[key], remove=[key])
+        self.assertEqual(second.post(path + "zh", auth=auth, json=toggle, headers=self.headers).status_code, 403)
+        self.post(path + "zh", dict(toggle, add=[dict(mark, color="bad")]), status=400)
+        self.assertEqual(self.post(path + "zh", toggle)["items"], [])
         with patch.dict("os.environ", {"APP_PASSWORD": "required"}):
             self.assertEqual(second.get(path + "zh").status_code, 401)
         self.assertEqual(self.client.delete(path + "zh", json={"id": item["id"]},

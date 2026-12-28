@@ -64,16 +64,66 @@ function openAnnotatedReader(url, values, html, items) {
   async function write(method, data) {
     return api(url, {method, headers:{"Content-Type":"application/json"}, body:JSON.stringify(data)});
   }
-  async function save(data) {
-    try {
-      items.push(await write("POST", data));
-      retry.hidden = true;
-      draw();
-    } catch (e) {
-      alert(e.message);
-      retry.hidden = false;
-      retry.onclick = () => save(data);
+  function position(text,item) {
+      let match = item.before + item.quote + item.after;
+      let pos = text.indexOf(match);
+      if (Number.isInteger(item.start) && item.start >= item.before.length && text.startsWith(match, item.start-item.before.length)) pos = item.start;
+      else if (pos >= 0 && pos === text.lastIndexOf(match)) pos += item.before.length;
+      else {
+        pos = text.indexOf(item.quote);
+        if (pos !== text.lastIndexOf(item.quote)) pos = -1;
+      }
+    return pos;
+  }
+  function changes(text, target, marks) {
+    const start = target.start, end = start + target.quote.length;
+    const hits = marks.map(item => ({item, left:position(text,item)}))
+      .map(hit => ({...hit, right:hit.left + hit.item.quote.length}))
+      .filter(hit => hit.left >= 0 && hit.left < end && hit.right > start)
+      .sort((a,b) => a.left-b.left);
+    const remove = [], add = [];
+    function append(left,right,source) {
+      if (left >= right) return;
+      add.push({start:left,quote:text.slice(left,right),before:text.slice(Math.max(0,left-48),left),
+        after:text.slice(right,right+48),kind:source.kind,color:source.color});
     }
+    let cursor = start;
+    for (const hit of hits) {
+      append(cursor,hit.left,target);
+      cursor = Math.max(cursor,hit.right);
+    }
+    append(cursor,end,target);
+    if (!add.length) {
+      for (const {item,left,right} of hits.filter(hit => hit.item.mine)) {
+        remove.push(item.id);
+        append(left,start,item);
+        append(end,right,item);
+      }
+    }
+    return {remove,add};
+  }
+  const notice = document.createElement("small");
+  notice.setAttribute("role","status");
+  nav.append(notice);
+  let pending = Promise.resolve();
+  function save(target) {
+    pending = pending.then(async () => {
+      for (let attempt=0; attempt<5; attempt++) {
+        const marks = items.filter(item => item.kind === target.kind);
+        const delta = changes(article.textContent,target,marks);
+        const result = await write("POST",{action:"toggle",kind:target.kind,expected:marks.map(i => i.id),...delta});
+        items = items.filter(item => item.kind !== target.kind).concat(result.items);
+        if (result.conflict) continue;
+        notice.textContent = delta.remove.length || delta.add.length ? "" : "这段标记由其他读者添加";
+        draw();
+        return;
+      }
+      throw new Error("标记已更新，请重新划选");
+    }).catch(async error => {
+      notice.textContent = error.message;
+      try { items = (await api(url)).items; } catch { /* Next toggle checks the server state. */ }
+      draw();
+    });
   }
   let composer;
   function closeComposer() {
@@ -119,8 +169,6 @@ function openAnnotatedReader(url, values, html, items) {
     else if (!palette.hidden) { e.preventDefault(); choose(color); picker.focus(); }
   };
   comment.hidden = true;
-  const retry = button(nav, "重试保存", () => {});
-  retry.hidden = true;
   function selection() {
     const sel = window.getSelection();
     if (composer || !sel.rangeCount || sel.isCollapsed) { comment.hidden = true; return; }
@@ -167,17 +215,7 @@ function openAnnotatedReader(url, values, html, items) {
     for (const mark of article.querySelectorAll("[data-reader-mark]")) mark.replaceWith(...mark.childNodes);
     article.normalize();
     const text = article.textContent;
-    const anchored = items.map(item => {
-      let match = item.before + item.quote + item.after;
-      let pos = text.indexOf(match);
-      if (Number.isInteger(item.start) && text.startsWith(match, item.start-item.before.length)) pos = item.start;
-      else if (pos >= 0 && pos === text.lastIndexOf(match)) pos += item.before.length;
-      else {
-        pos = text.indexOf(item.quote);
-        if (pos !== text.lastIndexOf(item.quote)) pos = -1;
-      }
-      return {item,pos};
-    }).sort((a,b) => a.pos-b.pos);
+    const anchored = items.map(item => ({item,pos: position(text,item)})).sort((a,b) => a.pos-b.pos);
     for (const {item,pos} of anchored) {
       let first;
       if (pos >= 0) {

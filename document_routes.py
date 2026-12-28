@@ -1630,25 +1630,63 @@ def annotations(doc_id, view):
                               (doc_id, view, body.get("id"), owner)).rowcount:
                 abort(404)
             return {"ok": True}
-        item = {}
-        for field, limit in (("quote", 64000), ("before", 64), ("after", 64), ("note", 4000)):
-            value = body.get(field, "")
-            if not isinstance(value, str) or len(value) > limit:
+        if body.get("action") == "toggle":
+            kind = body.get("kind")
+            if kind not in ("highlight", "under", "strike", "wave"):
                 abort(400)
-            item[field] = value
-        kind = body.get("kind")
-        if kind not in ("highlight", "under", "strike", "wave", "comment") or not item["quote"]:
-            abort(400)
-        if kind == "comment" and not item["note"].strip():
-            abort(400)
-        start = body.get("start")
-        if type(start) is int and 0 <= start <= TEXT_LIMIT:
-            item["start"] = start
-        if "color" in body:
-            if body["color"] not in ("rose", "gold", "leaf", "sky"):
+            db.execute("BEGIN IMMEDIATE")
+            rows = db.execute("SELECT id,owner,data FROM annotations WHERE doc=? AND view=?", (doc_id, view))
+            current = {}
+            for key, uid, data in rows:
+                item = json.loads(data)
+                if item["kind"] == kind:
+                    current[key] = dict(item, id=key, mine=uid == owner)
+            expected = body.get("expected")
+            remove = body.get("remove")
+            add = body.get("add")
+            if not all(isinstance(group, list) for group in (expected, remove, add)):
                 abort(400)
-            item["color"] = body["color"]
-        item.update(kind=kind, author=user.get("nickname") or user["username"])
+            if not all(isinstance(key, str) for key in expected + remove):
+                abort(400)
+            if set(expected) != current.keys():
+                return {"conflict": True, "items": list(current.values())}
+            for key in remove:
+                if not current.get(key, {}).get("mine"):
+                    abort(403)
+                db.execute("DELETE FROM annotations WHERE id=?", (key,))
+                del current[key]
+            for part in add:
+                if not isinstance(part, dict) or part.get("kind") != kind:
+                    abort(400)
+                item = annotation_data(part, user)
+                key = uuid.uuid4().hex
+                db.execute("INSERT INTO annotations VALUES (?,?,?,?,?)", (doc_id, view, key, owner, json.dumps(item)))
+                current[key] = dict(item, id=key, mine=True)
+            return {"items": list(current.values())}
+        item = annotation_data(body, user)
         key = uuid.uuid4().hex
         db.execute("INSERT INTO annotations VALUES (?,?,?,?,?)", (doc_id, view, key, owner, json.dumps(item)))
         return dict(item, id=key, mine=True), 201
+
+
+def annotation_data(body, user):
+    item = {}
+    for field, limit in (("quote", 64000), ("before", 64), ("after", 64), ("note", 4000)):
+        value = body.get(field, "")
+        if not isinstance(value, str) or len(value) > limit:
+            abort(400)
+        item[field] = value
+    kind = body.get("kind")
+    if kind not in ("highlight", "under", "strike", "wave", "comment") or not item["quote"]:
+        abort(400)
+    if kind == "comment" and not item["note"].strip():
+        abort(400)
+    start = body.get("start")
+    if type(start) is int and 0 <= start <= TEXT_LIMIT:
+        item["start"] = start
+    if "color" in body:
+        if body["color"] not in ("rose", "gold", "leaf", "sky"):
+            abort(400)
+        item["color"] = body["color"]
+    item.update(kind=kind, author=user.get("nickname") or user["username"])
+    return item
