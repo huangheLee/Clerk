@@ -3029,6 +3029,7 @@
     const disabled = Boolean(locked() || !record());
     const editing = current?.editing === true;
     $("document").classList.toggle("editing-document", editing);
+    $("open-reader").hidden = editing;
     $("top-group-switcher").hidden = !editing || !current?.group_id;
     $("edit-document").textContent = editing ? "更新" : "编辑模式";
     $("document-editor").classList.toggle("reading", !editing);
