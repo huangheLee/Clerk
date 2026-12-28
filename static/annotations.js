@@ -264,15 +264,28 @@ function openAnnotatedReader(url, values, html, items) {
       const item = items.find(i => i.id === el.dataset.readerId);
       if (item?.mine && names[item.kind]) marks.push(item);
     }
-    if (!marks.length) return;
+    const kinds = new Set(marks.map(item => item.kind));
+    if (!kinds.size) return;
     menu = document.createElement("div");
     menu.className = "reader-mark-menu";
     dialog.append(menu);
     menu.style.left = Math.min(e.clientX,innerWidth-180)+"px";
-    menu.style.top = Math.min(e.clientY,innerHeight-45*marks.length)+"px";
-    for (const item of marks) button(menu,"移除"+(colors[item.color]?.[0] || "")+names[item.kind],async () => {
-      try { await write("DELETE",{id:item.id}); items.splice(items.indexOf(item),1); menu.remove(); draw(); }
-      catch(error) { menu.append(document.createTextNode(error.message)); }
+    menu.style.top = Math.min(e.clientY,innerHeight-45*kinds.size)+"px";
+    for (const kind of kinds) button(menu,"移除"+names[kind],() => {
+      menu.remove();
+      const ids = new Set(marks.filter(item => item.kind === kind).map(item => item.id));
+      pending = pending.then(async () => {
+        for (let attempt = 0; attempt < 5; attempt++) {
+          const current = items.filter(item => item.kind === kind);
+          const remove = current.filter(item => item.mine && ids.has(item.id)).map(item => item.id);
+          if (!remove.length) return;
+          const result = await write("POST",{action:"toggle",kind,expected:current.map(item => item.id),remove,add:[]});
+          items = items.filter(item => item.kind !== kind).concat(result.items);
+          draw();
+          if (!result.conflict) return;
+        }
+        throw new Error("标记已更新，请重新点击移除");
+      }).catch(error => { notice.textContent = error.message; });
     });
   };
   function draw() {
