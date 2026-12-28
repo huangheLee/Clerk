@@ -169,6 +169,40 @@ function openAnnotatedReader(url, values, html, items) {
     else if (!palette.hidden) { e.preventDefault(); choose(color); picker.focus(); }
   };
   comment.hidden = true;
+  function wholeWordAnchor(text, start, end) {
+    // Keep inline formatting transparent while treating paragraph and line breaks as boundaries.
+    let offset = 0;
+    let runStart = 0;
+    let left = start;
+    let right = end;
+    function finishRun() {
+      if ((runStart <= start && start < offset) || (runStart < end && end <= offset)) {
+        const words = /[\p{Script=Latin}\p{N}][\p{Script=Latin}\p{M}\p{N}]*(?:['’‐‑-][\p{Script=Latin}\p{N}][\p{Script=Latin}\p{M}\p{N}]*)*/gu;
+        for (const word of text.slice(runStart, offset).matchAll(words)) {
+          const first = runStart + word.index;
+          const last = first + word[0].length;
+          if (first < start && start < last) left = first;
+          if (first < end && end < last) right = last;
+        }
+      }
+      runStart = offset;
+    }
+    function visit(node) {
+      if (node.nodeType === Node.TEXT_NODE) {
+        offset += node.length;
+        return;
+      }
+      if (node.nodeType !== Node.ELEMENT_NODE) return;
+      const boundary = node.matches("p,div,section,blockquote,pre,h1,h2,h3,h4,h5,h6,li,td,th,br,hr,img");
+      if (boundary) finishRun();
+      for (const child of node.childNodes) visit(child);
+      if (boundary) finishRun();
+    }
+    visit(article);
+    finishRun();
+    return {start:left, quote:text.slice(left,right), before:text.slice(Math.max(0,left-48),left),
+      after:text.slice(right,right+48)};
+  }
   function selection() {
     const sel = window.getSelection();
     if (composer || !sel.rangeCount || sel.isCollapsed) { comment.hidden = true; return; }
@@ -186,7 +220,7 @@ function openAnnotatedReader(url, values, html, items) {
     comment.style.left = Math.max(4, Math.min(innerWidth - 100, rect.right)) + "px";
     comment.style.top = Math.min(innerHeight - 40, rect.bottom + 4) + "px";
     comment.hidden = false;
-    if (active) save({...anchor, kind:active,color});
+    if (active) save({...wholeWordAnchor(text,start,start+quote.length), kind:active,color});
   }
   article.onpointerup = () => setTimeout(selection, 0);
   article.onkeyup = e => { if (e.key === "Shift") selection(); };
