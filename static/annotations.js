@@ -83,7 +83,7 @@ function openAnnotatedReader(url, values, html, items) {
       .sort((a,b) => a.left-b.left);
     const remove = [], add = [];
     function append(left,right,source) {
-      if (left >= right) return;
+      if (left >= right || !/[\p{L}\p{N}]/u.test(text.slice(left,right))) return;
       add.push({start:left,quote:text.slice(left,right),before:text.slice(Math.max(0,left-48),left),
         after:text.slice(right,right+48),kind:source.kind,color:source.color});
     }
@@ -173,16 +173,27 @@ function openAnnotatedReader(url, values, html, items) {
     // Keep inline formatting transparent while treating paragraph and line breaks as boundaries.
     let offset = 0;
     let runStart = 0;
-    let left = start;
-    let right = end;
+    let left = Infinity;
+    let right = -1;
     function finishRun() {
-      if ((runStart <= start && start < offset) || (runStart < end && end <= offset)) {
-        const words = /[\p{Script=Latin}\p{N}][\p{Script=Latin}\p{M}\p{N}]*(?:['’‐‑-][\p{Script=Latin}\p{N}][\p{Script=Latin}\p{M}\p{N}]*)*/gu;
-        for (const word of text.slice(runStart, offset).matchAll(words)) {
-          const first = runStart + word.index;
+      if (runStart < end && offset > start && offset > runStart) {
+        const run = text.slice(runStart,offset);
+        const words = /[\p{Script=Latin}\p{N}][\p{Script=Latin}\p{M}\p{N}]*(?:['’‐‑-][\p{Script=Latin}\p{N}][\p{Script=Latin}\p{M}\p{N}]*)*|\p{L}\p{M}*/gu;
+        let previousEnd = 0;
+        for (const word of run.matchAll(words)) {
+          const first = word.index;
           const last = first + word[0].length;
-          if (first < start && start < last) left = first;
-          if (first < end && end < last) right = last;
+          if (runStart + first >= end) break;
+          if (runStart + last > start) {
+            // Opening brackets and quotes belong to the next word. Other separators follow the previous word.
+            const gap = run.slice(previousEnd,first);
+            const prefix = previousEnd ? gap.match(/[\p{Ps}\p{Pi}][\p{P}\s]*$/u)?.[0] || "" :
+              gap.match(/[\p{P}\s]*$/u)[0];
+            const trailing = run.slice(last).match(/^[\p{P}\s]*/u)[0].split(/[\p{Ps}\p{Pi}]/u)[0];
+            left = Math.min(left, runStart + first - prefix.length);
+            right = Math.max(right, runStart + last + trailing.length);
+          }
+          previousEnd = last;
         }
       }
       runStart = offset;
@@ -200,6 +211,7 @@ function openAnnotatedReader(url, values, html, items) {
     }
     visit(article);
     finishRun();
+    if (right <= left) return null;
     return {start:left, quote:text.slice(left,right), before:text.slice(Math.max(0,left-48),left),
       after:text.slice(right,right+48)};
   }
@@ -220,7 +232,10 @@ function openAnnotatedReader(url, values, html, items) {
     comment.style.left = Math.max(4, Math.min(innerWidth - 100, rect.right)) + "px";
     comment.style.top = Math.min(innerHeight - 40, rect.bottom + 4) + "px";
     comment.hidden = false;
-    if (active) save({...wholeWordAnchor(text,start,start+quote.length), kind:active,color});
+    if (active) {
+      const target = wholeWordAnchor(text,start,start+quote.length);
+      if (target) save({...target, kind:active,color});
+    }
   }
   article.onpointerup = () => setTimeout(selection, 0);
   article.onkeyup = e => { if (e.key === "Shift") selection(); };
