@@ -1,6 +1,6 @@
 "use strict";
 
-function openAnnotatedReader(url, values, html, items) {
+function openAnnotatedReader(url, values, html, items, controls) {
   const dialog = document.createElement("dialog");
   dialog.className = "annotated-reader";
   dialog.innerHTML = '<nav></nav><main><h1></h1><article></article><aside></aside></main>';
@@ -29,6 +29,71 @@ function openAnnotatedReader(url, values, html, items) {
   const palette = document.createElement("div");
   palette.className = "reader-palette";
   palette.hidden = true;
+  let closeSettings = () => false;
+  let releaseControls = () => {};
+  if (controls) {
+    const panel = document.createElement("section");
+    panel.className = "reader-type-panel";
+    panel.hidden = true;
+    const toggle = button(nav,"阅读排版",() => {
+      panel.hidden = !panel.hidden;
+      toggle.setAttribute("aria-expanded", String(!panel.hidden));
+      if (!panel.hidden) choose(color);
+    });
+    toggle.textContent = "Aa";
+    toggle.className = "reader-type-toggle";
+    toggle.setAttribute("aria-expanded","false");
+    nav.append(panel);
+    closeSettings = () => {
+      if (panel.hidden) return false;
+      panel.hidden = true;
+      toggle.setAttribute("aria-expanded","false");
+      return true;
+    };
+    dialog.addEventListener("pointerdown", e => {
+      if (!panel.contains(e.target) && !toggle.contains(e.target)) closeSettings();
+    });
+    const fields = Array.from(controls.settings.children);
+    panel.append(...fields);
+    function syncStyle() {
+      const style = controls.getStyle();
+      dialog.style.setProperty("--reader-width",style.width);
+      article.style.fontSize = style.fontSize + "px";
+    }
+    panel.addEventListener("click",syncStyle);
+    panel.addEventListener("input",syncStyle);
+    syncStyle();
+    const dock = document.createElement("section");
+    dock.className = "reader-audio-dock";
+    dock.setAttribute("aria-label","领读音频");
+    const name = document.createElement("strong");
+    const playback = Array.from(controls.audioRow.children).filter(el => el.tagName !== "AUDIO");
+    dock.append(name,...playback);
+    dialog.append(dock);
+    function syncAudio() {
+      dock.hidden = controls.audioRow.hidden;
+      const label = controls.trackName.textContent.trim();
+      name.textContent = label ? "领读音频 · " + label : "领读音频";
+    }
+    const observer = new MutationObserver(syncAudio);
+    observer.observe(controls.audioRow,{attributes:true,attributeFilter:["hidden"]});
+    observer.observe(controls.trackName,{childList:true,characterData:true,subtree:true});
+    syncAudio();
+    const resize = new ResizeObserver(() => {
+      for (const card of rail.children) {
+        const source = article.querySelector('[data-reader-id="'+CSS.escape(card.dataset.id)+'"]');
+        card.style.marginTop = "0px";
+        if (source) card.style.marginTop = Math.max(0,source.getBoundingClientRect().top-card.getBoundingClientRect().top)+"px";
+      }
+    });
+    resize.observe(article);
+    releaseControls = () => {
+      observer.disconnect();
+      resize.disconnect();
+      controls.settings.append(...fields);
+      controls.audioRow.append(...playback);
+    };
+  }
   const icons = {highlight:"M4 14l9-10 5 5-10 10-4-1z M4 19l-2 2h6",under:"M5 16l5-12 5 12 M7 12h6 M3 20h15",strike:"M5 17l5-13 5 13 M2 11h17",wave:"M5 15l5-12 5 12 M2 20q2-4 4-1t4 0 4 0 4 0",comment:"M3 3h15v12H9l-6 4z M6 7h9 M6 11h6"};
   function icon(b, kind) {
     b.innerHTML = '<svg width="20" height="20" viewBox="0 0 22 22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="'+icons[kind]+'"/></svg>';
@@ -182,6 +247,7 @@ function openAnnotatedReader(url, values, html, items) {
   article.tabIndex = -1;
   dialog.oncancel = e => {
     if (composer) { e.preventDefault(); if (!composer.querySelector("textarea").readOnly) closeComposer(); }
+    else if (closeSettings()) { e.preventDefault(); nav.querySelector(".reader-type-toggle").focus(); }
     else if (!palette.hidden) { e.preventDefault(); choose(color); picker.focus(); }
   };
   comment.hidden = true;
@@ -333,11 +399,12 @@ function openAnnotatedReader(url, values, html, items) {
         try { await write("DELETE",{id:item.id}); items.splice(items.indexOf(item),1); draw(); }
         catch(e) { alert(e.message); }
       });
+      card.dataset.id = item.id;
       rail.append(card);
       if (first) card.style.marginTop = Math.max(0,first.getBoundingClientRect().top-card.getBoundingClientRect().top)+"px";
     }
   }
-  dialog.onclose = () => dialog.remove();
+  dialog.onclose = () => { releaseControls(); dialog.remove(); };
   dialog.showModal();
   draw();
 }

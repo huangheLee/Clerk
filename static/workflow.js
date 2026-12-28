@@ -114,7 +114,7 @@
         range.surroundContents(mark);
       }
     }
-    reader.querySelector(".reading-highlight")?.scrollIntoView({block: "nearest"});
+    if (!document.querySelector(".annotated-reader[open]")) reader.querySelector(".reading-highlight")?.scrollIntoView({block: "nearest"});
   }
 
   function renderReading() {
@@ -345,7 +345,11 @@
         (await api(url.split("/annotations/")[0] + "/reading-preview", json("POST", {body: values.body}))).html;
       const items = await api(url);
       if (url !== endpoint() + "/annotations/" + selected) return;
-      openAnnotatedReader(url, values, html, items.items);
+      if (document.querySelector(".annotated-reader[open]")) return;
+      openAnnotatedReader(url, values, html, items.items, {
+        settings: $("document-style"), audioRow: $("reading-player-row"), trackName: $("reading-name"),
+        getStyle: () => ({width:pageWidths[pageWidth], fontSize})
+      });
     } catch (error) { alert(error.message); }
   };
 
